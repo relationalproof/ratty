@@ -179,12 +179,7 @@ fn program_status_preserves_scope_and_terminator() {
 #[test]
 fn host_events_and_opaque_payloads() {
     let mut t = Terminal::new(1, 1, 0).unwrap();
-    t.feed(b"\x1bP\x1b]7501;state=error\x07\x1b\\");
-    assert!(matches!(
-        t.take_events().as_slice(),
-        [Event::ProgramStatus(..)]
-    ));
-    for start in b"X^_" {
+    for start in b"PX^_" {
         t.feed(&[27, *start]);
         t.feed(b"\x1b]7501;state=error\x07\x1b\\");
     }

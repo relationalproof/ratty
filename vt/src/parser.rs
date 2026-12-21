@@ -211,11 +211,17 @@ impl Terminal {
         }
         match self.parser.state {
             Dcs => {
-                // ESC ends DCS even when the next byte arrives in a later write.
+                // Dispatch queries on ESC. Keep unknown and oversized
+                // payloads opaque until ST so they cannot issue host events.
                 if b == 27 {
-                    self.parser.state = Esc;
-                    if self.parser.payload.len() <= OSC_LIMIT {
+                    let data = &self.parser.payload;
+                    if data.len() <= OSC_LIMIT
+                        && (data.starts_with(b"+q") || data.starts_with(b"$q"))
+                    {
+                        self.parser.state = Esc;
                         self.finish_dcs();
+                    } else {
+                        self.parser.state = OpaqueEsc;
                     }
                 } else {
                     self.parser.collect(b, OSC_LIMIT);
