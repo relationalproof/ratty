@@ -1,0 +1,73 @@
+"""Exercise the public library through a separate Rattle program."""
+import os
+from pathlib import Path
+import random
+import struct
+import subprocess
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+EXE = os.environ.get("RATTY_REPLAY", ROOT / "bazel-bin/replay/ratty_replay")
+
+
+def run(data, *args):
+    return subprocess.check_output([EXE, *map(str, args)], input=data, timeout=10)
+
+
+def decode(raw, cols, rows):
+    header, body = raw.split(b"\n", 1)
+    x, y, visible, pending, history, status, replies = map(int, header.split())
+    assert 0 <= x < cols and 0 <= y < rows and (not pending or x == cols - 1)
+    pos = 0
+    cells = []
+    for _ in range(cols * rows):
+        fg, bg, flags, size = struct.unpack_from("<IIHI", body, pos)
+        pos += 14
+        cells.append((body[pos:pos + size].decode(), fg, bg, flags))
+        pos += size
+    assert pos == len(body)
+    return (x, y, visible, pending, history, status, replies), cells
+
+
+class Replay(unittest.TestCase):
+    def test_plain_and_usage(self):
+        self.assertEqual(run(b"\x1b[32mOK\r\nHi", 4, 2), b"OK\nHi\n")
+        self.assertEqual(run(b""), b"\n" * 24)
+        for args in (["oops"], [0], [65536], [2, 65536], [2, 2, 0],
+                     [2, 2, 65537], [1, 1, 1, 0, 1]):
+            with self.assertRaises(subprocess.CalledProcessError) as exc:
+                run(b"", *args)
+            self.assertEqual(exc.exception.returncode, 2)
+
+    def test_header_cells_and_backpressure(self):
+        data = b"\x07" * 512 + b"\x1b[1;31;48;2;1;2;3mHi\x1b[6n\x1b]7501;state=blocked\x07"
+        header, cells = decode(run(data, "--dump", 2, 1), 2, 1)
+        self.assertEqual(header, (1, 0, 1, 1, 0, 2, 6))
+        self.assertEqual(cells, [(c, 1, 0x01010203, 1) for c in "Hi"])
+
+    def test_status_and_reset(self):
+        for state, expected in enumerate(["idle", "working", "blocked", "done", "error", "clear"]):
+            data = b"\x1b]7501;state=" + expected.encode() + b"\x1b\\"
+            header, _ = decode(run(data, "--dump", 2, 1), 2, 1)
+            self.assertEqual(header[5], state % 5)
+        data = b"\x1b]7501;?\x07\x1b]7501;state=error\x07\x1bc"
+        header, _ = decode(run(data, "--dump", 2, 1), 2, 1)
+        self.assertEqual(header[5], 0)
+        self.assertGreater(header[6], 0)
+
+    def test_deterministic_streams(self):
+        rng = random.Random(7501)
+        atoms = [b"\x1b[6n", b"\x1b[1;2H", b"\x1b[31m", b"\x1b]0;hi\x1b\\",
+                 b"\x1b]7501;state=done\x07", b"\x1b[?25l", b"\r\n", b"\x1b[2J",
+                 "👩‍💻é".encode(), b"\x1b7", b"\x1b8", b"\x1bc"]
+        for cols, rows in [(1, 1), (2, 3), (9, 4), (80, 5)]:
+            data = b"".join(rng.choice(atoms + [rng.randbytes(9)]) for _ in range(1000))
+            full = run(data, "--dump", cols, rows, 65536, 4)
+            header, _ = decode(full, cols, rows)
+            self.assertLessEqual(header[4], 4)
+            for chunk in (1, 2, 7, 16, 127):
+                self.assertEqual(run(data, "--dump", cols, rows, chunk, 4), full)
+
+
+if __name__ == "__main__":
+    unittest.main()
