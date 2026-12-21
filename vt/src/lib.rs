@@ -253,7 +253,7 @@ impl Terminal {
     fn print_single(&mut self, ch: char) {
         let c = self.cursor;
         assert!(c.x < self.cols && (!c.pending || c.x + 1 == self.cols));
-        let (next, pending, advance) = wrap::print_one(self.cols, c.x, c.pending);
+        let (next, pending, advance) = wrap::print_one(self.cols, c.x, c.pending && self.autowrap);
         if advance {
             self.grid[c.y as usize].wrapped = true;
             self.dirty[c.y as usize] = true;
@@ -269,7 +269,7 @@ impl Terminal {
         };
         self.dirty[y] = true;
         self.cursor.x = next;
-        self.cursor.pending = pending && self.autowrap;
+        self.cursor.pending = pending;
     }
 }
 

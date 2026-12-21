@@ -86,7 +86,7 @@ impl Terminal {
                 style,
             };
             self.cursor.x = (x + 2).min(row.cells.len() - 1) as u16;
-            self.cursor.pending = self.autowrap && x + 2 == row.cells.len();
+            self.cursor.pending = x + 2 == row.cells.len();
         }
         self.dirty[y] = true;
         true
@@ -102,8 +102,9 @@ impl Terminal {
             self.print_single('�');
             return;
         }
-        if wide && !c.pending && c.x + 1 == self.cols {
+        if wide && (!c.pending || !self.autowrap) && c.x + 1 == self.cols {
             if !self.autowrap {
+                self.cursor.pending = false;
                 return;
             }
             let row = &mut self.grid[c.y as usize];
@@ -127,7 +128,7 @@ impl Terminal {
                 kind: CellKind::Tail,
                 style: self.style,
             };
-            self.cursor.pending = self.autowrap && x + 1 == row.cells.len();
+            self.cursor.pending = x + 1 == row.cells.len();
             self.cursor.x = (x + 1).min(row.cells.len() - 1) as u16;
         }
     }

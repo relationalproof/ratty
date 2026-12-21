@@ -228,7 +228,7 @@ fn region_and_editing() {
     t.feed(b"\x1b[2;2r\x1b[r\x1b[?7l1234567");
     assert_eq!(t.plain_text(), "12347\nb\n1\nend");
     t.feed(b"\x1b[?7h89");
-    assert_eq!(t.plain_text(), "12348\n9\n1\nend");
+    assert_eq!(t.plain_text(), "12347\n89\n1\nend");
 }
 
 #[test]
@@ -381,4 +381,18 @@ fn generated_edit_sequences_preserve_pairs_and_cursor() {
         assert_eq!(events, trace);
         assert_eq!(t, other);
     }
+}
+
+#[test]
+fn margin_state_survives_wrap_mode_changes() {
+    let mut t = Terminal::new(3, 2, 0).unwrap();
+    t.feed(b"abc\x1b[?7ld");
+    assert!(t.cursor().pending);
+    assert_eq!(t.plain_text(), "abd\n");
+    t.feed("界".as_bytes());
+    assert!(!t.cursor().pending);
+    t.feed("\rA界".as_bytes());
+    assert!(t.cursor().pending);
+    t.feed(b"\x1b[?7h!");
+    assert_eq!(t.plain_text(), "A界\n!");
 }

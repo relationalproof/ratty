@@ -211,7 +211,6 @@ impl Terminal {
                 let visible = self.cursor.visible;
                 self.cursor = self.saved;
                 self.style = self.saved_style;
-                self.cursor.pending &= self.autowrap;
                 self.cursor.visible = visible;
             }
             b'D' => self.line_feed(),
@@ -238,7 +237,6 @@ impl Terminal {
                 b"?25" => self.cursor.visible = on,
                 b"?7" => {
                     self.autowrap = on;
-                    self.cursor.pending = false;
                 }
                 b"?1049" => self.alternate(on),
                 _ => {}
