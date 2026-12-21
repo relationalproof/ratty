@@ -222,7 +222,17 @@ impl Terminal {
             }
             b'@' | b'P' | b'X' => {
                 let row = &mut self.grid[c.y as usize];
-                let rest = &mut row.cells[c.x as usize..];
+                // Cut wide pairs at edit boundaries before moving cells. Otherwise
+                // deleting a tail and the next head can splice two unrelated glyphs.
+                let start = c.x as usize;
+                let end = start.saturating_add(n as usize).min(row.cells.len());
+                if row.cells[start].kind == super::CellKind::Tail {
+                    row.cells[start - 1] = super::Cell::blank(self.style.bg);
+                }
+                if op == b'P' && end < row.cells.len() && row.cells[end].kind == super::CellKind::Tail {
+                    row.cells[end] = super::Cell::blank(self.style.bg);
+                }
+                let rest = &mut row.cells[start..];
                 let width = rest.len();
                 let count = width.min(n as usize);
                 let blank = super::Cell::blank(self.style.bg);
@@ -237,6 +247,7 @@ impl Terminal {
                     }
                     _ => rest[..count].fill(blank),
                 }
+                row.repair(self.style.bg);
                 self.dirty[c.y as usize] = true;
             }
             b'J' | b'K' if args[0] <= 2 => {
@@ -249,6 +260,7 @@ impl Terminal {
                     let end = if y == c.y && mode == 1 { c.x + 1 } else { self.cols };
                     let row = &mut self.grid[y as usize];
                     row.cells[start as usize..end as usize].fill(super::Cell::blank(self.style.bg));
+                    row.repair(self.style.bg);
                     if end == self.cols { row.wrapped = false; }
                     self.dirty[y as usize] = true;
                 }

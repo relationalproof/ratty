@@ -2,6 +2,8 @@
 use std::collections::VecDeque;
 
 pub use osc7501::{Message, Terminator};
+mod glyph;
+mod tables;
 mod parser;
 mod style;
 pub use style::{Color, Style};
@@ -29,15 +31,25 @@ pub struct Cursor {
     pub visible: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CellKind {
+    Blank,
+    Single,
+    Wide,
+    Tail,
+    Padding,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cell {
+    pub kind: CellKind,
     pub text: String,
     pub style: Style,
 }
 
 impl Cell {
     fn blank(bg: Color) -> Self {
-        Self { text: " ".to_string(), style: Style { bg, ..Style::plain() } }
+        Self { kind: CellKind::Blank, text: " ".to_string(), style: Style { bg, ..Style::plain() } }
     }
 }
 
@@ -182,7 +194,7 @@ impl Terminal {
         self.dirty[self.top as usize..=self.bottom as usize].fill(true);
     }
 
-    fn print(&mut self, ch: char) {
+    fn print_single(&mut self, ch: char) {
         let c = self.cursor;
         assert!(c.x < self.cols && (!c.pending || c.x + 1 == self.cols));
         let (next, pending, advance) = wrap::print_one(self.cols, c.x, c.pending);
@@ -193,7 +205,8 @@ impl Terminal {
         }
         let y = self.cursor.y as usize;
         let x = if advance { 0 } else { c.x as usize };
-        self.grid[y].cells[x] = Cell { text: ch.to_string(), style: self.style };
+        self.grid[y].unlink(x, self.style.bg);
+        self.grid[y].cells[x] = Cell { kind: CellKind::Single, text: ch.to_string(), style: self.style };
         self.dirty[y] = true;
         self.cursor.x = next;
         self.cursor.pending = pending && self.autowrap;

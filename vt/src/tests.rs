@@ -179,3 +179,54 @@ fn region_and_editing() {
     t.feed(b"\x1b[?7h89");
     assert_eq!(t.plain_text(), "12348\n9\n1\nend");
 }
+
+#[test]
+fn clusters_across_writes_and_style_changes() {
+    let data = "e\u{301}👍🏽👨‍💻🇹🇼हिन्दी❤️";
+    let mut t = Terminal::new(14, 1, 0).unwrap();
+    for b in data.as_bytes() { t.feed(&[*b]); }
+    assert_eq!(t.plain_text(), data);
+    assert_eq!(t.cursor().x, 13);
+    for x in [1, 3, 5, 7, 9, 11] {
+        assert_eq!(t.viewport()[0].cells[x].kind, CellKind::Wide);
+        assert_eq!(t.viewport()[0].cells[x + 1].kind, CellKind::Tail);
+    }
+    let mut t = Terminal::new(2, 1, 0).unwrap();
+    t.feed("x\x1b[31m❤\u{301}".as_bytes());
+    assert_eq!(t.viewport()[0].cells[1].text, "❤\u{301}");
+    for _ in 0..100 { t.feed("\u{301}".as_bytes()); }
+    assert!(t.viewport()[0].cells[1].text.len() <= 128);
+}
+
+#[test]
+fn wide_overwrite_wrap_and_erasure() {
+    let mut t = Terminal::new(3, 2, 0).unwrap();
+    t.feed("ab文".as_bytes());
+    assert_eq!(t.viewport()[0].cells[2].kind, CellKind::Padding);
+    assert_eq!(t.plain_text(), "ab\n文");
+    t.feed(b"\x1b[2G!");
+    assert_eq!(t.plain_text(), "ab\n !");
+    t.feed("\r文\rQ".as_bytes());
+    assert_eq!(t.plain_text(), "ab\nQ");
+    t.feed("\r文\x1b[2G\x1b[K".as_bytes());
+    assert_eq!(t.plain_text(), "ab\n");
+    t.feed("\r文\r\x1b[X".as_bytes());
+    assert_eq!(t.viewport()[1].cells[1].kind, CellKind::Blank);
+    t.feed("\x1b[?7l\x1b[3G文".as_bytes());
+    assert_eq!(t.plain_text(), "ab\n");
+    let mut narrow = Terminal::new(1, 1, 0).unwrap();
+    narrow.feed("\u{301}文".as_bytes());
+    assert_eq!(narrow.plain_text(), "�");
+}
+
+#[test]
+fn edit_across_wide_pairs_and_wrapped_padding() {
+    let mut t = Terminal::new(5, 2, 0).unwrap();
+    t.feed("中文風\x1b[H\x1b[P".as_bytes());
+    assert_eq!(t.viewport()[0].cells[3].kind, CellKind::Blank);
+    assert_eq!(t.plain_text(), " 文\n風");
+    t.feed("\x1b[H中文!\x1b[2G\x1b[2P".as_bytes());
+    assert_eq!(t.plain_text(), "  !\n風");
+    t.feed(b"\x1b[?5J\x1b[1;2;3;4;5;6;7;8;9;1;2;3;4;5;6;7;8;9;1;2;3;4;5;6;7;8;9;1;2;3;4;5;6H");
+    assert_eq!(t.cursor().x, 1);
+}
