@@ -162,6 +162,7 @@ impl Terminal {
                 let visible = self.cursor.visible;
                 self.cursor = self.saved;
                 self.style = self.saved_style;
+                self.cursor.pending &= self.autowrap;
                 self.cursor.visible = visible;
             }
             b'D' => self.line_feed(),
@@ -178,12 +179,15 @@ impl Terminal {
 
     fn csi(&mut self, op: u8) {
         let data = &self.parser.payload;
-        if data == b"?2026" && matches!(op, b'h' | b'l') {
-            self.events.push(Event::SynchronizedOutput(op == b'h'));
-            return;
-        }
-        if data == b"?25" && matches!(op, b'h' | b'l') {
-            self.cursor.visible = op == b'h';
+        if matches!(op, b'h' | b'l') {
+            let on = op == b'h';
+            match data.as_slice() {
+                b"?2026" => self.events.push(Event::SynchronizedOutput(on)),
+                b"?25" => self.cursor.visible = on,
+                b"?7" => { self.autowrap = on; self.cursor.pending = false; }
+                b"?1049" => self.alternate(on),
+                _ => {}
+            }
             return;
         }
         let mut args = [0u16; 32];
@@ -207,6 +211,33 @@ impl Terminal {
             b'H' | b'f' => {
                 c.y = n.min(self.rows) - 1;
                 c.x = args[1].max(1).min(self.cols) - 1;
+            }
+            b'r' => {
+                let bottom = if args[1] == 0 { self.rows } else { args[1] };
+                if n >= bottom || bottom > self.rows { return; }
+                self.top = n - 1;
+                self.bottom = bottom - 1;
+                c.x = 0;
+                c.y = 0;
+            }
+            b'@' | b'P' | b'X' => {
+                let row = &mut self.grid[c.y as usize];
+                let rest = &mut row.cells[c.x as usize..];
+                let width = rest.len();
+                let count = width.min(n as usize);
+                let blank = super::Cell::blank(self.style.bg);
+                match op {
+                    b'@' => {
+                        rest.rotate_right(count);
+                        rest[..count].fill(blank);
+                    }
+                    b'P' => {
+                        rest.rotate_left(count);
+                        rest[width - count..].fill(blank);
+                    }
+                    _ => rest[..count].fill(blank),
+                }
+                self.dirty[c.y as usize] = true;
             }
             b'J' | b'K' if args[0] <= 2 => {
                 let mode = args[0];

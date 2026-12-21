@@ -46,11 +46,10 @@ def check(cases, allowed):
 
 if __name__ == "__main__":
     remaining = {name: {"text", "cursor"} for name in (
-        "wide-edge", "alternate", "cjk", "combining", "emoji", "region", "nowrap"
+        "wide-edge", "cjk", "combining", "emoji"
     )}
-    for name in ("wide-overwrite", "insert", "delete", "erase-chars"):
+    for name in ("wide-overwrite",):
         remaining[name] = {"text"}
     remaining["engine/left"] = {"text", "style"}
     check(compare.examples(), remaining)
-    check(edge.CASES, {"combining": {"text", "cursor"}, "ZWJ": {"text", "cursor"},
-                       "alternate": {"text"}})
+    check(edge.CASES, {"combining": {"text", "cursor"}, "ZWJ": {"text", "cursor"}})

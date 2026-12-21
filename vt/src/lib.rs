@@ -54,7 +54,24 @@ impl Row {
 }
 
 #[derive(Debug, PartialEq, Eq)]
+struct Primary {
+    grid: Vec<Row>,
+    history: VecDeque<Row>,
+    cursor: Cursor,
+    saved: Cursor,
+    style: Style,
+    saved_style: Style,
+    top: u16,
+    bottom: u16,
+    autowrap: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
 pub struct Terminal {
+    primary: Option<Primary>,
+    top: u16,
+    bottom: u16,
+    autowrap: bool,
     parser: parser::Parser,
     events: Vec<Event>,
     saved: Cursor,
@@ -76,6 +93,7 @@ impl Terminal {
             return None;
         }
         Some(Self {
+            primary: None, top: 0, bottom: rows - 1, autowrap: true,
             parser: parser::Parser::new(),
             events: Vec::new(),
             style: Style::plain(),
@@ -117,19 +135,51 @@ impl Terminal {
         result
     }
 
+    pub fn is_alternate(&self) -> bool { self.primary.is_some() }
+
+    fn alternate(&mut self, on: bool) {
+        if on == self.is_alternate() { return; }
+        if on {
+            let blank = vec![Row::new(self.cols, Color::Default); self.rows as usize];
+            self.primary = Some(Primary {
+                grid: std::mem::replace(&mut self.grid, blank),
+                history: std::mem::take(&mut self.history),
+                cursor: self.cursor, saved: self.saved,
+                style: self.style, saved_style: self.saved_style,
+                top: self.top, bottom: self.bottom, autowrap: self.autowrap,
+            });
+            self.top = 0;
+            self.bottom = self.rows - 1;
+            self.cursor.pending = false;
+            self.saved = self.cursor;
+            self.saved_style = self.style;
+        } else if let Some(old) = self.primary.take() {
+            self.grid = old.grid;
+            self.history = old.history;
+            self.cursor = old.cursor;
+            self.saved = old.saved;
+            self.style = old.style;
+            self.saved_style = old.saved_style;
+            self.top = old.top;
+            self.bottom = old.bottom;
+            self.autowrap = old.autowrap;
+        }
+        self.dirty.fill(true);
+    }
+
     fn line_feed(&mut self) {
         self.cursor.pending = false;
-        if self.cursor.y + 1 < self.rows {
-            self.cursor.y += 1;
-        } else {
-            let old = self.grid.remove(0);
-            if self.limit != 0 {
-                if self.history.len() == self.limit { self.history.pop_front(); }
-                self.history.push_back(old);
-            }
-            self.grid.push(Row::new(self.cols, self.style.bg));
-            self.dirty.fill(true);
+        if self.cursor.y != self.bottom {
+            self.cursor.y = (self.cursor.y + 1).min(self.rows - 1);
+            return;
         }
+        let old = self.grid.remove(self.top as usize);
+        if self.top == 0 && self.bottom + 1 == self.rows && !self.is_alternate() && self.limit != 0 {
+            if self.history.len() == self.limit { self.history.pop_front(); }
+            self.history.push_back(old);
+        }
+        self.grid.insert(self.bottom as usize, Row::new(self.cols, self.style.bg));
+        self.dirty[self.top as usize..=self.bottom as usize].fill(true);
     }
 
     fn print(&mut self, ch: char) {
@@ -146,7 +196,7 @@ impl Terminal {
         self.grid[y].cells[x] = Cell { text: ch.to_string(), style: self.style };
         self.dirty[y] = true;
         self.cursor.x = next;
-        self.cursor.pending = pending;
+        self.cursor.pending = pending && self.autowrap;
     }
 
 }

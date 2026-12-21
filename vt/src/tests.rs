@@ -152,3 +152,30 @@ fn relative_motion_and_parser_recovery() {
     assert!(t.take_events().is_empty());
     assert_eq!(t.plain_text(), "Z4\n  X\nY");
 }
+
+#[test]
+fn alternate_screen_preserves_primary_and_history() {
+    let mut t = Terminal::new(4, 2, 1).unwrap();
+    t.feed(b"log\r\n\r\nA\x1b[?1049h\x1b[?1049hY");
+    assert!(t.is_alternate());
+    assert_eq!(t.plain_text(), "\n Y");
+    t.feed(b"\r\nnew\r\n");
+    assert!(t.history().is_empty());
+    t.feed(b"\x1b[?1049l!");
+    assert_eq!(t.plain_text(), "\nA!");
+    assert_eq!(t.history().len(), 1);
+}
+
+#[test]
+fn region_and_editing() {
+    let mut t = Terminal::new(5, 4, 1).unwrap();
+    t.feed(b"top\r\na\r\nb\r\nend\x1b[2;3r\x1b[3;1H\nnext");
+    assert_eq!(t.plain_text(), "top\nb\nnext\nend");
+    assert!(t.history().is_empty());
+    t.feed(b"\r\x1b[@1\x1b[2P\x1b[99X");
+    assert_eq!(t.plain_text(), "top\nb\n1\nend");
+    t.feed(b"\x1b[2;2r\x1b[r\x1b[?7l1234567");
+    assert_eq!(t.plain_text(), "12347\nb\n1\nend");
+    t.feed(b"\x1b[?7h89");
+    assert_eq!(t.plain_text(), "12348\n9\n1\nend");
+}
