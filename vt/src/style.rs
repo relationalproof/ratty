@@ -99,3 +99,40 @@ impl Style {
         }
     }
 }
+
+impl Style {
+    /// DECRQSS uses colon-separated extended colors and omits underline color.
+    pub(super) fn report(self) -> String {
+        let mut out = "0".to_string();
+        for (flag, code) in [
+            (Self::BOLD, ";1"),
+            (Self::FAINT, ";2"),
+            (Self::ITALIC, ";3"),
+            (Self::UNDERLINE, ";4"),
+            (Self::OVERLINE, ";53"),
+            (Self::BLINK, ";5"),
+            (Self::INVERSE, ";7"),
+            (Self::HIDDEN, ";8"),
+            (Self::STRIKE, ";9"),
+        ] {
+            if self.flags & flag != 0 {
+                out.push_str(code);
+                if flag == Self::UNDERLINE && self.underline > 1 {
+                    out.push_str(&format!(":{}", self.underline));
+                }
+            }
+        }
+        for (color, base) in [(self.fg, 30u8), (self.bg, 40)] {
+            let value = match color {
+                Color::Default => continue,
+                Color::Indexed(i) if i < 8 => format!(";{}", base + i),
+                Color::Indexed(i) if i < 16 => format!(";{}", base + 52 + i),
+                Color::Indexed(i) => format!(";{}:5:{i}", base + 8),
+                Color::Rgb(r, g, b) => format!(";{}:2::{r}:{g}:{b}", base + 8),
+            };
+            out.push_str(&value);
+        }
+        out.push('m');
+        out
+    }
+}

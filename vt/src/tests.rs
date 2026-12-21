@@ -443,3 +443,48 @@ fn drain_before_multi_event_command() {
     assert_eq!(t.feed(b"h"), 1);
     assert_eq!(t.take_events().len(), 2);
 }
+
+#[test]
+fn request_status_strings() {
+    replies(b"\x1bP$qm\x1b\\\x1b[2;3r\x1bP$qr\x1b\\\x1b[5 q\x1bP$q q\x1b\\\x1b[0 q\x1b[7 q\x1bP$qx\x1b\\\x1bP$qxyz\x1b\\",
+        &[b"\x1bP1$r0m\x1b\\", b"\x1bP1$r2;3r\x1b\\", b"\x1bP1$r5 q\x1b\\", b"\x1bP0$r\x1b\\"]);
+    replies(
+        b"\x1b[1;2;3;4:3;5;7;8;9;53;31;100m\x1bP$qm\x1b\\\x1b[0;38;5;77;48;2;1;2;3m\x1bP$qm\x1b\\",
+        &[
+            b"\x1bP1$r0;1;2;3;4:3;53;5;7;8;9;31;100m\x1b\\",
+            b"\x1bP1$r0;38:5:77;48:2::1:2:3m\x1b\\",
+        ],
+    );
+}
+
+#[test]
+fn terminfo_capabilities() {
+    replies(
+        b"\x1bP+q5463;524742;436f;ff;1;0g;zz\x1b\\",
+        &[
+            b"\x1bP1+r5463\x1b\\",
+            b"\x1bP1+r524742=38\x1b\\",
+            b"\x1bP1+r436F=323536\x1b\\",
+        ],
+    );
+    let mut t = Terminal::new(1, 1, 0).unwrap();
+    t.feed(
+        b"\x1bP+q73657472676266;73657472676262;536D756C78;7537;636C656172;637570;736D756C\x1b\\",
+    );
+    assert_eq!(t.take_events().len(), 7);
+    t.feed(b"\x1bP+q5463;");
+    t.feed(&[b'a'; 4096]);
+    t.feed(b"\x1b\\\x1bP+q5463\x18");
+    assert!(t.take_events().is_empty());
+}
+
+#[test]
+fn drain_before_batched_capabilities() {
+    let mut t = Terminal::new(1, 1, 0).unwrap();
+    t.feed(&[7; 255]);
+    let request = b"\x1bP+q5463;5463\x1b\\";
+    assert_eq!(t.feed(request), request.len() - 1);
+    assert_eq!(t.take_events().len(), 255);
+    assert_eq!(t.feed(b"\\"), 1);
+    assert_eq!(t.take_events().len(), 2);
+}

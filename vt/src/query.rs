@@ -115,3 +115,70 @@ impl Terminal {
         }
     }
 }
+
+fn hex(out: &mut Vec<u8>, data: &[u8]) {
+    const DIGITS: &[u8] = b"0123456789ABCDEF";
+    for &b in data {
+        out.push(DIGITS[(b >> 4) as usize]);
+        out.push(DIGITS[(b & 15) as usize]);
+    }
+}
+
+fn capability(key: &[u8]) -> Option<Event> {
+    // Decode names case-insensitively in hex, preserving case in terminfo names.
+    if key.len() > 16 || key.len() % 2 != 0 {
+        return None;
+    }
+    let mut name = Vec::new();
+    for pair in key.chunks(2) {
+        let hi = (pair[0] as char).to_digit(16)?;
+        let lo = (pair[1] as char).to_digit(16)?;
+        name.push((hi * 16 + lo) as u8);
+    }
+    let value: &[u8] = match name.as_slice() {
+        b"Tc" | b"am" | b"bce" | b"AX" | b"Su" => b"",
+        b"RGB" => b"8",
+        b"Co" | b"colors" => b"256",
+        b"setrgbf" => b"\\E[38:2:%p1%d:%p2%d:%p3%dm",
+        b"setrgbb" => b"\\E[48:2:%p1%d:%p2%d:%p3%dm",
+        b"Smulx" => b"\\E[4:%p1%dm",
+        b"u7" => b"\x1b[6n",
+        b"clear" => b"\x1b[H\x1b[2J",
+        b"cup" => b"\\E[%i%p1%d;%p2%dH",
+        b"smul" => b"\x1b[4m",
+        _ => return None,
+    };
+    let mut reply = b"\x1bP1+r".to_vec();
+    hex(&mut reply, &name);
+    if !value.is_empty() {
+        reply.push(b'=');
+        hex(&mut reply, value);
+    }
+    reply.extend_from_slice(b"\x1b\\");
+    Some(Event::PtyWrite(reply))
+}
+
+impl Terminal {
+    pub(super) fn finish_dcs(&mut self) {
+        let data = &self.parser.payload;
+        if let Some(keys) = data.strip_prefix(b"+q") {
+            for key in keys.split(|&b| b == b';').take(256) {
+                if let Some(event) = capability(key) {
+                    self.events.push(event);
+                }
+            }
+        } else if let Some(setting) = data.strip_prefix(b"$q") {
+            let status = match setting {
+                b"m" => self.style.report(),
+                b"r" => format!("{};{}r", self.top + 1, self.bottom + 1),
+                b" q" => format!("{} q", self.cursor_shape),
+                _ if setting.len() > 2 => return,
+                _ => String::new(),
+            };
+            let ok = !status.is_empty() as u8;
+            self.events.push(Event::PtyWrite(
+                format!("\x1bP{ok}$r{status}\x1b\\").into_bytes(),
+            ));
+        }
+    }
+}

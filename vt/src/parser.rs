@@ -12,6 +12,8 @@ enum State {
     Csi,
     Osc,
     OscEsc,
+    Dcs,
+    DcsEsc,
     Opaque,
     OpaqueEsc,
 }
@@ -47,6 +49,10 @@ impl Terminal {
         for (i, &b) in bytes.iter().enumerate() {
             // A mode list may produce up to 32 synchronized output events.
             if self.events.len() >= 256
+                || (!self.events.is_empty()
+                    && self.parser.state == State::DcsEsc
+                    && self.parser.payload.starts_with(b"+q")
+                    && self.parser.payload.len() / 5 + self.events.len() > 256)
                 || (self.events.len() > 224
                     && self.parser.state == State::Csi
                     && matches!(b, b'h' | b'l'))
@@ -88,6 +94,20 @@ impl Terminal {
             return;
         }
         match self.parser.state {
+            Dcs | DcsEsc => {
+                match b {
+                    27 => self.parser.state = DcsEsc,
+                    b'\\' if self.parser.state == DcsEsc => {
+                        self.parser.state = Ground;
+                        if self.parser.payload.len() <= OSC_LIMIT {
+                            self.finish_dcs();
+                        }
+                    }
+                    _ if self.parser.state == DcsEsc => self.parser.state = Opaque,
+                    _ => self.parser.collect(b, OSC_LIMIT),
+                }
+                return;
+            }
             Opaque | OpaqueEsc => {
                 self.parser.state = if b == 27 {
                     OpaqueEsc
@@ -143,7 +163,8 @@ impl Terminal {
                 self.parser.state = match b {
                     b'[' => Csi,
                     b']' => Osc,
-                    b'P' | b'X' | b'^' | b'_' => Opaque,
+                    b'P' => Dcs,
+                    b'X' | b'^' | b'_' => Opaque,
                     32..=47 => Intermediate,
                     _ => {
                         self.escape(b);
@@ -245,6 +266,14 @@ impl Terminal {
             b'p' => return self.report_mode(),
             b'c' => return self.attributes(),
             b'u' => return self.keyboard(),
+            b'q' if data.ends_with(b" ") => {
+                match data.as_slice() {
+                    b" " | b"0 " => self.cursor_shape = 2,
+                    [n @ b'1'..=b'6', b' '] => self.cursor_shape = n - b'0',
+                    _ => {}
+                }
+                return;
+            }
             _ => {}
         }
         let mut args = [0u16; 32];

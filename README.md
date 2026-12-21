@@ -71,8 +71,8 @@ assert_eq!(events, vec![Event::PtyWrite(b"\x1b[1;3R".to_vec())]);
 
 | Area | Current behavior |
 | --- | --- |
-| Parser | Incremental UTF-8 and seven-bit escapes. CSI accepts up to 128 payload bytes and 32 parameters. OSC accepts 4,096 payload bytes and applies protocol-specific limits. DCS, APC, SOS, and PM are opaque. |
-| Reports | Device attributes and status, DEC mode queries, and per-screen Kitty keyboard flags. Some mode switches only track negotiation state. These reports do not implement host input encoding. |
+| Parser | Incremental UTF-8 and seven-bit escapes. CSI accepts up to 128 payload bytes and 32 parameters. OSC and DCS accept up to 4,096 payload bytes. APC, SOS, and PM are opaque. |
+| Reports | Device attributes and status, DEC mode queries, and per-screen Kitty keyboard flags. DCS supports DECRQSS for SGR, vertical margins, and cursor shape plus a subset of XTGETTCAP with up to 256 requested names. Some mode switches only track negotiation state. These reports do not implement host input encoding. |
 | Screen | CR, LF, BS, HT, cursor positioning, save and restore, delayed wrap, erase, character insertion and deletion, scrolling margins, and the 1049 alternate screen. |
 | Storage | Nonzero u16 dimensions. The primary viewport and configured history together may cover up to 1,048,576 cells. The alternate viewport is separate and has no history. The limit counts cells, not heap bytes. |
 | Style | ANSI and bright colors, 256-color and RGB SGR, text attributes, overline, underline variants, and underline color. |
