@@ -54,6 +54,11 @@
     "matched": 21,
     "differences": {}
   },
+  "graphemes": {
+    "total": 20,
+    "matched": 20,
+    "differences": {}
+  },
   "scrollback": {
     "total": 5,
     "matched": 5,
@@ -64,14 +69,14 @@
     "matched": 3,
     "differences": {}
   },
+  "geometry": {
+    "total": 166,
+    "matched": 166,
+    "differences": {}
+  },
   "neovim": {
     "total": 3,
     "matched": 3,
-    "differences": {}
-  },
-  "graphemes": {
-    "total": 20,
-    "matched": 20,
     "differences": {}
   }
 }

@@ -3,6 +3,7 @@ import argparse
 import importlib.util
 from pathlib import Path
 import json
+import geometry
 from probes import ROOT, ENGINES, decode, differences, run
 
 
@@ -149,6 +150,7 @@ def main():
     parser.add_argument("--json", type=Path)
     args = parser.parse_args()
     groups = dict(fixtures())
+    groups["geometry"] = dict(geometry.cases())
     if args.editor:
         from nvim_capture import capture
         groups["neovim"] = capture()
@@ -156,7 +158,7 @@ def main():
     for group, cases in groups.items():
         missed = {}
         for name, data in cases.items():
-            diff = compare(data)
+            diff = geometry.compare_steps(data) if group == "geometry" else compare(data)
             if diff:
                 missed[name] = diff
                 print(group, name, diff)
