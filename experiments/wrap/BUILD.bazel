@@ -2,6 +2,7 @@ load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
 
 rattle_library(
     name = "wrap",
+    visibility = ["//vt:__pkg__"],
     deps = ["@rattle//library/std"],
 )
 
