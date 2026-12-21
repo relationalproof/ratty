@@ -191,11 +191,18 @@ impl Terminal {
             return;
         }
         let mut args = [0u16; 32];
+        let mut underline = [None; 32];
         let mut i = 0;
-        for &b in data {
+        let mut input = data.iter();
+        while let Some(&b) = input.next() {
             match b {
                 b';' if i + 1 < args.len() => i += 1,
-                b'0'..=b'9' => args[i] = args[i].saturating_mul(10).saturating_add((b - b'0') as u16),
+                b':' if op == b'm' && args[i] == 4 && underline[i].is_none() => {
+                    let Some(&kind) = input.next() else { return; };
+                    if !(b'0'..=b'5').contains(&kind) { return; }
+                    underline[i] = Some(kind - b'0');
+                }
+                b'0'..=b'9' if underline[i].is_none() => args[i] = args[i].saturating_mul(10).saturating_add((b - b'0') as u16),
                 _ => return,
             }
         }
@@ -275,7 +282,7 @@ impl Terminal {
                 self.events.push(Event::PtyWrite(b"\x1b[0n".to_vec()));
                 return;
             }
-            b'm' => self.style.apply(&args[..=i]),
+            b'm' => self.style.apply(&args[..=i], &underline),
             _ => return,
         }
         c.pending = wrap::after_csi(c.pending, op).unwrap_or(false);

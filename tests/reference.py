@@ -19,7 +19,7 @@ def project(data):
                 history=history, status=status, replies=replies)
 
 
-def check(cases, allowed):
+def check(cases):
     regressions = []
     matched = 0
     for name, data in cases.items():
@@ -27,8 +27,7 @@ def check(cases, allowed):
         actual = project(data)
         diff = [k for k in ref if ref[k] != actual[k]]
         if diff:
-            if set(diff) - allowed.get(name, set()):
-                regressions.append(name)
+            regressions.append(name)
             print(name, diff)
             for k in diff:
                 if k in ("text", "style"):
@@ -45,5 +44,5 @@ def check(cases, allowed):
 
 
 if __name__ == "__main__":
-    check(compare.examples(), {"engine/left": {"style"}})
-    check(edge.CASES, {})
+    check(compare.examples())
+    check(edge.CASES)
