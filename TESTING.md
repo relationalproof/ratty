@@ -39,3 +39,7 @@ Run `./check.sh --coverage` with rustc supporting edition 2024 and matching LLVM
 LLVM instruments the shared VT and replay sources plus a line-preserving copy of the cursor model with proof annotations removed. It excludes the OSC dependency, test code, and toolchain. This measures the Rust compatibility build. Rattle machine code, AnTT proofs, and branch coverage have no LLVM percentage here.
 
 To regenerate [the checked-in width and mark tables](vt/src/tables.rs), run `python3 tools/unicode_tables.py` with Python's Unicode 16.0.0 database. Check the resulting diff before committing a data update.
+
+## Detailed compatibility and performance
+
+The [paired probes](bench/README.md) compare pending wrap, individual styles, event contents, and intermediate checkpoints. They also measure in-memory throughput and private memory under matched conditions. Their stricter comparison exposes differences that the original reference suite does not observe. The LLVM gate above covers the VT library, cursor model, and replay driver. The benchmark adapters and Python harness have separate smoke tests.

@@ -88,3 +88,5 @@ This is a subset of VT and Unicode behavior. Resize and reflow, versioned restor
 ```
 
 See [verification details](TESTING.md) for dependencies, measured coverage, and what the comparisons establish. The [Duvy handoff](DUVY-HANDOFF.md) records consumer requirements and historical data from a separate prototype.
+
+For a stricter comparison, see [libghostty-vt compatibility and benchmarks](bench/README.md). The paired probes check exact reply bytes and individual styles, then measure throughput and memory with matching terminal settings.
