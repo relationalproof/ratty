@@ -13,7 +13,6 @@ enum State {
     Osc,
     OscEsc,
     Dcs,
-    DcsEsc,
     Opaque,
     OpaqueEsc,
 }
@@ -145,7 +144,8 @@ impl Terminal {
             // A mode list may produce up to 32 synchronized output events.
             if self.events.len() >= 256
                 || (!self.events.is_empty()
-                    && self.parser.state == State::DcsEsc
+                    && b == 27
+                    && self.parser.state == State::Dcs
                     && self.parser.payload.starts_with(b"+q")
                     && self.parser.payload.len() / 5 + self.events.len() > 256)
                 || (self.events.len() > 224
@@ -210,17 +210,15 @@ impl Terminal {
             return;
         }
         match self.parser.state {
-            Dcs | DcsEsc => {
-                match b {
-                    27 => self.parser.state = DcsEsc,
-                    b'\\' if self.parser.state == DcsEsc => {
-                        self.parser.state = Ground;
-                        if self.parser.payload.len() <= OSC_LIMIT {
-                            self.finish_dcs();
-                        }
+            Dcs => {
+                // ESC ends DCS even when the next byte arrives in a later write.
+                if b == 27 {
+                    self.parser.state = Esc;
+                    if self.parser.payload.len() <= OSC_LIMIT {
+                        self.finish_dcs();
                     }
-                    _ if self.parser.state == DcsEsc => self.parser.state = Opaque,
-                    _ => self.parser.collect(b, OSC_LIMIT),
+                } else {
+                    self.parser.collect(b, OSC_LIMIT);
                 }
                 return;
             }

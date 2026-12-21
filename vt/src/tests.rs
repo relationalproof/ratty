@@ -179,7 +179,12 @@ fn program_status_preserves_scope_and_terminator() {
 #[test]
 fn host_events_and_opaque_payloads() {
     let mut t = Terminal::new(1, 1, 0).unwrap();
-    for start in b"PX^_" {
+    t.feed(b"\x1bP\x1b]7501;state=error\x07\x1b\\");
+    assert!(matches!(
+        t.take_events().as_slice(),
+        [Event::ProgramStatus(..)]
+    ));
+    for start in b"X^_" {
         t.feed(&[27, *start]);
         t.feed(b"\x1b]7501;state=error\x07\x1b\\");
     }
@@ -483,10 +488,12 @@ fn drain_before_batched_capabilities() {
     let mut t = Terminal::new(1, 1, 0).unwrap();
     t.feed(&[7; 255]);
     let request = b"\x1bP+q5463;5463\x1b\\";
-    assert_eq!(t.feed(request), request.len() - 1);
+    assert_eq!(t.feed(request), request.len() - 2);
     assert_eq!(t.take_events().len(), 255);
-    assert_eq!(t.feed(b"\\"), 1);
+    assert_eq!(t.feed(b"\x1b"), 1);
     assert_eq!(t.take_events().len(), 2);
+    assert_eq!(t.feed(b"\\"), 1);
+    assert!(t.take_events().is_empty());
 }
 
 #[test]
