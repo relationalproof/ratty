@@ -69,18 +69,32 @@ assert_eq!(events, vec![Event::PtyWrite(b"\x1b[1;3R".to_vec())]);
 - `PtyWrite` contains the exact reply bytes. Only the host with the active PTY should send them. `ProgramStatus` carries an owned OSC 7501 message and the original terminator. By default, only a bare `?` requests capabilities. The replay CLI calls `set_padded_queries(true)` to accept surrounding whitespace per the shared codec. This host preference survives reset. The host answers queries once and owns the per-pane store. A reset event preserves earlier events in the same batch.
 - The remaining events expose bells, titles, working directories, prompt markers, progress, and synchronized output requests. Decide how to handle these in the host. Ratty performs no clipboard access and never launches a process.
 
+### Resize and PTY ownership
+
+Call `resize_with_pixels(cols, rows, cell_width, cell_height)` when the host learns the cell size. The last two arguments are pixels per cell. `resize(cols, rows)` reuses the previous metrics or assumes zero until the host supplies them. Both methods return false without changing state for zero dimensions, an excessive cell budget, or insufficient space for pending events. Drain events before retrying a valid request. Read the accepted size with `dimensions()`.
+
+A grid change dirties the full viewport and resets the scrolling margins. The parser retains partial sequences. When autowrap is enabled, primary text and history reflow across soft wraps. Hard line breaks, printed spaces, styles, and wide pairs survive where they fit. The alternate screen clips or pads rows. A resize ends synchronized output and emits an in-band size report if mode 2048 is active. Drain events after both writes and resizes.
+
+The host updates the kernel PTY size and writes each reply to the master once. The [live test host](bench/negotiation.py) demonstrates this with a raw PTY and Neovim. The replay CLI leaves PTY ownership to its caller.
+
+### Unicode boundaries
+
+`GraphemeState::new()` starts a Unicode 17.0 default extended grapheme stream. Pass each decoded scalar to `push(ch)`. A true result marks a break before that scalar. Retain the state across input chunks. The end of the stream always closes the last cluster. The segmenter uses constant space.
+
+Terminal display also depends on mode 2027, cell width, and available storage. For example, the Unicode Prepend rule joins U+0600 and ASCII A in Ratty. The tested libghostty-vt build stores them separately. See [Unicode verification](TESTING.md#unicode-conformance) for the boundary tests and display limits.
+
 ## Scope and limits
 
 | Area | Current behavior |
 | --- | --- |
 | Parser | Incremental UTF-8 and seven-bit escapes. CSI accepts up to 128 payload bytes and 32 parameters. OSC and DCS accept up to 4,096 payload bytes. APC, SOS, and PM are opaque. |
-| Reports | Device attributes and status, DEC mode queries, and per-screen Kitty keyboard flags. DCS supports DECRQSS for SGR, vertical margins, and cursor shape plus a subset of XTGETTCAP with up to 256 requested names. Some mode switches only track negotiation state. These reports do not implement host input encoding. |
+| Reports | Device attributes and status, DEC mode queries, cell and viewport size reports (CSI 14/16/18 t and mode 2048), and per-screen Kitty keyboard flags. DCS supports DECRQSS for SGR, vertical margins, and cursor shape plus a subset of XTGETTCAP with up to 256 requested names. Some mode switches only track negotiation state. These reports do not implement host input encoding. |
 | Screen | CR, LF, BS, HT, cursor positioning, save and restore, delayed wrap, erase, character and line insertion and deletion, reverse index, explicit scrolling, origin mode, scrolling margins, and the 1049 alternate screen. |
 | Storage | Nonzero u16 dimensions. The primary viewport and configured history together may cover up to 1,048,576 cells. The alternate viewport is separate and has no history. The limit counts cells, not heap bytes. |
 | Style | ANSI and bright colors, 256-color and RGB SGR, text attributes, overline, underline variants, and underline color. |
-| Text | Unicode 16.0 width and mark tables, wide-cell pairs, margin padding, combining marks, regional pairs, and selected emoji and Indic sequences. A cluster stores at most 128 UTF-8 bytes. Excess marks are ignored. A two-column glyph on a one-column screen becomes U+FFFD. |
+| Text | Unicode 17.0 extended grapheme boundaries, Unicode 16.0 width tables, wide-cell pairs, margin padding, and emoji presentation selectors. A cluster stores at most 128 UTF-8 bytes. Excess marks are ignored. A two-column glyph on a one-column screen becomes U+FFFD. |
 
-This is a subset of VT and Unicode behavior. Resize and reflow, versioned restore, full grapheme segmentation, keyboard and mouse encoding, graphics, selection, and a live Duvy adapter remain future work. The project does not provide Ghostty's C ABI. [Rattle is a research preview](https://github.com/relationalproof/rattle#security-considerations). Use trusted local inputs for these experiments.
+Versioned restore, keyboard and mouse encoding, graphics, selection, and a live Duvy adapter remain future work. The project does not provide Ghostty's C ABI. [Rattle is a research preview](https://github.com/relationalproof/rattle#security-considerations). Use trusted local inputs for these experiments.
 
 ## Tests and verification
 
@@ -88,7 +102,7 @@ This is a subset of VT and Unicode behavior. Resize and reflow, versioned restor
 ./check.sh                         # Native build, cursor and VT tests, CLI integration
 ./check.sh --coverage              # Also measure shared-source coverage
 ./check.sh --coverage --reference  # Also run the original Duvy reference suite
-./check.sh --coverage --reference --strict  # Include exact probes and a Neovim recording
+./check.sh --coverage --reference --strict  # Include exact probes and live PTY negotiation
 ./check.sh --coverage --reference --frames  # Also test offscreen drawing and live PTY input
 ```
 
