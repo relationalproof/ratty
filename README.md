@@ -87,7 +87,8 @@ This is a subset of VT and Unicode behavior. Resize and reflow, versioned restor
 ```sh
 ./check.sh                         # Native build, cursor and VT tests, CLI integration
 ./check.sh --coverage              # Also measure shared-source coverage
-./check.sh --coverage --reference  # Also compare against libghostty-vt
+./check.sh --coverage --reference  # Also run the original Duvy reference suite
+./check.sh --coverage --reference --strict  # Include exact probes and a Neovim recording
 ```
 
 See [verification details](TESTING.md) for dependencies, measured coverage, and what the comparisons establish. The [Duvy handoff](DUVY-HANDOFF.md) records consumer requirements and historical data from a separate prototype.

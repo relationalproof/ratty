@@ -47,28 +47,45 @@ The reference removes complete pages. With this 96-column build of libghostty-vt
 
 ## Parse and event throughput
 
-The test machine used an AMD Ryzen AI Max+ 395 on Linux x86-64. Both subprocesses inherited affinity to logical CPU 6. Each run used a fresh 96 × 26 terminal, zero scrollback, and about 4 MiB of complete repeated patterns. One warmup preceded seven measured samples per engine, alternating which engine ran first. Each sample times the feed loop and event collection. It excludes input transfer, terminal creation, frame extraction, and output serialization. The harness rejects a workload if its final state differs, history is nonzero, or results vary across samples.
+Ratty led in all 24 comparisons on an AMD Ryzen AI Max+ 395 with Linux x86-64. The tables show median MiB/s. Each ratio divides Ratty throughput by Ghostty throughput using unrounded measurements. The original [16 KiB baseline](results/2026-12-20-16384.json) and [64-byte baseline](results/2026-12-20-64.json) predate the compatibility fixes and optimizations.
 
-Median throughput in MiB/s is shown below. The ratio uses unrounded values from the [16 KiB samples](results/2026-12-20-16384.json). The [64-byte samples](results/2026-12-20-64.json) show how call frequency affects the comparison. Both files include raw elapsed nanoseconds, input hashes, and executable hashes.
+Both subprocesses inherited affinity to logical CPU 6. Each run used a fresh 96 × 26 terminal and about 4 MiB of complete repeated patterns. One warmup preceded seven measured samples per engine, alternating which engine ran first. The harness rejects inconsistent output, differing cells or events, and history over budget. It also checks the complete history of the last pane in the memory test.
 
-| Workload | Ratty 16 KiB | Ghostty 16 KiB | Ghostty / Ratty | Ratty 64 B | Ghostty 64 B |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Continuous ASCII | 60.3 | 2,156.2 | 35.74× | 60.7 | 1,495.9 |
-| Log lines | 54.8 | 1,511.4 | 27.58× | 54.0 | 1,020.6 |
-| CJK with color | 53.8 | 276.6 | 5.14× | 53.0 | 234.0 |
-| Progress redraw | 58.7 | 379.3 | 6.46× | 57.7 | 335.1 |
-| Short lines | 12.2 | 153.4 | 12.59× | 12.0 | 147.2 |
-| RGB and bold | 69.9 | 242.6 | 3.47× | 68.5 | 229.2 |
+Timing covers feeding preloaded data and collecting events. It excludes terminal creation, frame extraction, serialization, and display. Ratty stores scalar values, width markers, and row-local style indices compactly. It expands a row into owned cells on first access or when required for complex edits. The cost of expanding rows during frame extraction falls outside these timings. The results describe headless ingestion on this machine. Applications reading cells frequently should measure their own frame latency.
 
-These are local engine measurements. They do not predict key-to-screen latency, startup time, or application frame rate. Recheck on the same machine before attributing changes to a patch. Compare the same workload and chunk size, and keep the output checks in place.
+### With scrollback disabled
+
+See the [16 KiB samples](results/2026-12-20-optimized-16384.json) and [64-byte samples](results/2026-12-20-optimized-64.json) for every input hash, executable hash, elapsed time, and retained row count.
+
+| Workload | Ratty 16 KiB | Ghostty 16 KiB | Ratio | Ratty 64 B | Ghostty 64 B | Ratio |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Continuous ASCII | 4,576.3 | 2,179.2 | 2.10× | 2,258.4 | 1,485.3 | 1.52× |
+| Log lines | 2,847.9 | 1,547.4 | 1.84× | 1,452.6 | 1,099.4 | 1.32× |
+| CJK with color | 459.3 | 274.3 | 1.67× | 374.7 | 232.5 | 1.61× |
+| Progress redraw | 784.9 | 384.2 | 2.04× | 659.3 | 335.6 | 1.96× |
+| Short lines | 265.9 | 148.8 | 1.79× | 242.8 | 145.4 | 1.67× |
+| RGB and bold | 445.8 | 249.1 | 1.79× | 353.1 | 233.2 | 1.51× |
+
+### With a 1,000-row history budget
+
+See the [16 KiB samples](results/2026-12-20-history-16384.json) and [64-byte samples](results/2026-12-20-history-64.json) for every input hash, executable hash, elapsed time, and retained row count.
+
+| Workload | Ratty 16 KiB | Ghostty 16 KiB | Ratio | Ratty 64 B | Ghostty 64 B | Ratio |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Continuous ASCII | 3,509.6 | 888.8 | 3.95× | 1,974.0 | 632.9 | 3.12× |
+| Log lines | 2,217.6 | 535.3 | 4.14× | 1,260.9 | 414.6 | 3.04× |
+| CJK with color | 443.3 | 213.8 | 2.07× | 362.9 | 182.1 | 1.99× |
+| Progress redraw | 788.2 | 385.9 | 2.04× | 657.8 | 341.1 | 1.93× |
+| Short lines | 209.7 | 41.5 | 5.05× | 190.4 | 40.7 | 4.68× |
+| RGB and bold | 417.4 | 188.2 | 2.22× | 337.5 | 176.6 | 1.91× |
 
 ## Private memory
 
-[measure.py](measure.py) samples Linux `Private_Clean + Private_Dirty` from `/proc/PID/smaps_rollup` before constructing 32 panes and after feeding them, then divides the increase by 32. It uses a fixed 16 KiB chunk, a 1,000-line history budget, and the median of three fresh processes. The filled case sends each pane 600 deterministic varied lines of 80 ASCII characters plus CR/LF. Both retained 575 rows. No idle compression was requested.
+[measure.py](measure.py) samples Linux `Private_Clean + Private_Dirty` from `/proc/PID/smaps_rollup` before constructing 32 panes and after feeding them. The table uses the median increase per pane across three fresh processes from the [16 KiB run](results/2026-12-20-optimized-16384.json). The memory test always uses a 1,000-line budget. The filled case sends each pane 600 deterministic varied lines of 80 ASCII characters plus CR/LF. Both retained 575 rows.
 
 | Workload | Ratty KiB/pane | Ghostty KiB/pane |
 | --- | ---: | ---: |
-| Empty | 238.5 | 31.1 |
-| Filled | 4,163.3 | 493.6 |
+| Empty | 13.75 | 31.00 |
+| Filled | 295.50 | 491.75 |
 
-The filled ratio is about 8.4× in the first run. The counters include allocator behavior and private pages touched by each runtime. They are incremental process measurements, not exact object sizes. Profile per-cell string allocation, blank-row construction, and scrolling before choosing an optimization. Those are candidates suggested by the implementation and the workload differences, not measured causes.
+The filled run used about 40% less private memory per pane for Ratty. These counters include allocator behavior and runtime pages. Sampling happens before either probe extracts its frame. Expanding the entire history into owned cells can increase Ratty's memory use substantially.

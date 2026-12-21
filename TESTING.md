@@ -7,10 +7,10 @@ Run `./check.sh` to check the native library, build the replay consumer, and run
 | Suite | Checks |
 | --- | --- |
 | [Cursor model](experiments/wrap/src/lib.rt) | Three tests cover the right margin, width one, and the largest u16 width. |
-| [VT library](vt/src/tests.rs) | Seventeen tests exercise editing, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. |
+| [VT library](vt/src/tests.rs) | Thirty-one tests exercise compact rows, wide pairs, paged eviction, device and mode queries, editing, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. |
 | [Replay integration](tests/replay.py) | Six tests cover the public consumer, invalid arguments, Linux I/O errors, binary output, chunk sizes, and OSC 7501. They replay 139 terminal-facing fixtures from two initial states, including the whitespace query. Six reply-direction fixtures belong to the program side. |
 
-The two total cursor functions have explicit postconditions. Given a valid column and a pending flag only at the right margin, `print_one` specifies the next column, delayed wrap, and whether to wrap before drawing. `after_csi` models CUU, EL, and SGR. During development, changing CUU and EL to preserve pending wrap made AnTT reject the postcondition for final byte 65 with pending wrap enabled. The caller checks the preconditions at runtime. The proof does not extend to all VT transitions, parser compatibility, Unicode, or I/O.
+The two total cursor functions have explicit postconditions. Given a valid column and a pending flag only at the right margin, `print_one` specifies the next column, delayed wrap, and whether to wrap before drawing. `after_csi` models CUU, EL, and SGR. During development, changing CUU and EL to preserve pending wrap made AnTT reject the postcondition for final byte 65 with pending wrap enabled. The scalar path checks the preconditions at runtime. Bulk ASCII and wide-pair paths have separate tests, including byte-by-byte comparisons with expanded rows. The proof does not extend to all VT transitions, parser compatibility, Unicode, or I/O.
 
 ## Reference comparisons
 
@@ -32,9 +32,9 @@ Run `./check.sh --coverage` with rustc supporting edition 2024 and matching LLVM
 
 | Metric | Required | Measured on December 20, 2026 |
 | --- | ---: | ---: |
-| Lines | 99% | 99.57% |
+| Lines | 99% | 99.92% |
 | Functions | 100% | 100% |
-| Regions | 97% | 99.37% |
+| Regions | 97% | 99.57% |
 
 LLVM instruments the shared VT and replay sources plus a line-preserving copy of the cursor model with proof annotations removed. It excludes the OSC dependency, test code, and toolchain. This measures the Rust compatibility build. Rattle machine code, AnTT proofs, and branch coverage have no LLVM percentage here.
 
@@ -42,4 +42,4 @@ To regenerate [the checked-in width and mark tables](vt/src/tables.rs), run `pyt
 
 ## Detailed compatibility and performance
 
-The [paired probes](bench/README.md) compare pending wrap, individual styles, event contents, and intermediate checkpoints. They also measure in-memory throughput and private memory under matched conditions. Their stricter comparison exposes differences that the original reference suite does not observe. The LLVM gate above covers the VT library, cursor model, and replay driver. The benchmark adapters and Python harness have separate smoke tests.
+The [paired probes](bench/README.md) compare pending wrap, individual styles, event contents, and intermediate checkpoints. They also measure in-memory throughput and private memory under matched conditions. Run `./check.sh --coverage --reference --strict` with Neovim and the benchmark prerequisites. The strict gate matched 234/234 cases at three chunk sizes, including full history contents under the configured page policy. This establishes equality for the observed fields and streams at the tested dimensions. Six harness tests cover the frame decoder, exact events, styles, history, timing, and memory sampling. The LLVM gate above covers the VT library, cursor model, and replay driver. The benchmark adapters and Python harness have separate smoke tests.
