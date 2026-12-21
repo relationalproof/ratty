@@ -64,6 +64,21 @@ impl Cells {
         Some((self.palette.len() as u32) << 24)
     }
 
+    pub(super) fn ascii(&mut self, x: usize, bytes: &[u8], style: Style) -> bool {
+        let Some(tag) = self.tag(style) else {
+            return false;
+        };
+        let run = &mut self.codes[x..x + bytes.len()];
+        // Overwriting whole pairs is safe. A split pair needs unlinking.
+        if run[0] & TAIL != 0 || run[run.len() - 1] & WIDE != 0 {
+            return false;
+        }
+        for (cell, &byte) in run.iter_mut().zip(bytes) {
+            *cell = tag | byte as u32;
+        }
+        true
+    }
+
     pub(super) fn single(&mut self, x: usize, ch: char, style: Style) -> bool {
         let Some(tag) = self.tag(style) else {
             return false;

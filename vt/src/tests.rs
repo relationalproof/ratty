@@ -533,3 +533,21 @@ fn compact_wide_edits_match_expanded_rows() {
         assert_eq!(a, b);
     }
 }
+
+#[test]
+fn ascii_scan_respects_control_bytes_and_utf8_in_every_lane() {
+    for pos in 0..16 {
+        for b in [0, 7, 13, 27, 31, 32, 63, 126, 127, 128, 194, 255] {
+            let mut bytes = [b'x'; 32];
+            bytes[pos] = b;
+            let mut t = Terminal::new(17, 2, 1).unwrap();
+            t.feed(&bytes);
+            let mut other = Terminal::new(17, 2, 1).unwrap();
+            other.plain_text();
+            for byte in bytes {
+                other.feed(&[byte]);
+            }
+            assert_eq!(t, other);
+        }
+    }
+}

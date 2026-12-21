@@ -42,7 +42,48 @@ impl Parser {
     }
 }
 
+// A valid group has no high bits, no borrow when subtracting 32
+// per lane, and no high bits after adding one (which catches DEL).
+fn ascii_len(bytes: &[u8]) -> usize {
+    let mut i = 0;
+    while bytes.len() - i >= 8 {
+        let word = u64::from_le_bytes(bytes[i..i + 8].try_into().unwrap());
+        let invalid =
+            word | word.wrapping_sub(0x2020202020202020) | word.wrapping_add(0x0101010101010101);
+        if invalid & 0x8080808080808080 != 0 {
+            break;
+        }
+        i += 8;
+    }
+    while i < bytes.len() && (32..=126).contains(&bytes[i]) {
+        i += 1;
+    }
+    i
+}
+
 impl Terminal {
+    fn ascii_run(&mut self, bytes: &[u8]) -> usize {
+        if self.cursor.pending {
+            self.grid[self.cursor.y as usize].wrapped = true;
+            self.dirty[self.cursor.y as usize] = true;
+            self.line_feed();
+            self.cursor.x = 0;
+        }
+        let x = self.cursor.x as usize;
+        let y = self.cursor.y as usize;
+        let n = ascii_len(&bytes[..bytes.len().min(self.cols as usize - x)]);
+        if !self.grid[y].cells.ascii(x, &bytes[..n], self.style) {
+            for &b in &bytes[..n] {
+                self.print_single(b as char);
+            }
+        } else {
+            self.dirty[y] = true;
+            self.cursor.pending = x + n == self.cols as usize;
+            self.cursor.x = ((x + n) as u16).min(self.cols - 1);
+        }
+        n
+    }
+
     /// Return the number of bytes consumed. Drain events and retry the suffix
     /// on short writes, including a zero return when the queue is full.
     pub fn feed(&mut self, bytes: &[u8]) -> usize {
@@ -60,6 +101,18 @@ impl Terminal {
                     && matches!(b, b'h' | b'l'))
             {
                 return i;
+            }
+            if self.parser.state == State::Ground && self.parser.utf.is_empty() {
+                if (32..=126).contains(&b) && self.autowrap {
+                    i += self.ascii_run(&bytes[i..]);
+                    continue;
+                }
+                if b == b'\r' && bytes.get(i + 1) == Some(&b'\n') {
+                    self.cursor.x = 0;
+                    self.line_feed();
+                    i += 2;
+                    continue;
+                }
             }
             // Decode complete three-byte scalars directly. Let the incremental
             // decoder handle split sequences, overlong encodings, and surrogates.
