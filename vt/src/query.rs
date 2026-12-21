@@ -1,0 +1,117 @@
+//! Reports use the terminal state at the time the request completes.
+use super::{Event, Terminal};
+
+fn number(bytes: &[u8]) -> Option<u16> {
+    std::str::from_utf8(bytes).ok()?.parse().ok()
+}
+
+// These switches can be negotiated by the host. Input encoding and rendering
+// effects remain outside the VT stream parser.
+const PRIVATE: &[u16] = &[
+    1, 3, 4, 5, 6, 8, 9, 12, 45, 66, 67, 69, 1000, 1002, 1003, 1004, 1005, 1006, 1015, 1016, 2004,
+    2026, 2027, 2031, 2048,
+];
+
+impl Terminal {
+    pub(super) fn mode(&mut self, on: bool) {
+        let data = std::mem::take(&mut self.parser.payload);
+        let private = data.starts_with(b"?");
+        for part in data[private as usize..].split(|&b| b == b';').take(32) {
+            let Some(code) = number(part) else { continue };
+            match (private, code) {
+                (true, 7) => self.autowrap = on,
+                (true, 25) => self.cursor.visible = on,
+                (true, 1049) => self.alternate(on),
+                (true, id) if PRIVATE.contains(&id) => {
+                    if id == 2026 {
+                        self.events.push(Event::SynchronizedOutput(on));
+                    }
+                    if on && !self.modes.contains(&id) {
+                        self.modes.push(id);
+                    } else if !on {
+                        self.modes.retain(|&v| v != id);
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.parser.payload = data;
+    }
+
+    pub(super) fn report_mode(&mut self) {
+        let data = self.parser.payload.as_slice();
+        let Some(raw) = data.strip_suffix(b"$") else {
+            return;
+        };
+        let private = raw.starts_with(b"?");
+        let Some(id) = number(&raw[private as usize..]) else {
+            return;
+        };
+        let enabled = match (private, id) {
+            (true, 7) => self.autowrap,
+            (true, 25) => self.cursor.visible,
+            (true, 1049) => self.is_alternate(),
+            _ => self.modes.contains(&id),
+        };
+        let state = match (private, id) {
+            (true, 7 | 25 | 1049) => 2 - enabled as u8,
+            (true, _) if PRIVATE.contains(&id) => 2 - enabled as u8,
+            (false, 1 | 5 | 7) => 4,
+            (false, 2 | 4 | 20) => 2,
+            (false, 12) => 1,
+            _ => 0,
+        };
+        let marker = if private { "?" } else { "" };
+        self.events.push(Event::PtyWrite(
+            format!("\x1b[{marker}{id};{state}$y").into_bytes(),
+        ));
+    }
+
+    pub(super) fn attributes(&mut self) {
+        let reply: &[u8] = match self.parser.payload.first() {
+            None | Some(b'0'..=b'9') => b"\x1b[?62;22c",
+            Some(b'>') => b"\x1b[>1;10;0c",
+            Some(b'=') => b"\x1bP!|00000000\x1b\\",
+            _ => return,
+        };
+        self.events.push(Event::PtyWrite(reply.to_vec()));
+    }
+
+    pub(super) fn keyboard(&mut self) {
+        let data = self.parser.payload.as_slice();
+        let Some((&op, arg)) = data.split_first() else {
+            return;
+        };
+        let flags = *self.keys.last().unwrap();
+        let mut parts = arg.split(|&b| b == b';');
+        let n = number(parts.next().unwrap()).unwrap_or(1);
+        match op {
+            b'?' if arg.is_empty() => self
+                .events
+                .push(Event::PtyWrite(format!("\x1b[?{flags}u").into_bytes())),
+            b'>' if n <= 31 => {
+                if self.keys.len() == 16 {
+                    self.keys.remove(0);
+                }
+                self.keys.push(if arg.is_empty() { 0 } else { n as u8 });
+            }
+            b'<' => {
+                self.keys
+                    .truncate(self.keys.len().saturating_sub(n as usize));
+                if self.keys.is_empty() {
+                    self.keys.push(0);
+                }
+            }
+            b'=' if n <= 31 => {
+                let mode = parts.next().and_then(number).unwrap_or(1);
+                *self.keys.last_mut().unwrap() = match mode {
+                    1 => n as u8,
+                    2 => flags | n as u8,
+                    3 => flags & !(n as u8),
+                    _ => flags,
+                };
+            }
+            _ => {}
+        }
+    }
+}

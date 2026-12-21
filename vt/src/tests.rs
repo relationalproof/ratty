@@ -404,3 +404,42 @@ fn margin_state_survives_wrap_mode_changes() {
     t.feed(b"\x1b[?7h!");
     assert_eq!(t.plain_text(), "A界\n!");
 }
+
+fn replies(data: &[u8], expected: &[&[u8]]) {
+    let mut t = Terminal::new(8, 4, 0).unwrap();
+    for b in data {
+        assert_eq!(t.feed(&[*b]), 1);
+    }
+    assert_eq!(
+        t.take_events(),
+        expected
+            .iter()
+            .map(|s| Event::PtyWrite(s.to_vec()))
+            .collect::<Vec<_>>()
+    );
+}
+#[test]
+fn device_and_mode_reports() {
+    replies(
+        b"\x1b[c\x1b[>0c\x1b[=c\x1b[?c",
+        &[b"\x1b[?62;22c", b"\x1b[>1;10;0c", b"\x1bP!|00000000\x1b\\"],
+    );
+    replies(b"\x1b[?1;25l\x1b[?1h\x1b[?1$p\x1b[?7$p\x1b[?25$p\x1b[?1049h\x1b[?1049$p\x1b[?2027$p\x1b[?999$p\x1b[4$p\x1b[12$p\x1b[5$p\x1b[p\x1b[$p\x1b[h", &[
+        b"\x1b[?1;1$y",b"\x1b[?7;1$y",b"\x1b[?25;2$y",b"\x1b[?1049;1$y",b"\x1b[?2027;1$y",b"\x1b[?999;0$y",b"\x1b[4;2$y",b"\x1b[12;1$y",b"\x1b[5;4$y"]);
+}
+#[test]
+fn keyboard_flags_are_scoped_to_the_screen() {
+    replies(b"\x1b[u\x1b[=4;9u\x1b[>32u\x1b[>2u\x1b[=1;2u\x1b[?u\x1b[?1049h\x1b[?u\x1b[?1049l\x1b[=2;3u\x1b[?u\x1b[=8u\x1b[>u\x1b[<u\x1b[?u\x1b[<9u\x1b[?u", &[b"\x1b[?3u", b"\x1b[?0u", b"\x1b[?1u", b"\x1b[?8u", b"\x1b[?0u"]);
+    replies(&b"\x1b[>1u".repeat(20), &[]);
+}
+
+#[test]
+fn drain_before_multi_event_command() {
+    let mut t = Terminal::new(8, 1, 0).unwrap();
+    assert_eq!(t.feed(&[7; 255]), 255);
+    let data = b"\x1b[?2026;2026h";
+    assert_eq!(t.feed(data), data.len() - 1);
+    assert_eq!(t.take_events().len(), 255);
+    assert_eq!(t.feed(b"h"), 1);
+    assert_eq!(t.take_events().len(), 2);
+}

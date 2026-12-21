@@ -62,7 +62,7 @@ assert_eq!(term.cursor().x, 2);
 assert_eq!(events, vec![Event::PtyWrite(b"\x1b[1;3R".to_vec())]);
 ```
 
-- Keep one writer per terminal. `feed` stops when 256 events are pending. Drain the queue and retry the unconsumed suffix even when the consumed count is zero. A production host should process events as it drains them.
+- Keep one writer per terminal. `feed` stops when 256 events are pending or a command may exceed that limit. Drain the queue and retry the unconsumed suffix even when the consumed count is zero. A production host should process events as it drains them.
 - `viewport()` exposes physical rows and `history()` returns older rows first. `plain_text()` preserves physical line breaks. `take_dirty_rows()` clears row damage. Track `cursor()` separately, including visibility and pending wrap. Coordinates start at zero.
 - `PtyWrite` contains the exact reply bytes. Only the host with the active PTY should send them. `ProgramStatus` carries an owned OSC 7501 message and the original terminator. By default, only a bare `?` requests capabilities. The replay CLI calls `set_padded_queries(true)` to accept surrounding whitespace per the shared codec. This host preference survives reset. The host answers queries once and owns the per-pane store. A reset event preserves earlier events in the same batch.
 - The remaining events expose bells, titles, working directories, prompt markers, progress, and synchronized output requests. Decide how to handle these in the host. Ratty performs no clipboard access and never launches a process.
@@ -72,6 +72,7 @@ assert_eq!(events, vec![Event::PtyWrite(b"\x1b[1;3R".to_vec())]);
 | Area | Current behavior |
 | --- | --- |
 | Parser | Incremental UTF-8 and seven-bit escapes. CSI accepts up to 128 payload bytes and 32 parameters. OSC accepts 4,096 payload bytes and applies protocol-specific limits. DCS, APC, SOS, and PM are opaque. |
+| Reports | Device attributes and status, DEC mode queries, and per-screen Kitty keyboard flags. Some mode switches only track negotiation state. These reports do not implement host input encoding. |
 | Screen | CR, LF, BS, HT, cursor positioning, save and restore, delayed wrap, erase, character insertion and deletion, scrolling margins, and the 1049 alternate screen. |
 | Storage | Nonzero u16 dimensions. The primary viewport and configured history together may cover up to 1,048,576 cells. The alternate viewport is separate and has no history. The limit counts cells, not heap bytes. |
 | Style | ANSI and bright colors, 256-color and RGB SGR, text attributes, overline, underline variants, and underline color. |

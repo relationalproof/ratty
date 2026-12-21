@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 pub use osc7501::{Message, Terminator};
 mod glyph;
 mod parser;
+mod query;
 mod style;
 mod tables;
 pub use style::{Color, Style};
@@ -82,6 +83,7 @@ impl Row {
 
 #[derive(Debug, PartialEq, Eq)]
 struct Primary {
+    keys: Vec<u8>,
     grid: Vec<Row>,
     history: VecDeque<Row>,
     cursor: Cursor,
@@ -99,6 +101,7 @@ pub struct Terminal {
     top: u16,
     bottom: u16,
     autowrap: bool,
+    modes: Vec<u16>,
     padded_queries: bool,
     parser: parser::Parser,
     events: Vec<Event>,
@@ -108,6 +111,7 @@ pub struct Terminal {
     cols: u16,
     rows: u16,
     cursor: Cursor,
+    keys: Vec<u8>,
     grid: Vec<Row>,
     history: VecDeque<Row>,
     limit: usize,
@@ -128,6 +132,8 @@ impl Terminal {
             top: 0,
             bottom: rows - 1,
             autowrap: true,
+            modes: vec![2027],
+            keys: vec![0],
             padded_queries: false,
             parser: parser::Parser::new(),
             events: Vec::new(),
@@ -210,6 +216,7 @@ impl Terminal {
         if on {
             let blank = vec![Row::new(self.cols, Color::Default); self.rows as usize];
             self.primary = Some(Primary {
+                keys: std::mem::replace(&mut self.keys, vec![0]),
                 grid: std::mem::replace(&mut self.grid, blank),
                 history: std::mem::take(&mut self.history),
                 cursor: self.cursor,
@@ -226,6 +233,7 @@ impl Terminal {
             self.saved = self.cursor;
             self.saved_style = self.style;
         } else if let Some(old) = self.primary.take() {
+            self.keys = old.keys;
             self.grid = old.grid;
             self.history = old.history;
             self.cursor = old.cursor;

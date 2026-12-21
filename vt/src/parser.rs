@@ -19,7 +19,7 @@ enum State {
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Parser {
     state: State,
-    payload: Vec<u8>,
+    pub(super) payload: Vec<u8>,
     utf: Vec<u8>,
 }
 
@@ -45,7 +45,12 @@ impl Terminal {
     /// on short writes, including a zero return when the queue is full.
     pub fn feed(&mut self, bytes: &[u8]) -> usize {
         for (i, &b) in bytes.iter().enumerate() {
-            if self.events.len() >= 256 {
+            // A mode list may produce up to 32 synchronized output events.
+            if self.events.len() >= 256
+                || (self.events.len() > 224
+                    && self.parser.state == State::Csi
+                    && matches!(b, b'h' | b'l'))
+            {
                 return i;
             }
             self.byte(b);
@@ -235,18 +240,12 @@ impl Terminal {
 
     fn csi(&mut self, op: u8) {
         let data = &self.parser.payload;
-        if matches!(op, b'h' | b'l') {
-            let on = op == b'h';
-            match data.as_slice() {
-                b"?2026" => self.events.push(Event::SynchronizedOutput(on)),
-                b"?25" => self.cursor.visible = on,
-                b"?7" => {
-                    self.autowrap = on;
-                }
-                b"?1049" => self.alternate(on),
-                _ => {}
-            }
-            return;
+        match op {
+            b'h' | b'l' => return self.mode(op == b'h'),
+            b'p' => return self.report_mode(),
+            b'c' => return self.attributes(),
+            b'u' => return self.keyboard(),
+            _ => {}
         }
         let mut args = [0u16; 32];
         let mut underline = [None; 32];
