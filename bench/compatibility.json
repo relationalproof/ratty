@@ -74,6 +74,16 @@
     "matched": 166,
     "differences": {}
   },
+  "unicode_resize": {
+    "total": 300,
+    "matched": 300,
+    "differences": {}
+  },
+  "unicode_resize_no_history": {
+    "total": 300,
+    "matched": 300,
+    "differences": {}
+  },
   "neovim": {
     "total": 3,
     "matched": 3,

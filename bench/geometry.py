@@ -33,6 +33,18 @@ def cases():
         yield f"round-trip-{i}", [old, data, new, old]
 
 
+def unicode_cases():
+    """Keep the same randomized inputs for both history policies."""
+    rng = random.Random(7501)
+    for i in range(300):
+        old = rng.randint(4, 12), rng.randint(2, 7)
+        new = rng.randint(2, 15), rng.randint(2, 9)
+        chars = ["X", "界", "e\u0301", "🙂", " "]
+        data = "\r\n".join("".join(rng.choices(chars, k=rng.randint(1, 12)))
+                           for _ in range(rng.randint(1, 5)))
+        yield str(i), [old, data.encode(), new, old]
+
+
 def compare_steps(steps, history=1000, chunks=(1, 7, 16384)):
     for chunk in chunks:
         cols, rows = COLS, ROWS
@@ -53,10 +65,11 @@ def compare_steps(steps, history=1000, chunks=(1, 7, 16384)):
 
 if __name__ == "__main__":
     bad = 0
-    for name, steps in cases():
-        diff = compare_steps(steps)
-        if diff:
-            print(name, diff)
-            bad += 1
+    for source, limit in [(cases, 1000), (unicode_cases, 1000), (unicode_cases, 0)]:
+        for name, steps in source():
+            diff = compare_steps(steps, history=limit)
+            if diff:
+                print(source.__name__, limit, name, diff)
+                bad += 1
     print("Missed", bad)
     raise SystemExit(bool(bad))

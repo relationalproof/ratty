@@ -136,6 +136,8 @@ def main():
     args = parser.parse_args()
     groups = dict(fixtures())
     groups["geometry"] = dict(geometry.cases())
+    groups["unicode_resize"] = dict(geometry.unicode_cases())
+    groups["unicode_resize_no_history"] = groups["unicode_resize"]
     if args.editor:
         from nvim_capture import capture
         groups["neovim"] = capture()
@@ -143,7 +145,10 @@ def main():
     for group, cases in groups.items():
         missed = {}
         for name, data in cases.items():
-            diff = geometry.compare_steps(data) if group == "geometry" else compare(data)
+            if group in ("geometry", "unicode_resize", "unicode_resize_no_history"):
+                diff = geometry.compare_steps(data, history=0 if group.endswith("no_history") else 1000)
+            else:
+                diff = compare(data)
             if diff:
                 missed[name] = diff
                 print(group, name, diff)
