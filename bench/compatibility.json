@@ -34,6 +34,11 @@
     "matched": 16,
     "differences": {}
   },
+  "lines": {
+    "total": 90,
+    "matched": 90,
+    "differences": {}
+  },
   "scrollback": {
     "total": 5,
     "matched": 5,

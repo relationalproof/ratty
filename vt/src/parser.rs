@@ -321,6 +321,8 @@ impl Terminal {
                 self.cursor.visible = visible;
             }
             b'D' => self.line_feed(),
+            b'M' if self.cursor.y == self.top => self.shift_lines(self.top, 1, true),
+            b'M' => self.cursor.y = self.cursor.y.saturating_sub(1),
             b'E' => {
                 self.cursor.x = 0;
                 self.line_feed();
@@ -378,6 +380,28 @@ impl Terminal {
             }
         }
         let n = args[0].max(1);
+        match op {
+            b'L' | b'M' => {
+                if (self.top..=self.bottom).contains(&self.cursor.y) {
+                    self.shift_lines(self.cursor.y, n, op == b'L');
+                    self.cursor.x = 0;
+                    self.cursor.pending = false;
+                }
+                return;
+            }
+            b'S' if i == 0 => {
+                if self.top == 0 && self.bottom + 1 == self.rows {
+                    for _ in 0..n.min(self.rows) {
+                        self.scroll_up();
+                    }
+                } else {
+                    self.shift_lines(self.top, n, false);
+                }
+                return;
+            }
+            b'T' if i == 0 => return self.shift_lines(self.top, n, true),
+            _ => {}
+        }
         let c = &mut self.cursor;
         match op {
             b'A' => c.y = c.y.saturating_sub(n),

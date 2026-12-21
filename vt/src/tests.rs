@@ -634,3 +634,30 @@ fn bulk_writes_match_observed_cells_and_scalar_wraps() {
         assert_eq!(fast, scalar);
     }
 }
+
+#[test]
+fn scrolling_and_line_edits_track_damage_and_history() {
+    let mut t = Terminal::new(5, 5, 3).unwrap();
+    t.feed(b"A\r\nB\r\nC\r\nD\r\nE\x1b[2;4r\x1b[2;3H");
+    t.take_dirty_rows();
+    t.feed(b"\x1b[41m\x1bM");
+    assert_eq!(t.plain_text(), "A\n\nB\nC\nE");
+    assert_eq!(t.take_dirty_rows(), vec![1, 2, 3]);
+    assert_eq!(t.viewport()[1].cells[3].style.bg, Color::Indexed(1));
+    assert_eq!(t.cursor().x, 2);
+    t.feed(b"\x1b[3;3H\x1b[M");
+    assert_eq!(t.plain_text(), "A\n\nC\n\nE");
+    assert_eq!(t.take_dirty_rows(), vec![2, 3]);
+    assert_eq!(t.cursor().x, 0);
+    t.feed(b"\x1b[L\x1b[S\x1b[T\x1bM");
+    assert!(t.history().is_empty());
+    assert_eq!(t.cursor().y, 1);
+    t.feed(b"\x1b[5;2H\x1b[99L\x1b[99M");
+    assert_eq!(t.cursor().x, 1);
+    t.feed(b"\x1b[r\x1b[M");
+    assert!(t.history().is_empty());
+    t.feed(b"\x1b[2S");
+    assert_eq!(t.history().len(), 2);
+    t.feed(b"\x1b[?1049h\x1b[99S");
+    assert!(t.history().is_empty());
+}

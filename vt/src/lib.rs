@@ -330,6 +330,10 @@ impl Terminal {
             self.cursor.y = (self.cursor.y + 1).min(self.rows - 1);
             return;
         }
+        self.scroll_up();
+    }
+
+    fn scroll_up(&mut self) {
         let full = self.top == 0 && self.bottom + 1 == self.rows;
         if full {
             self.grid.scroll();
@@ -356,6 +360,25 @@ impl Terminal {
         row.cells.reset(self.style.bg);
         row.wrapped = false;
         self.dirty[self.top as usize..=self.bottom as usize].fill(true);
+    }
+
+    // IL, DL, RI, and SD discard displaced lines even when editing row zero.
+    fn shift_lines(&mut self, top: u16, count: u16, down: bool) {
+        self.grid.align();
+        let rows = &mut self.grid.rows[top as usize..=self.bottom as usize];
+        let n = rows.len().min(count as usize);
+        let first = if down {
+            rows.rotate_right(n);
+            0
+        } else {
+            rows.rotate_left(n);
+            rows.len() - n
+        };
+        for row in &mut rows[first..first + n] {
+            row.cells.reset(self.style.bg);
+            row.wrapped = false;
+        }
+        self.dirty[top as usize..=self.bottom as usize].fill(true);
     }
 
     fn print_single(&mut self, ch: char) {

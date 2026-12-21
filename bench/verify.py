@@ -72,6 +72,13 @@ def fixtures():
         "nowrap-wide": b"\x1b[?7l" + b"x" * 96 + "界".encode(),
     }
     yield "mixed", mixed_streams()
+    lines = b"\r\n".join(f"row {i:02d}".encode() for i in range(1, 27))
+    yield "lines", {
+        f"{area}-{row}-{op}": lines + margins + f"\x1b[{row};4H\x1b[44m\x1b{op}".encode()
+        for area, margins in [("full", b""), ("partial", b"\x1b[3;8r")]
+        for row in (1, 3, 5, 8, 26)
+        for op in ("M", "[L", "[2M", "[99L", "[99M", "[S", "[2T", "[99S", "[99T")
+    }
     yield "scrollback", {
         str(rows): b"".join(f"row {i:04d}\r\n".encode() for i in range(rows))
         for rows in [1025, 1026, 1503, 1504, 2048]
