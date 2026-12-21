@@ -1,0 +1,222 @@
+//! Keep control strings and partial UTF-8 sequences across feed calls.
+use super::{Event, Terminal};
+
+const CSI_LIMIT: usize = 128;
+const OSC_LIMIT: usize = 4096;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum State {
+    Ground,
+    Esc,
+    Intermediate,
+    Csi,
+    Osc,
+    OscEsc,
+    Opaque,
+    OpaqueEsc,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(super) struct Parser {
+    state: State,
+    payload: Vec<u8>,
+    utf: Vec<u8>,
+}
+
+impl Parser {
+    pub(super) fn new() -> Self {
+        Self { state: State::Ground, payload: Vec::new(), utf: Vec::new() }
+    }
+
+    // One extra byte marks overflow. Never dispatch a truncated command.
+    fn collect(&mut self, b: u8, limit: usize) {
+        if self.payload.len() <= limit { self.payload.push(b); }
+    }
+}
+
+impl Terminal {
+    /// Stop before the next byte if the host needs to drain events.
+    pub fn feed(&mut self, bytes: &[u8]) -> usize {
+        for (i, &b) in bytes.iter().enumerate() {
+            if self.events.len() >= 256 { return i; }
+            self.byte(b);
+        }
+        bytes.len()
+    }
+
+    pub fn take_events(&mut self) -> Vec<Event> {
+        std::mem::take(&mut self.events)
+    }
+
+    fn byte(&mut self, b: u8) {
+        use State::*;
+        if !self.parser.utf.is_empty() {
+            self.parser.utf.push(b);
+            match std::str::from_utf8(&self.parser.utf) {
+                Ok(s) => {
+                    let ch = s.chars().next().unwrap();
+                    self.parser.utf.clear();
+                    self.print(ch);
+                    return;
+                }
+                Err(e) if e.error_len().is_none() => return,
+                Err(_) => {
+                    // The offending byte may itself start a new character or escape.
+                    self.parser.utf.clear();
+                    self.print('�');
+                }
+            }
+        }
+        if b == 24 || b == 26 {
+            self.parser.state = Ground;
+            self.parser.payload.clear();
+            return;
+        }
+        match self.parser.state {
+            Opaque | OpaqueEsc => {
+                self.parser.state = if b == 27 { OpaqueEsc }
+                    else if self.parser.state == OpaqueEsc && b == b'\\' { Ground }
+                    else { Opaque };
+                return;
+            }
+            OscEsc if b == b'\\' => { self.finish_osc(true); return; }
+            OscEsc => self.parser.state = Esc,
+            Osc => {
+                match b {
+                    7 => self.finish_osc(false),
+                    27 => self.parser.state = OscEsc,
+                    _ => self.parser.collect(b, OSC_LIMIT),
+                }
+                return;
+            }
+            _ => {}
+        }
+        if b == 27 { self.parser.state = Esc; return; }
+        if b < 32 || b == 127 {
+            match b {
+                7 => { self.events.push(Event::Bell); return; }
+                8 => self.cursor.x = self.cursor.x.saturating_sub(1),
+                9 => self.cursor.x = (self.cursor.x / 8 * 8).saturating_add(8).min(self.cols - 1),
+                10..=12 => self.line_feed(),
+                13 => self.cursor.x = 0,
+                _ => return,
+            }
+            self.cursor.pending = false;
+            return;
+        }
+        match self.parser.state {
+            Ground => match b {
+                32..=126 => self.print(b as char),
+                194..=244 => self.parser.utf.push(b),
+                _ => self.print('�'),
+            },
+            Esc => {
+                self.parser.payload.clear();
+                self.parser.state = match b {
+                    b'[' => Csi,
+                    b']' => Osc,
+                    b'P' | b'X' | b'^' | b'_' => Opaque,
+                    32..=47 => Intermediate,
+                    _ => { self.escape(b); Ground }
+                };
+            }
+            Intermediate => if b >= 48 { self.parser.state = Ground; },
+            Csi => {
+                if (64..=126).contains(&b) {
+                    self.parser.state = Ground;
+                    if self.parser.payload.len() <= CSI_LIMIT { self.csi(b); }
+                } else { self.parser.collect(b, CSI_LIMIT); }
+            }
+            _ => {}
+        }
+    }
+
+    fn finish_osc(&mut self, _st: bool) {
+        self.parser.state = State::Ground;
+        let data = &self.parser.payload;
+        if data.len() > OSC_LIMIT { return; }
+        if let Some(title) = data.strip_prefix(b"0;").or_else(|| data.strip_prefix(b"2;")) {
+            if let Ok(s) = std::str::from_utf8(title) {
+                self.events.push(Event::Title(s.to_string()));
+            }
+        }
+    }
+
+    fn escape(&mut self, b: u8) {
+        match b {
+            b'7' => self.saved = self.cursor,
+            b'8' => {
+                let visible = self.cursor.visible;
+                self.cursor = self.saved;
+                self.cursor.visible = visible;
+            }
+            b'D' => self.line_feed(),
+            b'E' => { self.cursor.x = 0; self.line_feed(); }
+            b'c' => {
+                let events = self.take_events();
+                *self = Self::new(self.cols, self.rows, self.limit).unwrap();
+                self.events = events;
+                self.events.push(Event::Reset);
+            }
+            _ => {}
+        }
+    }
+
+    fn csi(&mut self, op: u8) {
+        let data = &self.parser.payload;
+        if data == b"?25" && matches!(op, b'h' | b'l') {
+            self.cursor.visible = op == b'h';
+            return;
+        }
+        let mut args = [0u16; 32];
+        let mut i = 0;
+        for &b in data {
+            match b {
+                b';' if i + 1 < args.len() => i += 1,
+                b'0'..=b'9' => args[i] = args[i].saturating_mul(10).saturating_add((b - b'0') as u16),
+                _ => return,
+            }
+        }
+        let n = args[0].max(1);
+        let c = &mut self.cursor;
+        match op {
+            b'A' => c.y = c.y.saturating_sub(n),
+            b'B' => c.y = c.y.saturating_add(n).min(self.rows - 1),
+            b'C' => c.x = c.x.saturating_add(n).min(self.cols - 1),
+            b'D' => c.x = c.x.saturating_sub(n),
+            b'G' => c.x = n.min(self.cols) - 1,
+            b'd' => c.y = n.min(self.rows) - 1,
+            b'H' | b'f' => {
+                c.y = n.min(self.rows) - 1;
+                c.x = args[1].max(1).min(self.cols) - 1;
+            }
+            b'J' | b'K' if args[0] <= 2 => {
+                let mode = args[0];
+                for y in 0..self.rows {
+                    if y != c.y && (op == b'K' || (mode == 0 && y < c.y) || (mode == 1 && y > c.y)) {
+                        continue;
+                    }
+                    let start = if y == c.y && mode == 0 { c.x } else { 0 };
+                    let end = if y == c.y && mode == 1 { c.x + 1 } else { self.cols };
+                    let row = &mut self.grid[y as usize];
+                    row.cells[start as usize..end as usize].fill(super::Cell::blank());
+                    if end == self.cols { row.wrapped = false; }
+                    self.dirty[y as usize] = true;
+                }
+            }
+            b'J' if args[0] == 3 => self.history.clear(),
+            b'n' if args[0] == 6 && i == 0 => {
+                let reply = format!("\x1b[{};{}R", c.y + 1, c.x + 1);
+                self.events.push(Event::PtyWrite(reply.into_bytes()));
+                return;
+            }
+            b'n' if args[0] == 5 && i == 0 => {
+                self.events.push(Event::PtyWrite(b"\x1b[0n".to_vec()));
+                return;
+            }
+            b'm' => {}
+            _ => return,
+        }
+        c.pending = wrap::after_csi(c.pending, op).unwrap_or(false);
+    }
+}

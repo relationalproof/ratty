@@ -1,6 +1,16 @@
 //! A terminal owns one ordered output stream and its visible grid.
 use std::collections::VecDeque;
 
+mod parser;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Event {
+    Bell,
+    Title(String),
+    PtyWrite(Vec<u8>),
+    Reset,
+}
+
 const MAX_CELLS: usize = 1_048_576;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -34,7 +44,11 @@ impl Row {
     }
 }
 
+#[derive(Debug, PartialEq, Eq)]
 pub struct Terminal {
+    parser: parser::Parser,
+    events: Vec<Event>,
+    saved: Cursor,
     cols: u16,
     rows: u16,
     cursor: Cursor,
@@ -51,6 +65,9 @@ impl Terminal {
             return None;
         }
         Some(Self {
+            parser: parser::Parser::new(),
+            events: Vec::new(),
+            saved: Cursor { x: 0, y: 0, pending: false, visible: true },
             cols, rows, limit: history_lines,
             cursor: Cursor { x: 0, y: 0, pending: false, visible: true },
             grid: vec![Row::new(cols); rows as usize],
@@ -119,21 +136,6 @@ impl Terminal {
         self.cursor.pending = pending;
     }
 
-    /// Consume printable ASCII and basic spacing controls.
-    pub fn feed(&mut self, bytes: &[u8]) -> usize {
-        for &b in bytes {
-            match b {
-                8 => self.cursor.x = self.cursor.x.saturating_sub(1),
-                9 => self.cursor.x = (self.cursor.x / 8 * 8).saturating_add(8).min(self.cols - 1),
-                10..=12 => self.line_feed(),
-                13 => self.cursor.x = 0,
-                32..=126 => { self.print(b as char); continue; }
-                _ => continue,
-            }
-            self.cursor.pending = false;
-        }
-        bytes.len()
-    }
 }
 
 #[cfg(test)]
