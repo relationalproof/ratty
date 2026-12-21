@@ -99,6 +99,7 @@ pub struct Terminal {
     top: u16,
     bottom: u16,
     autowrap: bool,
+    padded_queries: bool,
     parser: parser::Parser,
     events: Vec<Event>,
     saved: Cursor,
@@ -127,6 +128,7 @@ impl Terminal {
             top: 0,
             bottom: rows - 1,
             autowrap: true,
+            padded_queries: false,
             parser: parser::Parser::new(),
             events: Vec::new(),
             style: Style::plain(),
@@ -150,6 +152,12 @@ impl Terminal {
             history: VecDeque::new(),
             dirty: vec![true; rows as usize],
         })
+    }
+
+    /// Accept whitespace around OSC 7501 queries as allowed by the shared codec.
+    /// The default follows libghostty-vt and accepts only a bare question mark.
+    pub fn set_padded_queries(&mut self, enabled: bool) {
+        self.padded_queries = enabled;
     }
 
     pub fn cursor(&self) -> Cursor {

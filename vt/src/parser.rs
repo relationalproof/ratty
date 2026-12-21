@@ -178,6 +178,9 @@ impl Terminal {
                 osc7501::Terminator::Bel
             };
             if let Ok(msg) = osc7501::decode_body(body, end, osc7501::Direction::ToTerminal) {
+                if !self.padded_queries && matches!(msg, osc7501::Message::Query) && body != b"?" {
+                    return;
+                }
                 self.events.push(Event::ProgramStatus(msg, end));
             }
             return;
@@ -220,7 +223,9 @@ impl Terminal {
             }
             b'c' => {
                 let events = self.take_events();
+                let padded = self.padded_queries;
                 *self = Self::new(self.cols, self.rows, self.limit).unwrap();
+                self.padded_queries = padded;
                 self.events = events;
                 self.events.push(Event::Reset);
             }

@@ -150,6 +150,14 @@ fn invalid_extended_colors_do_not_leak_attributes() {
 #[test]
 fn program_status_preserves_scope_and_terminator() {
     let mut t = Terminal::new(3, 1, 0).unwrap();
+    t.feed(b"\x1b]7501; ? \x07\x1b]7501; ? \x1b\\\x1b]7501;?\x1b\\");
+    assert_eq!(
+        t.take_events(),
+        vec![Event::ProgramStatus(Message::Query, Terminator::St)]
+    );
+    t.set_padded_queries(true);
+    t.feed(b"\x1bc");
+    assert_eq!(t.take_events(), vec![Event::Reset]);
     let data = b"\x1b]7501;state=blocked:id=task:kind=question:msg=SGk\x1b\\\x1b]7501;state=clear:id=task\x07\x1b]7501; ? \x07\x1b]7501;state=blocked:id=a//b\x07";
     for byte in data {
         t.feed(&[*byte]);

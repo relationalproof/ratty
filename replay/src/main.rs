@@ -67,6 +67,8 @@ fn run() -> u8 {
     let Some(mut term) = Terminal::new(dims[0] as u16, dims[1] as u16, dims[3]) else {
         return 2;
     };
+    // Replay exercises the complete OSC 7501 protocol fixture suite.
+    term.set_padded_queries(true);
     let mut buf = vec![0; dims[2]];
     let mut status = 0;
     let mut replies = 0u64;
