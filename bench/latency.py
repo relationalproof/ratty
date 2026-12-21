@@ -49,11 +49,12 @@ def key_frame(master, key):
 
 def trial(exchange, canvas, inputs, master=None):
     samples = []
+    row_cache = {}
     signatures = []
     if master is not None:
         initial = read_frame(master)
         raw = exchange(initial)[2]
-        canvas.paint(decode(raw))
+        canvas.paint(decode(raw, row_cache=row_cache))
         signatures.append((sha256(initial).digest(), sha256(raw).digest(),
                            sha256(canvas.surface.get_data()).digest()))
     x = y = 0
@@ -61,7 +62,7 @@ def trial(exchange, canvas, inputs, master=None):
         start = perf_counter_ns()
         data = item if master is None else key_frame(master, item)
         feed, extract, raw = exchange(data)
-        view = decode(raw)
+        view = decode(raw, row_cache=row_cache)
         before_paint = perf_counter_ns()
         canvas.paint(view)
         end = perf_counter_ns()

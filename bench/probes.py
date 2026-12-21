@@ -63,14 +63,14 @@ def session(name):
                 proc.kill()
 
 
-def decode(frame):
+def decode(frame, *, row_cache=None):
     try:
-        return _decode(frame)
+        return _decode(frame, row_cache)
     except (struct.error, IndexError) as exc:
         raise ValueError("Truncated frame") from exc
 
 
-def _decode(frame):
+def _decode(frame, row_cache):
     size, = struct.unpack_from("<I", frame)
     pos = size + 4
     trace = frame[4:pos]
@@ -80,15 +80,26 @@ def _decode(frame):
         raise ValueError("Invalid cursor or screen")
     cells = []
     wraps = []
-    for _ in range(ROWS + history):
+    for row in range(ROWS + history):
         wraps.append(frame[pos])
         pos += 1
+        # Cached entries contain one complete row of self-delimiting cells.
+        # Compare the exact bytes even when a change above moved this row.
+        start = pos
+        if row_cache is not None and row < ROWS and row in row_cache:
+            previous, values = row_cache[row]
+            if frame.startswith(previous, pos):
+                cells.extend(values)
+                pos += len(previous)
+                continue
         for _ in range(COLS):
             width, fg, bg, ul, flags, underline, length = CELL.unpack_from(frame, pos)
             pos += CELL.size
             text = frame[pos:pos + length].decode()
             cells.append((text, width, fg, bg, ul, flags, underline))
             pos += length
+        if row_cache is not None and row < ROWS and pos <= len(frame):
+            row_cache[row] = frame[start:pos], tuple(cells[-COLS:])
     if pos != len(frame):
         raise ValueError("Invalid frame length")
     return dict(history_cells=cells[COLS * ROWS:], history_wraps=wraps[ROWS:],

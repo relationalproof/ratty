@@ -18,9 +18,14 @@ class TestFrames(unittest.TestCase):
         for name in ENGINES:
             canvas = Canvas()
             previous = None
+            cache = {}
             with session(name) as exchange:
                 for block in blocks:
-                    view = decode(exchange(block)[2])
+                    raw = exchange(block)[2]
+                    view = decode(raw, row_cache=cache)
+                    self.assertEqual(view, decode(raw))
+                    with self.assertRaises(ValueError):
+                        decode(raw[:-1], row_cache=cache)
                     canvas.paint(view)
                     fresh = Canvas()
                     fresh.paint(view)
