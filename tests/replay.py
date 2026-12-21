@@ -1,4 +1,5 @@
 """Exercise the public library through a separate Rattle program."""
+import json
 import os
 from pathlib import Path
 import random
@@ -54,6 +55,24 @@ class Replay(unittest.TestCase):
         header, _ = decode(run(data, "--dump", 2, 1), 2, 1)
         self.assertEqual(header[5], 0)
         self.assertGreater(header[6], 0)
+
+    def test_osc7501_terminal_fixtures(self):
+        path = ROOT.parent / "osc7501/tests/fixtures/parse.json"
+        states = ["idle", "working", "blocked", "done", "error"]
+        count = 0
+        for case in json.loads(path.read_text())["cases"]:
+            if case.get("direction") == "reply":
+                continue
+            count += 1
+            expect = case["expect"]
+            for initial in ("working", "error"):
+                data = ("\x1b]7501;state=" + initial + "\x07\x1b]7501;" + case["body"] + "\x1b\\").encode()
+                header, cells = decode(run(data, "--dump", 2, 1, 7), 2, 1)
+                state = "idle" if "clear" in expect else expect.get("report", {}).get("state", initial)
+                self.assertEqual(header[5], states.index(state), case["name"])
+                self.assertEqual(header[6] > 0, "feature" in expect, case["name"])
+                self.assertEqual([c[0] for c in cells], [" ", " "], case["name"])
+        self.assertEqual(count, 139)
 
     def test_deterministic_streams(self):
         rng = random.Random(7501)
