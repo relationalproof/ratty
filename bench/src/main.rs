@@ -86,14 +86,13 @@ impl Engine {
         out.extend_from_slice(&(self.0.history().len() as u32).to_le_bytes());
         for row in self.0.viewport().iter().chain(self.0.history().iter()) {
             out.push(row.wrapped as u8);
-            for cell in &row.cells {
-                out.push(match cell.kind {
+            row.cells.visit(|kind, text, s| {
+                out.push(match kind {
                     CellKind::Blank | CellKind::Single => 0,
                     CellKind::Wide => 1,
                     CellKind::Tail => 2,
                     CellKind::Padding => 3,
                 });
-                let s = cell.style;
                 for ink in [s.fg, s.bg, s.underline_color] {
                     out.extend_from_slice(&color(ink).to_le_bytes());
                 }
@@ -101,13 +100,13 @@ impl Engine {
                 out.push(s.underline);
                 field(
                     out,
-                    if cell.kind == CellKind::Blank {
+                    if kind == CellKind::Blank {
                         b""
                     } else {
-                        cell.text.as_bytes()
+                        text.as_bytes()
                     },
                 );
-            }
+            });
         }
     }
 }

@@ -107,8 +107,16 @@ impl Cells {
         true
     }
 
-    fn expand(&self) -> Vec<Cell> {
-        let mut cells = Vec::with_capacity(self.codes.len());
+    /// Visit each column without materializing compact rows. A text borrow
+    /// lasts for one callback. Blank cells contain a space and tails are empty.
+    pub fn visit(&self, mut emit: impl FnMut(CellKind, &str, Style)) {
+        if let Some(cells) = self.expanded.get() {
+            for cell in cells {
+                emit(cell.kind, &cell.text, cell.style);
+            }
+            return;
+        }
+        let mut buf = [0; 4];
         for &code in &self.codes {
             let id = (code >> 24) as usize;
             let style = if id == 0 {
@@ -117,26 +125,34 @@ impl Cells {
                 self.palette[id - 1]
             };
             let value = code & 0x1fffff;
-            cells.push(if code & TAIL != 0 {
-                Cell {
-                    text: String::new(),
-                    kind: CellKind::Tail,
-                    style,
-                }
+            if code & TAIL != 0 {
+                emit(CellKind::Tail, "", style);
             } else if value == 0 {
-                Cell::blank(style.bg)
+                emit(CellKind::Blank, " ", style);
             } else {
-                Cell {
-                    text: char::from_u32(value).unwrap().to_string(),
-                    kind: if code & WIDE != 0 {
-                        CellKind::Wide
-                    } else {
-                        CellKind::Single
-                    },
+                let kind = if code & WIDE != 0 {
+                    CellKind::Wide
+                } else {
+                    CellKind::Single
+                };
+                emit(
+                    kind,
+                    char::from_u32(value).unwrap().encode_utf8(&mut buf),
                     style,
-                }
-            });
+                );
+            }
         }
+    }
+
+    fn expand(&self) -> Vec<Cell> {
+        let mut cells = Vec::with_capacity(self.codes.len());
+        self.visit(|kind, text, style| {
+            cells.push(Cell {
+                kind,
+                text: text.to_string(),
+                style,
+            });
+        });
         cells
     }
 }

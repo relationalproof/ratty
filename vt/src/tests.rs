@@ -517,7 +517,9 @@ fn compact_wide_edits_match_expanded_rows() {
         let mut a = Terminal::new(12, 2, 0).unwrap();
         let mut b = Terminal::new(12, 2, 0).unwrap();
         a.feed(data.as_bytes());
-        b.plain_text();
+        for row in b.viewport() {
+            let _ = row.cells[0].kind;
+        }
         for &byte in data.as_bytes() {
             b.feed(&[byte]);
         }
@@ -543,7 +545,9 @@ fn ascii_scan_respects_control_bytes_and_utf8_in_every_lane() {
             let mut t = Terminal::new(17, 2, 1).unwrap();
             t.feed(&bytes);
             let mut other = Terminal::new(17, 2, 1).unwrap();
-            other.plain_text();
+            for row in other.viewport() {
+                let _ = row.cells[0].kind;
+            }
             for byte in bytes {
                 other.feed(&[byte]);
             }
@@ -689,4 +693,31 @@ fn vertical_relative_obeys_origin_but_down_obeys_margins() {
     assert_eq!(t.cursor().y, 7);
     t.feed(b"\x1b[?6h\x1b[99e");
     assert_eq!(t.cursor().y, 3);
+}
+
+#[test]
+fn visiting_rows_preserves_compact_storage_and_all_columns() {
+    let mut t = Terminal::new(7, 1, 0).unwrap();
+    t.feed("a\x1b[31m界b".as_bytes());
+    assert_eq!(t.plain_text(), "a界b");
+    let row = &t.viewport()[0];
+    let mut visited = Vec::new();
+    row.cells.visit(|kind, text, style| {
+        visited.push(Cell {
+            kind,
+            text: text.to_string(),
+            style,
+        });
+    });
+    assert_eq!(visited.len(), 7);
+    assert_eq!(visited[2].kind, CellKind::Tail);
+    assert_eq!(visited[1].style.fg, Color::Indexed(1));
+    assert!(t.grid[0].cells.single(4, 'C', Style::plain()));
+    t.feed("\u{301}".as_bytes());
+    assert_eq!(t.plain_text(), "a界b\u{301}C");
+    let mut count = 0;
+    t.viewport()[0]
+        .cells
+        .visit(|_, text, _| count += text.len());
+    assert_eq!(count, 10);
 }

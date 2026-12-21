@@ -277,9 +277,7 @@ impl Terminal {
                 result.push('\n');
             }
             let mut line = String::new();
-            for cell in &row.cells {
-                line.push_str(&cell.text);
-            }
+            row.cells.visit(|_, text, _| line.push_str(text));
             result.push_str(line.trim_end_matches(' '));
         }
         result
