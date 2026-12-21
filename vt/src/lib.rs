@@ -143,14 +143,16 @@ struct Primary {
     saved: Cursor,
     style: Style,
     saved_style: Style,
-    top: u16,
-    bottom: u16,
+    origin: bool,
+    saved_origin: bool,
     autowrap: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Terminal {
     primary: Option<Primary>,
+    origin: bool,
+    saved_origin: bool,
     top: u16,
     bottom: u16,
     autowrap: bool,
@@ -202,6 +204,8 @@ impl Terminal {
         }
         Some(Self {
             primary: None,
+            origin: false,
+            saved_origin: false,
             top: 0,
             bottom: rows - 1,
             autowrap: true,
@@ -300,12 +304,11 @@ impl Terminal {
                 saved: self.saved,
                 style: self.style,
                 saved_style: self.saved_style,
-                top: self.top,
-                bottom: self.bottom,
+                origin: self.origin,
+                saved_origin: self.saved_origin,
                 autowrap: self.autowrap,
             });
-            self.top = 0;
-            self.bottom = self.rows - 1;
+            self.saved_origin = self.origin;
             self.cursor.pending = false;
             self.saved = self.cursor;
             self.saved_style = self.style;
@@ -317,8 +320,8 @@ impl Terminal {
             self.saved = old.saved;
             self.style = old.style;
             self.saved_style = old.saved_style;
-            self.top = old.top;
-            self.bottom = old.bottom;
+            self.origin = old.origin;
+            self.saved_origin = old.saved_origin;
             self.autowrap = old.autowrap;
         }
         self.dirty.fill(true);

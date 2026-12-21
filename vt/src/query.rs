@@ -8,7 +8,7 @@ fn number(bytes: &[u8]) -> Option<u16> {
 // These switches can be negotiated by the host. Input encoding and rendering
 // effects remain outside the VT stream parser.
 const PRIVATE: &[u16] = &[
-    1, 3, 4, 5, 6, 8, 9, 12, 45, 66, 67, 69, 1000, 1002, 1003, 1004, 1005, 1006, 1015, 1016, 2004,
+    1, 3, 4, 5, 8, 9, 12, 45, 66, 67, 69, 1000, 1002, 1003, 1004, 1005, 1006, 1015, 1016, 2004,
     2026, 2027, 2031, 2048,
 ];
 
@@ -19,6 +19,12 @@ impl Terminal {
         for part in data[private as usize..].split(|&b| b == b';').take(32) {
             let Some(code) = number(part) else { continue };
             match (private, code) {
+                (true, 6) => {
+                    self.origin = on;
+                    self.cursor.x = 0;
+                    self.cursor.y = if on { self.top } else { 0 };
+                    self.cursor.pending = false;
+                }
                 (true, 7) => self.autowrap = on,
                 (true, 25) => self.cursor.visible = on,
                 (true, 1049) => self.alternate(on),
@@ -48,13 +54,14 @@ impl Terminal {
             return;
         };
         let enabled = match (private, id) {
+            (true, 6) => self.origin,
             (true, 7) => self.autowrap,
             (true, 25) => self.cursor.visible,
             (true, 1049) => self.is_alternate(),
             _ => self.modes.contains(&id),
         };
         let state = match (private, id) {
-            (true, 7 | 25 | 1049) => 2 - enabled as u8,
+            (true, 6 | 7 | 25 | 1049) => 2 - enabled as u8,
             (true, _) if PRIVATE.contains(&id) => 2 - enabled as u8,
             (false, 1 | 5 | 7) => 4,
             (false, 2 | 4 | 20) => 2,

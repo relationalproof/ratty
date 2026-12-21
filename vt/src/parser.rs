@@ -312,11 +312,13 @@ impl Terminal {
         match b {
             b'7' => {
                 self.saved = self.cursor;
+                self.saved_origin = self.origin;
                 self.saved_style = self.style;
             }
             b'8' => {
                 let visible = self.cursor.visible;
                 self.cursor = self.saved;
+                self.origin = self.saved_origin;
                 self.style = self.saved_style;
                 self.cursor.visible = visible;
             }
@@ -340,13 +342,28 @@ impl Terminal {
         }
     }
 
+    fn report_position(&mut self, private: bool) {
+        let offset = if self.origin { self.top } else { 0 };
+        let y = self.cursor.y.saturating_sub(offset) + 1;
+        let x = self.cursor.x + 1;
+        let reply = if private {
+            format!("\x1b[?{y};{x};1R")
+        } else {
+            format!("\x1b[{y};{x}R")
+        };
+        self.events.push(Event::PtyWrite(reply.into_bytes()));
+    }
+
     fn csi(&mut self, op: u8) {
         let data = &self.parser.payload;
         match op {
             b'h' | b'l' => return self.mode(op == b'h'),
             b'p' => return self.report_mode(),
             b'c' => return self.attributes(),
+            b's' if data.is_empty() => return self.escape(b'7'),
+            b'u' if data.is_empty() => return self.escape(b'8'),
             b'u' => return self.keyboard(),
+            b'n' if data == b"?6" => return self.report_position(true),
             b'q' if data.ends_with(b" ") => {
                 match data.as_slice() {
                     b" " | b"0 " => self.cursor_shape = 2,
@@ -404,15 +421,38 @@ impl Terminal {
         }
         let c = &mut self.cursor;
         match op {
-            b'A' => c.y = c.y.saturating_sub(n),
-            b'B' => c.y = c.y.saturating_add(n).min(self.rows - 1),
-            b'C' => c.x = c.x.saturating_add(n).min(self.cols - 1),
+            b'A' | b'F' => {
+                let limit = if c.y >= self.top { self.top } else { 0 };
+                c.y = c.y.saturating_sub(n).max(limit);
+                if op == b'F' {
+                    c.x = 0;
+                }
+            }
+            b'B' | b'E' | b'e' => {
+                let limit = if op == b'e' && !self.origin {
+                    self.rows - 1
+                } else if c.y <= self.bottom {
+                    self.bottom
+                } else {
+                    self.rows - 1
+                };
+                c.y = c.y.saturating_add(n).min(limit);
+                if op == b'E' {
+                    c.x = 0;
+                }
+            }
+            b'C' | b'a' => c.x = c.x.saturating_add(n).min(self.cols - 1),
             b'D' => c.x = c.x.saturating_sub(n),
-            b'G' => c.x = n.min(self.cols) - 1,
-            b'd' => c.y = n.min(self.rows) - 1,
-            b'H' | b'f' => {
-                c.y = n.min(self.rows) - 1;
-                c.x = args[1].max(1).min(self.cols) - 1;
+            b'G' | b'\x60' => c.x = n.min(self.cols) - 1,
+            b'd' | b'H' | b'f' => {
+                c.y = if self.origin {
+                    self.top.saturating_add(n - 1).min(self.bottom)
+                } else {
+                    n.min(self.rows) - 1
+                };
+                if op != b'd' {
+                    c.x = args[1].max(1).min(self.cols) - 1;
+                }
             }
             b'r' => {
                 let bottom = if args[1] == 0 { self.rows } else { args[1] };
@@ -422,7 +462,7 @@ impl Terminal {
                 self.top = n - 1;
                 self.bottom = bottom - 1;
                 c.x = 0;
-                c.y = 0;
+                c.y = if self.origin { self.top } else { 0 };
             }
             b'@' | b'P' | b'X' => {
                 let row = &mut self.grid[c.y as usize];
@@ -490,11 +530,7 @@ impl Terminal {
                     self.spare.clear();
                 }
             }
-            b'n' if args[0] == 6 && i == 0 => {
-                let reply = format!("\x1b[{};{}R", c.y + 1, c.x + 1);
-                self.events.push(Event::PtyWrite(reply.into_bytes()));
-                return;
-            }
+            b'n' if args[0] == 6 && i == 0 => return self.report_position(false),
             b'n' if args[0] == 5 && i == 0 => {
                 self.events.push(Event::PtyWrite(b"\x1b[0n".to_vec()));
                 return;

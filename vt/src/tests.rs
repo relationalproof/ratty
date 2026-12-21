@@ -661,3 +661,32 @@ fn scrolling_and_line_edits_track_damage_and_history() {
     t.feed(b"\x1b[?1049h\x1b[99S");
     assert!(t.history().is_empty());
 }
+
+#[test]
+fn cursor_reports_track_origin_and_global_margins() {
+    replies(
+        b"\x1b[2;3r\x1b[?6h\x1b[?6$p\x1b[3;2H\x1b[6n\x1b[s\x1b[?6l\x1b[u\x1b[?6n",
+        &[b"\x1b[?6;1$y", b"\x1b[2;2R", b"\x1b[?2;2;1R"],
+    );
+    let mut t = Terminal::new(8, 5, 0).unwrap();
+    t.feed(b"\x1b[2;4r\x1b[?6h\x1b[?1049h\x1b[3;4r\x1b[?1049l\x1b[6n");
+    assert_eq!(
+        t.take_events(),
+        vec![Event::PtyWrite(b"\x1b[1;1R".to_vec())]
+    );
+    t.feed(b"\x1b[99d\x1b[3\x60\x1b[2aX\x1b[99FZ\x1b[99EY");
+    assert_eq!(t.plain_text(), "\n\nZ\nY   X\n");
+    t.feed(b"\x1b[?6l\x1b[99A\x1b[5;1H\x1b[99e");
+    assert_eq!(t.cursor().y, 4);
+}
+
+#[test]
+fn vertical_relative_obeys_origin_but_down_obeys_margins() {
+    let mut t = Terminal::new(8, 8, 0).unwrap();
+    t.feed(b"\x1b[2;4r\x1b[3;1H\x1b[99B");
+    assert_eq!(t.cursor().y, 3);
+    t.feed(b"\x1b[99e");
+    assert_eq!(t.cursor().y, 7);
+    t.feed(b"\x1b[?6h\x1b[99e");
+    assert_eq!(t.cursor().y, 3);
+}

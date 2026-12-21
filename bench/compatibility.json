@@ -39,6 +39,16 @@
     "matched": 90,
     "differences": {}
   },
+  "cursor": {
+    "total": 35,
+    "matched": 35,
+    "differences": {}
+  },
+  "origin": {
+    "total": 10,
+    "matched": 10,
+    "differences": {}
+  },
   "scrollback": {
     "total": 5,
     "matched": 5,

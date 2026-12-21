@@ -79,6 +79,21 @@ def fixtures():
         for row in (1, 3, 5, 8, 26)
         for op in ("M", "[L", "[2M", "[99L", "[99M", "[S", "[2T", "[99S", "[99T")
     }
+    yield "cursor", {
+        f"{row}-{op}": f"\x1b[3;8r\x1b[{row};4H\x1b[{op}X\x1b[6n".encode()
+        for row in (1, 3, 5, 8, 26)
+        for op in ("99A", "99B", "2E", "2F", "2a", "6\x60", "3e")
+    }
+    yield "origin", {
+        name: b"\x1b[3;8r\x1b[?6h" + data + b"\x1b[?6$p\x1b[6n\x1b[?6n\x1bP$qr\x1b\\"
+        for name, data in {
+            "home": b"", "absolute": b"\x1b[2;7H", "clamp": b"\x1b[99;99f",
+            "vertical": b"\x1b[7G\x1b[99d", "reset": b"\x1b[?6l",
+            "region": b"\x1b[4;9r", "save": b"\x1b[2;3H\x1b7\x1b[?6l\x1b8",
+            "restore": b"\x1b[1;31mA\x1b[s\x1b[0m\r\x1b[uB",
+            "alternate": b"\x1b[?1049h", "return": b"\x1b[?1049h\x1b[4;9r\x1b[?6l\x1b[?1049l",
+        }.items()
+    }
     yield "scrollback", {
         str(rows): b"".join(f"row {i:04d}\r\n".encode() for i in range(rows))
         for rows in [1025, 1026, 1503, 1504, 2048]
