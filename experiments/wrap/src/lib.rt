@@ -1,0 +1,70 @@
+// Horizontal cursor model for single-column text with autowrap enabled.
+// The caller handles vertical movement and scrolling.
+#![targets("x86_64-linux")]
+
+/// Return (new column, new pending flag, wrap before drawing this glyph).
+#[total]
+pub fn print_one(cols: u16, x: u16, pending: bool) -> (u16, bool, bool)
+    requires in_row { x < cols }
+    requires at_edge { pending ≡ true → x + 1 ≡ cols }
+    ensures column { result.0 ≡ min (cond pending 1 (x + 1)) (cols - 1) }
+    ensures delayed { result.1 ≡ eqb (cond pending 1 (x + 1)) cols }
+    ensures wrap { result.2 ≡ pending }
+    ensures bounded { result.0 < cols }
+    ensures edge { result.1 ≡ true → result.0 + 1 ≡ cols }
+{
+    let start = if pending { 0 } else { x };
+    if start == cols - 1 {
+        (start, true, pending)
+    } else {
+        (start + 1, false, pending)
+    }
+}
+
+/// Only ordinary CSI CUU, EL and SGR are in this experiment.
+/// Other final bytes are outside the model.
+#[total]
+pub fn after_csi(pending: bool, final_byte: u8) -> Option<bool>
+    ensures {
+        result ≡ cond (eqb final_byte 109) (Some pending)
+            (cond (eqb final_byte 65 || eqb final_byte 75) (Some false) None)
+    }
+{
+    match final_byte {
+        b'm' => Some(pending),
+        b'A' | b'K' => Some(false),
+        _ => None,
+    }
+}
+
+#[test]
+fn at_right_margin() {
+    let (x, pending, wrapped) = print_one(96, 95, false);
+    assert!(x == 95 && pending && !wrapped);
+
+    let style = after_csi(pending, b'm').unwrap();
+    let (next, delayed, wrap) = print_one(96, x, style);
+    assert!(next == 1 && !delayed && wrap);
+
+    let up = after_csi(pending, b'A').unwrap();
+    let (next, delayed, wrap) = print_one(96, x, up);
+    assert!(next == 95 && delayed && !wrap);
+
+    let erase = after_csi(pending, b'K').unwrap();
+    let (next, delayed, wrap) = print_one(96, x, erase);
+    assert!(next == 95 && delayed && !wrap);
+}
+
+#[test]
+fn one_column() {
+    let (next, delayed, wrap) = print_one(1, 0, true);
+    assert!(next == 0 && delayed && wrap);
+}
+
+#[test]
+fn maximum_width() {
+    let (next, delayed, wrap) = print_one(65535, 65533, false);
+    assert!(next == 65534 && !delayed && !wrap);
+    assert!(after_csi(false, b'm') == Some(false));
+    assert!(after_csi(true, b'Z').is_none());
+}
