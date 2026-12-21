@@ -80,3 +80,28 @@ fn discard_and_recover() {
     assert_eq!(t.take_events().len(), 256);
     assert_eq!(t.feed(&[7]), 1);
 }
+
+#[test]
+fn styles_and_background_erase() {
+    let mut t = Terminal::new(8, 1, 0).unwrap();
+    t.feed(b"\x1b[1;2;3;4;5;7;8;9;38;5;164;48;2;255;0;12mA\x1b[K");
+    let row = &t.viewport()[0].cells;
+    assert_eq!(row[0].style, Style { fg: Color::Indexed(164), bg: Color::Rgb(255, 0, 12), flags: 255 });
+    assert_eq!(row[1], Cell::blank(Color::Rgb(255, 0, 12)));
+    t.feed(b"\x1b[22;23;24;25;27;28;29;39;49mB\x1b[31;44mC\x1b[92;107mD\x1b[mE");
+    let row = &t.viewport()[0].cells;
+    assert_eq!(row[1].style, Style::plain());
+    assert_eq!(row[2].style, Style { fg: Color::Indexed(1), bg: Color::Indexed(4), flags: 0 });
+    assert_eq!(row[3].style, Style { fg: Color::Indexed(10), bg: Color::Indexed(15), flags: 0 });
+    assert_eq!(row[4].style, Style::plain());
+}
+
+#[test]
+fn invalid_extended_colors_do_not_leak_attributes() {
+    let mut t = Terminal::new(2, 1, 0).unwrap();
+    t.feed(b"\x1b[38;5;256;48;2;1;2;999;38;2;1mA\x1b[38;2;1;2;3;48;5;8;999mB");
+    assert_eq!(t.viewport()[0].cells[0].style, Style::plain());
+    assert_eq!(t.viewport()[0].cells[1].style, Style {
+        fg: Color::Rgb(1, 2, 3), bg: Color::Indexed(8), flags: 0,
+    });
+}

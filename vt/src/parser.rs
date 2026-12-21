@@ -144,10 +144,11 @@ impl Terminal {
 
     fn escape(&mut self, b: u8) {
         match b {
-            b'7' => self.saved = self.cursor,
+            b'7' => { self.saved = self.cursor; self.saved_style = self.style; }
             b'8' => {
                 let visible = self.cursor.visible;
                 self.cursor = self.saved;
+                self.style = self.saved_style;
                 self.cursor.visible = visible;
             }
             b'D' => self.line_feed(),
@@ -199,7 +200,7 @@ impl Terminal {
                     let start = if y == c.y && mode == 0 { c.x } else { 0 };
                     let end = if y == c.y && mode == 1 { c.x + 1 } else { self.cols };
                     let row = &mut self.grid[y as usize];
-                    row.cells[start as usize..end as usize].fill(super::Cell::blank());
+                    row.cells[start as usize..end as usize].fill(super::Cell::blank(self.style.bg));
                     if end == self.cols { row.wrapped = false; }
                     self.dirty[y as usize] = true;
                 }
@@ -214,7 +215,7 @@ impl Terminal {
                 self.events.push(Event::PtyWrite(b"\x1b[0n".to_vec()));
                 return;
             }
-            b'm' => {}
+            b'm' => self.style.apply(&args[..=i]),
             _ => return,
         }
         c.pending = wrap::after_csi(c.pending, op).unwrap_or(false);

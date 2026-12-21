@@ -2,6 +2,8 @@
 use std::collections::VecDeque;
 
 mod parser;
+mod style;
+pub use style::{Color, Style};
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Event {
@@ -24,11 +26,12 @@ pub struct Cursor {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cell {
     pub text: String,
+    pub style: Style,
 }
 
 impl Cell {
-    fn blank() -> Self {
-        Self { text: " ".to_string() }
+    fn blank(bg: Color) -> Self {
+        Self { text: " ".to_string(), style: Style { bg, ..Style::plain() } }
     }
 }
 
@@ -39,8 +42,8 @@ pub struct Row {
 }
 
 impl Row {
-    fn new(cols: u16) -> Self {
-        Self { cells: vec![Cell::blank(); cols as usize], wrapped: false }
+    fn new(cols: u16, bg: Color) -> Self {
+        Self { cells: vec![Cell::blank(bg); cols as usize], wrapped: false }
     }
 }
 
@@ -49,6 +52,8 @@ pub struct Terminal {
     parser: parser::Parser,
     events: Vec<Event>,
     saved: Cursor,
+    style: Style,
+    saved_style: Style,
     cols: u16,
     rows: u16,
     cursor: Cursor,
@@ -67,10 +72,12 @@ impl Terminal {
         Some(Self {
             parser: parser::Parser::new(),
             events: Vec::new(),
+            style: Style::plain(),
+            saved_style: Style::plain(),
             saved: Cursor { x: 0, y: 0, pending: false, visible: true },
             cols, rows, limit: history_lines,
             cursor: Cursor { x: 0, y: 0, pending: false, visible: true },
-            grid: vec![Row::new(cols); rows as usize],
+            grid: vec![Row::new(cols, Color::Default); rows as usize],
             history: VecDeque::new(),
             dirty: vec![true; rows as usize],
         })
@@ -114,7 +121,7 @@ impl Terminal {
                 if self.history.len() == self.limit { self.history.pop_front(); }
                 self.history.push_back(old);
             }
-            self.grid.push(Row::new(self.cols));
+            self.grid.push(Row::new(self.cols, self.style.bg));
             self.dirty.fill(true);
         }
     }
@@ -130,7 +137,7 @@ impl Terminal {
         }
         let y = self.cursor.y as usize;
         let x = if advance { 0 } else { c.x as usize };
-        self.grid[y].cells[x].text = ch.to_string();
+        self.grid[y].cells[x] = Cell { text: ch.to_string(), style: self.style };
         self.dirty[y] = true;
         self.cursor.x = next;
         self.cursor.pending = pending;
