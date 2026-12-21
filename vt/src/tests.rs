@@ -244,3 +244,55 @@ fn independent_underline_and_overline() {
     assert_eq!(cells[2].style.underline, 5);
     assert_eq!(cells[3].style, cells[2].style);
 }
+
+fn verify_pairs(row: &Row, cols: u16) {
+    assert_eq!(row.cells.len(), cols as usize);
+    for (x, cell) in row.cells.iter().enumerate() {
+        assert!(cell.text.len() <= 128);
+        match cell.kind {
+            CellKind::Tail => assert!(x > 0 && row.cells[x - 1].kind == CellKind::Wide),
+            CellKind::Wide => assert!(x + 1 < row.cells.len() && row.cells[x + 1].kind == CellKind::Tail),
+            CellKind::Padding => assert_eq!(x + 1, row.cells.len()),
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn generated_edit_sequences_preserve_pairs_and_cursor() {
+    // Mix edits with escapes and partial multibyte input. Inspect every
+    // intermediate screen so a later clear cannot hide a broken row.
+    let pieces: &[&[u8]] = &[
+        b"\x1b[2G", b"\x1b[3G", b"\x1b[B", b"\x1b[A", b"\x08", b"\x09", b"\r", b"\n",
+        b"\x1b[?1049h", b"\x1b[?1049l", b"\x1b[?7h", b"\x1b[?7l", b"\x1b[K", b"\x1b[1J",
+        b"\x1b[@", b"\x1b[2P", b"\x1b[X", b"\x1b7", b"\x1b8", b"\xe2", b"X", b"Z",
+        "文".as_bytes(), "風".as_bytes(), "👩‍💻".as_bytes(), "🇹🇼".as_bytes(),
+        "❤".as_bytes(), "\u{fe0f}".as_bytes(), "\u{301}".as_bytes(), b"\x1b[6n",
+    ];
+    let mut seed = 7501u32;
+    for cols in 1..=8 {
+        let mut t = Terminal::new(cols, 3, 2).unwrap();
+        let mut bytes = Vec::new();
+        let mut events = Vec::new();
+        for _ in 0..1000 {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            let piece = pieces[(seed >> 8) as usize % pieces.len()];
+            bytes.extend_from_slice(piece);
+            assert_eq!(t.feed(piece), piece.len());
+            events.extend(t.take_events());
+            let c = t.cursor();
+            assert!(c.x < cols && c.y < 3 && (!c.pending || c.x + 1 == cols));
+            for row in t.viewport() { verify_pairs(row, cols); }
+            assert!(t.history().len() <= 2);
+            for row in t.history() { verify_pairs(row, cols); }
+        }
+        let mut other = Terminal::new(cols, 3, 2).unwrap();
+        let mut trace = Vec::new();
+        for byte in bytes {
+            assert_eq!(other.feed(&[byte]), 1);
+            trace.extend(other.take_events());
+        }
+        assert_eq!(events, trace);
+        assert_eq!(t, other);
+    }
+}
