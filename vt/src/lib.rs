@@ -83,10 +83,61 @@ impl Row {
     }
 }
 
+// Full-screen scrolls only move the logical origin. Restore physical order
+// once per feed so callers can still borrow one contiguous viewport slice.
+#[derive(Debug, PartialEq, Eq)]
+struct Grid {
+    rows: Vec<Row>,
+    first: usize,
+}
+
+impl Grid {
+    fn new(cols: u16, rows: u16) -> Self {
+        Self {
+            rows: vec![Row::new(cols, Color::Default); rows as usize],
+            first: 0,
+        }
+    }
+
+    fn offset(&self, y: usize) -> usize {
+        let i = self.first + y;
+        if i >= self.rows.len() {
+            i - self.rows.len()
+        } else {
+            i
+        }
+    }
+
+    fn scroll(&mut self) {
+        self.first = self.offset(1);
+    }
+
+    fn align(&mut self) {
+        if self.first != 0 {
+            self.rows.rotate_left(self.first);
+            self.first = 0;
+        }
+    }
+}
+
+impl std::ops::Index<usize> for Grid {
+    type Output = Row;
+    fn index(&self, y: usize) -> &Row {
+        &self.rows[self.offset(y)]
+    }
+}
+
+impl std::ops::IndexMut<usize> for Grid {
+    fn index_mut(&mut self, y: usize) -> &mut Row {
+        let i = self.offset(y);
+        &mut self.rows[i]
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 struct Primary {
     keys: Vec<u8>,
-    grid: Vec<Row>,
+    grid: Grid,
     history: VecDeque<Row>,
     cursor: Cursor,
     saved: Cursor,
@@ -115,7 +166,7 @@ pub struct Terminal {
     rows: u16,
     cursor: Cursor,
     keys: Vec<u8>,
-    grid: Vec<Row>,
+    grid: Grid,
     history: VecDeque<Row>,
     limit: usize,
     dirty: Vec<bool>,
@@ -158,7 +209,7 @@ impl Terminal {
                 pending: false,
                 visible: true,
             },
-            grid: vec![Row::new(cols, Color::Default); rows as usize],
+            grid: Grid::new(cols, rows),
             history: VecDeque::new(),
             dirty: vec![true; rows as usize],
         })
@@ -174,7 +225,7 @@ impl Terminal {
         self.cursor
     }
     pub fn viewport(&self) -> &[Row] {
-        &self.grid
+        &self.grid.rows
     }
     /// Oldest row first. The alternate buffer has no scrollback.
     pub fn history(&self) -> &VecDeque<Row> {
@@ -196,7 +247,7 @@ impl Terminal {
     /// Preserve physical line breaks and omit trailing spaces on each row.
     pub fn plain_text(&self) -> String {
         let mut result = String::new();
-        for (i, row) in self.grid.iter().enumerate() {
+        for (i, row) in self.grid.rows.iter().enumerate() {
             if i != 0 {
                 result.push('\n');
             }
@@ -218,7 +269,8 @@ impl Terminal {
             return;
         }
         if on {
-            let blank = vec![Row::new(self.cols, Color::Default); self.rows as usize];
+            self.grid.align();
+            let blank = Grid::new(self.cols, self.rows);
             self.primary = Some(Primary {
                 keys: std::mem::replace(&mut self.keys, vec![0]),
                 grid: std::mem::replace(&mut self.grid, blank),
@@ -257,19 +309,25 @@ impl Terminal {
             self.cursor.y = (self.cursor.y + 1).min(self.rows - 1);
             return;
         }
-        let mut old = self.grid.remove(self.top as usize);
-        if self.top == 0 && self.bottom + 1 == self.rows && !self.is_alternate() && self.limit != 0
-        {
-            self.history.push_back(old);
-            old = if self.history.len() > self.limit {
+        let full = self.top == 0 && self.bottom + 1 == self.rows;
+        if full {
+            self.grid.scroll();
+        } else {
+            self.grid.align();
+            self.grid.rows[self.top as usize..=self.bottom as usize].rotate_left(1);
+        }
+        let keep = full && !self.is_alternate() && self.limit != 0;
+        let row = &mut self.grid[self.bottom as usize];
+        if keep {
+            let replacement = if self.history.len() == self.limit {
                 self.history.pop_front().unwrap()
             } else {
                 Row::new(self.cols, Color::Default)
             };
+            self.history.push_back(std::mem::replace(row, replacement));
         }
-        old.cells.reset(self.style.bg);
-        old.wrapped = false;
-        self.grid.insert(self.bottom as usize, old);
+        row.cells.reset(self.style.bg);
+        row.wrapped = false;
         self.dirty[self.top as usize..=self.bottom as usize].fill(true);
     }
 

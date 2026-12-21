@@ -551,3 +551,35 @@ fn ascii_scan_respects_control_bytes_and_utf8_in_every_lane() {
         }
     }
 }
+
+#[test]
+fn scroll_order_survives_short_writes_and_margin_changes() {
+    let mut t = Terminal::new(4, 3, 2).unwrap();
+    let mut data = b"A\r\nB\r\nC\r\nD".to_vec();
+    data.extend_from_slice(&[7; 256]);
+    data.extend_from_slice(b"\r\nE\x1b[2;3r\x1b[3;1H\nF");
+    let done = t.feed(&data);
+    assert_eq!(t.plain_text(), "B\nC\nD");
+    assert_eq!(t.take_events().len(), 256);
+    t.feed(&data[done..]);
+    assert_eq!(t.plain_text(), "C\nE\nF");
+    assert_eq!(t.history()[0].cells[0].text, "A");
+    assert_eq!(t.history()[1].cells[0].text, "B");
+}
+
+#[test]
+fn logical_grid_matches_aligned_rows_after_multiple_rotations() {
+    let mut grid = Grid::new(1, 5);
+    for i in 0..5 {
+        grid[i].cells[0].text = i.to_string();
+    }
+    for n in 0..13 {
+        for i in 0..5 {
+            assert_eq!(grid[i].cells[0].text, ((i + n) % 5).to_string());
+        }
+        grid.scroll();
+    }
+    grid.align();
+    assert_eq!(grid.rows[0].cells[0].text, "3");
+    assert_eq!(grid.rows[4].cells[0].text, "2");
+}

@@ -100,7 +100,7 @@ impl Terminal {
                     && self.parser.state == State::Csi
                     && matches!(b, b'h' | b'l'))
             {
-                return i;
+                break;
             }
             if self.parser.state == State::Ground && self.parser.utf.is_empty() {
                 if (32..=126).contains(&b) && self.autowrap {
@@ -138,7 +138,8 @@ impl Terminal {
             self.byte(b);
             i += 1;
         }
-        bytes.len()
+        self.grid.align();
+        i
     }
 
     /// Transfer all queued events to the caller in stream order.
