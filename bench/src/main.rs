@@ -71,7 +71,7 @@ impl Engine {
             self.0.is_alternate() as u8,
         ]);
         out.extend_from_slice(&(self.0.history().len() as u32).to_le_bytes());
-        for row in self.0.viewport() {
+        for row in self.0.viewport().iter().chain(self.0.history().iter()) {
             out.push(row.wrapped as u8);
             for cell in &row.cells {
                 out.push(match cell.kind {
@@ -86,7 +86,14 @@ impl Engine {
                 }
                 out.extend_from_slice(&s.flags.to_le_bytes());
                 out.push(s.underline);
-                field(out, cell.text.as_bytes());
+                field(
+                    out,
+                    if cell.kind == CellKind::Blank {
+                        b""
+                    } else {
+                        cell.text.as_bytes()
+                    },
+                );
             }
         }
     }

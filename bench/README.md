@@ -35,7 +35,7 @@ Run `./check.sh --coverage --reference --strict` to include both reference check
 
 [The capture](nvim_capture.py) starts Neovim with a temporary home and a generated buffer. It replays cumulative output at three checkpoints. Each checkpoint includes the same startup queries. Both engines returned 16 replies totaling 293 bytes in this recording. No replies go back to the editor during capture, so interactive negotiation remains untested.
 
-The probes equate an unprinted blank with a printed space. They compare history counts, not history contents. They omit clipboard, directory, semantic prompt, progress, and synchronized output events. They do not establish complete VT, Unicode, input encoding, resize, or snapshot compatibility.
+The probes distinguish a printed space from an untouched blank. They compare every retained history cell and wrap flag in chronological order, using grid references on the Ghostty side. They omit clipboard, directory, semantic prompt, progress, and synchronized output events. They do not establish complete VT, Unicode, input encoding, resize, or snapshot compatibility.
 
 ## Parse and event throughput
 

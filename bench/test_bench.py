@@ -16,6 +16,19 @@ class TestProbes(unittest.TestCase):
             self.assertEqual(state["events"], b"P\x06\0\0\0\x1b[1;2RBP\x04\0\0\0\x1b[0n")
             self.assertEqual(trace_info(state["events"]), dict(replies=2, reply_bytes=10))
 
+    def test_history_content_and_printed_spaces(self):
+        data = b" A\x1b[31m" + "界e\u0301".encode() + b"\x1b[0m" + b"\r\n" * 26
+        self.assertEqual(compare(data), {})
+        for name in ENGINES:
+            view = decode(run(name, data)[1])
+            self.assertEqual(view["history_wraps"], [0])
+            cells = view["history_cells"]
+            self.assertEqual([c[0] for c in cells[:6]], [" ", "A", "界", "", "e\u0301", ""])
+            self.assertEqual(cells[2][1:3], (1, 1))
+            self.assertEqual(cells[3][1:3], (2, 1))
+            changed = decode(run(name, data.replace(b"A", b"B"))[1])
+            self.assertEqual(differences(view, changed), {"history_cells": True})
+
     def test_distinguish_equal_length_outputs(self):
         def view(data):
             return decode(run("ratty", data)[1])

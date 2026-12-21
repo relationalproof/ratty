@@ -23,6 +23,13 @@ def run(name, data, chunk=16384, history=1000):
 
 
 def decode(frame):
+    try:
+        return _decode(frame)
+    except (struct.error, IndexError) as exc:
+        raise ValueError("Truncated frame") from exc
+
+
+def _decode(frame):
     size, = struct.unpack_from("<I", frame)
     pos = size + 4
     trace = frame[4:pos]
@@ -32,7 +39,7 @@ def decode(frame):
         raise ValueError("Invalid cursor or screen")
     cells = []
     wraps = []
-    for _ in range(ROWS):
+    for _ in range(ROWS + history):
         wraps.append(frame[pos])
         pos += 1
         for _ in range(COLS):
@@ -43,15 +50,16 @@ def decode(frame):
             pos += length
     if pos != len(frame):
         raise ValueError("Invalid frame length")
-    return dict(cursor=(x, y, visible), pending=pending, alternate=alternate,
-                history=history, events=trace, wraps=wraps, cells=cells)
+    return dict(history_cells=cells[COLS * ROWS:], history_wraps=wraps[ROWS:],
+                cursor=(x, y, visible), pending=pending, alternate=alternate,
+                history=history, events=trace, wraps=wraps[:ROWS], cells=cells[:COLS * ROWS])
 
 
 def differences(actual, reference):
     fields = ["text", "width", "foreground", "background", "underline_color",
               "flags", "underline"]
     result = {}
-    for key in ("cursor", "pending", "alternate", "history", "events", "wraps"):
+    for key in ("cursor", "pending", "alternate", "history", "events", "wraps", "history_wraps", "history_cells"):
         if actual[key] != reference[key]:
             result[key] = True
     for i, (a, b) in enumerate(zip(actual["cells"], reference["cells"], strict=True)):

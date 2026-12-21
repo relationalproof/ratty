@@ -5,9 +5,9 @@ use driver::{COLS, ROWS, field};
 use duvy_vt::{
     Event, RenderState, Terminal, TerminalOptions,
     render::{CellIterator, RowIterator},
-    screen::{CellContentTag, CellWide, Screen},
+    screen::{Cell, CellContentTag, CellWide, Screen},
     style::{Style, StyleColor, Underline},
-    terminal::{ProgramStatusKind as Kind, ProgramStatusState as State},
+    terminal::{Point, PointCoordinate, ProgramStatusKind as Kind, ProgramStatusState as State},
 };
 
 fn color(c: StyleColor) -> u32 {
@@ -102,57 +102,76 @@ impl Engine {
             let mut col = cells.update(row).unwrap();
             while let Some(cell) = col.next() {
                 let raw = cell.raw_cell().unwrap();
-                let width = match raw.wide().unwrap() {
-                    CellWide::Narrow => 0,
-                    CellWide::Wide => 1,
-                    CellWide::SpacerTail => 2,
-                    CellWide::SpacerHead => 3,
-                };
-                out.push(width);
                 let s = if raw.has_styling().unwrap() {
                     cell.style().unwrap()
                 } else {
                     Style::default()
                 };
-                let bg = match raw.content_tag().unwrap() {
-                    CellContentTag::BgColorPalette => {
-                        StyleColor::Palette(raw.bg_color_palette().unwrap())
-                    }
-                    CellContentTag::BgColorRgb => StyleColor::Rgb(raw.bg_color_rgb().unwrap()),
-                    _ => s.bg_color,
-                };
-                for ink in [s.fg_color, bg, s.underline_color] {
-                    out.extend_from_slice(&color(ink).to_le_bytes());
-                }
-                let flags = [
-                    s.bold,
-                    s.faint,
-                    s.italic,
-                    s.underline != Underline::None,
-                    s.blink,
-                    s.inverse,
-                    s.invisible,
-                    s.strikethrough,
-                    s.overline,
-                ]
-                .into_iter()
-                .enumerate()
-                .fold(0u16, |bits, (i, on)| bits | ((on as u16) << i));
-                out.extend_from_slice(&flags.to_le_bytes());
-                out.push(s.underline as u8);
                 let mut text = String::new();
-                if width < 2 {
-                    if raw.has_text().unwrap() {
-                        cell.graphemes_utf8(&mut text).unwrap();
-                    }
-                    if text.is_empty() {
-                        text.push(' ');
-                    }
+                if raw.has_text().unwrap() {
+                    cell.graphemes_utf8(&mut text).unwrap();
                 }
-                field(out, text.as_bytes());
+                encode_cell(out, raw, s, &text);
+            }
+        }
+        // History is outside RenderState. Read it after timing through grid references.
+        for y in 0..t.scrollback_rows().unwrap() as u32 {
+            for x in 0..COLS {
+                let pos = t
+                    .grid_ref(Point::History(PointCoordinate { x, y }))
+                    .unwrap();
+                if x == 0 {
+                    out.push(pos.row().unwrap().is_wrapped().unwrap() as u8);
+                }
+                let raw = pos.cell().unwrap();
+                let style = if raw.has_styling().unwrap() {
+                    pos.style().unwrap()
+                } else {
+                    Style::default()
+                };
+                let mut chars = [' '; 128];
+                let n = pos.graphemes(&mut chars).unwrap();
+                let text: String = chars[..n].iter().collect();
+                encode_cell(out, raw, style, &text);
             }
         }
     }
+}
+
+fn encode_cell(out: &mut Vec<u8>, raw: Cell, s: Style, text: &str) {
+    let width = match raw.wide().unwrap() {
+        CellWide::Narrow => 0,
+        CellWide::Wide => 1,
+        CellWide::SpacerTail => 2,
+        CellWide::SpacerHead => 3,
+    };
+    out.push(width);
+    let bg = match raw.content_tag().unwrap() {
+        CellContentTag::BgColorPalette => StyleColor::Palette(raw.bg_color_palette().unwrap()),
+        CellContentTag::BgColorRgb => StyleColor::Rgb(raw.bg_color_rgb().unwrap()),
+        _ => s.bg_color,
+    };
+    for ink in [s.fg_color, bg, s.underline_color] {
+        out.extend_from_slice(&color(ink).to_le_bytes());
+    }
+    let flags = [
+        s.bold,
+        s.faint,
+        s.italic,
+        s.underline != Underline::None,
+        s.blink,
+        s.inverse,
+        s.invisible,
+        s.strikethrough,
+        s.overline,
+    ]
+    .into_iter()
+    .enumerate()
+    .fold(0u16, |bits, (i, on)| bits | ((on as u16) << i));
+    out.extend_from_slice(&flags.to_le_bytes());
+    out.push(s.underline as u8);
+    let glyph = if width >= 2 { "" } else { text };
+    field(out, glyph.as_bytes());
 }
 
 fn main() {
