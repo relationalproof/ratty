@@ -15,6 +15,11 @@ fn pictograph(c: char) -> bool {
     matches!(c as u32, 0x2600..=0x27ff | 0x1f000..=0x1faff)
 }
 
+// These wide ranges contain no combining or spacing marks.
+pub(super) fn simple_wide(ch: char) -> bool {
+    matches!(ch as u32, 0x3000..=0x301f | 0x3041..=0x3096 | 0x30a0..=0x30ff | 0x3400..=0x9fff | 0xac00..=0xd7a3 | 0xff01..=0xff60)
+}
+
 impl Row {
     /// Clear the other half before replacing a wide cell.
     pub(super) fn unlink(&mut self, x: usize, bg: Color) {
@@ -93,9 +98,8 @@ impl Terminal {
     }
 
     pub(super) fn print(&mut self, ch: char) {
-        // These wide ranges contain no combining or spacing marks.
         let c = self.cursor;
-        if matches!(ch as u32, 0x3000..=0x301f | 0x3041..=0x3096 | 0x30a0..=0x30ff | 0x3400..=0x9fff | 0xac00..=0xd7a3 | 0xff01..=0xff60)
+        if simple_wide(ch)
             && c.x + 1 < self.cols
             && self.grid[c.y as usize]
                 .cells

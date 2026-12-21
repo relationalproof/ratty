@@ -93,18 +93,33 @@ impl Cells {
     /// Accept a non-combining full-width character when the previous cell
     /// cannot end in a linker and no existing pair would be split.
     pub(super) fn wide(&mut self, x: usize, ch: char, style: Style) -> bool {
+        self.wide_run(x, std::iter::once(ch), style) == 1
+    }
+
+    /// Commit only the prefix that fits intact. A pair may be overwritten
+    /// in full. Stop before either edge would split a preexisting pair.
+    pub(super) fn wide_run(
+        &mut self,
+        x: usize,
+        chars: impl Iterator<Item = char>,
+        style: Style,
+    ) -> usize {
         if x > 0 && self.codes[x - 1] & 0x1fffff > 127 {
-            return false;
-        }
-        if self.codes[x] & TAIL != 0 || self.codes[x + 1] & WIDE != 0 {
-            return false;
+            return 0;
         }
         let Some(tag) = self.tag(style) else {
-            return false;
+            return 0;
         };
-        self.codes[x] = tag | WIDE | ch as u32;
-        self.codes[x + 1] = tag | TAIL;
-        true
+        let mut n = 0;
+        for (pair, ch) in self.codes[x..].chunks_exact_mut(2).zip(chars) {
+            if pair[0] & TAIL != 0 || pair[1] & WIDE != 0 {
+                break;
+            }
+            pair[0] = tag | WIDE | ch as u32;
+            pair[1] = tag | TAIL;
+            n += 1;
+        }
+        n
     }
 
     /// Visit each column without materializing compact rows. A text borrow

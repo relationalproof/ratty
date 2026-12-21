@@ -49,6 +49,11 @@
     "matched": 10,
     "differences": {}
   },
+  "wide_runs": {
+    "total": 21,
+    "matched": 21,
+    "differences": {}
+  },
   "scrollback": {
     "total": 5,
     "matched": 5,

@@ -94,6 +94,15 @@ def fixtures():
             "alternate": b"\x1b[?1049h", "return": b"\x1b[?1049h\x1b[4;9r\x1b[?6l\x1b[?1049l",
         }.items()
     }
+    yield "wide_runs", {
+        f"{start}-{name}": b"A" * start + text.encode()
+        for start in (0, 1, 31, 91, 94, 95, 96)
+        for name, text in {
+            "scripts": "中文測試，かな한글。",
+            "mark": "界語言€風\u0301\x1b[6n",
+            "style": "語漢\x1b[34m表情🤖\x1b[0m字",
+        }.items()
+    }
     yield "scrollback", {
         str(rows): b"".join(f"row {i:04d}\r\n".encode() for i in range(rows))
         for rows in [1025, 1026, 1503, 1504, 2048]

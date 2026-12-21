@@ -721,3 +721,24 @@ fn visiting_rows_preserves_compact_storage_and_all_columns() {
         .visit(|_, text, _| count += text.len());
     assert_eq!(count, 10);
 }
+
+#[test]
+fn wide_runs_match_incremental_input_at_every_split() {
+    let mut bytes = "A\x1b[34m漢字語言，かな한글。€風\u{301}\r界界\x1b[2G文字"
+        .as_bytes()
+        .to_vec();
+    bytes.extend_from_slice(b"\xe0\x80\x80\x1b[?7l");
+    bytes.extend_from_slice("中文測試\x1b[?7h語\x1b[6n".as_bytes());
+    for cols in [1, 2, 3, 6, 9, 32] {
+        let mut reference = Terminal::new(cols, 3, 4).unwrap();
+        for &byte in &bytes {
+            reference.feed(&[byte]);
+        }
+        for cut in 0..=bytes.len() {
+            let mut t = Terminal::new(cols, 3, 4).unwrap();
+            assert_eq!(t.feed(&bytes[..cut]), cut);
+            assert_eq!(t.feed(&bytes[cut..]), bytes.len() - cut);
+            assert_eq!(t, reference);
+        }
+    }
+}

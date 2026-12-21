@@ -61,6 +61,22 @@ fn ascii_len(bytes: &[u8]) -> usize {
     i
 }
 
+fn triple(input: &[u8]) -> Option<char> {
+    if input.len() < 3
+        || input[0] & 0xf0 != 0xe0
+        || input[1] & 0xc0 != 0x80
+        || input[2] & 0xc0 != 0x80
+    {
+        return None;
+    }
+    let cp =
+        ((input[0] as u32 & 15) << 12) | ((input[1] as u32 & 63) << 6) | (input[2] as u32 & 63);
+    if cp < 0x800 {
+        return None;
+    }
+    char::from_u32(cp)
+}
+
 impl Terminal {
     fn ascii_run(&mut self, bytes: &[u8]) -> usize {
         if self.cursor.pending {
@@ -82,6 +98,33 @@ impl Terminal {
             self.cursor.x = ((x + n) as u16).min(self.cols - 1);
         }
         n
+    }
+
+    // A partial or invalid sequence must go through the incremental decoder.
+    // Batch adjacent wide scalars up to the first edit boundary or margin.
+    fn triples(&mut self, bytes: &[u8]) -> usize {
+        let Some(first) = triple(bytes) else {
+            return 0;
+        };
+        if self.cursor.x + 1 < self.cols && super::glyph::simple_wide(first) {
+            let x = self.cursor.x as usize;
+            let y = self.cursor.y as usize;
+            let rest = bytes[3..]
+                .chunks_exact(3)
+                .map_while(triple)
+                .take_while(|&ch| super::glyph::simple_wide(ch));
+            let chars = std::iter::once(first).chain(rest);
+            let n = self.grid[y].cells.wide_run(x, chars, self.style);
+            if n != 0 {
+                let end = (x + 2 * n) as u16;
+                self.dirty[y] = true;
+                self.cursor.pending = end == self.cols;
+                self.cursor.x = end.min(self.cols - 1);
+                return 3 * n;
+            }
+        }
+        self.print(first);
+        3
     }
 
     /// Return the number of bytes consumed. Drain events and retry the suffix
@@ -113,25 +156,11 @@ impl Terminal {
                     i += 2;
                     continue;
                 }
-            }
-            // Decode complete three-byte scalars directly. Let the incremental
-            // decoder handle split sequences, overlong encodings, and surrogates.
-            if (0xe0..=0xef).contains(&b)
-                && self.parser.state == State::Ground
-                && self.parser.utf.is_empty()
-                && bytes.len() - i >= 3
-            {
-                let second = bytes[i + 1];
-                let third = bytes[i + 2];
-                if second & 0xc0 == 0x80 && third & 0xc0 == 0x80 {
-                    let cp =
-                        ((b as u32 & 15) << 12) | ((second as u32 & 63) << 6) | (third as u32 & 63);
-                    if cp >= 0x800 {
-                        if let Some(ch) = char::from_u32(cp) {
-                            self.print(ch);
-                            i += 3;
-                            continue;
-                        }
+                if (0xe0..=0xef).contains(&b) {
+                    let n = self.triples(&bytes[i..]);
+                    if n != 0 {
+                        i += n;
+                        continue;
                     }
                 }
             }
