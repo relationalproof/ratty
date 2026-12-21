@@ -65,7 +65,7 @@ assert_eq!(events, vec![Event::PtyWrite(b"\x1b[1;3R".to_vec())]);
 - Keep one writer per terminal. `feed` stops when 256 events are pending or a command may exceed that limit. Drain the queue and retry the unconsumed suffix even when the consumed count is zero. A production host should process events as it drains them.
 - `viewport()` exposes physical rows and `history()` returns older rows first. `plain_text()` preserves physical line breaks. `take_dirty_rows()` clears row damage. Track `cursor()` separately, including visibility and pending wrap. Coordinates start at zero.
 - `Terminal::new` evicts one history row at a time. Use `Terminal::with_history_pages(cols, rows, history_lines, page_rows)` to evict whole pages. A nonzero budget holds at least one page. Zero disables scrollback.
-- `Row.cells` now uses `Cells` with slice indexing and borrowed iteration. Compact rows store character codes and a local style palette. Reading a cell expands that row into owned strings and styles until the next full erase or row reuse. Clients that explicitly require `Vec<Cell>` can copy the slice with `row.cells.to_vec()`.
+- `Row.cells` now uses `Cells` with slice indexing and borrowed iteration. Compact rows store character codes and a local style palette. Indexing or iterating over the slice expands that row into owned strings and styles until the next full erase or row reuse. A renderer can call `row.cells.visit(|kind, text, style| { /* draw a cell */ })` to borrow each glyph without expanding compact storage. A text borrow lasts for one callback. Clients that explicitly require `Vec<Cell>` can copy the slice with `row.cells.to_vec()`.
 - `PtyWrite` contains the exact reply bytes. Only the host with the active PTY should send them. `ProgramStatus` carries an owned OSC 7501 message and the original terminator. By default, only a bare `?` requests capabilities. The replay CLI calls `set_padded_queries(true)` to accept surrounding whitespace per the shared codec. This host preference survives reset. The host answers queries once and owns the per-pane store. A reset event preserves earlier events in the same batch.
 - The remaining events expose bells, titles, working directories, prompt markers, progress, and synchronized output requests. Decide how to handle these in the host. Ratty performs no clipboard access and never launches a process.
 
@@ -75,7 +75,7 @@ assert_eq!(events, vec![Event::PtyWrite(b"\x1b[1;3R".to_vec())]);
 | --- | --- |
 | Parser | Incremental UTF-8 and seven-bit escapes. CSI accepts up to 128 payload bytes and 32 parameters. OSC and DCS accept up to 4,096 payload bytes. APC, SOS, and PM are opaque. |
 | Reports | Device attributes and status, DEC mode queries, and per-screen Kitty keyboard flags. DCS supports DECRQSS for SGR, vertical margins, and cursor shape plus a subset of XTGETTCAP with up to 256 requested names. Some mode switches only track negotiation state. These reports do not implement host input encoding. |
-| Screen | CR, LF, BS, HT, cursor positioning, save and restore, delayed wrap, erase, character insertion and deletion, scrolling margins, and the 1049 alternate screen. |
+| Screen | CR, LF, BS, HT, cursor positioning, save and restore, delayed wrap, erase, character and line insertion and deletion, reverse index, explicit scrolling, origin mode, scrolling margins, and the 1049 alternate screen. |
 | Storage | Nonzero u16 dimensions. The primary viewport and configured history together may cover up to 1,048,576 cells. The alternate viewport is separate and has no history. The limit counts cells, not heap bytes. |
 | Style | ANSI and bright colors, 256-color and RGB SGR, text attributes, overline, underline variants, and underline color. |
 | Text | Unicode 16.0 width and mark tables, wide-cell pairs, margin padding, combining marks, regional pairs, and selected emoji and Indic sequences. A cluster stores at most 128 UTF-8 bytes. Excess marks are ignored. A two-column glyph on a one-column screen becomes U+FFFD. |
@@ -89,8 +89,9 @@ This is a subset of VT and Unicode behavior. Resize and reflow, versioned restor
 ./check.sh --coverage              # Also measure shared-source coverage
 ./check.sh --coverage --reference  # Also run the original Duvy reference suite
 ./check.sh --coverage --reference --strict  # Include exact probes and a Neovim recording
+./check.sh --coverage --reference --frames  # Also test offscreen drawing and live PTY input
 ```
 
 See [verification details](TESTING.md) for dependencies, measured coverage, and what the comparisons establish. The [Duvy handoff](DUVY-HANDOFF.md) records consumer requirements and historical data from a separate prototype.
 
-For a stricter comparison, see [libghostty-vt compatibility and benchmarks](bench/README.md). The paired probes check exact reply bytes and individual styles, then measure throughput and memory with matching terminal settings.
+For a stricter comparison, see [libghostty-vt compatibility and benchmarks](bench/README.md). The paired probes check exact reply bytes and individual styles, then measure throughput and memory. A shared offscreen renderer measures frame latency.
