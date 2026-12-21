@@ -147,6 +147,7 @@ fn capability(key: &[u8]) -> Option<Event> {
     }
     let value: &[u8] = match name.as_slice() {
         b"Tc" | b"am" | b"bce" | b"AX" | b"Su" => b"",
+        b"Ms" => b"\\E]52;%p1%s;%p2%s\\007",
         b"RGB" => b"8",
         b"Co" | b"colors" => b"256",
         b"setrgbf" => b"\\E[38:2:%p1%d:%p2%d:%p3%dm",

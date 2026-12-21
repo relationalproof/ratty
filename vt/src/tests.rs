@@ -465,6 +465,10 @@ fn request_status_strings() {
 #[test]
 fn terminfo_capabilities() {
     replies(
+        b"\x1bP+q4d73\x1b\\",
+        &[b"\x1bP1+r4D73=5C455D35323B25703125733B25703225735C303037\x1b\\"],
+    );
+    replies(
         b"\x1bP+q5463;524742;436f;ff;1;0g;zz\x1b\\",
         &[
             b"\x1bP1+r5463\x1b\\",
