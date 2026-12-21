@@ -916,3 +916,13 @@ fn resize_keeps_bottom_distance_and_resets_scrolled_anchors() {
     t.feed(b"\x1b[?7l");
     assert!(t.resize(4, 5));
 }
+
+#[test]
+fn unicode_prepend_applies_before_ascii_across_feeds() {
+    let mut t = Terminal::new(8, 2, 0).unwrap();
+    t.feed("\u{600}".as_bytes());
+    t.feed(b"AB");
+    assert_eq!(t.viewport()[0].cells[0].text, "\u{600}A");
+    assert_eq!(t.viewport()[0].cells[1].kind, CellKind::Tail);
+    assert_eq!(t.viewport()[0].cells[2].text, "B");
+}
