@@ -28,7 +28,13 @@ impl Style {
     pub const OVERLINE: u16 = 256;
 
     pub fn plain() -> Self {
-        Self { fg: Color::Default, bg: Color::Default, flags: 0, underline_color: Color::Default, underline: 0 }
+        Self {
+            fg: Color::Default,
+            bg: Color::Default,
+            flags: 0,
+            underline_color: Color::Default,
+            underline: 0,
+        }
     }
 
     pub(super) fn apply(&mut self, params: &[u16], underline: &[Option<u8>]) {
@@ -40,10 +46,16 @@ impl Style {
                 0 => *self = Self::plain(),
                 4 => {
                     self.underline = underline[i - 1].unwrap_or(1);
-                    if self.underline == 0 { self.flags &= !Self::UNDERLINE; }
-                    else { self.flags |= Self::UNDERLINE; }
+                    if self.underline == 0 {
+                        self.flags &= !Self::UNDERLINE;
+                    } else {
+                        self.flags |= Self::UNDERLINE;
+                    }
                 }
-                24 => { self.underline = 0; self.flags &= !Self::UNDERLINE; }
+                24 => {
+                    self.underline = 0;
+                    self.flags &= !Self::UNDERLINE;
+                }
                 53 => self.flags |= Self::OVERLINE,
                 55 => self.flags &= !Self::OVERLINE,
                 59 => self.underline_color = Color::Default,
@@ -63,13 +75,19 @@ impl Style {
                     let tail = &params[i..];
                     let color = if tail.starts_with(&[5]) && tail.len() >= 2 {
                         i += 2;
-                        if tail[1] > 255 { continue; }
+                        if tail[1] > 255 {
+                            continue;
+                        }
                         Color::Indexed(tail[1] as u8)
                     } else if tail.starts_with(&[2]) && tail.len() >= 4 {
                         i += 4;
-                        if tail[1] > 255 || tail[2] > 255 || tail[3] > 255 { continue; }
+                        if tail[1] > 255 || tail[2] > 255 || tail[3] > 255 {
+                            continue;
+                        }
                         Color::Rgb(tail[1] as u8, tail[2] as u8, tail[3] as u8)
-                    } else { break; };
+                    } else {
+                        break;
+                    };
                     match p {
                         38 => self.fg = color,
                         48 => self.bg = color,

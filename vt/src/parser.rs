@@ -25,12 +25,18 @@ pub(super) struct Parser {
 
 impl Parser {
     pub(super) fn new() -> Self {
-        Self { state: State::Ground, payload: Vec::new(), utf: Vec::new() }
+        Self {
+            state: State::Ground,
+            payload: Vec::new(),
+            utf: Vec::new(),
+        }
     }
 
     // One extra byte marks overflow. Never dispatch a truncated command.
     fn collect(&mut self, b: u8, limit: usize) {
-        if self.payload.len() <= limit { self.payload.push(b); }
+        if self.payload.len() <= limit {
+            self.payload.push(b);
+        }
     }
 }
 
@@ -38,7 +44,9 @@ impl Terminal {
     /// Stop before the next byte if the host needs to drain events.
     pub fn feed(&mut self, bytes: &[u8]) -> usize {
         for (i, &b) in bytes.iter().enumerate() {
-            if self.events.len() >= 256 { return i; }
+            if self.events.len() >= 256 {
+                return i;
+            }
             self.byte(b);
         }
         bytes.len()
@@ -74,12 +82,19 @@ impl Terminal {
         }
         match self.parser.state {
             Opaque | OpaqueEsc => {
-                self.parser.state = if b == 27 { OpaqueEsc }
-                    else if self.parser.state == OpaqueEsc && b == b'\\' { Ground }
-                    else { Opaque };
+                self.parser.state = if b == 27 {
+                    OpaqueEsc
+                } else if self.parser.state == OpaqueEsc && b == b'\\' {
+                    Ground
+                } else {
+                    Opaque
+                };
                 return;
             }
-            OscEsc if b == b'\\' => { self.finish_osc(true); return; }
+            OscEsc if b == b'\\' => {
+                self.finish_osc(true);
+                return;
+            }
             OscEsc => self.parser.state = Esc,
             Osc => {
                 match b {
@@ -91,10 +106,16 @@ impl Terminal {
             }
             _ => {}
         }
-        if b == 27 { self.parser.state = Esc; return; }
+        if b == 27 {
+            self.parser.state = Esc;
+            return;
+        }
         if b < 32 || b == 127 {
             match b {
-                7 => { self.events.push(Event::Bell); return; }
+                7 => {
+                    self.events.push(Event::Bell);
+                    return;
+                }
                 8 => self.cursor.x = self.cursor.x.saturating_sub(1),
                 9 => self.cursor.x = (self.cursor.x / 8 * 8).saturating_add(8).min(self.cols - 1),
                 10..=12 => self.line_feed(),
@@ -117,15 +138,26 @@ impl Terminal {
                     b']' => Osc,
                     b'P' | b'X' | b'^' | b'_' => Opaque,
                     32..=47 => Intermediate,
-                    _ => { self.escape(b); Ground }
+                    _ => {
+                        self.escape(b);
+                        Ground
+                    }
                 };
             }
-            Intermediate => if b >= 48 { self.parser.state = Ground; },
+            Intermediate => {
+                if b >= 48 {
+                    self.parser.state = Ground;
+                }
+            }
             Csi => {
                 if (64..=126).contains(&b) {
                     self.parser.state = Ground;
-                    if self.parser.payload.len() <= CSI_LIMIT { self.csi(b); }
-                } else { self.parser.collect(b, CSI_LIMIT); }
+                    if self.parser.payload.len() <= CSI_LIMIT {
+                        self.csi(b);
+                    }
+                } else {
+                    self.parser.collect(b, CSI_LIMIT);
+                }
             }
             _ => {}
         }
@@ -134,17 +166,29 @@ impl Terminal {
     fn finish_osc(&mut self, st: bool) {
         self.parser.state = State::Ground;
         let data = &self.parser.payload;
-        if data.len() > OSC_LIMIT { return; }
+        if data.len() > OSC_LIMIT {
+            return;
+        }
         if let Some(body) = data.strip_prefix(b"7501;") {
-            let end = if st { osc7501::Terminator::St } else { osc7501::Terminator::Bel };
+            let end = if st {
+                osc7501::Terminator::St
+            } else {
+                osc7501::Terminator::Bel
+            };
             if let Ok(msg) = osc7501::decode_body(body, end, osc7501::Direction::ToTerminal) {
                 self.events.push(Event::ProgramStatus(msg, end));
             }
             return;
         }
-        let Ok(text) = std::str::from_utf8(data) else { return; };
-        if text.chars().any(|ch| ch.is_control()) { return; }
-        let Some((code, value)) = text.split_once(';') else { return; };
+        let Ok(text) = std::str::from_utf8(data) else {
+            return;
+        };
+        if text.chars().any(|ch| ch.is_control()) {
+            return;
+        }
+        let Some((code, value)) = text.split_once(';') else {
+            return;
+        };
         let event = match code {
             "0" | "2" => Event::Title(value.to_string()),
             "7" => Event::WorkingDirectory(value.to_string()),
@@ -157,7 +201,10 @@ impl Terminal {
 
     fn escape(&mut self, b: u8) {
         match b {
-            b'7' => { self.saved = self.cursor; self.saved_style = self.style; }
+            b'7' => {
+                self.saved = self.cursor;
+                self.saved_style = self.style;
+            }
             b'8' => {
                 let visible = self.cursor.visible;
                 self.cursor = self.saved;
@@ -166,7 +213,10 @@ impl Terminal {
                 self.cursor.visible = visible;
             }
             b'D' => self.line_feed(),
-            b'E' => { self.cursor.x = 0; self.line_feed(); }
+            b'E' => {
+                self.cursor.x = 0;
+                self.line_feed();
+            }
             b'c' => {
                 let events = self.take_events();
                 *self = Self::new(self.cols, self.rows, self.limit).unwrap();
@@ -184,7 +234,10 @@ impl Terminal {
             match data.as_slice() {
                 b"?2026" => self.events.push(Event::SynchronizedOutput(on)),
                 b"?25" => self.cursor.visible = on,
-                b"?7" => { self.autowrap = on; self.cursor.pending = false; }
+                b"?7" => {
+                    self.autowrap = on;
+                    self.cursor.pending = false;
+                }
                 b"?1049" => self.alternate(on),
                 _ => {}
             }
@@ -198,11 +251,17 @@ impl Terminal {
             match b {
                 b';' if i + 1 < args.len() => i += 1,
                 b':' if op == b'm' && args[i] == 4 && underline[i].is_none() => {
-                    let Some(&kind) = input.next() else { return; };
-                    if !(b'0'..=b'5').contains(&kind) { return; }
+                    let Some(&kind) = input.next() else {
+                        return;
+                    };
+                    if !(b'0'..=b'5').contains(&kind) {
+                        return;
+                    }
                     underline[i] = Some(kind - b'0');
                 }
-                b'0'..=b'9' if underline[i].is_none() => args[i] = args[i].saturating_mul(10).saturating_add((b - b'0') as u16),
+                b'0'..=b'9' if underline[i].is_none() => {
+                    args[i] = args[i].saturating_mul(10).saturating_add((b - b'0') as u16)
+                }
                 _ => return,
             }
         }
@@ -221,7 +280,9 @@ impl Terminal {
             }
             b'r' => {
                 let bottom = if args[1] == 0 { self.rows } else { args[1] };
-                if n >= bottom || bottom > self.rows { return; }
+                if n >= bottom || bottom > self.rows {
+                    return;
+                }
                 self.top = n - 1;
                 self.bottom = bottom - 1;
                 c.x = 0;
@@ -236,7 +297,10 @@ impl Terminal {
                 if row.cells[start].kind == super::CellKind::Tail {
                     row.cells[start - 1] = super::Cell::blank(self.style.bg);
                 }
-                if op == b'P' && end < row.cells.len() && row.cells[end].kind == super::CellKind::Tail {
+                if op == b'P'
+                    && end < row.cells.len()
+                    && row.cells[end].kind == super::CellKind::Tail
+                {
                     row.cells[end] = super::Cell::blank(self.style.bg);
                 }
                 let rest = &mut row.cells[start..];
@@ -260,15 +324,22 @@ impl Terminal {
             b'J' | b'K' if args[0] <= 2 => {
                 let mode = args[0];
                 for y in 0..self.rows {
-                    if y != c.y && (op == b'K' || (mode == 0 && y < c.y) || (mode == 1 && y > c.y)) {
+                    if y != c.y && (op == b'K' || (mode == 0 && y < c.y) || (mode == 1 && y > c.y))
+                    {
                         continue;
                     }
                     let start = if y == c.y && mode == 0 { c.x } else { 0 };
-                    let end = if y == c.y && mode == 1 { c.x + 1 } else { self.cols };
+                    let end = if y == c.y && mode == 1 {
+                        c.x + 1
+                    } else {
+                        self.cols
+                    };
                     let row = &mut self.grid[y as usize];
                     row.cells[start as usize..end as usize].fill(super::Cell::blank(self.style.bg));
                     row.repair(self.style.bg);
-                    if end == self.cols { row.wrapped = false; }
+                    if end == self.cols {
+                        row.wrapped = false;
+                    }
                     self.dirty[y as usize] = true;
                 }
             }

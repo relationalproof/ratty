@@ -39,11 +39,14 @@ fn cursor_edits_and_exact_replies() {
     t.feed(b"abcd\x1b[A!\x1b[6n\x1b[K?\x1b[31mY");
     assert_eq!(t.plain_text(), "abc?\nY");
     t.feed(b"\x1b7\x1b[999999;999H\x1b[6n\x1b[5n\x1b8\x1b[?25l");
-    assert_eq!(t.take_events(), vec![
-        Event::PtyWrite(b"\x1b[1;4R".to_vec()),
-        Event::PtyWrite(b"\x1b[2;4R".to_vec()),
-        Event::PtyWrite(b"\x1b[0n".to_vec()),
-    ]);
+    assert_eq!(
+        t.take_events(),
+        vec![
+            Event::PtyWrite(b"\x1b[1;4R".to_vec()),
+            Event::PtyWrite(b"\x1b[2;4R".to_vec()),
+            Event::PtyWrite(b"\x1b[0n".to_vec()),
+        ]
+    );
     assert!(!t.cursor().visible);
     t.feed(b"\x1b[?25h\x1b[1J");
     assert_eq!(t.plain_text(), "\n");
@@ -62,8 +65,15 @@ fn every_split_preserves_state_and_events() {
         assert_eq!(split, t);
     }
     assert_eq!(t.plain_text(), "Y\n");
-    assert_eq!(t.take_events(), vec![Event::Title("ok".to_string()), Event::Bell,
-        Event::PtyWrite(b"\x1b[2;4R".to_vec()), Event::Reset]);
+    assert_eq!(
+        t.take_events(),
+        vec![
+            Event::Title("ok".to_string()),
+            Event::Bell,
+            Event::PtyWrite(b"\x1b[2;4R".to_vec()),
+            Event::Reset
+        ]
+    );
 }
 
 #[test]
@@ -75,7 +85,10 @@ fn discard_and_recover() {
     t.feed(&vec![b'9'; 300]);
     t.feed(b"GX\x1b_\x1b]2;hidden\x07\x1b\\\x1b]2;bad\x18Y\xf0\x1b[6n\xff");
     assert_eq!(t.plain_text(), "XY��");
-    assert_eq!(t.take_events(), vec![Event::PtyWrite(b"\x1b[1;4R".to_vec())]);
+    assert_eq!(
+        t.take_events(),
+        vec![Event::PtyWrite(b"\x1b[1;4R".to_vec())]
+    );
     assert_eq!(t.feed(&[7; 257]), 256);
     assert_eq!(t.take_events().len(), 256);
     assert_eq!(t.feed(&[7]), 1);
@@ -86,13 +99,36 @@ fn styles_and_background_erase() {
     let mut t = Terminal::new(8, 1, 0).unwrap();
     t.feed(b"\x1b[1;2;3;4;5;7;8;9;38;5;164;48;2;255;0;12mA\x1b[K");
     let row = &t.viewport()[0].cells;
-    assert_eq!(row[0].style, Style { fg: Color::Indexed(164), bg: Color::Rgb(255, 0, 12), flags: 255, underline: 1, ..Style::plain() });
+    assert_eq!(
+        row[0].style,
+        Style {
+            fg: Color::Indexed(164),
+            bg: Color::Rgb(255, 0, 12),
+            flags: 255,
+            underline: 1,
+            ..Style::plain()
+        }
+    );
     assert_eq!(row[1], Cell::blank(Color::Rgb(255, 0, 12)));
     t.feed(b"\x1b[22;23;24;25;27;28;29;39;49mB\x1b[31;44mC\x1b[92;107mD\x1b[mE");
     let row = &t.viewport()[0].cells;
     assert_eq!(row[1].style, Style::plain());
-    assert_eq!(row[2].style, Style { fg: Color::Indexed(1), bg: Color::Indexed(4), ..Style::plain() });
-    assert_eq!(row[3].style, Style { fg: Color::Indexed(10), bg: Color::Indexed(15), ..Style::plain() });
+    assert_eq!(
+        row[2].style,
+        Style {
+            fg: Color::Indexed(1),
+            bg: Color::Indexed(4),
+            ..Style::plain()
+        }
+    );
+    assert_eq!(
+        row[3].style,
+        Style {
+            fg: Color::Indexed(10),
+            bg: Color::Indexed(15),
+            ..Style::plain()
+        }
+    );
     assert_eq!(row[4].style, Style::plain());
 }
 
@@ -101,25 +137,35 @@ fn invalid_extended_colors_do_not_leak_attributes() {
     let mut t = Terminal::new(2, 1, 0).unwrap();
     t.feed(b"\x1b[38;5;256;48;2;1;2;999;38;2;1mA\x1b[38;2;1;2;3;48;5;8;999mB");
     assert_eq!(t.viewport()[0].cells[0].style, Style::plain());
-    assert_eq!(t.viewport()[0].cells[1].style, Style {
-        fg: Color::Rgb(1, 2, 3), bg: Color::Indexed(8), ..Style::plain()
-    });
+    assert_eq!(
+        t.viewport()[0].cells[1].style,
+        Style {
+            fg: Color::Rgb(1, 2, 3),
+            bg: Color::Indexed(8),
+            ..Style::plain()
+        }
+    );
 }
 
 #[test]
 fn program_status_preserves_scope_and_terminator() {
     let mut t = Terminal::new(3, 1, 0).unwrap();
     let data = b"\x1b]7501;state=blocked:id=task:kind=question:msg=SGk\x1b\\\x1b]7501;state=clear:id=task\x07\x1b]7501; ? \x07\x1b]7501;state=blocked:id=a//b\x07";
-    for byte in data { t.feed(&[*byte]); }
+    for byte in data {
+        t.feed(&[*byte]);
+    }
     let mut report = osc7501::Report::new(osc7501::State::Blocked);
     report.id = Some("task".to_string());
     report.kind = Some(osc7501::Kind::Question);
     report.msg = Some("Hi".to_string());
-    assert_eq!(t.take_events(), vec![
-        Event::ProgramStatus(Message::Report(report), Terminator::St),
-        Event::ProgramStatus(Message::Clear(Some("task".to_string())), Terminator::Bel),
-        Event::ProgramStatus(Message::Query, Terminator::Bel),
-    ]);
+    assert_eq!(
+        t.take_events(),
+        vec![
+            Event::ProgramStatus(Message::Report(report), Terminator::St),
+            Event::ProgramStatus(Message::Clear(Some("task".to_string())), Terminator::Bel),
+            Event::ProgramStatus(Message::Query, Terminator::Bel),
+        ]
+    );
 }
 
 #[test]
@@ -131,11 +177,16 @@ fn host_events_and_opaque_payloads() {
     }
     t.feed(b"\x1b[?2026h\x1b]7;file:///tmp\x07\x1b]133;A\x07\x1b]9;4;1;50\x07\x1b[?2026l");
     t.feed(b"\x1b]2;bad\x01\x07\x1b]2;\xff\x07\x1b]9;other\x07\x1b]0\x07");
-    assert_eq!(t.take_events(), vec![
-        Event::SynchronizedOutput(true), Event::WorkingDirectory("file:///tmp".to_string()),
-        Event::Prompt("A".to_string()), Event::Progress("1;50".to_string()),
-        Event::SynchronizedOutput(false),
-    ]);
+    assert_eq!(
+        t.take_events(),
+        vec![
+            Event::SynchronizedOutput(true),
+            Event::WorkingDirectory("file:///tmp".to_string()),
+            Event::Prompt("A".to_string()),
+            Event::Progress("1;50".to_string()),
+            Event::SynchronizedOutput(false),
+        ]
+    );
     assert_eq!(t.plain_text(), "");
 }
 
@@ -184,7 +235,9 @@ fn region_and_editing() {
 fn clusters_across_writes_and_style_changes() {
     let data = "e\u{301}👍🏽👨‍💻🇹🇼हिन्दी❤️";
     let mut t = Terminal::new(14, 1, 0).unwrap();
-    for b in data.as_bytes() { t.feed(&[*b]); }
+    for b in data.as_bytes() {
+        t.feed(&[*b]);
+    }
     assert_eq!(t.plain_text(), data);
     assert_eq!(t.cursor().x, 13);
     for x in [1, 3, 5, 7, 9, 11] {
@@ -194,7 +247,9 @@ fn clusters_across_writes_and_style_changes() {
     let mut t = Terminal::new(2, 1, 0).unwrap();
     t.feed("x\x1b[31m❤\u{301}".as_bytes());
     assert_eq!(t.viewport()[0].cells[1].text, "❤\u{301}");
-    for _ in 0..100 { t.feed("\u{301}".as_bytes()); }
+    for _ in 0..100 {
+        t.feed("\u{301}".as_bytes());
+    }
     assert!(t.viewport()[0].cells[1].text.len() <= 128);
 }
 
@@ -251,7 +306,9 @@ fn verify_pairs(row: &Row, cols: u16) {
         assert!(cell.text.len() <= 128);
         match cell.kind {
             CellKind::Tail => assert!(x > 0 && row.cells[x - 1].kind == CellKind::Wide),
-            CellKind::Wide => assert!(x + 1 < row.cells.len() && row.cells[x + 1].kind == CellKind::Tail),
+            CellKind::Wide => {
+                assert!(x + 1 < row.cells.len() && row.cells[x + 1].kind == CellKind::Tail)
+            }
             CellKind::Padding => assert_eq!(x + 1, row.cells.len()),
             _ => {}
         }
@@ -263,11 +320,36 @@ fn generated_edit_sequences_preserve_pairs_and_cursor() {
     // Mix edits with escapes and partial multibyte input. Inspect every
     // intermediate screen so a later clear cannot hide a broken row.
     let pieces: &[&[u8]] = &[
-        b"\x1b[2G", b"\x1b[3G", b"\x1b[B", b"\x1b[A", b"\x08", b"\x09", b"\r", b"\n",
-        b"\x1b[?1049h", b"\x1b[?1049l", b"\x1b[?7h", b"\x1b[?7l", b"\x1b[K", b"\x1b[1J",
-        b"\x1b[@", b"\x1b[2P", b"\x1b[X", b"\x1b7", b"\x1b8", b"\xe2", b"X", b"Z",
-        "文".as_bytes(), "風".as_bytes(), "👩‍💻".as_bytes(), "🇹🇼".as_bytes(),
-        "❤".as_bytes(), "\u{fe0f}".as_bytes(), "\u{301}".as_bytes(), b"\x1b[6n",
+        b"\x1b[2G",
+        b"\x1b[3G",
+        b"\x1b[B",
+        b"\x1b[A",
+        b"\x08",
+        b"\x09",
+        b"\r",
+        b"\n",
+        b"\x1b[?1049h",
+        b"\x1b[?1049l",
+        b"\x1b[?7h",
+        b"\x1b[?7l",
+        b"\x1b[K",
+        b"\x1b[1J",
+        b"\x1b[@",
+        b"\x1b[2P",
+        b"\x1b[X",
+        b"\x1b7",
+        b"\x1b8",
+        b"\xe2",
+        b"X",
+        b"Z",
+        "文".as_bytes(),
+        "風".as_bytes(),
+        "👩‍💻".as_bytes(),
+        "🇹🇼".as_bytes(),
+        "❤".as_bytes(),
+        "\u{fe0f}".as_bytes(),
+        "\u{301}".as_bytes(),
+        b"\x1b[6n",
     ];
     let mut seed = 7501u32;
     for cols in 1..=8 {
@@ -282,9 +364,13 @@ fn generated_edit_sequences_preserve_pairs_and_cursor() {
             events.extend(t.take_events());
             let c = t.cursor();
             assert!(c.x < cols && c.y < 3 && (!c.pending || c.x + 1 == cols));
-            for row in t.viewport() { verify_pairs(row, cols); }
+            for row in t.viewport() {
+                verify_pairs(row, cols);
+            }
             assert!(t.history().len() <= 2);
-            for row in t.history() { verify_pairs(row, cols); }
+            for row in t.history() {
+                verify_pairs(row, cols);
+            }
         }
         let mut other = Terminal::new(cols, 3, 2).unwrap();
         let mut trace = Vec::new();

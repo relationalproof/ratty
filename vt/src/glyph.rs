@@ -7,7 +7,9 @@ fn contains(ranges: &[(u32, u32)], ch: char) -> bool {
     i < ranges.len() && ranges[i].0 <= cp
 }
 
-fn regional(c: char) -> bool { (0x1f1e6..=0x1f1ff).contains(&(c as u32)) }
+fn regional(c: char) -> bool {
+    (0x1f1e6..=0x1f1ff).contains(&(c as u32))
+}
 
 fn pictograph(c: char) -> bool {
     matches!(c as u32, 0x2600..=0x27ff | 0x1f000..=0x1faff)
@@ -26,12 +28,16 @@ impl Row {
     pub(super) fn repair(&mut self, bg: Color) {
         for i in 0..self.cells.len() {
             let broken = match self.cells[i].kind {
-                CellKind::Wide => i + 1 == self.cells.len() || self.cells[i + 1].kind != CellKind::Tail,
+                CellKind::Wide => {
+                    i + 1 == self.cells.len() || self.cells[i + 1].kind != CellKind::Tail
+                }
                 CellKind::Tail => i == 0 || self.cells[i - 1].kind != CellKind::Wide,
                 CellKind::Padding => i + 1 != self.cells.len(),
                 _ => false,
             };
-            if broken { self.cells[i] = Cell::blank(bg); }
+            if broken {
+                self.cells[i] = Cell::blank(bg);
+            }
         }
     }
 }
@@ -39,30 +45,46 @@ impl Row {
 impl Terminal {
     /// A combining mark may arrive in a later feed, including at the right margin.
     fn join(&mut self, ch: char) -> bool {
-        let zero = contains(tables::EXTEND, ch) || matches!(ch as u32, 0x200c | 0x200d | 0x1f3fb..=0x1f3ff);
+        let zero = contains(tables::EXTEND, ch)
+            || matches!(ch as u32, 0x200c | 0x200d | 0x1f3fb..=0x1f3ff);
         let spacing = contains(tables::SPACING, ch);
         let y = self.cursor.y as usize;
         let end = self.cursor.x as usize + self.cursor.pending as usize;
-        if end == 0 { return zero || spacing; }
+        if end == 0 {
+            return zero || spacing;
+        }
         let row = &mut self.grid[y];
         let mut x = end - 1;
-        if row.cells[x].kind == CellKind::Tail { x -= 1; }
+        if row.cells[x].kind == CellKind::Tail {
+            x -= 1;
+        }
         let base = &row.cells[x];
-        if matches!(base.kind, CellKind::Blank | CellKind::Padding) { return zero || spacing; }
+        if matches!(base.kind, CellKind::Blank | CellKind::Padding) {
+            return zero || spacing;
+        }
         let last = base.text.chars().last().unwrap();
         let pair = regional(ch) && regional(last) && base.text.len() == 4;
-        let zwj = last == '\u{200d}' && pictograph(ch) && pictograph(base.text.chars().next().unwrap());
+        let zwj =
+            last == '\u{200d}' && pictograph(ch) && pictograph(base.text.chars().next().unwrap());
         let linked = contains(tables::LINKER, last) && ch.is_alphabetic();
-        if !(zero || spacing || pair || zwj || linked) { return false; }
+        if !(zero || spacing || pair || zwj || linked) {
+            return false;
+        }
         // A single cell may not retain an unlimited stream of combining marks.
-        if base.text.len() + ch.len_utf8() > 128 { return true; }
+        if base.text.len() + ch.len_utf8() > 128 {
+            return true;
+        }
         let grow = base.kind == CellKind::Single && (spacing || linked || ch == '\u{fe0f}' || zwj);
         let style = base.style;
         row.cells[x].text.push(ch);
         if grow && x + 1 < row.cells.len() {
             row.unlink(x + 1, style.bg);
             row.cells[x].kind = CellKind::Wide;
-            row.cells[x + 1] = Cell { text: String::new(), kind: CellKind::Tail, style };
+            row.cells[x + 1] = Cell {
+                text: String::new(),
+                kind: CellKind::Tail,
+                style,
+            };
             self.cursor.x = (x + 2).min(row.cells.len() - 1) as u16;
             self.cursor.pending = self.autowrap && x + 2 == row.cells.len();
         }
@@ -71,16 +93,25 @@ impl Terminal {
     }
 
     pub(super) fn print(&mut self, ch: char) {
-        if !ch.is_ascii() && (ch.is_control() || self.join(ch)) { return; }
+        if !ch.is_ascii() && (ch.is_control() || self.join(ch)) {
+            return;
+        }
         let wide = !ch.is_ascii() && (regional(ch) || contains(tables::WIDE, ch));
         let c = self.cursor;
-        if wide && self.cols == 1 { self.print_single('�'); return; }
+        if wide && self.cols == 1 {
+            self.print_single('�');
+            return;
+        }
         if wide && !c.pending && c.x + 1 == self.cols {
-            if !self.autowrap { return; }
+            if !self.autowrap {
+                return;
+            }
             let row = &mut self.grid[c.y as usize];
             row.unlink(c.x as usize, self.style.bg);
             row.cells[c.x as usize] = Cell {
-                text: String::new(), kind: CellKind::Padding, style: self.style,
+                text: String::new(),
+                kind: CellKind::Padding,
+                style: self.style,
             };
             self.cursor.pending = true;
         }
@@ -91,7 +122,11 @@ impl Terminal {
             let row = &mut self.grid[y];
             row.unlink(x, self.style.bg);
             row.cells[x - 1].kind = CellKind::Wide;
-            row.cells[x] = Cell { text: String::new(), kind: CellKind::Tail, style: self.style };
+            row.cells[x] = Cell {
+                text: String::new(),
+                kind: CellKind::Tail,
+                style: self.style,
+            };
             self.cursor.pending = self.autowrap && x + 1 == row.cells.len();
             self.cursor.x = (x + 1).min(row.cells.len() - 1) as u16;
         }

@@ -3,9 +3,9 @@ use std::collections::VecDeque;
 
 pub use osc7501::{Message, Terminator};
 mod glyph;
-mod tables;
 mod parser;
 mod style;
+mod tables;
 pub use style::{Color, Style};
 
 #[derive(Debug, PartialEq, Eq)]
@@ -49,7 +49,14 @@ pub struct Cell {
 
 impl Cell {
     fn blank(bg: Color) -> Self {
-        Self { kind: CellKind::Blank, text: " ".to_string(), style: Style { bg, ..Style::plain() } }
+        Self {
+            kind: CellKind::Blank,
+            text: " ".to_string(),
+            style: Style {
+                bg,
+                ..Style::plain()
+            },
+        }
     }
 }
 
@@ -61,7 +68,10 @@ pub struct Row {
 
 impl Row {
     fn new(cols: u16, bg: Color) -> Self {
-        Self { cells: vec![Cell::blank(bg); cols as usize], wrapped: false }
+        Self {
+            cells: vec![Cell::blank(bg); cols as usize],
+            wrapped: false,
+        }
     }
 }
 
@@ -101,27 +111,51 @@ pub struct Terminal {
 impl Terminal {
     /// Reject empty grids and excessive combined viewport and history budgets.
     pub fn new(cols: u16, rows: u16, history_lines: usize) -> Option<Self> {
-        if cols == 0 || rows == 0 || history_lines.saturating_add(rows as usize) > MAX_CELLS / cols as usize {
+        if cols == 0
+            || rows == 0
+            || history_lines.saturating_add(rows as usize) > MAX_CELLS / cols as usize
+        {
             return None;
         }
         Some(Self {
-            primary: None, top: 0, bottom: rows - 1, autowrap: true,
+            primary: None,
+            top: 0,
+            bottom: rows - 1,
+            autowrap: true,
             parser: parser::Parser::new(),
             events: Vec::new(),
             style: Style::plain(),
             saved_style: Style::plain(),
-            saved: Cursor { x: 0, y: 0, pending: false, visible: true },
-            cols, rows, limit: history_lines,
-            cursor: Cursor { x: 0, y: 0, pending: false, visible: true },
+            saved: Cursor {
+                x: 0,
+                y: 0,
+                pending: false,
+                visible: true,
+            },
+            cols,
+            rows,
+            limit: history_lines,
+            cursor: Cursor {
+                x: 0,
+                y: 0,
+                pending: false,
+                visible: true,
+            },
             grid: vec![Row::new(cols, Color::Default); rows as usize],
             history: VecDeque::new(),
             dirty: vec![true; rows as usize],
         })
     }
 
-    pub fn cursor(&self) -> Cursor { self.cursor }
-    pub fn viewport(&self) -> &[Row] { &self.grid }
-    pub fn history(&self) -> &VecDeque<Row> { &self.history }
+    pub fn cursor(&self) -> Cursor {
+        self.cursor
+    }
+    pub fn viewport(&self) -> &[Row] {
+        &self.grid
+    }
+    pub fn history(&self) -> &VecDeque<Row> {
+        &self.history
+    }
 
     /// Row damage only. Renderers track cursor changes independently.
     pub fn take_dirty_rows(&mut self) -> Vec<u16> {
@@ -139,26 +173,38 @@ impl Terminal {
     pub fn plain_text(&self) -> String {
         let mut result = String::new();
         for (i, row) in self.grid.iter().enumerate() {
-            if i != 0 { result.push('\n'); }
+            if i != 0 {
+                result.push('\n');
+            }
             let mut line = String::new();
-            for cell in &row.cells { line.push_str(&cell.text); }
+            for cell in &row.cells {
+                line.push_str(&cell.text);
+            }
             result.push_str(line.trim_end_matches(' '));
         }
         result
     }
 
-    pub fn is_alternate(&self) -> bool { self.primary.is_some() }
+    pub fn is_alternate(&self) -> bool {
+        self.primary.is_some()
+    }
 
     fn alternate(&mut self, on: bool) {
-        if on == self.is_alternate() { return; }
+        if on == self.is_alternate() {
+            return;
+        }
         if on {
             let blank = vec![Row::new(self.cols, Color::Default); self.rows as usize];
             self.primary = Some(Primary {
                 grid: std::mem::replace(&mut self.grid, blank),
                 history: std::mem::take(&mut self.history),
-                cursor: self.cursor, saved: self.saved,
-                style: self.style, saved_style: self.saved_style,
-                top: self.top, bottom: self.bottom, autowrap: self.autowrap,
+                cursor: self.cursor,
+                saved: self.saved,
+                style: self.style,
+                saved_style: self.saved_style,
+                top: self.top,
+                bottom: self.bottom,
+                autowrap: self.autowrap,
             });
             self.top = 0;
             self.bottom = self.rows - 1;
@@ -186,11 +232,15 @@ impl Terminal {
             return;
         }
         let old = self.grid.remove(self.top as usize);
-        if self.top == 0 && self.bottom + 1 == self.rows && !self.is_alternate() && self.limit != 0 {
-            if self.history.len() == self.limit { self.history.pop_front(); }
+        if self.top == 0 && self.bottom + 1 == self.rows && !self.is_alternate() && self.limit != 0
+        {
+            if self.history.len() == self.limit {
+                self.history.pop_front();
+            }
             self.history.push_back(old);
         }
-        self.grid.insert(self.bottom as usize, Row::new(self.cols, self.style.bg));
+        self.grid
+            .insert(self.bottom as usize, Row::new(self.cols, self.style.bg));
         self.dirty[self.top as usize..=self.bottom as usize].fill(true);
     }
 
@@ -206,12 +256,15 @@ impl Terminal {
         let y = self.cursor.y as usize;
         let x = if advance { 0 } else { c.x as usize };
         self.grid[y].unlink(x, self.style.bg);
-        self.grid[y].cells[x] = Cell { kind: CellKind::Single, text: ch.to_string(), style: self.style };
+        self.grid[y].cells[x] = Cell {
+            kind: CellKind::Single,
+            text: ch.to_string(),
+            style: self.style,
+        };
         self.dirty[y] = true;
         self.cursor.x = next;
         self.cursor.pending = pending && self.autowrap;
     }
-
 }
 
 #[cfg(test)]
