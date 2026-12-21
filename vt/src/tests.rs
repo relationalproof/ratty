@@ -774,6 +774,7 @@ fn grapheme_presentation_obeys_context_and_variation_selectors() {
         "🇹🇼",
         "กำ",
         "\u{600}A",
+        "\u{600}\u{600}A",
         "🏴\u{e0067}\u{e007f}",
     ] {
         let mut t = Terminal::new(8, 2, 0).unwrap();

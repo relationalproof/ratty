@@ -66,7 +66,12 @@ impl Cells {
 
     pub(super) fn ends_prepend(&self, x: usize) -> bool {
         let cp = if let Some(cells) = self.expanded.get() {
-            cells[x].text.chars().last().unwrap_or(' ') as u32
+            let base = if cells[x].kind == CellKind::Tail {
+                x - 1
+            } else {
+                x
+            };
+            cells[base].text.chars().last().unwrap_or(' ') as u32
         } else {
             self.codes[x] & 0x1fffff
         };
