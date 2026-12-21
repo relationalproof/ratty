@@ -23,53 +23,65 @@ impl Engine {
         Self(Terminal::with_history_pages(COLS, ROWS, history, PAGE_ROWS_96).unwrap())
     }
 
+    fn resize(&mut self, dims: [u16; 4], trace: &mut Vec<u8>) {
+        assert!(
+            self.0
+                .resize_with_pixels(dims[0], dims[1], dims[2] as u32, dims[3] as u32)
+        );
+        self.events(trace);
+    }
+
     fn feed(&mut self, mut bytes: &[u8], trace: &mut Vec<u8>) {
         while !bytes.is_empty() {
             let n = self.0.feed(bytes);
             bytes = &bytes[n..];
-            for event in self.0.take_events() {
-                match event {
-                    Event::PtyWrite(data) => {
-                        trace.push(b'P');
-                        field(trace, &data);
-                    }
-                    Event::Bell => trace.push(b'B'),
-                    Event::Progress(value) => {
-                        trace.push(b'G');
-                        field(trace, value.as_bytes());
-                    }
-                    Event::SynchronizedOutput(on) => trace.push(if on { b'H' } else { b'R' }),
-                    Event::WorkingDirectory(path) => {
-                        trace.push(b'D');
-                        field(trace, path.as_bytes());
-                    }
-                    Event::Title(title) => {
-                        trace.push(b'T');
-                        field(trace, title.as_bytes());
-                    }
-                    Event::ProgramStatus(message, end) => match message {
-                        Message::Query => {
-                            trace.push(b'P');
-                            let reply = Message::Reply(Capabilities::default());
-                            field(trace, &osc7501::encode(&reply, end).unwrap());
-                        }
-                        Message::Clear(id) => {
-                            trace.push(b'C');
-                            field(trace, id.unwrap_or_default().as_bytes());
-                        }
-                        Message::Report(r) => {
-                            trace.push(b'S');
-                            field(trace, r.state.name().as_bytes());
-                            field(trace, r.kind.map(|k| k.name()).unwrap_or("").as_bytes());
-                            trace.push(r.progress.unwrap_or(255));
-                            for s in [r.id, r.app, r.title, r.msg] {
-                                field(trace, s.unwrap_or_default().as_bytes());
-                            }
-                        }
-                        Message::Reply(_) => {}
-                    },
-                    _ => {}
+            self.events(trace);
+        }
+    }
+
+    fn events(&mut self, trace: &mut Vec<u8>) {
+        for event in self.0.take_events() {
+            match event {
+                Event::PtyWrite(data) => {
+                    trace.push(b'P');
+                    field(trace, &data);
                 }
+                Event::Bell => trace.push(b'B'),
+                Event::Progress(value) => {
+                    trace.push(b'G');
+                    field(trace, value.as_bytes());
+                }
+                Event::SynchronizedOutput(on) => trace.push(if on { b'H' } else { b'R' }),
+                Event::WorkingDirectory(path) => {
+                    trace.push(b'D');
+                    field(trace, path.as_bytes());
+                }
+                Event::Title(title) => {
+                    trace.push(b'T');
+                    field(trace, title.as_bytes());
+                }
+                Event::ProgramStatus(message, end) => match message {
+                    Message::Query => {
+                        trace.push(b'P');
+                        let reply = Message::Reply(Capabilities::default());
+                        field(trace, &osc7501::encode(&reply, end).unwrap());
+                    }
+                    Message::Clear(id) => {
+                        trace.push(b'C');
+                        field(trace, id.unwrap_or_default().as_bytes());
+                    }
+                    Message::Report(r) => {
+                        trace.push(b'S');
+                        field(trace, r.state.name().as_bytes());
+                        field(trace, r.kind.map(|k| k.name()).unwrap_or("").as_bytes());
+                        trace.push(r.progress.unwrap_or(255));
+                        for s in [r.id, r.app, r.title, r.msg] {
+                            field(trace, s.unwrap_or_default().as_bytes());
+                        }
+                    }
+                    Message::Reply(_) => {}
+                },
+                _ => {}
             }
         }
     }

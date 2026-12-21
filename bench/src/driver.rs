@@ -21,7 +21,11 @@ fn barrier() {
 // Read length-prefixed PTY writes until a zero-length message. Both engines
 // retain terminal state, trace capacity, and frame buffers across writes.
 fn interactive() {
-    let mut engine = Engine::new(0);
+    let history = std::env::args()
+        .nth(2)
+        .map_or(0, |v| v.parse::<usize>().unwrap());
+    assert!(history <= 1000);
+    let mut engine = Engine::new(history);
     let mut input = Vec::new();
     let mut trace = Vec::new();
     let mut frame = Vec::new();
@@ -34,13 +38,22 @@ fn interactive() {
         if n == 0 {
             break;
         }
-        assert!(n <= 65536);
-        input.resize(n, 0);
+        let resize = n == u32::MAX as usize;
+        assert!(resize || n <= 65536);
+        input.resize(if resize { 8 } else { n }, 0);
         reader.read_exact(&mut input).unwrap();
         trace.clear();
         frame.clear();
         let start = Instant::now();
-        engine.feed(&input, &mut trace);
+        if resize {
+            let mut dims = [0u16; 4];
+            for (target, pair) in dims.iter_mut().zip(input.chunks_exact(2)) {
+                *target = u16::from_le_bytes([pair[0], pair[1]]);
+            }
+            engine.resize(dims, &mut trace);
+        } else {
+            engine.feed(&input, &mut trace);
+        }
         let feed = start.elapsed().as_nanos() as u64;
         let start = Instant::now();
         field(&mut frame, &trace);

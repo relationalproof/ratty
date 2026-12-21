@@ -33,8 +33,19 @@ impl Engine {
         Self(t, None)
     }
 
+    fn resize(&mut self, dims: [u16; 4], trace: &mut Vec<u8>) {
+        self.0
+            .resize(dims[0], dims[1], dims[2] as u32, dims[3] as u32)
+            .unwrap();
+        self.events(trace);
+    }
+
     fn feed(&mut self, bytes: &[u8], trace: &mut Vec<u8>) {
         self.0.vt_write(bytes);
+        self.events(trace);
+    }
+
+    fn events(&mut self, trace: &mut Vec<u8>) {
         if !self.0.has_events() {
             return;
         }
@@ -133,7 +144,7 @@ impl Engine {
         }
         // History is outside RenderState. Read it after timing through grid references.
         for y in 0..t.scrollback_rows().unwrap() as u32 {
-            for x in 0..COLS {
+            for x in 0..t.cols().unwrap() {
                 let pos = t
                     .grid_ref(Point::History(PointCoordinate { x, y }))
                     .unwrap();

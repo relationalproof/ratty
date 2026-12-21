@@ -38,14 +38,21 @@ def read_exact(pipe, n):
 
 
 @contextmanager
-def session(name):
+def session(name, history=0):
     """Yield a function that returns feed ns, extraction ns, and one raw frame."""
     header = struct.Struct("<QQI")
-    with subprocess.Popen([ENGINES[name], "--frames"], stdin=-1, stdout=-1) as proc:
+    with subprocess.Popen([ENGINES[name], "--frames", str(history)], stdin=-1, stdout=-1) as proc:
         def exchange(data):
-            if not 1 <= len(data) <= 65536:
+            if isinstance(data, tuple):
+                if len(data) == 2:
+                    data = (*data, 10, 21)
+                if len(data) != 4 or any(not 1 <= x <= 255 for x in data[:2]):
+                    raise ValueError("Frame dimensions must fit the probe protocol")
+                proc.stdin.write(struct.pack("<I4H", 0xffffffff, *data))
+            elif not 1 <= len(data) <= 65536:
                 raise ValueError("A frame needs 1 to 65536 bytes")
-            proc.stdin.write(struct.pack("<I", len(data)) + data)
+            else:
+                proc.stdin.write(struct.pack("<I", len(data)) + data)
             proc.stdin.flush()
             feed, extract, n = header.unpack(read_exact(proc.stdout, header.size))
             if n > 32 << 20:
@@ -63,51 +70,51 @@ def session(name):
                 proc.kill()
 
 
-def decode(frame, *, row_cache=None):
+def decode(frame, *, row_cache=None, cols=COLS, rows=ROWS):
     try:
-        return _decode(frame, row_cache)
+        return _decode(frame, row_cache, cols, rows)
     except (struct.error, IndexError) as exc:
         raise ValueError("Truncated frame") from exc
 
 
-def _decode(frame, row_cache):
+def _decode(frame, row_cache, cols, rows):
     size, = struct.unpack_from("<I", frame)
     pos = size + 4
     trace = frame[4:pos]
     x, y, visible, pending, alternate, history = META.unpack_from(frame, pos)
     pos += META.size
-    if x >= COLS or y >= ROWS or max(visible, pending, alternate) > 1:
+    if x >= cols or y >= rows or max(visible, pending, alternate) > 1:
         raise ValueError("Invalid cursor or screen")
     cells = []
     wraps = []
-    for row in range(ROWS + history):
+    for row in range(rows + history):
         wraps.append(frame[pos])
         pos += 1
         # Cached entries contain one complete row of self-delimiting cells.
         # Compare the exact bytes even when a change above moved this row.
         start = pos
-        if row_cache is not None and row < ROWS and row in row_cache:
+        if row_cache is not None and row < rows and row in row_cache and len(row_cache[row][1]) == cols:
             previous, values = row_cache[row]
             if frame.startswith(previous, pos):
                 cells.extend(values)
                 pos += len(previous)
                 continue
-        for _ in range(COLS):
+        for _ in range(cols):
             width, fg, bg, ul, flags, underline, length = CELL.unpack_from(frame, pos)
             pos += CELL.size
             text = frame[pos:pos + length].decode()
             cells.append((text, width, fg, bg, ul, flags, underline))
             pos += length
-        if row_cache is not None and row < ROWS and pos <= len(frame):
-            row_cache[row] = frame[start:pos], tuple(cells[-COLS:])
+        if row_cache is not None and row < rows and pos <= len(frame):
+            row_cache[row] = frame[start:pos], tuple(cells[-cols:])
     if pos != len(frame):
         raise ValueError("Invalid frame length")
-    return dict(history_cells=cells[COLS * ROWS:], history_wraps=wraps[ROWS:],
+    return dict(history_cells=cells[cols * rows:], history_wraps=wraps[rows:],
                 cursor=(x, y, visible), pending=pending, alternate=alternate,
-                history=history, events=trace, wraps=wraps[:ROWS], cells=cells[:COLS * ROWS])
+                history=history, events=trace, wraps=wraps[:rows], cells=cells[:cols * rows])
 
 
-def differences(actual, reference):
+def differences(actual, reference, cols=COLS):
     fields = ["text", "width", "foreground", "background", "underline_color",
               "flags", "underline"]
     result = {}
@@ -118,6 +125,6 @@ def differences(actual, reference):
         if a != b:
             for field, v, expected in zip(fields, a, b, strict=True):
                 if v != expected:
-                    detail = result.setdefault(field, {"count": 0, "first_xy": [i % COLS, i // COLS]})
+                    detail = result.setdefault(field, {"count": 0, "first_xy": [i % cols, i // cols]})
                     detail["count"] += 1
     return result
