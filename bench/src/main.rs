@@ -1,0 +1,97 @@
+//! Ratty adapter for the shared, headless measurement protocol.
+mod driver;
+use driver::{COLS, ROWS, field};
+use osc7501::{Capabilities, Message};
+use ratty_vt::{CellKind, Color, Event, Terminal};
+
+fn color(c: Color) -> u32 {
+    match c {
+        Color::Default => 256,
+        Color::Indexed(i) => i as u32,
+        Color::Rgb(r, g, b) => u32::from_be_bytes([1, r, g, b]),
+    }
+}
+
+struct Engine(Terminal);
+
+impl Engine {
+    fn new(history: usize) -> Self {
+        Self(Terminal::new(COLS, ROWS, history).unwrap())
+    }
+
+    fn feed(&mut self, mut bytes: &[u8], trace: &mut Vec<u8>) {
+        while !bytes.is_empty() {
+            let n = self.0.feed(bytes);
+            bytes = &bytes[n..];
+            for event in self.0.take_events() {
+                match event {
+                    Event::PtyWrite(data) => {
+                        trace.push(b'P');
+                        field(trace, &data);
+                    }
+                    Event::Bell => trace.push(b'B'),
+                    Event::Title(title) => {
+                        trace.push(b'T');
+                        field(trace, title.as_bytes());
+                    }
+                    Event::ProgramStatus(message, end) => match message {
+                        Message::Query => {
+                            trace.push(b'P');
+                            let reply = Message::Reply(Capabilities::default());
+                            field(trace, &osc7501::encode(&reply, end).unwrap());
+                        }
+                        Message::Clear(id) => {
+                            trace.push(b'C');
+                            field(trace, id.unwrap_or_default().as_bytes());
+                        }
+                        Message::Report(r) => {
+                            trace.push(b'S');
+                            field(trace, r.state.name().as_bytes());
+                            field(trace, r.kind.map(|k| k.name()).unwrap_or("").as_bytes());
+                            trace.push(r.progress.unwrap_or(255));
+                            for s in [r.id, r.app, r.title, r.msg] {
+                                field(trace, s.unwrap_or_default().as_bytes());
+                            }
+                        }
+                        Message::Reply(_) => {}
+                    },
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    fn dump(&self, out: &mut Vec<u8>) {
+        let c = self.0.cursor();
+        out.extend_from_slice(&[
+            c.x as u8,
+            c.y as u8,
+            c.visible as u8,
+            c.pending as u8,
+            self.0.is_alternate() as u8,
+        ]);
+        out.extend_from_slice(&(self.0.history().len() as u32).to_le_bytes());
+        for row in self.0.viewport() {
+            out.push(row.wrapped as u8);
+            for cell in &row.cells {
+                out.push(match cell.kind {
+                    CellKind::Blank | CellKind::Single => 0,
+                    CellKind::Wide => 1,
+                    CellKind::Tail => 2,
+                    CellKind::Padding => 3,
+                });
+                let s = cell.style;
+                for ink in [s.fg, s.bg, s.underline_color] {
+                    out.extend_from_slice(&color(ink).to_le_bytes());
+                }
+                out.extend_from_slice(&s.flags.to_le_bytes());
+                out.push(s.underline);
+                field(out, cell.text.as_bytes());
+            }
+        }
+    }
+}
+
+fn main() {
+    driver::run();
+}

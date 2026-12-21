@@ -2,3 +2,4 @@
 /MODULE.bazel.lock
 __pycache__/
 /build/
+/bench/ghost/target/
