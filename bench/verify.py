@@ -4,7 +4,7 @@ import importlib.util
 from pathlib import Path
 import json
 import geometry
-from probes import ROOT, ENGINES, decode, differences, run
+from probes import ROOT, ENGINES, decode, differences, replies, run
 
 
 def compare(data, chunks=(1, 7, 16384)):
@@ -22,23 +22,8 @@ def compare(data, chunks=(1, 7, 16384)):
 
 def trace_info(data):
     """Count PTY bytes separately from the probe protocol's event framing."""
-    pos = 0
-    count = size = 0
-    while pos < len(data):
-        tag = data[pos:pos + 1]
-        pos += 1
-        fields = {b"H": 0, b"R": 0, b"D": 1, b"G": 1, b"B": 0, b"P": 1, b"T": 1, b"C": 1, b"S": 6}[tag]
-        for i in range(fields):
-            if tag == b"S" and i == 2:
-                pos += 1  # One byte of progress separates kind and ID.
-            n = int.from_bytes(data[pos:pos + 4], "little")
-            pos += 4 + n
-            if tag == b"P":
-                count += 1
-                size += n
-    if pos != len(data):
-        raise ValueError("Invalid event record")
-    return dict(replies=count, reply_bytes=size)
+    writes = replies(data)
+    return dict(replies=len(writes), reply_bytes=sum(map(len, writes)))
 
 
 def fixtures():

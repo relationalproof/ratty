@@ -11,7 +11,7 @@ for arg in "$@"; do
         --reference) reference=true ;;
         --strict) strict=true ;;
         --frames) strict=true; frames=true ;;
-        *) echo "Usage: ./check.sh [--coverage] [--reference] [--strict]" >&2; exit 2 ;;
+        *) echo "Usage: ./check.sh [--coverage] [--reference] [--strict] [--frames]" >&2; exit 2 ;;
     esac
 done
 
@@ -24,6 +24,7 @@ if "$coverage"; then tests/coverage.sh; fi
 if "$strict"; then
     ./bench/build.sh
     python3 -B bench/test_bench.py
+    python3 -B bench/test_pty.py
     python3 -B bench/verify.py --strict --editor --json build/verify.json
 fi
 if "$frames"; then python3 -B bench/test_latency.py; fi
