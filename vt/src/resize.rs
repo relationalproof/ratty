@@ -15,6 +15,7 @@ struct Layout {
     size: Size,
     lines: VecDeque<Row>,
     count: usize,
+    continued: bool,
     current: Row,
     x: usize,
 }
@@ -25,7 +26,7 @@ impl Layout {
         let capacity = self.size.rows as usize + self.size.limit;
         if self.lines.len() == capacity {
             for _ in 0..self.size.page.min(self.size.limit.max(1)) {
-                self.lines.pop_front();
+                self.continued = self.lines.pop_front().unwrap().wrapped;
             }
         }
         let next = Row::new(self.size.cols, Color::Default);
@@ -97,6 +98,7 @@ fn rebuild(
         size,
         lines: VecDeque::new(),
         count: 0,
+        continued: grid.continued && (!reflow || old_cols == cols),
         x: 0,
         current: Row::new(size.cols, Color::Default),
     };
@@ -111,7 +113,8 @@ fn rebuild(
         .take(active)
         .skip(old_top.saturating_sub(1))
         .filter(|r| r.wrapped)
-        .count();
+        .count()
+        + (old_top == 0 && grid.continued) as usize;
     for (y, row) in history.iter().chain(grid.rows[..=last].iter()).enumerate() {
         if !reflow || old_cols == cols {
             if old_cols == cols {
@@ -174,7 +177,8 @@ fn rebuild(
             .take(anchors[0].saturating_sub(start))
             .skip(top.saturating_sub(1).saturating_sub(start))
             .filter(|r| r.wrapped)
-            .count();
+            .count()
+            + (top == start && out.continued) as usize;
         // New continuations above the cursor consume spare rows below it.
         let spare = height
             .saturating_sub(cursor.y as usize + 1)
@@ -198,6 +202,7 @@ fn rebuild(
     let first = out.count - rows;
     adjust(cursor, anchors[0], first, size);
     adjust(saved, anchors[1], first, size);
+    grid.continued = out.continued;
     grid.rows.clear();
     let old = out.lines.len() - rows;
     history.clear();

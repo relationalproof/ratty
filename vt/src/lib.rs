@@ -93,6 +93,8 @@ impl Row {
 // once per feed so callers can still borrow one contiguous viewport slice.
 #[derive(Debug, PartialEq, Eq)]
 struct Grid {
+    // The oldest retained row may start partway through a soft-wrapped line.
+    continued: bool,
     rows: Vec<Row>,
     first: usize,
 }
@@ -101,6 +103,7 @@ impl Grid {
     fn new(cols: u16, rows: u16) -> Self {
         Self {
             rows: vec![Row::new(cols, Color::Default); rows as usize],
+            continued: false,
             first: 0,
         }
     }
@@ -363,15 +366,20 @@ impl Terminal {
             self.grid.rows[self.top as usize..=self.bottom as usize].rotate_left(1);
         }
         let keep = full && !self.is_alternate() && self.limit != 0;
+        if full && !keep {
+            self.grid.continued = self.grid[self.bottom as usize].wrapped;
+        }
+        if keep && self.history.len() == self.limit {
+            // Keep evicted allocations for subsequent scrolls. The sum of
+            // spare and live history rows never exceeds the effective limit.
+            for _ in 0..self.page_rows {
+                let removed = self.history.pop_front().unwrap();
+                self.grid.continued = removed.wrapped;
+                self.spare.push(removed);
+            }
+        }
         let row = &mut self.grid[self.bottom as usize];
         if keep {
-            if self.history.len() == self.limit {
-                // Keep evicted allocations for subsequent scrolls. The sum of
-                // spare and live history rows never exceeds the effective limit.
-                for _ in 0..self.page_rows {
-                    self.spare.push(self.history.pop_front().unwrap());
-                }
-            }
             let replacement = self
                 .spare
                 .pop()

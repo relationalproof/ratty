@@ -567,6 +567,9 @@ impl Terminal {
                 }
             }
             b'J' if args[0] == 3 => {
+                if let Some(row) = self.history.back() {
+                    self.grid.continued = row.wrapped;
+                }
                 self.history.clear();
                 if self.primary.is_none() {
                     self.spare.clear();

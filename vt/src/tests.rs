@@ -930,3 +930,16 @@ fn unicode_prepend_applies_before_ascii_across_feeds() {
     assert_eq!(t.viewport()[0].cells[1].kind, CellKind::Tail);
     assert_eq!(t.viewport()[0].cells[2].text, "B");
 }
+
+#[test]
+fn resize_accounts_for_evicted_continuations() {
+    for limit in [0, 3] {
+        let mut t = Terminal::new(6, 3, limit).unwrap();
+        t.feed(b"abcdefghijklmnopqrs");
+        t.feed(b"\x1b[3J");
+        assert!(t.history().is_empty());
+        assert!(t.resize(3, 6));
+        assert_eq!(t.plain_text(), "jkl\nmno\npqr\ns\n\n");
+        assert_eq!((t.cursor().x, t.cursor().y), (1, 3));
+    }
+}
