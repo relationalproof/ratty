@@ -131,15 +131,28 @@ impl Terminal {
         }
     }
 
-    fn finish_osc(&mut self, _st: bool) {
+    fn finish_osc(&mut self, st: bool) {
         self.parser.state = State::Ground;
         let data = &self.parser.payload;
         if data.len() > OSC_LIMIT { return; }
-        if let Some(title) = data.strip_prefix(b"0;").or_else(|| data.strip_prefix(b"2;")) {
-            if let Ok(s) = std::str::from_utf8(title) {
-                self.events.push(Event::Title(s.to_string()));
+        if let Some(body) = data.strip_prefix(b"7501;") {
+            let end = if st { osc7501::Terminator::St } else { osc7501::Terminator::Bel };
+            if let Ok(msg) = osc7501::decode_body(body, end, osc7501::Direction::ToTerminal) {
+                self.events.push(Event::ProgramStatus(msg, end));
             }
+            return;
         }
+        let Ok(text) = std::str::from_utf8(data) else { return; };
+        if text.chars().any(|ch| ch.is_control()) { return; }
+        let Some((code, value)) = text.split_once(';') else { return; };
+        let event = match code {
+            "0" | "2" => Event::Title(value.to_string()),
+            "7" => Event::WorkingDirectory(value.to_string()),
+            "133" => Event::Prompt(value.to_string()),
+            "9" if value.starts_with("4;") => Event::Progress(value[2..].to_string()),
+            _ => return,
+        };
+        self.events.push(event);
     }
 
     fn escape(&mut self, b: u8) {
@@ -165,6 +178,10 @@ impl Terminal {
 
     fn csi(&mut self, op: u8) {
         let data = &self.parser.payload;
+        if data == b"?2026" && matches!(op, b'h' | b'l') {
+            self.events.push(Event::SynchronizedOutput(op == b'h'));
+            return;
+        }
         if data == b"?25" && matches!(op, b'h' | b'l') {
             self.cursor.visible = op == b'h';
             return;

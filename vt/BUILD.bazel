@@ -6,6 +6,7 @@ rattle_library(
     deps = [
         "//experiments/wrap",
         "@rattle//library/std",
+        "@rattle_osc7501//osc7501",
     ],
 )
 

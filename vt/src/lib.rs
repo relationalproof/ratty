@@ -1,6 +1,7 @@
 //! A terminal owns one ordered output stream and its visible grid.
 use std::collections::VecDeque;
 
+pub use osc7501::{Message, Terminator};
 mod parser;
 mod style;
 pub use style::{Color, Style};
@@ -9,6 +10,11 @@ pub use style::{Color, Style};
 pub enum Event {
     Bell,
     Title(String),
+    WorkingDirectory(String),
+    Prompt(String),
+    Progress(String),
+    ProgramStatus(Message, Terminator),
+    SynchronizedOutput(bool),
     PtyWrite(Vec<u8>),
     Reset,
 }

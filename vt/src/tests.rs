@@ -105,3 +105,36 @@ fn invalid_extended_colors_do_not_leak_attributes() {
         fg: Color::Rgb(1, 2, 3), bg: Color::Indexed(8), flags: 0,
     });
 }
+
+#[test]
+fn program_status_preserves_scope_and_terminator() {
+    let mut t = Terminal::new(3, 1, 0).unwrap();
+    let data = b"\x1b]7501;state=blocked:id=task:kind=question:msg=SGk\x1b\\\x1b]7501;state=clear:id=task\x07\x1b]7501; ? \x07\x1b]7501;state=blocked:id=a//b\x07";
+    for byte in data { t.feed(&[*byte]); }
+    let mut report = osc7501::Report::new(osc7501::State::Blocked);
+    report.id = Some("task".to_string());
+    report.kind = Some(osc7501::Kind::Question);
+    report.msg = Some("Hi".to_string());
+    assert_eq!(t.take_events(), vec![
+        Event::ProgramStatus(Message::Report(report), Terminator::St),
+        Event::ProgramStatus(Message::Clear(Some("task".to_string())), Terminator::Bel),
+        Event::ProgramStatus(Message::Query, Terminator::Bel),
+    ]);
+}
+
+#[test]
+fn host_events_and_opaque_payloads() {
+    let mut t = Terminal::new(1, 1, 0).unwrap();
+    for start in b"PX^_" {
+        t.feed(&[27, *start]);
+        t.feed(b"\x1b]7501;state=error\x07\x1b\\");
+    }
+    t.feed(b"\x1b[?2026h\x1b]7;file:///tmp\x07\x1b]133;A\x07\x1b]9;4;1;50\x07\x1b[?2026l");
+    t.feed(b"\x1b]2;bad\x01\x07\x1b]2;\xff\x07\x1b]9;other\x07\x1b]0\x07");
+    assert_eq!(t.take_events(), vec![
+        Event::SynchronizedOutput(true), Event::WorkingDirectory("file:///tmp".to_string()),
+        Event::Prompt("A".to_string()), Event::Progress("1;50".to_string()),
+        Event::SynchronizedOutput(false),
+    ]);
+    assert_eq!(t.plain_text(), "");
+}
