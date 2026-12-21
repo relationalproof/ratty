@@ -1,5 +1,8 @@
 """Read and compare the common probe protocol. No subprocess time is measured."""
+from contextlib import contextmanager
+import os
 from pathlib import Path
+import select
 import struct
 import subprocess
 
@@ -20,6 +23,44 @@ def run(name, data, chunk=16384, history=1000):
     )
     elapsed, frame = raw.split(b"\n", 1)
     return int(elapsed), frame
+
+
+def read_exact(pipe, n):
+    data = bytearray()
+    while len(data) < n:
+        if not select.select([pipe], [], [], 5)[0]:
+            raise TimeoutError("Probe did not complete a frame")
+        block = os.read(pipe.fileno(), n - len(data))
+        if not block:
+            raise EOFError("Incomplete probe response")
+        data.extend(block)
+    return bytes(data)
+
+
+@contextmanager
+def session(name):
+    """Yield a function that returns feed ns, extraction ns, and one raw frame."""
+    header = struct.Struct("<QQI")
+    with subprocess.Popen([ENGINES[name], "--frames"], stdin=-1, stdout=-1) as proc:
+        def exchange(data):
+            if not 1 <= len(data) <= 65536:
+                raise ValueError("A frame needs 1 to 65536 bytes")
+            proc.stdin.write(struct.pack("<I", len(data)) + data)
+            proc.stdin.flush()
+            feed, extract, n = header.unpack(read_exact(proc.stdout, header.size))
+            if n > 32 << 20:
+                raise ValueError("Excessive probe response")
+            return feed, extract, read_exact(proc.stdout, n)
+
+        try:
+            yield exchange
+            proc.stdin.write(bytes(4))
+            proc.stdin.flush()
+            if proc.wait(timeout=5):
+                raise RuntimeError(f"{name} frame probe failed")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
 
 
 def decode(frame):

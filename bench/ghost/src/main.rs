@@ -18,7 +18,7 @@ fn color(c: StyleColor) -> u32 {
     }
 }
 
-struct Engine(Terminal);
+struct Engine(Terminal, Option<(RenderState, RowIterator, CellIterator)>);
 
 impl Engine {
     fn new(history: usize) -> Self {
@@ -30,7 +30,7 @@ impl Engine {
         .unwrap();
         t.set_scrollback_max_lines(Some(history)).unwrap();
         t.set_program_status(true).unwrap();
-        Self(t)
+        Self(t, None)
     }
 
     fn feed(&mut self, bytes: &[u8], trace: &mut Vec<u8>) {
@@ -95,7 +95,7 @@ impl Engine {
         }
     }
 
-    fn dump(&self, out: &mut Vec<u8>) {
+    fn dump(&mut self, out: &mut Vec<u8>) {
         let t = &self.0;
         out.extend_from_slice(&[
             t.cursor_x().unwrap() as u8,
@@ -105,9 +105,13 @@ impl Engine {
             (t.active_screen().unwrap() == Screen::Alternate) as u8,
         ]);
         out.extend_from_slice(&(t.scrollback_rows().unwrap() as u32).to_le_bytes());
-        let mut render = RenderState::new().unwrap();
-        let mut rows = RowIterator::new().unwrap();
-        let mut cells = CellIterator::new().unwrap();
+        let (render, rows, cells) = self.1.get_or_insert_with(|| {
+            (
+                RenderState::new().unwrap(),
+                RowIterator::new().unwrap(),
+                CellIterator::new().unwrap(),
+            )
+        });
         let frame = render.update(t).unwrap();
         let mut it = rows.update(&frame).unwrap();
         while let Some(row) = it.next() {

@@ -1,5 +1,5 @@
-//! Both engines use this driver. Only feeding preloaded chunks and
-//! collecting their events belongs inside the timed interval.
+//! The batch mode measures ingestion. The interactive mode measures
+//! ingestion and viewport extraction in separate intervals.
 use crate::Engine;
 use std::io::{self, Read, Write};
 use std::time::Instant;
@@ -18,7 +18,48 @@ fn barrier() {
     io::stdin().read_exact(&mut [0; 1]).unwrap();
 }
 
+// Read length-prefixed PTY writes until a zero-length message. Both engines
+// retain terminal state, trace capacity, and frame buffers across writes.
+fn interactive() {
+    let mut engine = Engine::new(0);
+    let mut input = Vec::new();
+    let mut trace = Vec::new();
+    let mut frame = Vec::new();
+    let mut reader = io::stdin();
+    let mut writer = io::stdout();
+    loop {
+        let mut len = [0; 4];
+        reader.read_exact(&mut len).unwrap();
+        let n = u32::from_le_bytes(len) as usize;
+        if n == 0 {
+            break;
+        }
+        assert!(n <= 65536);
+        input.resize(n, 0);
+        reader.read_exact(&mut input).unwrap();
+        trace.clear();
+        frame.clear();
+        let start = Instant::now();
+        engine.feed(&input, &mut trace);
+        let feed = start.elapsed().as_nanos() as u64;
+        let start = Instant::now();
+        field(&mut frame, &trace);
+        engine.dump(&mut frame);
+        let extract = start.elapsed().as_nanos() as u64;
+        writer.write_all(&feed.to_le_bytes()).unwrap();
+        writer.write_all(&extract.to_le_bytes()).unwrap();
+        writer
+            .write_all(&(frame.len() as u32).to_le_bytes())
+            .unwrap();
+        writer.write_all(&frame).unwrap();
+        writer.flush().unwrap();
+    }
+}
+
 pub fn run() {
+    if std::env::args().nth(1).as_deref() == Some("--frames") {
+        return interactive();
+    }
     let mut args = std::env::args()
         .skip(1)
         .map(|s| s.parse::<usize>().unwrap());
@@ -48,7 +89,7 @@ pub fn run() {
     if panes > 1 {
         barrier();
     }
-    let last = engines.last().unwrap();
+    let last = engines.last_mut().unwrap();
     let mut output = Vec::new();
     field(&mut output, &trace);
     last.dump(&mut output);

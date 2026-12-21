@@ -2,7 +2,7 @@
 import unittest
 
 from measure import measure_memory, sample
-from probes import ENGINES, decode, differences, run
+from probes import ENGINES, decode, differences, run, session
 from verify import compare, trace_info
 
 
@@ -15,6 +15,26 @@ class TestProbes(unittest.TestCase):
             self.assertEqual(state["cells"][0], ("A", 0, 256, 256, 0x01030405, 13, 3))
             self.assertEqual(state["events"], b"P\x06\0\0\0\x1b[1;2RBP\x04\0\0\0\x1b[0n")
             self.assertEqual(trace_info(state["events"]), dict(replies=2, reply_bytes=10))
+
+    def test_persistent_frames_match_unobserved_prefixes(self):
+        blocks = [b"title\x07", b"\x1b[6n\x1b[3", b"2m\xE7", b"\x95\x8C",
+                  b"\x1b[0m\x1b[?1049h", b"xyz\r\n" * 45, b"\x1b[?1049l", b"\x1b[5n"]
+        with session("ratty") as ratty, session("ghostty") as ghostty:
+            for invalid in (b"", bytes(65537)):
+                with self.assertRaises(ValueError):
+                    ratty(invalid)
+            cumulative = b""
+            trace = b""
+            for block in blocks:
+                cumulative += block
+                feed, extract, frame = ratty(block)
+                self.assertGreaterEqual(feed, 0)
+                self.assertGreater(extract, 0)
+                self.assertEqual(frame, ghostty(block)[2])
+                current = decode(frame)
+                trace += current["events"]
+                current["events"] = trace
+                self.assertEqual(current, decode(run("ratty", cumulative, history=0)[1]))
 
     def test_history_content_and_printed_spaces(self):
         data = b" A\x1b[31m" + "界e\u0301".encode() + b"\x1b[0m" + b"\r\n" * 26
