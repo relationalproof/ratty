@@ -20,20 +20,20 @@ Omit `--cpu 6` to use the first CPU allowed by the current process. A first Carg
 
 [verify.py](verify.py) replays each input with 1-byte, 7-byte, and 16 KiB writes on each engine. A change caused by splitting the same stream fails immediately. Across engines it compares the full cursor position even when hidden, visibility, pending wrap, active screen, history length, soft wraps, grapheme bytes, cell widths, foreground, background, underline color and type, and individual style flags. It compares ordered bell, title, OSC 7501 status, and PTY reply events including the reply bytes. The Ratty adapter plays the host role for capability queries. It encodes one response with default capabilities and the original terminator.
 
-| Input group | Matched | Observed difference |
-| --- | ---: | --- |
-| Duvy suite | 35/36 | Pending wrap with autowrap disabled |
-| Focused edge cases | 9/9 | None |
-| Intermediate prefixes of one mixed stream | 10/10 | None |
-| Disable and reenable autowrap | 0/1 | Two cells, row wrap flag, and cursor state |
-| Terminal-facing OSC 7501 fixtures | 138/139 | Whitespace around the query marker |
-| Neovim 0.12.6 open, edit, and scroll | 0/3 | All three grids matched. Reply events differed |
+Run `./check.sh --coverage --reference --strict` to include both reference checks, the optimized probe tests, and a fresh Neovim recording. The [strict report](compatibility.json) records 226/226 matches. Verification rejects missing groups, changed case counts, and **any** discrepancy. Standalone verification without `--editor` checks the 223 non-editor cases.
 
-The [recorded baseline](compatibility.json) contains each discrepancy. Default verification rejects new or changed difference summaries and changed group sizes. It permits fixes. Use `python3 -B bench/verify.py --strict --editor` to fail on **any** discrepancy. That command currently exits with status 1. Review the input and the exact cause before updating the baseline. The [original reference check](../tests/reference.py) still passes 36/36 and 9/9 because its projection omits pending wrap and simplifies styles and replies.
+| Input group | Matched |
+| --- | ---: |
+| Duvy suite | 36/36 |
+| Focused edge cases | 9/9 |
+| Intermediate prefixes of one mixed stream | 10/10 |
+| Disable and reenable autowrap | 1/1 |
+| Terminal-facing OSC 7501 fixtures | 139/139 |
+| State queries and margin cases | 12/12 |
+| Deterministic mixed streams, 64 lines each | 16/16 |
+| Neovim 0.12.6 open, edit, and scroll | 3/3 |
 
-- **Right margin.** Feed `ESC [ ? 7 l`, 96 copies of `x`, then `ESC [ ? 7 h` and `!` on a 96-column terminal. Ratty overwrites the last cell. Ghostty wraps the exclamation point onto the next row. The pending flag already differs before the last two operations.
-- **Feature query.** The shared OSC 7501 fixture accepts a space on either side of `?`. The Ratty host replies with 80 bytes for the ST-terminated query. Ghostty ignores it. Both answer the bare query identically.
-- **Editor.** [The capture](nvim_capture.py) starts Neovim with a temporary home and a generated buffer. It replays cumulative output at three checkpoints. Ratty returned two replies totaling 8 bytes, while Ghostty returned 16 totaling 293 bytes at each checkpoint. The same startup queries appear in all three prefixes. They include mode reports, device attributes, keyboard protocol status, and terminfo queries. Replies are never sent to the editor during capture, so this does not test interactive negotiation.
+[The capture](nvim_capture.py) starts Neovim with a temporary home and a generated buffer. It replays cumulative output at three checkpoints. Each checkpoint includes the same startup queries. Both engines returned 16 replies totaling 293 bytes in this recording. No replies go back to the editor during capture, so interactive negotiation remains untested.
 
 The probes equate an unprinted blank with a printed space. They compare history counts, not history contents. They omit clipboard, directory, semantic prompt, progress, and synchronized output events. They do not establish complete VT, Unicode, input encoding, resize, or snapshot compatibility.
 

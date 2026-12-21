@@ -57,11 +57,45 @@ def fixtures():
     yield "osc", {c["name"]: b"\x1b]7501;" + c["body"].encode() + b"\x1b\\"
                   for c in cases if c.get("direction") != "reply"}
 
+    yield "queries", {
+        "attributes": b"\x1b[c\x1b[>0c\x1b[=c",
+        "mode-defaults": b"\x1b[?7$p\x1b[?2027$p\x1b[?999$p\x1b[4$p",
+        "mode-updates": b"\x1b[?25l\x1b[?25$p\x1b[?2026h\x1b[?2026$p\x1b[?2026l\x1b[?2026$p",
+        "keyboard": b"\x1b[>2u\x1b[=1;2u\x1b[?u\x1b[>8u\x1b[?u\x1b[<u\x1b[?u",
+        "screen": b"\x1b[>2u\x1b[?1049h\x1b[?1049$p\x1b[?u\x1b[?1049l\x1b[?u",
+        "margins": b"\x1b[3;18r\x1bP$qr\x1b\\\x1b[5 q\x1bP$q q\x1b\\",
+        "sgr": b"\x1b[1;2;3;4:4;5;7;8;9;53;32;101m\x1bP$qm\x1b\\",
+        "colors": b"\x1b[38;5;99;48;2;1;2;3m\x1bP$qm\x1b\\",
+        "capabilities": b"\x1bP+q5463;524742;436f;536d756c78;7537;636C656172;637570;736D756C\x1b\\",
+        "unknown": b"\x1bP$qx\x1b\\\x1bP+q3030\x1b\\",
+        "padded-bel": b"\x1b]7501; ? \x07\x1b]7501;?\x07",
+        "nowrap-wide": b"\x1b[?7l" + b"x" * 96 + "界".encode(),
+    }
+    yield "mixed", mixed_streams()
+
+
+def mixed_streams():
+    """Generate distinct lines and redraws, retaining more than one screen of history."""
+    import random
+    rng = random.Random(7501)
+    samples = {}
+    for i in range(16):
+        data = bytearray()
+        for _ in range(64):
+            for _ in range(rng.randrange(1, 5)):
+                data.extend(rng.choice([b"", b"\x1b[0m", b"\x1b[31m", b"\x1b[1m",
+                                        b"\x1b[38;2;99;20;10m", b"\r\x1b[2K"]))
+                data.extend(rng.choices(range(32, 127), k=rng.randrange(1, 118)))
+                data.extend(rng.choice([b"", "文".encode(), "e\u0301".encode(), b"\x1b[6n"]))
+            data.extend(b"\r\n")
+        samples[str(i)] = bytes(data)
+    return samples
+
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--editor", action="store_true", help="include a fresh Neovim recording")
-    parser.add_argument("--strict", action="store_true", help="fail on any difference, including known gaps")
+    parser.add_argument("--strict", action="store_true", help="require exact comparison (now the default)")
     parser.add_argument("--json", type=Path)
     args = parser.parse_args()
     groups = dict(fixtures())
@@ -83,15 +117,16 @@ def main():
         args.json.parent.mkdir(parents=True, exist_ok=True)
         args.json.write_text(json.dumps(report, indent=2) + "\n")
     baseline = json.loads(Path(__file__).with_name("compatibility.json").read_text())
+    if not args.editor:
+        del baseline["neovim"]
+    if report.keys() != baseline.keys():
+        raise SystemExit("Compatibility groups changed")
     for group, result in report.items():
-        expected = baseline[group]
-        if expected["total"] != result["total"]:
+        if not result["total"] or baseline[group]["total"] != result["total"]:
             raise SystemExit(f"{group} case count changed")
-        for name, diff in result["differences"].items():
-            if args.strict or diff != expected["differences"].get(name):
-                raise SystemExit(f"Compatibility difference in {group}/{name}")
-    if any(r["differences"] for r in report.values()):
-        print("Known differences remain. Use --strict to require an exact match.")
+        if result["differences"]:
+            raise SystemExit(f"Compatibility difference in {group}")
+    print(sum(r["matched"] for r in report.values()), "exact matches")
 
 
 if __name__ == "__main__":

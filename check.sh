@@ -3,11 +3,13 @@ set -euo pipefail
 cd "$(dirname "$0")"
 coverage=false
 reference=false
+strict=false
 for arg in "$@"; do
     case "$arg" in
         --coverage) coverage=true ;;
         --reference) reference=true ;;
-        *) echo "Usage: ./check.sh [--coverage] [--reference]" >&2; exit 2 ;;
+        --strict) strict=true ;;
+        *) echo "Usage: ./check.sh [--coverage] [--reference] [--strict]" >&2; exit 2 ;;
     esac
 done
 
@@ -17,3 +19,8 @@ bazel=${BAZEL:-../rattle/rattle/build/bazel}
 python3 -B tests/replay.py
 if "$reference"; then python3 -B tests/reference.py; fi
 if "$coverage"; then tests/coverage.sh; fi
+if "$strict"; then
+    ./bench/build.sh
+    python3 -B bench/test_bench.py
+    python3 -B bench/verify.py --strict --editor --json build/verify.json
+fi
