@@ -608,3 +608,29 @@ fn paged_history_prunes_chronologically_and_survives_reset() {
     t.feed(b"\n");
     assert_eq!(t.history().len(), 1);
 }
+
+#[test]
+fn bulk_writes_match_observed_cells_and_scalar_wraps() {
+    let mut colored = Row::new(6, Color::Indexed(7));
+    assert_eq!(colored.cells[5].style.bg, Color::Indexed(7));
+    colored.cells.reset(Color::Default);
+    assert!(colored.cells.wide(1, '文', Style::plain()));
+    assert!(!colored.cells.wide(0, '語', Style::plain()));
+    assert!(!colored.cells.wide(2, '語', Style::plain()));
+    verify_pairs(&colored, 6);
+
+    let data = b"\x1b[35mabcdefghi0123456789\x1b[mZ\r\n\x1b[4mtest\x1b[m0123456789".repeat(8);
+    for cols in [1, 2, 7, 8, 9, 15, 16, 17, 63, 64, 96] {
+        let mut fast = Terminal::new(cols, 3, 5).unwrap();
+        let mut scalar = Terminal::new(cols, 3, 5).unwrap();
+        fast.feed(&data);
+        for &byte in &data {
+            // A host may read the row between any two bytes. The expanded
+            // representation uses the single-column model for every write.
+            let y = scalar.cursor().y as usize;
+            let _ = scalar.viewport()[y].cells[0].kind;
+            scalar.feed(&[byte]);
+        }
+        assert_eq!(fast, scalar);
+    }
+}
