@@ -40,6 +40,18 @@ class Replay(unittest.TestCase):
                 run(b"", *args)
             self.assertEqual(exc.exception.returncode, 2)
 
+    def test_io_errors(self):
+        # Linux rejects reads from a directory and writes to /dev/full.
+        fd = os.open(ROOT, os.O_RDONLY)
+        try:
+            result = subprocess.run([EXE], stdin=fd, capture_output=True, timeout=5)
+            self.assertEqual(result.returncode, 1)
+        finally:
+            os.close(fd)
+        with open("/dev/full", "wb") as full:
+            result = subprocess.run([EXE], input=b"hello", stdout=full, timeout=5)
+            self.assertEqual(result.returncode, 1)
+
     def test_header_cells_and_backpressure(self):
         data = b"\x07" * 512 + b"\x1b[1;31;48;2;1;2;3mHi\x1b[6n\x1b]7501;state=blocked\x07"
         header, cells = decode(run(data, "--dump", 2, 1), 2, 1)
