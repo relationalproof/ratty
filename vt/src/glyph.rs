@@ -1,5 +1,8 @@
-//! Terminal width and a bounded subset of grapheme joining.
-use super::{Cell, CellKind, Color, Row, Terminal, tables};
+//! Terminal width and presentation of Unicode grapheme clusters.
+use super::{
+    Cell, CellKind, Color, GraphemeState, Row, Terminal, grapheme::properties, properties::*,
+    tables,
+};
 
 fn contains(ranges: &[(u32, u32)], ch: char) -> bool {
     let cp = ch as u32;
@@ -9,10 +12,6 @@ fn contains(ranges: &[(u32, u32)], ch: char) -> bool {
 
 fn regional(c: char) -> bool {
     (0x1f1e6..=0x1f1ff).contains(&(c as u32))
-}
-
-fn pictograph(c: char) -> bool {
-    matches!(c as u32, 0x2600..=0x27ff | 0x1f000..=0x1faff)
 }
 
 // These wide ranges contain no combining or spacing marks.
@@ -49,14 +48,20 @@ impl Row {
 
 impl Terminal {
     /// A combining mark may arrive in a later feed, including at the right margin.
-    fn join(&mut self, ch: char) -> bool {
-        let zero = contains(tables::EXTEND, ch)
-            || matches!(ch as u32, 0x200c | 0x200d | 0x1f3fb..=0x1f3ff);
-        let spacing = contains(tables::SPACING, ch);
+    pub(super) fn join(&mut self, ch: char) -> bool {
+        let class = properties(ch) & 15;
+        if class == CONTROL {
+            return true;
+        }
+        let zero = matches!(class, EXTEND | ZWJ);
+        let enabled = self.modes.contains(&2027);
+        if !enabled && !zero {
+            return false;
+        }
         let y = self.cursor.y as usize;
         let end = self.cursor.x as usize + self.cursor.pending as usize;
         if end == 0 {
-            return zero || spacing;
+            return zero;
         }
         let row = &mut self.grid[y];
         let mut x = end - 1;
@@ -65,24 +70,38 @@ impl Terminal {
         }
         let base = &row.cells[x];
         if matches!(base.kind, CellKind::Blank | CellKind::Padding) {
-            return zero || spacing;
+            return zero;
         }
-        let last = base.text.chars().last().unwrap();
-        let pair = regional(ch) && regional(last) && base.text.len() == 4;
-        let zwj =
-            last == '\u{200d}' && pictograph(ch) && pictograph(base.text.chars().next().unwrap());
-        let linked = contains(tables::LINKER, last) && ch.is_alphabetic();
-        if !(zero || spacing || pair || zwj || linked) {
+        // Reconstruct context from the actual cell after cursor movement,
+        // edits, and resize. The storage limit bounds the amount of work.
+        let mut state = GraphemeState::new();
+        for c in base.text.chars() {
+            state.push(c);
+        }
+        if state.push(ch) {
             return false;
+        }
+        let selector = matches!(ch, '\u{fe0e}' | '\u{fe0f}');
+        if selector {
+            let previous = base.text.chars().last().unwrap() as u32;
+            if VARIANTS.binary_search(&previous).is_err() {
+                return true;
+            }
         }
         // A single cell may not retain an unlimited stream of combining marks.
         if base.text.len() + ch.len_utf8() > 128 {
             return true;
         }
-        let grow = base.kind == CellKind::Single && (spacing || linked || ch == '\u{fe0f}' || zwj);
+        let grow = base.kind == CellKind::Single && (!zero || ch == '\u{fe0f}');
+        let shrink = base.kind == CellKind::Wide && ch == '\u{fe0e}';
         let style = base.style;
         row.cells[x].text.push(ch);
-        if grow && x + 1 < row.cells.len() {
+        if shrink {
+            row.cells[x].kind = CellKind::Single;
+            row.cells[x + 1] = Cell::blank(style.bg);
+            self.cursor.x = (x + 1) as u16;
+            self.cursor.pending = false;
+        } else if grow && x + 1 < row.cells.len() {
             row.unlink(x + 1, style.bg);
             row.cells[x].kind = CellKind::Wide;
             row.cells[x + 1] = Cell {
@@ -110,7 +129,7 @@ impl Terminal {
             self.cursor.x = (c.x + 2).min(self.cols - 1);
             return;
         }
-        if !ch.is_ascii() && (ch.is_control() || self.join(ch)) {
+        if ch.is_control() || self.join(ch) {
             return;
         }
         let wide = !ch.is_ascii() && (regional(ch) || contains(tables::WIDE, ch));

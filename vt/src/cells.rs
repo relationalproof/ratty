@@ -64,6 +64,17 @@ impl Cells {
         Some((self.palette.len() as u32) << 24)
     }
 
+    pub(super) fn ends_prepend(&self, x: usize) -> bool {
+        let cp = if let Some(cells) = self.expanded.get() {
+            cells[x].text.chars().last().unwrap_or(' ') as u32
+        } else {
+            self.codes[x] & 0x1fffff
+        };
+        cp >= 0x600
+            && super::grapheme::properties(char::from_u32(cp).unwrap()) & 15
+                == super::properties::PREPEND
+    }
+
     pub(super) fn ascii(&mut self, x: usize, bytes: &[u8], style: Style) -> bool {
         let Some(tag) = self.tag(style) else {
             return false;
@@ -104,6 +115,13 @@ impl Cells {
         chars: impl Iterator<Item = char>,
         style: Style,
     ) -> usize {
+        // A Hangul leading Jamo can join a following precomposed syllable.
+        if x >= 2
+            && self.codes[x - 1] & TAIL != 0
+            && matches!(self.codes[x-2] & 0x1fffff, 0x1100..=0x115f | 0xa960..=0xa97c)
+        {
+            return 0;
+        }
         if x > 0 && self.codes[x - 1] & 0x1fffff > 127 {
             return 0;
         }

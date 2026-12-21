@@ -68,5 +68,10 @@
     "total": 3,
     "matched": 3,
     "differences": {}
+  },
+  "graphemes": {
+    "total": 20,
+    "matched": 20,
+    "differences": {}
   }
 }

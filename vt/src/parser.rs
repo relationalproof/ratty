@@ -79,6 +79,15 @@ fn triple(input: &[u8]) -> Option<char> {
 
 impl Terminal {
     fn ascii_run(&mut self, bytes: &[u8]) -> usize {
+        let end = self.cursor.x as usize + self.cursor.pending as usize;
+        if end > 0
+            && self.grid[self.cursor.y as usize]
+                .cells
+                .ends_prepend(end - 1)
+            && self.join(bytes[0] as char)
+        {
+            return 1;
+        }
         if self.cursor.pending {
             self.grid[self.cursor.y as usize].wrapped = true;
             self.dirty[self.cursor.y as usize] = true;

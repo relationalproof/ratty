@@ -103,6 +103,16 @@ def fixtures():
             "style": "語漢\x1b[34m表情🤖\x1b[0m字",
         }.items()
     }
+    yield "graphemes", {
+        name: text.encode() for name, text in {
+            "jamo": "각", "final": "각ᆨ", "conjunct": "क्ष", "linker-zwj": "क्\u200dष",
+            "regional": "🇫🇷🇺", "modifier": "👨🏻‍🚀", "heart": "❤︎", "keycap": "1️⃣",
+            "prepend": "\u0600界", "thai": "กำ", "tags": "🏴\U000e0067\U000e007f",
+            "emoji-zwj": "👩🏾\u200d💻", "unlinked": "a\u200d🙂", "latin": "क्A",
+            "syllable": "ᄀ가", "accent": "a\u0301", "unsupported-selector": "🥴\ufe0e",
+            "orphan": "\u0301a", "narrow": "☕︎", "disabled": "\x1b[?2027l👨‍💻",
+        }.items()
+    }
     yield "scrollback", {
         str(rows): b"".join(f"row {i:04d}\r\n".encode() for i in range(rows))
         for rows in [1025, 1026, 1503, 1504, 2048]

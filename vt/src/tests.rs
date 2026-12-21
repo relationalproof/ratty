@@ -757,3 +757,34 @@ fn unicode_grapheme_break_conformance() {
     }
     assert_eq!(count, 766);
 }
+
+#[test]
+fn grapheme_presentation_obeys_context_and_variation_selectors() {
+    for cluster in [
+        "ᄀ가",
+        "각",
+        "क्‍ष",
+        "👩🏾‍💻",
+        "🇹🇼",
+        "กำ",
+        "\u{600}A",
+        "🏴\u{e0067}\u{e007f}",
+    ] {
+        let mut t = Terminal::new(8, 2, 0).unwrap();
+        t.feed(cluster.as_bytes());
+        assert_eq!(t.viewport()[0].cells[0].text, cluster);
+        let mut split = Terminal::new(8, 2, 0).unwrap();
+        for b in cluster.as_bytes() {
+            split.feed(&[*b]);
+        }
+        assert_eq!(t, split);
+    }
+    let mut t = Terminal::new(8, 2, 0).unwrap();
+    t.feed("A️☕︎\u{200b}".as_bytes());
+    assert_eq!(t.plain_text(), "A☕︎\n");
+    assert_eq!(t.cursor().x, 2);
+    t.feed("\x1b[?2027l👨‍💻".as_bytes());
+    assert_eq!(t.cursor().x, 6);
+    t.feed("\x1b[?7lX\x1b[?7hY".as_bytes());
+    assert!(t.cursor().pending);
+}
