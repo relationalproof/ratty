@@ -742,3 +742,18 @@ fn wide_runs_match_incremental_input_at_every_split() {
         }
     }
 }
+
+#[test]
+fn unicode_grapheme_break_conformance() {
+    let mut count = 0;
+    let mut state = GraphemeState::new();
+    for &item in breaks::VECTORS {
+        if item & (1 << 22) != 0 {
+            count += 1;
+            state = GraphemeState::new();
+        }
+        let ch = char::from_u32(item & 0x1fffff).unwrap();
+        assert_eq!(state.push(ch), item & (1 << 21) != 0);
+    }
+    assert_eq!(count, 766);
+}

@@ -4,7 +4,12 @@ use std::collections::VecDeque;
 pub use osc7501::{Message, Terminator};
 mod cells;
 pub use cells::Cells;
+#[cfg(test)]
+mod breaks;
 mod glyph;
+mod grapheme;
+mod properties;
+pub use grapheme::GraphemeState;
 mod parser;
 mod query;
 mod style;
