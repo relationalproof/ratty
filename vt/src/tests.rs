@@ -583,3 +583,28 @@ fn logical_grid_matches_aligned_rows_after_multiple_rotations() {
     assert_eq!(grid.rows[0].cells[0].text, "3");
     assert_eq!(grid.rows[4].cells[0].text, "2");
 }
+
+#[test]
+fn paged_history_prunes_chronologically_and_survives_reset() {
+    assert!(Terminal::with_history_pages(2, 1, 1, 0).is_none());
+    assert!(Terminal::with_history_pages(2, 1, 1, usize::MAX).is_none());
+    let mut t = Terminal::with_history_pages(2, 1, 4, 3).unwrap();
+    t.feed(b"A\r\nB\r\nC\r\nD\r\n");
+    assert_eq!(t.history().len(), 4);
+    t.feed(b"E\r\n");
+    assert_eq!(t.history().len(), 2);
+    assert_eq!(t.history()[0].cells[0].text, "D");
+    assert_eq!(t.history()[1].cells[0].text, "E");
+    t.feed(b"F\r\nG\r\nH\r\n");
+    assert_eq!(t.history().len(), 2);
+    assert_eq!(t.history()[0].cells[0].text, "G");
+    t.feed(b"\x1b[3J");
+    assert!(t.history().is_empty() && t.spare.is_empty());
+    t.feed(b"\x1bc\n\n\n\n\n");
+    assert_eq!(t.history().len(), 2);
+    let mut t = Terminal::with_history_pages(2, 1, 1, 3).unwrap();
+    t.feed(b"\n\n\n");
+    assert_eq!(t.history().len(), 3);
+    t.feed(b"\n");
+    assert_eq!(t.history().len(), 1);
+}

@@ -169,13 +169,32 @@ pub struct Terminal {
     grid: Grid,
     history: VecDeque<Row>,
     limit: usize,
+    page_rows: usize,
+    spare: Vec<Row>,
     dirty: Vec<bool>,
 }
 
 impl Terminal {
     /// Reject empty grids and excessive combined viewport and history budgets.
     pub fn new(cols: u16, rows: u16, history_lines: usize) -> Option<Self> {
-        if cols == 0
+        Self::with_history_pages(cols, rows, history_lines, 1)
+    }
+
+    /// Evict entire pages of physical rows. A nonzero history budget allows
+    /// at least one page. Use a page size of one for an exact row limit.
+    pub fn with_history_pages(
+        cols: u16,
+        rows: u16,
+        history_lines: usize,
+        page_rows: usize,
+    ) -> Option<Self> {
+        let history_lines = if history_lines == 0 {
+            0
+        } else {
+            history_lines.max(page_rows)
+        };
+        if page_rows == 0
+            || cols == 0
             || rows == 0
             || history_lines.saturating_add(rows as usize) > MAX_CELLS / cols as usize
         {
@@ -203,6 +222,8 @@ impl Terminal {
             cols,
             rows,
             limit: history_lines,
+            page_rows,
+            spare: Vec::new(),
             cursor: Cursor {
                 x: 0,
                 y: 0,
@@ -319,11 +340,17 @@ impl Terminal {
         let keep = full && !self.is_alternate() && self.limit != 0;
         let row = &mut self.grid[self.bottom as usize];
         if keep {
-            let replacement = if self.history.len() == self.limit {
-                self.history.pop_front().unwrap()
-            } else {
-                Row::new(self.cols, Color::Default)
-            };
+            if self.history.len() == self.limit {
+                // Keep evicted allocations for subsequent scrolls. The sum of
+                // spare and live history rows never exceeds the effective limit.
+                for _ in 0..self.page_rows {
+                    self.spare.push(self.history.pop_front().unwrap());
+                }
+            }
+            let replacement = self
+                .spare
+                .pop()
+                .unwrap_or_else(|| Row::new(self.cols, Color::Default));
             self.history.push_back(std::mem::replace(row, replacement));
         }
         row.cells.reset(self.style.bg);

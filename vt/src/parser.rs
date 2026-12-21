@@ -328,7 +328,8 @@ impl Terminal {
             b'c' => {
                 let events = self.take_events();
                 let padded = self.padded_queries;
-                *self = Self::new(self.cols, self.rows, self.limit).unwrap();
+                *self = Self::with_history_pages(self.cols, self.rows, self.limit, self.page_rows)
+                    .unwrap();
                 self.padded_queries = padded;
                 self.events = events;
                 self.events.push(Event::Reset);
@@ -459,7 +460,12 @@ impl Terminal {
                     self.dirty[y as usize] = true;
                 }
             }
-            b'J' if args[0] == 3 => self.history.clear(),
+            b'J' if args[0] == 3 => {
+                self.history.clear();
+                if self.primary.is_none() {
+                    self.spare.clear();
+                }
+            }
             b'n' if args[0] == 6 && i == 0 => {
                 let reply = format!("\x1b[{};{}R", c.y + 1, c.x + 1);
                 self.events.push(Event::PtyWrite(reply.into_bytes()));
