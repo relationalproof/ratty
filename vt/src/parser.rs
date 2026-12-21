@@ -46,7 +46,9 @@ impl Terminal {
     /// Return the number of bytes consumed. Drain events and retry the suffix
     /// on short writes, including a zero return when the queue is full.
     pub fn feed(&mut self, bytes: &[u8]) -> usize {
-        for (i, &b) in bytes.iter().enumerate() {
+        let mut i = 0;
+        while i < bytes.len() {
+            let b = bytes[i];
             // A mode list may produce up to 32 synchronized output events.
             if self.events.len() >= 256
                 || (!self.events.is_empty()
@@ -59,7 +61,29 @@ impl Terminal {
             {
                 return i;
             }
+            // Decode complete three-byte scalars directly. Let the incremental
+            // decoder handle split sequences, overlong encodings, and surrogates.
+            if (0xe0..=0xef).contains(&b)
+                && self.parser.state == State::Ground
+                && self.parser.utf.is_empty()
+                && bytes.len() - i >= 3
+            {
+                let second = bytes[i + 1];
+                let third = bytes[i + 2];
+                if second & 0xc0 == 0x80 && third & 0xc0 == 0x80 {
+                    let cp =
+                        ((b as u32 & 15) << 12) | ((second as u32 & 63) << 6) | (third as u32 & 63);
+                    if cp >= 0x800 {
+                        if let Some(ch) = char::from_u32(cp) {
+                            self.print(ch);
+                            i += 3;
+                            continue;
+                        }
+                    }
+                }
+            }
             self.byte(b);
+            i += 1;
         }
         bytes.len()
     }

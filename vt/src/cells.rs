@@ -4,6 +4,10 @@ use super::{Cell, CellKind, Color, Style};
 use std::ops::{Deref, DerefMut};
 use std::sync::OnceLock;
 
+// The bottom 21 bits hold a scalar. The two flags preserve wide pairs.
+const WIDE: u32 = 1 << 21;
+const TAIL: u32 = 1 << 22;
+
 /// A row of cells. Indexing and iteration expose the expanded cell slice.
 /// Zero denotes an untouched blank. The high byte selects a row-local style.
 #[derive(Clone, Debug)]
@@ -64,7 +68,27 @@ impl Cells {
         let Some(tag) = self.tag(style) else {
             return false;
         };
+        if self.codes[x] & (WIDE | TAIL) != 0 {
+            return false;
+        }
         self.codes[x] = tag | ch as u32;
+        true
+    }
+
+    /// Accept a non-combining full-width character when the previous cell
+    /// cannot end in a linker and no existing pair would be split.
+    pub(super) fn wide(&mut self, x: usize, ch: char, style: Style) -> bool {
+        if x > 0 && self.codes[x - 1] & 0x1fffff > 127 {
+            return false;
+        }
+        if self.codes[x] & TAIL != 0 || self.codes[x + 1] & WIDE != 0 {
+            return false;
+        }
+        let Some(tag) = self.tag(style) else {
+            return false;
+        };
+        self.codes[x] = tag | WIDE | ch as u32;
+        self.codes[x + 1] = tag | TAIL;
         true
     }
 
@@ -77,13 +101,23 @@ impl Cells {
             } else {
                 self.palette[id - 1]
             };
-            let value = code & 0xffffff;
-            cells.push(if value == 0 {
+            let value = code & 0x1fffff;
+            cells.push(if code & TAIL != 0 {
+                Cell {
+                    text: String::new(),
+                    kind: CellKind::Tail,
+                    style,
+                }
+            } else if value == 0 {
                 Cell::blank(style.bg)
             } else {
                 Cell {
                     text: char::from_u32(value).unwrap().to_string(),
-                    kind: CellKind::Single,
+                    kind: if code & WIDE != 0 {
+                        CellKind::Wide
+                    } else {
+                        CellKind::Single
+                    },
                     style,
                 }
             });

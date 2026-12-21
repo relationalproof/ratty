@@ -93,6 +93,19 @@ impl Terminal {
     }
 
     pub(super) fn print(&mut self, ch: char) {
+        // These wide ranges contain no combining or spacing marks.
+        let c = self.cursor;
+        if matches!(ch as u32, 0x3000..=0x301f | 0x3041..=0x3096 | 0x30a0..=0x30ff | 0x3400..=0x9fff | 0xac00..=0xd7a3 | 0xff01..=0xff60)
+            && c.x + 1 < self.cols
+            && self.grid[c.y as usize]
+                .cells
+                .wide(c.x as usize, ch, self.style)
+        {
+            self.dirty[c.y as usize] = true;
+            self.cursor.pending = c.x + 2 == self.cols;
+            self.cursor.x = (c.x + 2).min(self.cols - 1);
+            return;
+        }
         if !ch.is_ascii() && (ch.is_control() || self.join(ch)) {
             return;
         }

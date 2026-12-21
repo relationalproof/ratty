@@ -503,3 +503,33 @@ fn palette_exhaustion_and_cache_reads_preserve_cells() {
     t.feed(b"Y");
     assert_eq!(t.viewport()[1].cells[0].text, "Y");
 }
+
+#[test]
+fn compact_wide_edits_match_expanded_rows() {
+    for data in [
+        "文界\x1b[2G語",
+        "文界\x1b[2GX",
+        "文界\rA",
+        "abc文\t風",
+        "é中",
+        "한글かなカナ。Ａ",
+    ] {
+        let mut a = Terminal::new(12, 2, 0).unwrap();
+        let mut b = Terminal::new(12, 2, 0).unwrap();
+        a.feed(data.as_bytes());
+        b.plain_text();
+        for &byte in data.as_bytes() {
+            b.feed(&[byte]);
+        }
+        assert_eq!(a, b);
+    }
+    for malformed in [b"\xe0\x80\x81", b"\xed\xa0\x80", b"\xe1\x80A"] {
+        let mut a = Terminal::new(12, 1, 0).unwrap();
+        let mut b = Terminal::new(12, 1, 0).unwrap();
+        a.feed(malformed);
+        for &byte in malformed {
+            b.feed(&[byte]);
+        }
+        assert_eq!(a, b);
+    }
+}
