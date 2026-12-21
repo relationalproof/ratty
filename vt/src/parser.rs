@@ -41,7 +41,8 @@ impl Parser {
 }
 
 impl Terminal {
-    /// Stop before the next byte if the host needs to drain events.
+    /// Return the number of bytes consumed. Drain events and retry the suffix
+    /// on short writes, including a zero return when the queue is full.
     pub fn feed(&mut self, bytes: &[u8]) -> usize {
         for (i, &b) in bytes.iter().enumerate() {
             if self.events.len() >= 256 {
@@ -52,6 +53,7 @@ impl Terminal {
         bytes.len()
     }
 
+    /// Transfer all queued events to the caller in stream order.
     pub fn take_events(&mut self) -> Vec<Event> {
         std::mem::take(&mut self.events)
     }

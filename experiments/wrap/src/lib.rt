@@ -21,7 +21,7 @@ pub fn print_one(cols: u16, x: u16, pending: bool) -> (u16, bool, bool)
     }
 }
 
-/// Only ordinary CSI CUU, EL and SGR are in this experiment.
+/// Model the delayed wrap effect of ordinary CSI CUU, EL, and SGR.
 /// Other final bytes are outside the model.
 #[total]
 pub fn after_csi(pending: bool, final_byte: u8) -> Option<bool>

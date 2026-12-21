@@ -8,6 +8,7 @@ mod style;
 mod tables;
 pub use style::{Color, Style};
 
+/// Events are owned and ordered. Only the live PTY owner should send replies.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Event {
     Bell,
@@ -15,6 +16,7 @@ pub enum Event {
     WorkingDirectory(String),
     Prompt(String),
     Progress(String),
+    /// The host answers queries using the original terminator and its own capabilities.
     ProgramStatus(Message, Terminator),
     SynchronizedOutput(bool),
     PtyWrite(Vec<u8>),
@@ -25,8 +27,10 @@ const MAX_CELLS: usize = 1_048_576;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cursor {
+    /// Coordinates are zero-based, including when a wrap is pending.
     pub x: u16,
     pub y: u16,
+    /// The next printable glyph starts on the next row if no command cancels the wrap.
     pub pending: bool,
     pub visible: bool,
 }
@@ -63,6 +67,7 @@ impl Cell {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Row {
     pub cells: Vec<Cell>,
+    /// True when the next row continues this logical line.
     pub wrapped: bool,
 }
 
@@ -153,6 +158,7 @@ impl Terminal {
     pub fn viewport(&self) -> &[Row] {
         &self.grid
     }
+    /// Oldest row first. The alternate buffer has no scrollback.
     pub fn history(&self) -> &VecDeque<Row> {
         &self.history
     }

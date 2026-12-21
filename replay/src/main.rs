@@ -11,7 +11,7 @@ fn color(c: Color) -> u32 {
     }
 }
 
-// The probe includes all style bits. Its adapter handles the reference's
+// The probe includes the style flags but omits underline kind and color. Its adapter handles the reference's
 // coarser projection of text attributes and hidden cursors.
 fn dump(t: &Terminal, status: u8, replies: u64) -> Vec<u8> {
     let c = t.cursor();
