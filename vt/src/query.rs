@@ -29,6 +29,9 @@ impl Terminal {
                 (true, 25) => self.cursor.visible = on,
                 (true, 1049) => self.alternate(on),
                 (true, id) if PRIVATE.contains(&id) => {
+                    if id == 2048 && on {
+                        self.size_report(48);
+                    }
                     if id == 2026 {
                         self.events.push(Event::SynchronizedOutput(on));
                     }

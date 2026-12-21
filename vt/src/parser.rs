@@ -346,9 +346,10 @@ impl Terminal {
         self.events.push(event);
     }
 
-    fn escape(&mut self, b: u8) {
+    pub(super) fn escape(&mut self, b: u8) {
         match b {
             b'7' => {
+                self.saved_valid = true;
                 self.saved = self.cursor;
                 self.saved_origin = self.origin;
                 self.saved_style = self.style;
@@ -370,9 +371,11 @@ impl Terminal {
             b'c' => {
                 let events = self.take_events();
                 let padded = self.padded_queries;
+                let metrics = self.metrics;
                 *self = Self::with_history_pages(self.cols, self.rows, self.limit, self.page_rows)
                     .unwrap();
                 self.padded_queries = padded;
+                self.metrics = metrics;
                 self.events = events;
                 self.events.push(Event::Reset);
             }
@@ -433,6 +436,9 @@ impl Terminal {
                 }
                 _ => return,
             }
+        }
+        if op == b't' && i == 0 {
+            return self.size_report(args[0]);
         }
         let n = args[0].max(1);
         match op {

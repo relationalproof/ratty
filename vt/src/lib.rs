@@ -12,6 +12,7 @@ mod properties;
 pub use grapheme::GraphemeState;
 mod parser;
 mod query;
+mod resize;
 mod style;
 mod tables;
 pub use style::{Color, Style};
@@ -156,6 +157,7 @@ struct Primary {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Terminal {
     primary: Option<Primary>,
+    metrics: Option<(u32, u32)>,
     origin: bool,
     saved_origin: bool,
     top: u16,
@@ -166,6 +168,7 @@ pub struct Terminal {
     padded_queries: bool,
     parser: parser::Parser,
     events: Vec<Event>,
+    saved_valid: bool,
     saved: Cursor,
     style: Style,
     saved_style: Style,
@@ -209,7 +212,9 @@ impl Terminal {
         }
         Some(Self {
             primary: None,
+            metrics: None,
             origin: false,
+            saved_valid: false,
             saved_origin: false,
             top: 0,
             bottom: rows - 1,
@@ -294,6 +299,9 @@ impl Terminal {
 
     fn alternate(&mut self, on: bool) {
         if on == self.is_alternate() {
+            if !on {
+                self.escape(b'8');
+            }
             return;
         }
         if on {
@@ -304,22 +312,29 @@ impl Terminal {
                 grid: std::mem::replace(&mut self.grid, blank),
                 history: std::mem::take(&mut self.history),
                 cursor: self.cursor,
-                saved: self.saved,
+                saved: self.cursor,
                 style: self.style,
-                saved_style: self.saved_style,
+                saved_style: self.style,
                 origin: self.origin,
-                saved_origin: self.saved_origin,
+                saved_origin: self.origin,
                 autowrap: self.autowrap,
             });
-            self.saved_origin = self.origin;
+            self.saved_valid = false;
+            self.saved_origin = false;
             self.cursor.pending = false;
-            self.saved = self.cursor;
-            self.saved_style = self.style;
+            self.saved = Cursor {
+                x: 0,
+                y: 0,
+                pending: false,
+                visible: true,
+            };
+            self.saved_style = Style::plain();
         } else if let Some(old) = self.primary.take() {
             self.keys = old.keys;
             self.grid = old.grid;
             self.history = old.history;
             self.cursor = old.cursor;
+            self.saved_valid = true;
             self.saved = old.saved;
             self.style = old.style;
             self.saved_style = old.saved_style;

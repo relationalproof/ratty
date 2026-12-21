@@ -1,0 +1,305 @@
+//! Rebuild physical rows without converting the screen to plain text.
+use super::{Cell, CellKind, Color, Cursor, Event, Grid, MAX_CELLS, Row, Terminal};
+use std::collections::VecDeque;
+
+#[derive(Clone, Copy)]
+struct Size {
+    cols: u16,
+    rows: u16,
+    limit: usize,
+    page: usize,
+}
+
+// Absolute row indices keep cursor tracking independent of history eviction.
+struct Layout {
+    size: Size,
+    lines: VecDeque<Row>,
+    count: usize,
+    current: Row,
+    x: usize,
+}
+
+impl Layout {
+    fn push(&mut self, wrapped: bool) {
+        self.current.wrapped = wrapped;
+        let capacity = self.size.rows as usize + self.size.limit;
+        if self.lines.len() == capacity {
+            for _ in 0..self.size.page.min(self.size.limit.max(1)) {
+                self.lines.pop_front();
+            }
+        }
+        let next = Row::new(self.size.cols, Color::Default);
+        self.lines
+            .push_back(std::mem::replace(&mut self.current, next));
+        self.count += 1;
+        self.x = 0;
+    }
+
+    // Skip old margin padding. A wide pair moves together, with new padding
+    // only if the destination has exactly one column left.
+    fn place(&mut self, cell: &Cell) {
+        let cols = self.size.cols as usize;
+        if self.x == cols {
+            self.push(true);
+        }
+        if cell.kind == CellKind::Wide && self.x + 1 == cols && cols > 1 {
+            self.current.cells[self.x] = Cell {
+                kind: CellKind::Padding,
+                text: String::new(),
+                style: super::Style::plain(),
+            };
+            self.push(true);
+        }
+    }
+}
+
+fn adjust(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
+    if absolute < first {
+        c.x = 0;
+    }
+    c.y = absolute.saturating_sub(first).min(size.rows as usize - 1) as u16;
+    c.x = c.x.min(size.cols - 1);
+    if c.pending && c.x + 1 < size.cols {
+        c.x += 1;
+        c.pending = false;
+    }
+}
+
+fn rebuild(
+    grid: &mut Grid,
+    history: &mut VecDeque<Row>,
+    cursor: &mut Cursor,
+    saved: &mut Cursor,
+    size: Size,
+    reflow: bool,
+) {
+    let old_rows = grid.rows.len();
+    let old_cols = grid.rows[0].cells.len();
+    let cols = size.cols as usize;
+    let rows = size.rows as usize;
+    let (cx, sx) = (cursor.x as usize, saved.x as usize);
+    let active = history.len() + cursor.y as usize;
+    let saved_row = history.len() + saved.y as usize;
+    let mut anchors = [active, saved_row];
+    let mut last = old_rows - 1;
+    // Discard only unused space below the cursor. Explicit spaces and
+    // background-colored blanks are content.
+    while last > cursor.y as usize
+        && !grid.rows[last].wrapped
+        && grid.rows[last]
+            .cells
+            .iter()
+            .all(|c| c.kind == CellKind::Blank && c.style.bg == Color::Default)
+    {
+        last -= 1;
+    }
+    let mut out = Layout {
+        size,
+        lines: VecDeque::new(),
+        count: 0,
+        x: 0,
+        current: Row::new(size.cols, Color::Default),
+    };
+
+    // A narrower grid uses the new height during wrapping. A wider grid
+    // unwraps at the old height before applying the vertical resize.
+    let height = if cols < old_cols { rows } else { old_rows };
+    let old_top = (history.len() + last + 1).saturating_sub(height);
+    let before = history
+        .iter()
+        .chain(grid.rows.iter())
+        .take(active)
+        .skip(old_top.saturating_sub(1))
+        .filter(|r| r.wrapped)
+        .count();
+    for (y, row) in history.iter().chain(grid.rows[..=last].iter()).enumerate() {
+        if !reflow || old_cols == cols {
+            if old_cols == cols {
+                out.current = row.clone();
+            } else {
+                let n = cols.min(old_cols);
+                out.current.cells[..n].clone_from_slice(&row.cells[..n]);
+                out.current.repair(Color::Default);
+            }
+            out.push(row.wrapped && cols <= old_cols);
+            continue;
+        }
+        let mut end = old_cols;
+        if !row.wrapped {
+            while end > 0
+                && row.cells[end - 1].kind == CellKind::Blank
+                && row.cells[end - 1].style.bg == Color::Default
+            {
+                end -= 1;
+            }
+        }
+        // A cursor in empty space is a real position, including the first
+        // blank just past the last printed character.
+        if y == active {
+            end = end.max(cursor.x as usize + 1);
+        }
+        if y == saved_row {
+            end = end.max(saved.x as usize + 1);
+        }
+        for (x, cell) in row.cells[..end].iter().enumerate() {
+            if cell.kind == CellKind::Padding || (cols == 1 && cell.kind == CellKind::Tail) {
+                continue;
+            }
+            out.place(cell);
+            if y == active && x == cx {
+                anchors[0] = out.count;
+                cursor.x = out.x as u16;
+            }
+            if y == saved_row && x == sx {
+                anchors[1] = out.count;
+                saved.x = out.x as u16;
+            }
+            if !(cols == 1 && cell.kind == CellKind::Wide) {
+                out.current.cells[out.x] = cell.clone();
+            }
+            out.x += 1;
+        }
+        if !row.wrapped || y == history.len() + last {
+            out.push(false);
+        }
+    }
+
+    let mut minimum = rows;
+    if reflow && old_cols != cols {
+        let top = out.count.saturating_sub(height);
+        let start = out.count - out.lines.len();
+        let after = out
+            .lines
+            .iter()
+            .take(anchors[0].saturating_sub(start))
+            .skip(top.saturating_sub(1).saturating_sub(start))
+            .filter(|r| r.wrapped)
+            .count();
+        // New continuations above the cursor consume spare rows below it.
+        let spare = height
+            .saturating_sub(cursor.y as usize + 1)
+            .saturating_sub(after.saturating_sub(before));
+        if anchors[0] >= top {
+            let total = out.count.max(height).max(anchors[0] + 1 + spare);
+            minimum = if rows < height {
+                total - (height - rows).min(total - out.count)
+            } else if cursor.y as usize + 1 < old_rows {
+                total + (rows - height)
+            } else {
+                total.max(rows)
+            };
+        }
+    } else if rows > old_rows && cursor.y as usize + 1 < old_rows {
+        minimum += history.len();
+    }
+    while out.count < minimum {
+        out.push(false);
+    }
+    let first = out.count - rows;
+    adjust(cursor, anchors[0], first, size);
+    adjust(saved, anchors[1], first, size);
+    grid.rows.clear();
+    let old = out.lines.len() - rows;
+    history.clear();
+    for _ in 0..old {
+        history.push_back(out.lines.pop_front().unwrap());
+    }
+    while let Some(row) = out.lines.pop_front() {
+        grid.rows.push(row);
+    }
+}
+
+impl Terminal {
+    pub fn dimensions(&self) -> (u16, u16) {
+        (self.cols, self.rows)
+    }
+
+    /// Resize using the previous cell metrics, or zero before the first report.
+    pub fn resize(&mut self, cols: u16, rows: u16) -> bool {
+        let (width, height) = self.metrics.unwrap_or((0, 0));
+        self.resize_with_pixels(cols, rows, width, height)
+    }
+
+    /// Reject invalid dimensions or insufficient event capacity without changing
+    /// state. A host can drain events and retry after queue pressure.
+    pub fn resize_with_pixels(&mut self, cols: u16, rows: u16, width: u32, height: u32) -> bool {
+        let sync = self.modes.contains(&2026);
+        let report = self.modes.contains(&2048);
+        if cols == 0
+            || rows == 0
+            || self.limit + rows as usize > MAX_CELLS / cols as usize
+            || self.events.len() + sync as usize + report as usize > 256
+        {
+            return false;
+        }
+        if (cols, rows) != (self.cols, self.rows) {
+            let size = Size {
+                cols,
+                rows,
+                limit: self.limit,
+                page: self.page_rows,
+            };
+            let alt = self.is_alternate();
+            if let Some(primary) = &mut self.primary {
+                let mut tracked = primary.cursor;
+                rebuild(
+                    &mut primary.grid,
+                    &mut primary.history,
+                    &mut tracked,
+                    &mut primary.saved,
+                    size,
+                    primary.autowrap,
+                );
+                // DECSET 1049 restores the original physical cursor, clamped
+                // to the new viewport, even though primary text reflows.
+                let y = primary.cursor.y as usize;
+                adjust(&mut primary.cursor, y, 0, size);
+                primary.saved = primary.cursor;
+            }
+            let active = if alt { Size { limit: 0, ..size } } else { size };
+            rebuild(
+                &mut self.grid,
+                &mut self.history,
+                &mut self.cursor,
+                &mut self.saved,
+                active,
+                !alt && self.autowrap,
+            );
+            if !self.saved_valid {
+                self.saved.x = 0;
+                self.saved.y = 0;
+                self.saved.pending = false;
+            }
+            self.cols = cols;
+            self.rows = rows;
+            self.spare.clear();
+            self.top = 0;
+            self.bottom = rows - 1;
+            self.dirty = vec![true; rows as usize];
+        }
+        self.metrics = Some((width, height));
+        if sync {
+            self.modes.retain(|&m| m != 2026);
+            self.events.push(Event::SynchronizedOutput(false));
+        }
+        if report {
+            self.size_report(48);
+        }
+        true
+    }
+
+    pub(super) fn size_report(&mut self, op: u16) {
+        let Some((w, h)) = self.metrics else { return };
+        let (r, c) = (self.rows, self.cols);
+        let px = w as u64 * c as u64;
+        let py = h as u64 * r as u64;
+        let reply = match op {
+            14 => format!("\x1b[4;{py};{px}t"),
+            16 => format!("\x1b[6;{h};{w}t"),
+            18 => format!("\x1b[8;{r};{c}t"),
+            48 => format!("\x1b[48;{r};{c};{py};{px}t"),
+            _ => return,
+        };
+        self.events.push(Event::PtyWrite(reply.into_bytes()));
+    }
+}

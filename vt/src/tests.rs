@@ -788,3 +788,124 @@ fn grapheme_presentation_obeys_context_and_variation_selectors() {
     t.feed("\x1b[?7lX\x1b[?7hY".as_bytes());
     assert!(t.cursor().pending);
 }
+
+#[test]
+fn resize_is_atomic_and_preserves_parser_and_damage() {
+    let mut t = Terminal::new(8, 4, 4).unwrap();
+    t.take_dirty_rows();
+    assert!(!t.resize(0, 1));
+    assert!(!t.resize(1, 0));
+    assert!(!t.resize(65535, 65535));
+    assert_eq!(t.dimensions(), (8, 4));
+    t.feed(b"\x1b[14t\x1b[18t\x1b[99t");
+    assert!(t.take_events().is_empty());
+    assert!(t.resize_with_pixels(8, 4, 10, 21));
+    assert!(t.take_dirty_rows().is_empty());
+    t.feed(b"\x1b[?2048h\x1b[?2026h");
+    assert_eq!(
+        t.take_events(),
+        vec![
+            Event::PtyWrite(b"\x1b[48;4;8;84;80t".to_vec()),
+            Event::SynchronizedOutput(true)
+        ]
+    );
+    t.feed(&[7; 255]);
+    assert!(!t.resize(6, 3));
+    assert_eq!(t.dimensions(), (8, 4));
+    assert_eq!(t.take_events().len(), 255);
+    t.feed(b"abc\xe7");
+    assert!(t.resize(6, 3));
+    assert_eq!(t.take_dirty_rows(), vec![0, 1, 2]);
+    t.feed(b"\x95\x8c\x1b[14t\x1b[16t\x1b[18t\x1b[99t");
+    assert_eq!(t.plain_text(), "abc界\n\n");
+    assert_eq!(
+        t.take_events(),
+        vec![
+            Event::SynchronizedOutput(false),
+            Event::PtyWrite(b"\x1b[48;3;6;63;60t".to_vec()),
+            Event::PtyWrite(b"\x1b[4;63;60t".to_vec()),
+            Event::PtyWrite(b"\x1b[6;21;10t".to_vec()),
+            Event::PtyWrite(b"\x1b[8;3;6t".to_vec())
+        ]
+    );
+}
+
+#[test]
+fn resize_reflows_clusters_and_saved_positions() {
+    let mut t = Terminal::new(8, 4, 4).unwrap();
+    t.feed("1234567\x1b[32m界e\u{301}".as_bytes());
+    assert!(t.resize(4, 4));
+    assert_eq!(t.viewport()[1].cells[3].kind, CellKind::Padding);
+    assert_eq!(t.viewport()[2].cells[0].style.fg, Color::Indexed(2));
+    assert!(t.resize(12, 4));
+    assert_eq!(t.plain_text(), "1234567界e\u{301}\n\n\n");
+    assert_eq!(t.cursor().x, 10);
+    t.feed(b"\x1bcabcdef\x1b7g\x1b[H");
+    assert!(t.resize(4, 3));
+    t.feed(b"\x1b8");
+    assert_eq!((t.cursor().x, t.cursor().y), (2, 1));
+    t.feed(b"\x1bcabcd");
+    assert!(t.resize(8, 4));
+    assert!(!t.cursor().pending);
+    assert_eq!(t.cursor().x, 4);
+}
+
+#[test]
+fn resize_alternate_clips_and_primary_reflows() {
+    let mut t = Terminal::new(8, 4, 3).unwrap();
+    t.feed(b"abcdef\x1b[?1049h\x1b[H123456");
+    assert!(t.resize(4, 3));
+    assert_eq!(t.plain_text(), "1234\n\n");
+    assert!(t.history().is_empty());
+    t.feed(b"\x1b[?1049l");
+    assert_eq!(t.plain_text(), "abcd\nef\n");
+    assert_eq!(t.cursor().x, 3);
+    t.feed(b"\r\x1b[?1049l");
+    assert_eq!(t.cursor().x, 3);
+    t.feed(b"\x1b[?7l");
+    assert!(t.resize(2, 3));
+    assert_eq!(t.plain_text(), "ab\nef\n");
+}
+
+#[test]
+fn resize_tracks_history_and_repairs_single_column_edits() {
+    let mut t = Terminal::with_history_pages(8, 4, 3, 2).unwrap();
+    t.feed(b"1\r\n2\r\n3\r\n4\r\n5");
+    assert!(t.resize(8, 2));
+    assert_eq!(t.history().len(), 3);
+    assert_eq!(t.plain_text(), "4\n5");
+    assert!(t.resize(8, 6));
+    assert_eq!(t.plain_text(), "1\n2\n3\n4\n5\n");
+    t.feed("\x1bc1234567界語abcdef".as_bytes());
+    assert!(t.resize(1, 2));
+    assert!(t.history().len() <= 3);
+    for row in t.history().iter().chain(t.viewport().iter()) {
+        verify_pairs(row, 1);
+    }
+    assert!(t.resize(4, 3));
+    t.feed(b"\n\n\n");
+}
+
+#[test]
+fn resize_keeps_bottom_distance_and_resets_scrolled_anchors() {
+    let mut t = Terminal::new(10, 3, 10).unwrap();
+    t.feed(b"xxxxxxxxxxxxxxxxxxxxxxxx\r\nyyyyyyyyyyy");
+    assert!(t.resize(8, 6));
+    assert_eq!(t.history().len(), 2);
+    assert_eq!(t.cursor().y, 2);
+    assert!(t.resize(10, 7));
+    t.feed(b"\x1b8");
+    assert_eq!((t.cursor().x, t.cursor().y), (0, 0));
+    t.feed(b"\x1bcab\x1b7cdefghijklmno\x1b8");
+    assert!(t.resize(4, 2));
+    assert_eq!((t.cursor().x, t.cursor().y), (0, 0));
+    t.feed(b"\x1b8");
+    assert_eq!((t.cursor().x, t.cursor().y), (0, 0));
+    t.feed(b"\x1bc\x1b[44m123");
+    assert!(t.resize(8, 2));
+    t.feed("界".as_bytes());
+    assert!(t.resize(4, 2));
+    assert_eq!(t.viewport()[0].cells[3].style.bg, Color::Default);
+    t.feed(b"\x1b[?7l");
+    assert!(t.resize(4, 5));
+}
