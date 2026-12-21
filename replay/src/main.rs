@@ -29,7 +29,11 @@ fn dump(t: &Terminal, status: u8, replies: u64) -> Vec<u8> {
     bytes
 }
 
-fn main() -> u8 {
+fn main() -> std::process::ExitCode {
+    std::process::ExitCode::from(run())
+}
+
+fn run() -> u8 {
     let mut args = std::env::args().skip(1);
     let mut probe = false;
     let mut dims = [80usize, 24, 16384, 1000];

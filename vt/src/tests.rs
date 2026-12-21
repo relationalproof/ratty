@@ -138,3 +138,17 @@ fn host_events_and_opaque_payloads() {
     ]);
     assert_eq!(t.plain_text(), "");
 }
+
+#[test]
+fn relative_motion_and_parser_recovery() {
+    let mut t = Terminal::new(5, 3, 2).unwrap();
+    t.feed(b"\x1b[B\x1b[99C1\x1b[2D2\x1b[1G3\x1b[3d4");
+    assert_eq!(t.plain_text(), "\n3 2 1\n 4");
+    t.feed(b"\x1bDX\x1bEY");
+    assert_eq!(t.history().len(), 2);
+    assert_eq!(t.plain_text(), " 4\n  X\nY");
+    t.feed(b"\x1b[3J\x1b]2;abort\x1b[H\x1b(B\x1b[?42h\x1b[99zZ");
+    assert!(t.history().is_empty());
+    assert!(t.take_events().is_empty());
+    assert_eq!(t.plain_text(), "Z4\n  X\nY");
+}
