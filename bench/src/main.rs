@@ -16,7 +16,11 @@ struct Engine(Terminal);
 
 impl Engine {
     fn new(history: usize) -> Self {
-        Self(Terminal::new(COLS, ROWS, history).unwrap())
+        // Measured standard-page capacity for this width in libghostty-vt 1.0.0.
+        // Boundary tests check the actual rows before and after each eviction.
+        const PAGE_ROWS_96: usize = 478;
+        assert_eq!(COLS, 96);
+        Self(Terminal::with_history_pages(COLS, ROWS, history, PAGE_ROWS_96).unwrap())
     }
 
     fn feed(&mut self, mut bytes: &[u8], trace: &mut Vec<u8>) {

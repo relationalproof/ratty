@@ -41,6 +41,10 @@ class TestProbes(unittest.TestCase):
         with self.assertRaises(ValueError):
             decode(run("ratty", b"abc")[1][:-1])
 
+    def test_throughput_with_history_eviction(self):
+        record = sample(b"X\r\n" * 1026, 64, 1, history=1000)
+        self.assertEqual(record["retained_rows"], 523)
+
     def test_probe_timing_and_memory(self):
         record = sample(b"abc\r\n" * 2048, 7, 2)
         for key in ENGINES:

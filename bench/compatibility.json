@@ -34,6 +34,11 @@
     "matched": 16,
     "differences": {}
   },
+  "scrollback": {
+    "total": 5,
+    "matched": 5,
+    "differences": {}
+  },
   "events": {
     "total": 3,
     "matched": 3,

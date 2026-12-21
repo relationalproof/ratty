@@ -27,13 +27,13 @@ def workloads(size):
         yield key, pattern * (size // len(pattern))
 
 
-def sample(data, chunk, runs):
+def sample(data, chunk, runs, history=0):
     samples = {name: [] for name in ENGINES}
     order = list(ENGINES)
     frames = {}
     for i in range(runs + 1):
         for name in order:
-            ns, frame = run(name, data, chunk, history=0)
+            ns, frame = run(name, data, chunk, history=history)
             if ns <= 0 or frames.setdefault(name, frame) != frame:
                 raise RuntimeError(f"Unstable output or invalid time for {name}")
             if i:
@@ -41,10 +41,10 @@ def sample(data, chunk, runs):
         order.reverse()
     views = {k: decode(v) for k, v in frames.items()}
     diff = differences(views["ratty"], views["ghostty"])
-    if diff or any(v["history"] != 0 for v in views.values()):
-        raise RuntimeError(f"Workload output mismatch or nonzero history: {diff}")
+    if diff or any(v["history"] > history for v in views.values()):
+        raise RuntimeError(f"Workload output mismatch or history limit exceeded: {diff}")
     rates = {k: len(data) / MIB * 1e9 / median(v) for k, v in samples.items()}
-    return dict(bytes=len(data), sha256=sha256(data).hexdigest(), ns=samples,
+    return dict(bytes=len(data), retained_rows=views["ratty"]["history"], sha256=sha256(data).hexdigest(), ns=samples,
                 median_mib_s=rates, ghostty_over_ratty=rates["ghostty"] / rates["ratty"])
 
 
@@ -103,6 +103,7 @@ def main():
     parser.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)))
     parser.add_argument("--runs", type=int, default=7)
     parser.add_argument("--mib", type=int, default=4)
+    parser.add_argument("--history", type=int, choices=(0, 1000), default=0)
     parser.add_argument("--chunk", type=int, default=16384)
     parser.add_argument("--panes", type=int, default=32)
     parser.add_argument("--json", type=Path, default=ROOT / "build/measurements.json")
@@ -113,11 +114,11 @@ def main():
     cpu = next(s.split(":", 1)[1].strip() for s in Path("/proc/cpuinfo").read_text().splitlines()
                if s.startswith("model name"))
     report = dict(cpu=cpu, logical_cpu=args.cpu, chunk=args.chunk, runs=args.runs,
-                  panes=args.panes, warmups=1, throughput_history=0, memory_history=1000,
+                  panes=args.panes, warmups=1, throughput_history=args.history, memory_history=1000,
                   binaries={k: sha256(v.read_bytes()).hexdigest() for k, v in ENGINES.items()},
                   memory=measure_memory(args.panes), workloads={})
     for name, data in workloads(args.mib * MIB):
-        result = sample(data, args.chunk, args.runs)
+        result = sample(data, args.chunk, args.runs, args.history)
         report["workloads"][name] = result
         rates = result["median_mib_s"]
         print(f"{name:8} Ratty {rates['ratty']:8.1f}  Ghostty {rates['ghostty']:8.1f} MiB/s", flush=True)

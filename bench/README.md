@@ -12,6 +12,8 @@ python3 -B bench/test_bench.py
 python3 -B bench/verify.py --editor --json build/comparison.json
 python3 -B bench/measure.py --cpu 6 --json build/large.json
 python3 -B bench/measure.py --cpu 6 --chunk 64 --json build/small.json
+python3 -B bench/measure.py --cpu 6 --history 1000 --json build/history-large.json
+python3 -B bench/measure.py --cpu 6 --history 1000 --chunk 64 --json build/history-small.json
 ```
 
 Omit `--cpu 6` to use the first CPU allowed by the current process. A first Cargo build can download the Ghostty source and dependency archives. The Duvy build script also accepts `DUVY_VT_SOURCE_DIR` and `DUVY_VT_DEPS_DIR` pointing to previously unpacked libghostty-vt 1.0.0 archives. Use the same values on subsequent builds. The recorded run used those local archives, Rattle 5584ef617, Duvy 54a9cbb with local experiment files, rustc 1.99.1, and Zig 0.17.1. Ratty uses whole-program O3 with fallback disabled. Ghostty uses the Duvy release bindings, Zig ReleaseFast, SIMD enabled, and the default baseline CPU target.
@@ -20,7 +22,7 @@ Omit `--cpu 6` to use the first CPU allowed by the current process. A first Carg
 
 [verify.py](verify.py) replays each input with 1-byte, 7-byte, and 16 KiB writes on each engine. A change caused by splitting the same stream fails immediately. Across engines it compares the full cursor position even when hidden, visibility, pending wrap, active screen, history length, soft wraps, grapheme bytes, cell widths, foreground, background, underline color and type, and individual style flags. It compares ordered bell, title, working directory, progress, synchronized output, OSC 7501 status, and PTY reply events including the reply bytes. The Ratty adapter plays the host role for capability queries. It encodes one response with default capabilities and the original terminator.
 
-Run `./check.sh --coverage --reference --strict` to include both reference checks, the optimized probe tests, and a fresh Neovim recording. The [strict report](compatibility.json) records 229/229 matches. Verification rejects missing groups, changed case counts, and **any** discrepancy. Standalone verification without `--editor` checks the 226 non-editor cases.
+Run `./check.sh --coverage --reference --strict` to include both reference checks, the optimized probe tests, and a fresh Neovim recording. The [strict report](compatibility.json) records 234/234 matches. Verification rejects missing groups, changed case counts, and **any** discrepancy. Standalone verification without `--editor` checks the 231 non-editor cases.
 
 | Input group | Matched |
 | --- | ---: |
@@ -31,12 +33,17 @@ Run `./check.sh --coverage --reference --strict` to include both reference check
 | Terminal-facing OSC 7501 fixtures | 139/139 |
 | State queries and margin cases | 12/12 |
 | Deterministic mixed streams, 64 lines each | 16/16 |
+| Scrollback eviction boundaries | 5/5 |
 | Directory, progress, and synchronized output | 3/3 |
 | Neovim 0.12.6 open, edit, and scroll | 3/3 |
 
 [The capture](nvim_capture.py) starts Neovim with a temporary home and a generated buffer. It replays cumulative output at three checkpoints. Each checkpoint includes the same startup queries. Both engines returned 16 replies totaling 293 bytes in this recording. No replies go back to the editor during capture, so interactive negotiation remains untested.
 
 The probes distinguish a printed space from an untouched blank. They compare every retained history cell and wrap flag in chronological order, using grid references on the Ghostty side. They omit clipboard and semantic prompt events. They do not establish complete VT, Unicode, input encoding, resize, or snapshot compatibility.
+
+### Matching scrollback eviction
+
+The reference removes complete pages. With this 96-column build of libghostty-vt 1.0.0, adding the 1,001st scrollback row removes 478 rows and leaves 523. The Ratty probe configures `Terminal::with_history_pages` with that measured page size. Five numbered streams check the actual retained cells before and after two evictions and after further scrolling. The default `Terminal::new` keeps an exact line limit, so its scrollback diverges after the first eviction. Other widths, builds, and dynamically split pages require separate validation.
 
 ## Parse and event throughput
 

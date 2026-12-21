@@ -72,6 +72,10 @@ def fixtures():
         "nowrap-wide": b"\x1b[?7l" + b"x" * 96 + "界".encode(),
     }
     yield "mixed", mixed_streams()
+    yield "scrollback", {
+        str(rows): b"".join(f"row {i:04d}\r\n".encode() for i in range(rows))
+        for rows in [1025, 1026, 1503, 1504, 2048]
+    }
     yield "events", {
         "directory": b"\x1b]7;file:///tmp/work\x07",
         "progress": b"\x1b]9;4;1;50\x07\x1b]9;4;0\x07",
