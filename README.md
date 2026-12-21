@@ -1,33 +1,90 @@
 # Ratty — Rattle TTY
 
-Ratty is an experimental embeddable virtual terminal for Rattle. Its first consumer is the [Duvy prototype](DUVY-HANDOFF.md). The design targets observable behavior from [libghostty-vt](https://lib.ghostty.org/vt/index.html) 1.0.0. The reference engine runs in a separate test process. Ratty can evolve its own Rattle API without duplicating the Ghostty C ABI.
+Ratty is an experimental virtual terminal for Rattle. Feed it bytes from a shell or a recording and read styled cells, cursor state, scrollback, dirty rows, and ordered events. The library runs without a window or PTY. A host such as [Duvy](DUVY-HANDOFF.md) owns the processes, I/O, and user interface.
 
-## Development
+The public library is `//vt:ratty_vt`. The headless executable is `//replay:ratty_replay`. Both build with Rattle. The optional comparison suite runs [libghostty-vt](https://lib.ghostty.org/vt/index.html) 1.0.0 in a separate process.
 
-Use x86-64 Linux, Bazel 9.3.1, and a bootstrapped sibling [Rattle checkout](https://github.com/relationalproof/rattle/tree/5584ef617bb750a2ec46247d2822e75f1314264c). The local override points to `../rattle/rattle`. The first build checks the standard library and may take several minutes.
+## Quick start
 
-```sh
-../rattle/rattle/build/bazel test //experiments/wrap:unit --test_output=all
+Use x86-64 Linux, Bash, Python 3, and Bazel 9.3.1. [MODULE.bazel](MODULE.bazel) expects two sibling checkouts. The tested revisions are [Rattle 5584ef617](https://github.com/relationalproof/rattle/tree/5584ef617bb750a2ec46247d2822e75f1314264c) and [rattle-osc7501 3926598](https://github.com/RattleNative/rattle-osc7501/tree/3926598341a20f80d7e3ab186081e452f63cffd4). Local overrides use the files on disk.
+
+```text
+Projects/
+  rattle/rattle/build/    rattle and bazel executables
+  osc7501/                rattle_osc7501 module, version 0.9.0
+  ratty/                  this project
 ```
 
-The [horizontal cursor model](experiments/wrap/src/lib.rt) keeps the cursor inside the row and tracks delayed wrap separately. With autowrap enabled, printing a single-column glyph at the last column sets a flag. A subsequent CUU or EL clears it, even when the cursor cannot move up. SGR preserves it. The next glyph consumes any pending wrap.
-
-AnTT checks both total functions against their contracts. Tests cover the 96-column margin, width one, and the largest u16 width. Preserving the flag on CUU in a temporary copy caused a proof failure with a pending wrap and final byte 65. The proof covers these horizontal transitions. Vertical motion, decoding, Unicode, and external I/O require independent checks. [Rattle is a research preview](https://github.com/relationalproof/rattle#security-considerations). Use trusted local inputs.
-
-## Design and milestones
-
-1. Build a headless library and replay tool. Keep incomplete UTF-8 and control sequences across writes. Return ordered events, including exact DSR replies. Check intermediate frames and chunk independence.
-2. Represent graphemes and styles independently. Preserve wide cell pairs across edits. Delegate complete program status reports to the shared OSC 7501 decoder.
-3. Integrate with Duvy through a single writer per terminal, dirty rows, input modes, and bounded history. The host owns the PTY and all external effects. Check incremental drawing against full frames.
-4. Add resize, reflow, and versioned snapshots. Require equivalent output when saving and resuming at any byte boundary. Measure parsing, frame latency, and memory at equal retention and feature levels before optimizing. Evaluate a C ABI, Wasm, and Kitty graphics independently.
-
-### Historical reference experiments
-
-With the two Duvy probes built in a sibling checkout, run these optional comparisons.
+[Bootstrap Rattle](../rattle/rattle/README.md) once. From the Ratty directory, run the following commands. Set `BAZEL` to use a different Bazel executable. The first build checks the standard library and can take several minutes.
 
 ```sh
-python3 -B ../duvy/rattle/bench/compare.py --check-only
-python3 -B experiments/replay.py
+./check.sh
+printf 'abcd\033[31mX\033[0m\r\nOK' | bazel-bin/replay/ratty_replay 4 3
 ```
 
-Both commands compare Duvy's two engines. The second reports nine focused cases and fails if splitting the same input changes a probe's observable output. See the [handoff](DUVY-HANDOFF.md) for the baseline and its limitations.
+The first four characters fill the row. The color change preserves the pending wrap, so the next character starts a new row.
+
+```text
+abcd
+X
+OK
+```
+
+The command takes optional positional arguments in order, with defaults of 80 columns, 24 rows, 16,384 bytes per read, and 1,000 history lines. Read sizes range from 1 to 65,536. It prints the final viewport, strips trailing spaces on each row, and includes a final newline. Input ending inside a sequence leaves that sequence incomplete. Exit codes are 0 for success, 1 for I/O failure, and 2 for invalid arguments. Use `--dump` only with a binary consumer such as [the replay tests](tests/replay.py).
+
+## Embed the library
+
+A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
+
+```starlark
+bazel_dep(name = "ratty")
+bazel_dep(name = "rattle")
+bazel_dep(name = "rattle_osc7501", version = "0.9.0")
+local_path_override(module_name = "ratty", path = "../ratty")
+local_path_override(module_name = "rattle", path = "../rattle/rattle")
+local_path_override(module_name = "rattle_osc7501", path = "../osc7501")
+```
+
+Add `@ratty//vt:ratty_vt` and `@rattle//library/std` to a Rattle target's dependencies. Also add `@rattle_osc7501//osc7501` if the host encodes capability replies or stores reports. The [replay driver](replay/src/main.rs) is a complete example of a separate consumer.
+
+```rust
+use ratty_vt::{Event, Terminal};
+
+let mut term = Terminal::new(80, 24, 1000).unwrap();
+let mut bytes = &b"hi\x1b[6n"[..];
+let mut events = Vec::new();
+while !bytes.is_empty() {
+    let consumed = term.feed(bytes);
+    events.extend(term.take_events());
+    bytes = &bytes[consumed..];
+}
+assert_eq!(term.cursor().x, 2);
+assert_eq!(events, vec![Event::PtyWrite(b"\x1b[1;3R".to_vec())]);
+```
+
+- Keep one writer per terminal. `feed` stops when 256 events are pending. Drain the queue and retry the unconsumed suffix even when the consumed count is zero. A production host should process events as it drains them.
+- `viewport()` exposes physical rows and `history()` returns older rows first. `plain_text()` preserves physical line breaks. `take_dirty_rows()` clears row damage. Track `cursor()` separately, including visibility and pending wrap. Coordinates start at zero.
+- `PtyWrite` contains the exact reply bytes. Only the host with the active PTY should send them. `ProgramStatus` carries an owned OSC 7501 message and the original terminator. The host answers queries once and owns the per-pane store. A reset event preserves earlier events in the same batch.
+- The remaining events expose bells, titles, working directories, prompt markers, progress, and synchronized output requests. Decide how to handle these in the host. Ratty performs no clipboard access and never launches a process.
+
+## Scope and limits
+
+| Area | Current behavior |
+| --- | --- |
+| Parser | Incremental UTF-8 and seven-bit escapes. CSI accepts up to 128 payload bytes and 32 parameters. OSC accepts 4,096 payload bytes and applies protocol-specific limits. DCS, APC, SOS, and PM are opaque. |
+| Screen | CR, LF, BS, HT, cursor positioning, save and restore, delayed wrap, erase, character insertion and deletion, scrolling margins, and the 1049 alternate screen. |
+| Storage | Nonzero u16 dimensions. The primary viewport and configured history together may cover up to 1,048,576 cells. The alternate viewport is separate and has no history. The limit counts cells, not heap bytes. |
+| Style | ANSI and bright colors, 256-color and RGB SGR, text attributes, overline, underline variants, and underline color. |
+| Text | Unicode 16.0 width and mark tables, wide-cell pairs, margin padding, combining marks, regional pairs, and selected emoji and Indic sequences. A cluster stores at most 128 UTF-8 bytes. Excess marks are ignored. A two-column glyph on a one-column screen becomes U+FFFD. |
+
+This is a subset of VT and Unicode behavior. Resize and reflow, versioned restore, full grapheme segmentation, keyboard and mouse encoding, graphics, selection, and a live Duvy adapter remain future work. The project does not provide Ghostty's C ABI. [Rattle is a research preview](https://github.com/relationalproof/rattle#security-considerations). Use trusted local inputs for these experiments.
+
+## Tests and verification
+
+```sh
+./check.sh                         # Native build, cursor and VT tests, CLI integration
+./check.sh --coverage              # Also measure shared-source coverage
+./check.sh --coverage --reference  # Also compare against libghostty-vt
+```
+
+See [verification details](TESTING.md) for dependencies, measured coverage, and what the comparisons establish. The [Duvy handoff](DUVY-HANDOFF.md) records consumer requirements and historical data from a separate prototype.

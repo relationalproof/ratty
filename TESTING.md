@@ -1,0 +1,41 @@
+# Verification and test coverage
+
+## Native Rattle
+
+Run `./check.sh` to check the native library, build the replay consumer, and run the following tests. Ratty uses the Rattle compiler's Rust dialect for the VT and replay sources, with plain Rattle for the cursor model. The native build keeps proof checks enabled.
+
+| Suite | Checks |
+| --- | --- |
+| [Cursor model](experiments/wrap/src/lib.rt) | Three tests cover the right margin, width one, and the largest u16 width. |
+| [VT library](vt/src/tests.rs) | Seventeen tests exercise editing, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. |
+| [Replay integration](tests/replay.py) | Six tests cover the public consumer, invalid arguments, Linux I/O errors, binary output, chunk sizes, and OSC 7501. They replay 139 terminal-facing fixtures from two initial states, including the whitespace query. Six reply-direction fixtures belong to the program side. |
+
+The two total cursor functions have explicit postconditions. Given a valid column and a pending flag only at the right margin, `print_one` specifies the next column, delayed wrap, and whether to wrap before drawing. `after_csi` models CUU, EL, and SGR. During development, changing CUU and EL to preserve pending wrap made AnTT reject the postcondition for final byte 65 with pending wrap enabled. The caller checks the preconditions at runtime. The proof does not extend to all VT transitions, parser compatibility, Unicode, or I/O.
+
+## Reference comparisons
+
+Run `./check.sh --reference` with the optional sibling Duvy experiment available. The [adapter](tests/reference.py) imports its fixture reader from `../duvy/rattle/bench/compare.py` and runs `../duvy/target/release/examples/vtprobe`. If necessary, build the reference from the Duvy checkout with Rust, Cargo, and Zig 0.17.x.
+
+```sh
+(cd ../duvy && cargo build --locked -p duvy-vt --release --example vtprobe)
+```
+
+The December 20, 2026 run matched all **36 Duvy cases** and **9 focused cases** at 96 by 26 cells against Duvy's libghostty-vt 1.0.0 probe. The test fails on any observed difference. It also compares Ratty's own binary dump across normal and one-byte reads. These checks cover the final grid, visible cell colors, presence of extra styling, cursor position and visibility, history length, last status code, and reply byte count. The adapter normalizes invisible foreground colors and collapses style flags to match the reference format. It cannot establish full compatibility, intermediate frame equality, or exact reply contents. The native tests check individual styles and exact DSR replies separately.
+
+The probe's internal `--dump` format starts with seven decimal fields separated by spaces and terminated by LF. They give x, y, cursor visibility, pending wrap, history length, status, and total reply bytes. Each row-major cell follows with little-endian foreground u32, background u32, flags u16, UTF-8 byte count u32, and text. Colors use indices 0 through 255, 256 for default, and `0x01RRGGBB` for RGB. The dump omits underline type and color, soft wrap, and cell kind. It is unsuitable for restoring sessions.
+
+The older `python3 -B experiments/replay.py` compares two Duvy probes independently of Ratty. Its findings are documented in [the handoff](DUVY-HANDOFF.md).
+
+## Coverage gate
+
+Run `./check.sh --coverage` with rustc supporting edition 2024 and matching LLVM tools. The local run used rustc 1.99.1 and LLVM 23. Set `LLVM_COV` and `LLVM_PROFDATA` to select specific executables. The [script](tests/coverage.sh) writes the summary and annotated source to `build/coverage/report.txt` and `build/coverage/lines.txt`.
+
+| Metric | Required | Measured on December 20, 2026 |
+| --- | ---: | ---: |
+| Lines | 99% | 99.57% |
+| Functions | 100% | 100% |
+| Regions | 97% | 99.37% |
+
+LLVM instruments the shared VT and replay sources plus a line-preserving copy of the cursor model with proof annotations removed. It excludes the OSC dependency, test code, and toolchain. This measures the Rust compatibility build. Rattle machine code, AnTT proofs, and branch coverage have no LLVM percentage here.
+
+To regenerate [the checked-in width and mark tables](vt/src/tables.rs), run `python3 tools/unicode_tables.py` with Python's Unicode 16.0.0 database. Check the resulting diff before committing a data update.
