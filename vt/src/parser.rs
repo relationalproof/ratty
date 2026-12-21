@@ -368,8 +368,13 @@ impl Terminal {
                         self.cols
                     };
                     let row = &mut self.grid[y as usize];
-                    row.cells[start as usize..end as usize].fill(super::Cell::blank(self.style.bg));
-                    row.repair(self.style.bg);
+                    if start == 0 && end == self.cols {
+                        row.cells.reset(self.style.bg);
+                    } else {
+                        row.cells[start as usize..end as usize]
+                            .fill(super::Cell::blank(self.style.bg));
+                        row.repair(self.style.bg);
+                    }
                     if end == self.cols {
                         row.wrapped = false;
                     }

@@ -488,3 +488,18 @@ fn drain_before_batched_capabilities() {
     assert_eq!(t.feed(b"\\"), 1);
     assert_eq!(t.take_events().len(), 2);
 }
+
+#[test]
+fn palette_exhaustion_and_cache_reads_preserve_cells() {
+    let mut t = Terminal::new(257, 2, 0).unwrap();
+    for n in 0..256 {
+        t.feed(format!("\x1b[38;5;{n}mX").as_bytes());
+    }
+    for n in 0..256 {
+        assert_eq!(t.viewport()[0].cells[n].style.fg, Color::Indexed(n as u8));
+    }
+    t.feed(b"\x1b[41m\r\n\n");
+    assert_eq!(t.viewport()[1].cells[0].style.bg, Color::Indexed(1));
+    t.feed(b"Y");
+    assert_eq!(t.viewport()[1].cells[0].text, "Y");
+}

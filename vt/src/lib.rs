@@ -2,6 +2,8 @@
 use std::collections::VecDeque;
 
 pub use osc7501::{Message, Terminator};
+mod cells;
+pub use cells::Cells;
 mod glyph;
 mod parser;
 mod query;
@@ -67,7 +69,7 @@ impl Cell {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Row {
-    pub cells: Vec<Cell>,
+    pub cells: Cells,
     /// True when the next row continues this logical line.
     pub wrapped: bool,
 }
@@ -75,7 +77,7 @@ pub struct Row {
 impl Row {
     fn new(cols: u16, bg: Color) -> Self {
         Self {
-            cells: vec![Cell::blank(bg); cols as usize],
+            cells: Cells::new(cols, bg),
             wrapped: false,
         }
     }
@@ -255,16 +257,19 @@ impl Terminal {
             self.cursor.y = (self.cursor.y + 1).min(self.rows - 1);
             return;
         }
-        let old = self.grid.remove(self.top as usize);
+        let mut old = self.grid.remove(self.top as usize);
         if self.top == 0 && self.bottom + 1 == self.rows && !self.is_alternate() && self.limit != 0
         {
-            if self.history.len() == self.limit {
-                self.history.pop_front();
-            }
             self.history.push_back(old);
+            old = if self.history.len() > self.limit {
+                self.history.pop_front().unwrap()
+            } else {
+                Row::new(self.cols, Color::Default)
+            };
         }
-        self.grid
-            .insert(self.bottom as usize, Row::new(self.cols, self.style.bg));
+        old.cells.reset(self.style.bg);
+        old.wrapped = false;
+        self.grid.insert(self.bottom as usize, old);
         self.dirty[self.top as usize..=self.bottom as usize].fill(true);
     }
 
@@ -279,12 +284,14 @@ impl Terminal {
         }
         let y = self.cursor.y as usize;
         let x = if advance { 0 } else { c.x as usize };
-        self.grid[y].unlink(x, self.style.bg);
-        self.grid[y].cells[x] = Cell {
-            kind: CellKind::Single,
-            text: ch.to_string(),
-            style: self.style,
-        };
+        if !self.grid[y].cells.single(x, ch, self.style) {
+            self.grid[y].unlink(x, self.style.bg);
+            self.grid[y].cells[x] = Cell {
+                kind: CellKind::Single,
+                text: ch.to_string(),
+                style: self.style,
+            };
+        }
         self.dirty[y] = true;
         self.cursor.x = next;
         self.cursor.pending = pending;
