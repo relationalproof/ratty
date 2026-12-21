@@ -939,3 +939,46 @@ fn resize_accounts_for_evicted_continuations() {
         assert_eq!((t.cursor().x, t.cursor().y), (1, 3));
     }
 }
+
+#[test]
+fn repeated_resize_preserves_grid_invariants_under_edits() {
+    let mut seed = 17u32;
+    let pieces = [
+        "abcde",
+        "界🙂",
+        "e\u{301}",
+        "각",
+        "\x1b[44m",
+        "\x1b[0m",
+        "\x1b[?1049h",
+        "\x1b[?1049l",
+        "\x1b[?7l",
+        "\x1b[?7h",
+        "\x1b7",
+        "\x1b8",
+        "\x1b[2;4r",
+        "\x1b[99;99H",
+        "\n",
+        "\x1b[P",
+        "\x1b[2J",
+    ];
+    for limit in [0, 7] {
+        let mut t = Terminal::with_history_pages(8, 4, limit, 3).unwrap();
+        for _ in 0..1000 {
+            seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+            let piece = pieces[(seed >> 16) as usize % pieces.len()].as_bytes();
+            assert_eq!(t.feed(piece), piece.len());
+            let cols = 1 + (seed % 11) as u16;
+            let rows = 1 + ((seed >> 8) % 6) as u16;
+            assert!(t.resize(cols, rows));
+            assert_eq!(t.viewport().len(), rows as usize);
+            assert!(t.history().len() <= limit);
+            assert!(!t.is_alternate() || t.history().is_empty());
+            let c = t.cursor();
+            assert!(c.x < cols && c.y < rows && (!c.pending || c.x + 1 == cols));
+            for row in t.history().iter().chain(t.viewport()) {
+                verify_pairs(row, cols);
+            }
+        }
+    }
+}
