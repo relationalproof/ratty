@@ -30,6 +30,15 @@ impl Engine {
                         field(trace, &data);
                     }
                     Event::Bell => trace.push(b'B'),
+                    Event::Progress(value) => {
+                        trace.push(b'G');
+                        field(trace, value.as_bytes());
+                    }
+                    Event::SynchronizedOutput(on) => trace.push(if on { b'H' } else { b'R' }),
+                    Event::WorkingDirectory(path) => {
+                        trace.push(b'D');
+                        field(trace, path.as_bytes());
+                    }
                     Event::Title(title) => {
                         trace.push(b'T');
                         field(trace, title.as_bytes());

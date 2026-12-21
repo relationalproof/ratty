@@ -26,7 +26,7 @@ def trace_info(data):
     while pos < len(data):
         tag = data[pos:pos + 1]
         pos += 1
-        fields = {b"B": 0, b"P": 1, b"T": 1, b"C": 1, b"S": 6}[tag]
+        fields = {b"H": 0, b"R": 0, b"D": 1, b"G": 1, b"B": 0, b"P": 1, b"T": 1, b"C": 1, b"S": 6}[tag]
         for i in range(fields):
             if tag == b"S" and i == 2:
                 pos += 1  # One byte of progress separates kind and ID.
@@ -72,6 +72,11 @@ def fixtures():
         "nowrap-wide": b"\x1b[?7l" + b"x" * 96 + "界".encode(),
     }
     yield "mixed", mixed_streams()
+    yield "events", {
+        "directory": b"\x1b]7;file:///tmp/work\x07",
+        "progress": b"\x1b]9;4;1;50\x07\x1b]9;4;0\x07",
+        "synchronized": b"\x1b[?2026hA\x07\x1b[5n\x1b[?2026l",
+    }
 
 
 def mixed_streams():

@@ -45,6 +45,19 @@ impl Engine {
                     field(trace, &data);
                 }
                 Event::Bell => trace.push(b'B'),
+                Event::ProgressReport { state, progress } => {
+                    trace.push(b'G');
+                    let value = match progress {
+                        Some(n) => format!("{};{}", state as u32, n),
+                        None => (state as u32).to_string(),
+                    };
+                    field(trace, value.as_bytes());
+                }
+                Event::RenderHold(on) => trace.push(if on { b'H' } else { b'R' }),
+                Event::PwdChanged(path) => {
+                    trace.push(b'D');
+                    field(trace, path.as_bytes());
+                }
                 Event::TitleChanged(title) => {
                     trace.push(b'T');
                     field(trace, title.as_bytes());
