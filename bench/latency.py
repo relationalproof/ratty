@@ -1,0 +1,150 @@
+"""Compare persistent VT probes through a common offscreen renderer."""
+import argparse
+from hashlib import sha256
+import json
+from math import ceil
+import os
+from pathlib import Path
+import platform
+import select
+from statistics import median
+import subprocess
+from time import monotonic, perf_counter_ns
+
+from nvim_capture import editor, read_frame
+from probes import COLS, ENGINES, ROOT, ROWS, decode, session
+from raster import Canvas, FONT, H, W, Pango, cairo
+
+KEYS = b"ratty\x7fy\rterminal\rvirtual screen\rline edit\x7fs"
+METRICS = ("feed", "extract", "paint", "total")
+
+
+def streams():
+    yield "redraw", [
+        f"\r\x1b[2K\x1b[36mBuilding\x1b[0m [{'#' * i:<32}] {i}/32".encode()
+        for i in range(33)
+    ]
+    for name, text in [("log", "INFO processing task"), ("cjk", "\x1b[32m正在執行測試\x1b[0m")]:
+        yield name, [
+            "".join(f"{text} {i:04d}\r\n" for i in range(start, start + ROWS)).encode()
+            for start in range(0, 33 * ROWS, ROWS)
+        ]
+
+
+def key_frame(master, key):
+    """Neovim brackets insert-mode updates by hiding and showing the cursor."""
+    os.write(master, bytes([key]))
+    data = bytearray()
+    deadline = monotonic() + 3
+    while not data.endswith(b"\x1b[?25h"):
+        remaining = deadline - monotonic()
+        if remaining <= 0 or not select.select([master], [], [], remaining)[0]:
+            raise TimeoutError("Neovim did not show the cursor after a key")
+        part = os.read(master, 65536)
+        if not part or len(data) + len(part) > 65536:
+            raise ValueError("Incomplete or oversized Neovim update")
+        data.extend(part)
+    return bytes(data)
+
+
+def trial(exchange, canvas, inputs, master=None):
+    samples = []
+    signatures = []
+    if master is not None:
+        initial = read_frame(master)
+        raw = exchange(initial)[2]
+        canvas.paint(decode(raw))
+        signatures.append((sha256(initial).digest(), sha256(raw).digest(),
+                           sha256(canvas.surface.get_data()).digest()))
+    x = y = 0
+    for index, item in enumerate(inputs):
+        start = perf_counter_ns()
+        data = item if master is None else key_frame(master, item)
+        feed, extract, raw = exchange(data)
+        view = decode(raw)
+        before_paint = perf_counter_ns()
+        canvas.paint(view)
+        end = perf_counter_ns()
+        if master is not None:
+            if item == 13:
+                x, y = 0, y + 1
+            elif item == 127:
+                x -= 1
+            else:
+                x += 1
+                # Neovim may advance over an untouched blank for a space.
+                # The raw frame comparison still distinguishes those two cells.
+                glyph = view["cells"][y * COLS + x - 1][0]
+                if (glyph or " ") != chr(item):
+                    raise ValueError(f"Missing typed character at key {index}")
+            if view["cursor"] != (x, y, 1):
+                raise ValueError(f"Unexpected cursor after key {index}")
+        # Check each update after stopping the clock, including the warmup.
+        signatures.append((sha256(data).digest(), sha256(raw).digest(),
+                           sha256(canvas.surface.get_data()).digest()))
+        if index:
+            samples.append([feed, extract, end - before_paint, end - start])
+    return samples, signatures
+
+
+def measure(inputs, runs, live=False):
+    samples = {name: [] for name in ENGINES}
+    expected = None
+    order = list(ENGINES)
+    for _ in range(runs):
+        for name in order:
+            canvas = Canvas()
+            with session(name) as exchange:
+                if live:
+                    with editor("set noshowmode noruler laststatus=0", "startinsert") as master:
+                        times, captures = trial(exchange, canvas, inputs, master)
+                else:
+                    times, captures = trial(exchange, canvas, inputs)
+            if expected is None:
+                expected = captures
+            for i, (left, right) in enumerate(zip(expected, captures, strict=True)):
+                if left != right:
+                    raise ValueError(f"{name} input, frame, or pixel mismatch at update {i}")
+            samples[name].extend(times)
+        order.reverse()
+    summary = {}
+    for name, times in samples.items():
+        summary[name] = {}
+        for metric, values in zip(METRICS, zip(*times), strict=True):
+            summary[name][metric] = {
+                "p50": median(values), "p95": sorted(values)[ceil(len(values) * .95) - 1],
+            }
+    digests = [sha256(b"".join(parts)).hexdigest() for parts in zip(*expected)]
+    return dict(summary_ns=summary, samples_ns=samples, input_sha256=digests[0],
+                frames_sha256=digests[1], pixels_sha256=digests[2])
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)))
+    parser.add_argument("--runs", type=int, default=4)
+    parser.add_argument("--json", type=Path, default=ROOT / "build/latency.json")
+    args = parser.parse_args()
+    if args.runs < 2 or args.runs % 2:
+        parser.error("Use an even number of runs to balance engine order")
+    os.sched_setaffinity(0, {args.cpu})
+    report = dict(logical_cpu=args.cpu, runs=args.runs, dimensions=[COLS, ROWS],
+                  python=platform.python_version(), cairo=cairo.cairo_version_string(),
+                  pango=Pango.version_string(), cell_pixels=[W, H], metrics=METRICS,
+                  font=subprocess.check_output(["fc-match", FONT], text=True).strip(),
+                  nvim=subprocess.check_output(["nvim", "--version"], text=True).splitlines()[0],
+                  binaries={k: sha256(v.read_bytes()).hexdigest() for k, v in ENGINES.items()},
+                  workloads={})
+    for name, inputs in [*streams(), ("neovim", KEYS)]:
+        result = measure(inputs, args.runs, live=name == "neovim")
+        report["workloads"][name] = result
+        for engine, stats in result["summary_ns"].items():
+            print(name, engine, "µs (p50/p95)", *[
+                f"{metric} {s['p50']/1e3:.2f}/{s['p95']/1e3:.2f}" for metric, s in stats.items()
+            ], flush=True)
+    args.json.parent.mkdir(parents=True, exist_ok=True)
+    args.json.write_text(json.dumps(report, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -4,11 +4,13 @@ cd "$(dirname "$0")"
 coverage=false
 reference=false
 strict=false
+frames=false
 for arg in "$@"; do
     case "$arg" in
         --coverage) coverage=true ;;
         --reference) reference=true ;;
         --strict) strict=true ;;
+        --frames) strict=true; frames=true ;;
         *) echo "Usage: ./check.sh [--coverage] [--reference] [--strict]" >&2; exit 2 ;;
     esac
 done
@@ -24,3 +26,4 @@ if "$strict"; then
     python3 -B bench/test_bench.py
     python3 -B bench/verify.py --strict --editor --json build/verify.json
 fi
+if "$frames"; then python3 -B bench/test_latency.py; fi
