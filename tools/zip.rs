@@ -1,4 +1,4 @@
-//! Host zlib adapter for rustc coverage only. Native builds use Rattle zip.
+//! Host zlib adapter for the shared-source rustc builds. Native builds use Rattle zip.
 #[link(name = "z")]
 unsafe extern "C" {
     fn uncompress2(out: *mut u8, size: *mut usize, input: *const u8, len: *mut usize) -> i32;
