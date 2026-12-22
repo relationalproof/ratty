@@ -1,0 +1,127 @@
+{
+  "cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+  "baseline_cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+  "cpu_match": true,
+  "tolerance_pct": 20,
+  "comparisons": [
+    {
+      "metric": "static.full.p50_ns",
+      "current": 181971,
+      "baseline": 183114,
+      "change_pct": -0.6242013172122252,
+      "review": false
+    },
+    {
+      "metric": "static.full.p95_ns",
+      "current": 185498,
+      "baseline": 192862,
+      "change_pct": -3.8182742064273967,
+      "review": false
+    },
+    {
+      "metric": "static.incremental.p50_ns",
+      "current": 691,
+      "baseline": 692,
+      "change_pct": -0.14450867052022698,
+      "review": false
+    },
+    {
+      "metric": "static.incremental.p95_ns",
+      "current": 1092,
+      "baseline": 1032,
+      "change_pct": 5.813953488372103,
+      "review": false
+    },
+    {
+      "metric": "move.full.p50_ns",
+      "current": 183064,
+      "baseline": 184195,
+      "change_pct": -0.6140231819539044,
+      "review": false
+    },
+    {
+      "metric": "move.full.p95_ns",
+      "current": 190697,
+      "baseline": 189305,
+      "change_pct": 0.7353213068857167,
+      "review": false
+    },
+    {
+      "metric": "move.incremental.p50_ns",
+      "current": 20168,
+      "baseline": 20428,
+      "change_pct": -1.2727628744859998,
+      "review": false
+    },
+    {
+      "metric": "move.incremental.p95_ns",
+      "current": 21050,
+      "baseline": 21390,
+      "change_pct": -1.589527816736791,
+      "review": false
+    },
+    {
+      "metric": "overlap.full.p50_ns",
+      "current": 879880,
+      "baseline": 885121,
+      "change_pct": -0.5921224329780927,
+      "review": false
+    },
+    {
+      "metric": "overlap.full.p95_ns",
+      "current": 882255,
+      "baseline": 953349,
+      "change_pct": -7.457290037541342,
+      "review": false
+    },
+    {
+      "metric": "overlap.incremental.p50_ns",
+      "current": 51397,
+      "baseline": 52068,
+      "change_pct": -1.2886993931013335,
+      "review": false
+    },
+    {
+      "metric": "overlap.incremental.p95_ns",
+      "current": 52027,
+      "baseline": 55464,
+      "change_pct": -6.196812346747437,
+      "review": false
+    },
+    {
+      "metric": "replace.full.p50_ns",
+      "current": 183264,
+      "baseline": 184285,
+      "change_pct": -0.5540331551672661,
+      "review": false
+    },
+    {
+      "metric": "replace.full.p95_ns",
+      "current": 190618,
+      "baseline": 190327,
+      "change_pct": 0.15289475481670145,
+      "review": false
+    },
+    {
+      "metric": "replace.incremental.p50_ns",
+      "current": 177273,
+      "baseline": 178845,
+      "change_pct": -0.8789734127316984,
+      "review": false
+    },
+    {
+      "metric": "replace.incremental.p95_ns",
+      "current": 180770,
+      "baseline": 187111,
+      "change_pct": -3.3888974993453114,
+      "review": false
+    },
+    {
+      "metric": "private_kib",
+      "current": 4556,
+      "baseline": 4556,
+      "change_pct": 0.0,
+      "review": false
+    }
+  ]
+}

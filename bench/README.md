@@ -102,7 +102,32 @@ The reference removes complete pages. The Ratty probe uses `Terminal::with_ghost
 
 At 96 columns, adding the 1,001st scrollback row removes 478 rows and leaves 523. Five numbered streams check the actual retained cells before and after two evictions. The width sweep crosses a page boundary at each sampled width with a one-line budget. Twenty additional sequences resize populated history at a 1,000-line budget and keep scrolling after resizing back. Other builds, unsampled widths, and pages split by resource pressure require separate validation. The default `Terminal::new` keeps an exact line limit.
 
+## Performance in v0.8.0
+
+The [first](results/v0.8.0/run-1/), [second](results/v0.8.0/run-2/), and [third](results/v0.8.0/run-3/) trials used the same two probe binaries on logical CPU 4 of an AMD Ryzen AI Max+ 395. Each trial includes 21 ingestion samples per workload, 31 resize cycles, six frame runs per engine, and 31 samples per image scene. All comparisons check identical output. See the reproduction commands above and the [frame requirements](#interactive-and-frame-latency).
+
+Across the 24 workloads, the median of the three paired throughput ratios ranged from **1.52× to 4.78×** relative to libghostty-vt 1.0.0. The first run raised four ingestion and eight image timing flags against the v0.7.0 baselines. Neither repeat raised any flags. The first run remains in all summaries. CPU pinning does not isolate scheduling or clock changes.
+
+The table shows microseconds. Each new entry is the median of three run-level statistics. Resize uses the median of 93 operations within each run. Frame latency uses the P95 of the complete update, including transport, decoding and painting. The historical column is the single recorded v0.7.0 run. A difference from that column can include changes in system load.
+
+| Workload | Ratty v0.7.0 historical | Ratty v0.8.0 | libghostty-vt 1.0.0 |
+| --- | ---: | ---: | ---: |
+| Height only | 0.461 | 0.541 | 0.420 |
+| 600 hard lines | 15.279 | 13.175 | 93.996 |
+| 48,000 continuous ASCII bytes | 14.958 | 14.998 | 67.186 |
+| Colored CJK | 9.959 | 5.530 | 64.190 |
+| Emoji and combining marks | 37.370 | 34.174 | 169.368 |
+| Alternate over primary history | 14.317 | 7.404 | 70.041 |
+| Progress redraw P95 | 198.583 | 173.836 | 229.080 |
+| Log scroll P95 | 1,772.276 | 1,739.714 | 1,797.863 |
+| CJK scroll P95 | 1,115.564 | 1,183.109 | 1,202.005 |
+| Neovim P95 | 247.043 | 376.186 | 515.827 |
+
+Ratty's median full and incremental image times were 183.13 and 20.25 µs for movement, and 881.77 and 51.62 µs for overlap. All three trials measured a 4,556 KiB private memory increase with 4 MiB of decoded images. The [graphics comparison](#image-compositor-and-memory) checks the same scenes and pixel hashes as v0.7.0.
+
 ## Image compositor and memory
+
+The detailed image, resize, interactive, and ingestion tables below are the v0.7.0 baselines. See [v0.8.0](#performance-in-v080) for the new measurements.
 
 The [graphics harness](graphics_bench.py) measures Ratty's full and incremental CPU paths on the same terminal state. Both reuse their output allocations. The timer includes layout, clearing, and blending. It excludes packet decoding, serialization, host uploads, and presentation. The harness alternates paint order and compares every byte after each pair. [Raw samples](results/v0.7.0/graphics-bench.json) cover one warmup and 31 measured pairs per workload on logical CPU 4 of an AMD Ryzen AI Max+ 395.
 
@@ -219,5 +244,5 @@ The [nightly workflow](../.github/workflows/compatibility.yml) repeats all four 
 A ratio below 1 or a relative decline greater than 15% flags a workload for review. Shared-runner timing is advisory. To enforce the same thresholds on a controlled machine, add `--fail`. To select another baseline directory, use `--baseline`. Absolute latency and memory require separate measurements. The [local v0.7.0 report](results/v0.7.0/regression.json) raised no review flags across 24 comparisons.
 
 ```sh
-python3 -B bench/regression.py bench/results/v0.7.0/throughput-*.json --json build/regression.json
+python3 -B bench/regression.py bench/results/v0.8.0/run-1/throughput-*.json --json build/regression.json
 ```
