@@ -24,6 +24,9 @@ def cases():
     yield "one-column", [(8, 4), "a界b".encode(), (2, 4), (1, 4), (6, 4)]
     yield "scrolled-cursor", [(8, 4), b"ab\x1b7cdefghijklmno\x1b8", (4, 2), (9, 5), b"\x1b8"]
     yield "padding", [(8, 4), "\x1b[44m1234567界語".encode(), (4, 2), (9, 5)]
+    for width in (6, 8, 12):
+        yield f"no-wrap-grow-{width}", [(8, 4), b"1\r\n2\r\n3\r\n4\r\n5\r\n6\x1b[?7l\x1b[H",
+                                       (width, 8), b"\x1b[6n"]
     rng = random.Random(1)
     for i in range(100):
         old = rng.randint(4, 18), rng.randint(2, 9)

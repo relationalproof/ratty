@@ -1084,3 +1084,15 @@ fn compact_reflow_matches_materialized_rows_and_tracks_both_cursors() {
     assert!(t.grid[1].cells.single(0, '!', Style::plain()));
     assert_eq!(t.plain_text(), "abcde\n!ghij\nklmno\np");
 }
+
+#[test]
+fn growing_without_wrap_preserves_history_above_a_positioned_cursor() {
+    for cols in [6, 8, 12] {
+        let mut t = Terminal::new(8, 4, 10).unwrap();
+        t.feed(b"1\r\n2\r\n3\r\n4\r\n5\r\n6\x1b[?7l\x1b[H");
+        assert!(t.resize(cols, 8));
+        assert_eq!(t.history().len(), 2);
+        assert_eq!(t.plain_text(), "3\n4\n5\n6\n\n\n\n");
+        assert_eq!(t.cursor().y, 0);
+    }
+}

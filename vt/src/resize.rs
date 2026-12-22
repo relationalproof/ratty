@@ -132,8 +132,9 @@ fn rebuild(
     let cols = size.cols as usize;
     let rows = size.rows as usize;
     let (cx, sx) = (cursor.x as usize, saved.x as usize);
-    let active = history.len() + cursor.y as usize;
-    let saved_row = history.len() + saved.y as usize;
+    let history_len = history.len();
+    let active = history_len + cursor.y as usize;
+    let saved_row = history_len + saved.y as usize;
     let mut anchors = [active, saved_row];
     let mut last = old_rows - 1;
     // Discard only unused space below the cursor. Explicit spaces and
@@ -159,7 +160,7 @@ fn rebuild(
     // A narrower grid uses the new height during wrapping. A wider grid
     // unwraps at the old height before applying the vertical resize.
     let height = if cols < old_cols { rows } else { old_rows };
-    let old_top = (history.len() + last + 1).saturating_sub(height);
+    let old_top = (history_len + last + 1).saturating_sub(height);
     let before = history
         .iter()
         .chain(grid.rows.iter())
@@ -168,7 +169,7 @@ fn rebuild(
         .filter(|r| r.wrapped)
         .count()
         + (old_top == 0 && grid.continued) as usize;
-    let last_source = history.len() + last;
+    let last_source = history_len + last;
     for (y, mut row) in history
         .drain(..)
         .chain(grid.rows.drain(..=last))
@@ -279,7 +280,7 @@ fn rebuild(
             };
         }
     } else if rows > old_rows && cursor.y as usize + 1 < old_rows {
-        minimum += history.len();
+        minimum += history_len;
     }
     while out.count < minimum {
         out.push(false);
