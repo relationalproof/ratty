@@ -2,6 +2,7 @@
 mod driver;
 use driver::{COLS, ROWS, field};
 use osc7501::{Capabilities, Message};
+use ratty_vt::clipboard::{Action, Content, Transactions};
 use ratty_vt::input::*;
 use ratty_vt::{CellKind, Clipboard, Color, Event, Selection, Terminal, TextPoint};
 
@@ -13,13 +14,17 @@ fn color(c: Color) -> u32 {
     }
 }
 
-struct Engine(Terminal, MouseEncoder);
+struct Engine(Terminal, MouseEncoder, Transactions);
 
 impl Engine {
     fn new(history: usize) -> Self {
         let mut terminal = Terminal::with_ghostty_history(COLS, ROWS, history).unwrap();
         terminal.set_clipboard_host(true);
-        Self(terminal, MouseEncoder::default())
+        Self(
+            terminal,
+            MouseEncoder::default(),
+            Transactions::new(64 << 20),
+        )
     }
 
     fn resize(&mut self, dims: [u16; 4], trace: &mut Vec<u8>) {
@@ -52,12 +57,38 @@ impl Engine {
                     field(trace, targets.as_bytes());
                     field(trace, &data);
                 }
+                Event::KittyClipboard(packet) => {
+                    let Some(action) = self.2.accept(packet) else {
+                        continue;
+                    };
+                    let reply = match action {
+                        Action::Read(q) => q
+                            .read_contents(&[Content {
+                                mime: "text/plain".to_string(),
+                                bytes: std::sync::Arc::new(b"ratty".to_vec()),
+                            }])
+                            .unwrap(),
+                        Action::Write(q, items) => {
+                            trace.push(b'W');
+                            field(trace, if q.primary { b"p" } else { b"c" });
+                            field(
+                                trace,
+                                items.first().map_or(&[][..], |item| item.bytes.as_slice()),
+                            );
+                            q.write_reply(true).unwrap()
+                        }
+                        Action::Reply(data) => data,
+                    };
+                    trace.push(b'P');
+                    field(trace, &reply);
+                }
                 Event::PtyWrite(data) => {
                     trace.push(b'P');
                     field(trace, &data);
                 }
                 // RIS clears both host indicators through a single Ratty event.
                 Event::Reset => {
+                    self.2.reset();
                     trace.push(b'G');
                     field(trace, b"0");
                     trace.push(b'C');

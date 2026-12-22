@@ -144,9 +144,14 @@ static void clipboard_read(GhosttyTerminal t, void *data,
   GhosttyClipboardContent content = {
       .mime = {(const uint8_t *)"text/plain", 10},
       .data = {(const uint8_t *)"ratty", 5}};
+  bool text = false;
+  for (size_t i = 0; i < r->mimes_len; ++i)
+    if (r->mimes[i].len == 10 && !memcmp(r->mimes[i].ptr, "text/plain", 10))
+      text = true;
   GhosttyClipboardReadReply reply = {
       .size = sizeof reply, .result = GHOSTTY_CLIPBOARD_READ_RESULT_SUCCESS,
-      .contents = &content, .contents_len = 1};
+      .contents = &content, .contents_len = text ? 1 : 0,
+      .available = &content.mime, .available_len = r->list ? 1 : 0};
   r->reply(r, &reply);
 }
 

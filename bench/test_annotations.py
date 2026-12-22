@@ -5,6 +5,28 @@ from probes import session
 
 
 class Annotations(unittest.TestCase):
+    def test_kitty_clipboard(self):
+        sequences = [
+            ["type=read:id=7;dGV4dC9wbGFpbg=="],
+            ["type=read:loc=primary;LiB0ZXh0L3BsYWlu"],
+            ["type=read:id=x*;Lg=="],
+            ["type=read;YQ=="],
+            ["type=write:id=x", "type=wdata"],
+            ["type=write:id=7:loc=primary", "type=wdata:mime=YQ==;Y",
+             "type=wdata:mime=YQ==;Q==", "type=walias:mime=YQ==;Yg==", "type=wdata"],
+            ["type=write:id=z", "type=wdata:mime=YQ==;!", "type=wdata"],
+            ["type=write", "type=wdata:mime=YQ==;Y", "type=wdata"],
+            ["type=write", "type=wdata:mime=YQ==;YQ==", "type=write:id=y", "type=wdata"],
+            ["type=wdata", "type=read;!", "type=unsupported"],
+        ]
+        for end in (b"\x07", b"\x1b\\"):
+            for chunk in (1, 7, 16384):
+                with session("ratty", chunk=chunk) as a, session("ghostty", chunk=chunk) as b:
+                    for sequence in sequences:
+                        for op in sequence:
+                            command = b"\x1b]5522;" + op.encode() + end
+                            self.assertTrue(a(command)[2] == b(command)[2], (sequence, op, end, chunk))
+
     def compare(self, steps):
         for chunk in (1, 7, 16384):
             with session("ratty", chunk=chunk) as a, session("ghostty", chunk=chunk) as b:
