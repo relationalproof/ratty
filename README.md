@@ -1,6 +1,7 @@
 # Ratty — Rattle TTY
 
 [![Native Rattle](https://github.com/relationalproof/ratty/actions/workflows/native.yml/badge.svg?branch=main)](https://github.com/relationalproof/ratty/actions/workflows/native.yml)
+[![libghostty-vt compatibility](https://github.com/relationalproof/ratty/actions/workflows/compatibility.yml/badge.svg?branch=main)](https://github.com/relationalproof/ratty/actions/workflows/compatibility.yml)
 [![Shared source coverage](https://github.com/relationalproof/ratty/actions/workflows/coverage.yml/badge.svg?branch=main)](https://github.com/relationalproof/ratty/actions/workflows/coverage.yml)
 [![GitHub release](https://img.shields.io/github/v/release/relationalproof/ratty)](https://github.com/relationalproof/ratty/releases/latest)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
@@ -11,14 +12,14 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - Resize a terminal while preserving soft wraps, styled text, and cursor positions. Stream Unicode 17 grapheme boundaries across reads.
 - Inspect [AnTT proofs for cursor operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.1.0 is experimental.** The API may change. The [recorded comparison](bench/compatibility.json) matched 1,472 of 1,472 cases. The suite covers selected terminal behavior and does not establish complete Ghostty compatibility.
+**v0.2.0 is experimental.** The API may change. The [recorded comparison](bench/compatibility.json) matched 1,477 of 1,477 cases against libghostty-vt 1.0.0. Two deterministic fuzz runs matched another 8,192 sessions. The suite covers selected terminal behavior and does not establish complete Ghostty compatibility.
 
 ## Quick start
 
 Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
-git clone --branch v0.1.0 https://github.com/relationalproof/ratty.git
+git clone --branch v0.2.0 https://github.com/relationalproof/ratty.git
 cd ratty
 ./tools/bootstrap.sh
 ./check.sh
@@ -44,7 +45,7 @@ The replay command takes optional positional arguments in order, with defaults o
 A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
 
 ```starlark
-bazel_dep(name = "ratty", version = "0.1.0")
+bazel_dep(name = "ratty", version = "0.2.0")
 bazel_dep(name = "rattle")
 bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "ratty", path = "../ratty")
@@ -101,21 +102,18 @@ Terminal display also depends on mode 2027, cell width, and available storage. F
 | Style | ANSI and bright colors, 256-color and RGB SGR, text attributes, overline, underline variants, and underline color. |
 | Text | Unicode 17.0 extended grapheme boundaries, Unicode 16.0 width tables, wide-cell pairs, margin padding, and emoji presentation selectors. A cluster stores at most 128 UTF-8 bytes. Excess marks are ignored. A two-column glyph on a one-column screen becomes U+FFFD. |
 
-Versioned restore, keyboard and mouse encoding, graphics, selection, and a live Duvy adapter remain future work. The project does not provide Ghostty's C ABI. [Rattle is a research preview](https://github.com/relationalproof/rattle#security-considerations). Use trusted local inputs for these experiments.
+Versioned restore, keyboard and mouse encoding, graphics, and selection remain future work. The project does not provide Ghostty's C ABI. [Rattle is a research preview](https://github.com/relationalproof/rattle#security-considerations). Use trusted local inputs for these experiments.
 
 ## Tests and verification
 
-The public GitHub workflows run native proofs, unit tests, replay tests, and the shared source coverage gate. The last three commands below also require the private Duvy reference checkout. Ratty builds and runs with the public dependencies alone.
+The [compatibility workflow](.github/workflows/compatibility.yml) runs the public probes on every push to main and every pull request. From the quick start checkout, install Rust with rustup and run the same checks locally. The reference build requires xz and verifies the public libghostty-vt source, dependency bundle, Zig, and Neovim archives by SHA-256.
 
 ```sh
-./check.sh                         # Native build, cursor and VT tests, CLI integration
-./check.sh --coverage              # Also measure shared-source coverage
-./check.sh --coverage --reference  # Also run the original Duvy reference suite
-./check.sh --coverage --reference --strict  # Include exact probes and live PTY negotiation
-./check.sh --coverage --reference --frames  # Also test offscreen drawing and live PTY input
+rustup toolchain install 1.99.1 --profile minimal
+RUSTUP_TOOLCHAIN=1.99.1 ./check.sh --reference --strict --fuzz
 ```
 
-See [verification details](TESTING.md) for dependencies, measured coverage, and what the comparisons establish. The [Duvy handoff](DUVY-HANDOFF.md) records consumer requirements and historical data from a separate prototype.
+Use `--reference` for the CLI comparison, `--strict` for full frames and live PTY negotiation, or `--fuzz` for indexed sessions and automatic failure reduction. Add `--coverage` for shared source coverage or `--frames` for strict checks plus offscreen rendering. See [test dependencies and replay instructions](TESTING.md), [performance results](bench/README.md), and the [host integration guide](HOST.md).
 
 ## License
 
