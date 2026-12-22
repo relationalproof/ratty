@@ -2470,3 +2470,16 @@ fn partial_erase_keeps_compact_rows_and_repairs_split_pairs() {
     let row = Row::new(5, Color::Indexed(1));
     assert!(!row.cells.is_plain_blank());
 }
+
+#[test]
+fn reader_budget_rejects_bitmap_payload_without_discarding_it() {
+    let mut t = Terminal::new(8, 2, 0).unwrap();
+    t.set_image_limit(8192);
+    t.feed(b"\x1bPq#1!256~\x1b\\");
+    let usage = t.image_usage().unwrap();
+    assert_eq!(usage.decoded_bytes, 6144);
+    assert_eq!(t.snapshot_for_reader(2, 2048), Err(SnapshotError::TooLarge));
+    let image = t.snapshot_for_reader(2, 16384).unwrap();
+    let restored = Terminal::restore(&image).unwrap();
+    assert_eq!(restored.image_usage().unwrap().decoded_bytes, 6144);
+}
