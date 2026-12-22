@@ -2376,3 +2376,16 @@ fn selection_direction_bounds_and_membership() {
     assert_eq!(s.order(), SelectionOrder::MirroredReverse);
     assert_eq!(s.ordered(false).start.column, 2);
 }
+
+#[test]
+fn event_records_drain_once_and_survive_restore() {
+    let mut t = Terminal::new(8, 2, 0).unwrap();
+    t.feed(b"\x07\x1b]2;Hi\x07\x1b[5n");
+    let saved = t.snapshot().unwrap();
+    let records = b"\x00\x02\x02\0\0\0Hi\x06\x04\0\0\0\x1b[0n";
+    assert_eq!(t.take_event_bytes().unwrap(), records);
+    assert!(t.take_event_bytes().unwrap().is_empty());
+    let mut restored = Terminal::restore(&saved).unwrap();
+    assert_eq!(restored.take_event_bytes().unwrap(), records);
+    assert!(restored.take_events().is_empty());
+}

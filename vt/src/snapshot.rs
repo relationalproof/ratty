@@ -508,6 +508,17 @@ impl Screen {
 }
 
 impl Terminal {
+    /// Drain the ordered event records in snapshot wire format. A failed
+    /// encoding leaves the entire queue available for a native consumer.
+    pub fn take_event_bytes(&mut self) -> Result<Vec<u8>, SnapshotError> {
+        let mut writer = Writer::default();
+        for event in &self.events {
+            writer.event(event)?;
+        }
+        self.events.clear();
+        Ok(writer.data)
+    }
+
     /// Save the terminal between operations, including pending events and
     /// partially decoded sequences. No host I/O takes place.
     pub fn snapshot(&self) -> Result<Vec<u8>, SnapshotError> {
