@@ -1,5 +1,6 @@
 //! Bounded raster decoders and a CPU compositor for headless hosts.
 mod png;
+mod sixel;
 
 pub const MAX_BYTES: usize = 64 << 20;
 

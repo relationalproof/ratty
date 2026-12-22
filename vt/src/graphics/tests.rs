@@ -98,3 +98,35 @@ fn png_formats_filters_and_adam7() {
     }
     assert!(Bitmap::from_raw(0, 5, 4, &[], 0).is_none());
 }
+
+#[test]
+fn sixel_planes_overprint_repeats_raster_and_limits() {
+    let img = Bitmap::from_sixel(b"0;1q\"1;1;3;8#1;2;100;0;0!3@$#2;1;0;50;100A-\n#1@", 96).unwrap();
+    assert_eq!((img.width(), img.height()), (3, 8));
+    assert_eq!(&img.pixels()[8..16], &[255, 0, 0, 255, 0, 0, 255, 255]);
+    assert_eq!(&img.pixels()[16..20], &[0; 4]);
+    assert_eq!(&img.pixels()[72..76], &[255, 0, 0, 255]);
+    assert_eq!(
+        Bitmap::from_sixel(b"q?", 4).unwrap().pixels(),
+        &[0, 0, 0, 255]
+    );
+    for h in [0, 60, 120, 180, 240, 300] {
+        assert!(Bitmap::from_sixel(format!("q#1;1;{h};50;100~").as_bytes(), 24).is_some());
+    }
+    for data in [
+        "q",
+        "x",
+        "q!",
+        "q#256@",
+        "q!2#",
+        "q!16500~",
+        "q#1;3;0;0;0@",
+        "q#1;2;0;101;0@",
+        "q!999999~",
+        "q!40~",
+        "q#1;2;3;4;5;6~",
+        &format!("q{}@", "-".repeat(2732)),
+    ] {
+        assert!(Bitmap::from_sixel(data.as_bytes(), 24).is_none(), "{data}");
+    }
+}
