@@ -690,3 +690,33 @@ fn implicit_ids_and_empty_crops_survive_checkpoints() {
     send(&mut t, "m=0;YWJjZA==");
     assert_eq!(t.image(7).unwrap().pixels(), b"abcdabcd");
 }
+
+#[test]
+fn accounting_separates_staged_transfers_frames_and_screens() {
+    let mut t = term(8);
+    send(&mut t, "a=T,i=3,C=1,s=1,v=1;YWJjZA==");
+    send(&mut t, "a=f,i=3,s=1,v=1;YWJjZA==");
+    send(&mut t, "a=t,i=4,m=1,s=2,v=1;YWJjZA==");
+    assert_eq!(
+        t.image_usage().unwrap(),
+        ImageUsage {
+            limit: 8,
+            decoded_bytes: 8,
+            pending_bytes: 4,
+            images: 1,
+            frames: 2,
+            placements: 1
+        }
+    );
+    t.feed(b"\x1b[?47h");
+    assert_eq!(t.image_usage().unwrap().decoded_bytes, 0);
+    t.feed(b"\x1b[?47l");
+    send(&mut t, "m=0;YWJjZA==");
+    let usage = t.image_usage().unwrap();
+    assert_eq!(
+        (usage.frames, usage.placements, usage.pending_bytes),
+        (1, 0, 0)
+    );
+    t.set_image_limit(0);
+    assert!(t.image_usage().is_none());
+}

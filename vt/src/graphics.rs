@@ -316,3 +316,29 @@ fn blend(dst: &mut [u8], src: &[u8]) {
     }
     dst[3] = ((opacity + 127) / 255) as u8;
 }
+
+/// Logical image storage on the active screen. Temporary decoder allocations,
+/// placement metadata, and host surfaces are outside the decoded byte budget.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ImageUsage {
+    pub limit: usize,
+    pub decoded_bytes: usize,
+    pub pending_bytes: usize,
+    pub images: usize,
+    pub frames: usize,
+    pub placements: usize,
+}
+
+impl Terminal {
+    pub fn image_usage(&self) -> Option<ImageUsage> {
+        let b = self.bank()?;
+        Some(ImageUsage {
+            limit: self.rasters.as_ref()?.limit,
+            decoded_bytes: b.images.iter().map(|img| img.cost()).sum(),
+            pending_bytes: b.pending.as_ref().map_or(0, |(_, data)| data.len()),
+            images: b.images.len(),
+            frames: b.images.iter().map(|img| img.frames.len()).sum(),
+            placements: b.placements.len(),
+        })
+    }
+}
