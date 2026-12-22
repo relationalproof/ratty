@@ -44,9 +44,19 @@ fn main() -> std::process::ExitCode {
 fn run() -> u8 {
     let mut args = std::env::args().skip(1);
     let mut probe = false;
+    let mut save = false;
+    let mut resume = false;
     let mut dims = [80usize, 24, 16384, 1000];
     let mut i = 0;
     for arg in args.by_ref() {
+        if arg == "--snapshot" {
+            save = true;
+            continue;
+        }
+        if arg == "--restore" {
+            resume = true;
+            continue;
+        }
         if arg == "--dump" {
             probe = true;
             continue;
@@ -63,15 +73,40 @@ fn run() -> u8 {
     if dims[0] > 65535 || dims[1] > 65535 || !(1..=65536).contains(&dims[2]) {
         return 2;
     }
-    let Some(mut term) = Terminal::new(dims[0] as u16, dims[1] as u16, dims[3]) else {
+    if (probe && save) || (resume && i != 0) {
         return 2;
-    };
-    // Replay exercises the complete OSC 7501 protocol fixture suite.
-    term.set_padded_queries(true);
+    }
     let mut buf = vec![0; dims[2]];
     let mut status = 0;
     let mut replies = 0u64;
     let mut input = io::stdin();
+    let mut term = if resume {
+        // The CLI keeps its own status and reply counters outside the VT image.
+        let mut header = [0; 13];
+        if input.read_exact(&mut header).is_err() {
+            return 1;
+        }
+        let size = u32::from_le_bytes(header[..4].try_into().unwrap()) as usize;
+        status = header[4];
+        replies = u64::from_le_bytes(header[5..].try_into().unwrap());
+        if status > 4 || size > 128 << 20 {
+            return 2;
+        }
+        let mut image = vec![0; size];
+        if input.read_exact(&mut image).is_err() {
+            return 1;
+        }
+        let Ok(term) = Terminal::restore(&image) else {
+            return 2;
+        };
+        term
+    } else {
+        let Some(mut term) = Terminal::new(dims[0] as u16, dims[1] as u16, dims[3]) else {
+            return 2;
+        };
+        term.set_padded_queries(true);
+        term
+    };
     loop {
         let Ok(n) = input.read(&mut buf) else {
             return 1;
@@ -107,7 +142,16 @@ fn run() -> u8 {
             }
         }
     }
-    let output = if probe {
+    let output = if save {
+        let Ok(image) = term.snapshot() else {
+            return 1;
+        };
+        let mut out = (image.len() as u32).to_le_bytes().to_vec();
+        out.push(status);
+        out.extend_from_slice(&replies.to_le_bytes());
+        out.extend_from_slice(&image);
+        out
+    } else if probe {
         dump(&term, status, replies)
     } else {
         format!("{}\n", term.plain_text()).into_bytes()

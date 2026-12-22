@@ -40,6 +40,27 @@ class Replay(unittest.TestCase):
                 run(b"", *args)
             self.assertEqual(exc.exception.returncode, 2)
 
+    def test_resume_at_every_split(self):
+        data = ("a界e\u0301\r\n👩🏾‍💻\x1b[38;5;2mX\x1b[6n\x1b]7501;state=done\x07"
+                "\x1b[?1049hALT\x1bP$qm\x1b\\\x1b[?1049l!\x1b]8;;link\x1b\\abc").encode()
+        expected = run(data, "--dump", 6, 3, 1, 8)
+        for i in range(len(data) + 1):
+            frame = run(data[:i], "--snapshot", 6, 3, 1, 8)
+            self.assertEqual(frame[13:21], b"RATTYVT\0")
+            self.assertEqual(run(frame + data[i:], "--restore", "--dump"), expected, i)
+        self.assertEqual(run(frame, "--restore", "--snapshot"), frame)
+
+    def test_bad_images(self):
+        frame = run(b"a", "--snapshot", 2, 1)
+        for data, args, code in [(b"", [], 1), (frame[:-1], [], 1), (frame, [1], 2),
+                                 (frame, ["--snapshot", "--dump"], 2),
+                                 (b"\xff" * 4 + bytes(9), [], 2),
+                                 (frame[:-1] + bytes([frame[-1] ^ 1]), [], 2)]:
+            result = subprocess.run([EXE, "--restore", *map(str, args)], input=data,
+                                    capture_output=True, timeout=5)
+            self.assertEqual(result.returncode, code)
+            self.assertEqual(result.stdout, b"")
+
     def test_io_errors(self):
         # Linux rejects reads from a directory and writes to /dev/full.
         fd = os.open(ROOT, os.O_RDONLY)
