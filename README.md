@@ -12,16 +12,17 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Save and restore a session](SNAPSHOT.md) at any consumed byte boundary with the library or replay CLI.
 - Resize a terminal while preserving soft wraps, styled text, and cursor positions. Stream Unicode 17 grapheme boundaries across reads.
 - Extract text, track selections during reflow, search scrollback in batches, and inspect OSC 8 links and OSC 133 shell regions.
-- Inspect [AnTT proofs for grid, pointer, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
+- [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
+- Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.5.0 is experimental.** The API may change. Ratty matched libghostty-vt 1.0.0 in [3,371 fixed cases](bench/compatibility.json), [138,120 input events](bench/input_counts.json), 8,192 generated VT sessions, and 1,024 interactive sessions in routine CI. The [feature matrix](COMPATIBILITY.md) lists the tested behavior, host responsibilities, and known gaps.
+**v0.6.0 is experimental.** The API may change. Ratty matched libghostty-vt 1.0.0 in [3,371 fixed cases](bench/compatibility.json), [138,120 input events](bench/input_counts.json), [145 graphics sessions](bench/test_graphics.py), 8,192 generated VT sessions, and 1,024 interactive sessions in routine CI. The [feature matrix](COMPATIBILITY.md) lists the tested behavior, host responsibilities, and known gaps.
 
 ## Quick start
 
 Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
-git clone --branch v0.5.0 https://github.com/relationalproof/ratty.git
+git clone --branch v0.6.0 https://github.com/relationalproof/ratty.git
 cd ratty
 ./tools/bootstrap.sh
 ./check.sh
@@ -47,7 +48,7 @@ The replay command takes optional positional arguments in order, with defaults o
 A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
 
 ```starlark
-bazel_dep(name = "ratty", version = "0.5.0")
+bazel_dep(name = "ratty", version = "0.6.0")
 bazel_dep(name = "rattle")
 bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "ratty", path = "../ratty")
@@ -129,7 +130,11 @@ The host updates the kernel PTY size and writes each reply to the master once. T
 
 Terminal display also depends on mode 2027, cell width, and available storage. For example, the Unicode Prepend rule joins U+0600 and ASCII A in the boundary API. The terminal stores Latin-1 characters in separate cells after Prepend to match libghostty-vt. See [Unicode verification](TESTING.md#unicode-conformance) for the boundary tests and display limits.
 
-## Changes for v0.4.0 callers
+## Changes for v0.5.0 callers
+
+Handle `KittyOperation::Alias` in exhaustive matches or use `clipboard::Transactions` to assemble authorized writes. Raw graphics delivery remains available. Choose `set_image_limit(bytes)` to let Ratty decode and store images. Terminals with built-in images emit snapshot version 2. The reader accepts versions 1 and 2.
+
+### Changes for v0.4.0 callers
 
 Update exhaustive matches for `Event::KittyClipboard` and `Event::Graphics`. Each requires a [host opt-in](HOST.md#annotations-and-clipboard). Create annotations with `Annotation::default()` and assign `link` and `semantic` afterward. Tracked endpoint metadata is private. Check `dimensions()` after processing DECCOLM when mode 40 is active. A pending wrap can occur at a horizontal margin inside the grid.
 
@@ -141,18 +146,18 @@ Update exhaustive matches for `Event::KittyClipboard` and `Event::Graphics`. Eac
 
 | Area | Current behavior |
 | --- | --- |
-| Parser | Incremental UTF-8 and seven-bit escapes. CSI accepts up to 128 payload bytes and 32 parameters. OSC and DCS accept up to 4,096 payload bytes. Kitty APC packets have the same bound when enabled. SOS and PM are opaque. |
+| Parser | Incremental UTF-8 and seven-bit escapes. CSI accepts up to 128 payload bytes and 32 parameters. OSC, DCS queries, and raw graphics packets accept up to 4,096 payload bytes. Built-in graphics allow up to 8 MiB per DCS or APC packet. SOS and PM are opaque. |
 | Reports | Device attributes and status, DEC mode queries, cell and viewport size reports (CSI 14/16/18 t and mode 2048), and per-screen Kitty keyboard flags. DCS supports DECRQSS for SGR, vertical and horizontal margins, and cursor shape plus a subset of XTGETTCAP with up to 256 requested names. Some mode switches only track negotiation state. |
 | Screen | CR, LF, BS, HT, cursor positioning, save and restore, delayed wrap, erase, character and line insertion and deletion, reverse index, explicit scrolling, origin mode, vertical and horizontal margins, 80/132-column switching, custom tabs, insert and newline modes, reverse wrap, and DEC modes 47, 1047, 1048, and 1049. |
 | Storage | Nonzero u16 dimensions. The primary viewport and configured history together may cover up to 1,048,576 cells. The alternate viewport is separate and has no history. The limit counts cells, not heap bytes. |
 | Style | ANSI and bright colors, 256-color and RGB SGR, text attributes, overline, underline variants, and underline color. |
 | Text | Unicode 17.0 extended grapheme boundaries, Unicode 17.0 width tables, wide-cell pairs, margin padding, and emoji presentation selectors. A cluster stores at most 128 UTF-8 bytes. Excess marks are ignored. A two-column glyph on a one-column screen becomes U+FFFD. |
 
-Image decoding, rendering, clipboard authorization, and selection gestures belong to the host. The project does not provide Ghostty's C ABI. [Rattle is a research preview](https://github.com/relationalproof/rattle#security-considerations). Use trusted local inputs for these experiments.
+The host owns text rendering, clipboard authorization, and selection gestures. The project does not provide Ghostty's C ABI. [Rattle is a research preview](https://github.com/relationalproof/rattle#security-considerations). Use trusted local inputs for these experiments.
 
 ## Tests and verification
 
-The [compatibility workflow](.github/workflows/compatibility.yml) runs the public probes on every push to main and every pull request. From the quick start checkout, install Rust with rustup and run the same checks locally. Install tmux, less, and fzf for the live TUI tests. The reference build requires xz and verifies the public libghostty-vt source, dependency bundle, Zig, and Neovim archives by SHA-256.
+The [compatibility workflow](.github/workflows/compatibility.yml) runs the public probes on every push to main and every pull request. From the quick start checkout, install Rust with rustup and run the same checks locally. Install tmux, less, and fzf for the live TUI tests. The reference build requires xz and libpng development headers and verifies the public libghostty-vt source, dependency bundle, Zig, and Neovim archives by SHA-256.
 
 ```sh
 rustup toolchain install 1.99.1 --profile minimal
