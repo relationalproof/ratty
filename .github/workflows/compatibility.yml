@@ -46,6 +46,7 @@ jobs:
         run: |
           seed=$(date -u +%Y%m%d)
           echo "Interactive seed $seed"
+          python3 -B tests/checkpoints.py --seed "$seed" --cases 5000
           python3 -B bench/fuzz.py --seed 7501 --cases 100000
           python3 -B bench/fuzz.py --interactive --seed "$seed" --cases 10000
       - name: Compare throughput with v0.4.0 on matching CPU models
