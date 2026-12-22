@@ -1411,3 +1411,50 @@ fn input_boundaries_and_mode_fallbacks() {
     };
     assert!(MouseEncoder::default().encode(&t, pointer).is_empty());
 }
+
+#[test]
+fn keyboard_lock_and_text_edge_cases() {
+    use input::*;
+    let mut t = Terminal::new(10, 4, 0).unwrap();
+    let mut event = KeyEvent::press(Key::DIGIT_2, "@");
+    event.mods = CTRL | SHIFT;
+    assert_eq!(t.encode_key(event), b"\x1b[64;5u");
+    event.text = "!";
+    assert_eq!(t.encode_key(event), b"\x1b[33;5u");
+    event.text = "A";
+    event.mods = CTRL;
+    event.unshifted = Some('文');
+    assert_eq!(t.encode_key(event), b"\x1b[65;5u");
+    t.feed(b"\x1b[?67h\x1b[>4;2m");
+    assert_eq!(
+        t.encode_key(KeyEvent::press(Key::UNIDENTIFIED, "e\u{301}")),
+        "e\u{301}".as_bytes()
+    );
+    event = KeyEvent::press(Key::BACKSPACE, "");
+    assert_eq!(t.encode_key(event), b"\x08");
+    event.mods = CTRL;
+    assert_eq!(t.encode_key(event), b"\x7f");
+    event.mods = ALT;
+    assert_eq!(t.encode_key(event), b"\x1b[27;3;127~");
+    t.feed(b"\x1b[>2u");
+    event.action = KeyAction::Release;
+    assert!(t.encode_key(event).is_empty());
+    t.feed(b"\x1b[>31u");
+    event = KeyEvent::press(Key::SHIFT_LEFT, "");
+    event.composing = true;
+    assert_eq!(t.encode_key(event), b"\x1b[57441u");
+    event = KeyEvent::press(Key::A, "a");
+    event.mods = CAPS_LOCK | NUM_LOCK;
+    assert_eq!(t.encode_key(event), b"\x1b[97;193;97u");
+}
+
+#[test]
+fn editing_a_prefix_preserves_untouched_padding() {
+    let mut t = Terminal::new(5, 2, 0).unwrap();
+    t.feed("abcd界\x1b[1;2H\x1b[1K".as_bytes());
+    assert_eq!(t.viewport()[0].cells[4].kind, CellKind::Padding);
+    assert!(t.viewport()[0].wrapped);
+    let mut row = Row::new(8, Color::Default);
+    assert!(row.cells.wide(0, 'ᄀ', Style::plain()));
+    assert!(!row.cells.wide(2, '가', Style::plain()));
+}

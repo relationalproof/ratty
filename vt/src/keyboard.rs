@@ -317,14 +317,29 @@ fn kitty_code(event: KeyEvent<'_>) -> Option<(u32, char, bool)> {
     Some((
         code,
         'u',
-        matches!(code, 57358 | 57360 | 57441..=57450)
-            && matches!(k.0, 51 | 52 | 54 | 56 | 57 | 59..=62 | 79),
+        matches!(
+            k,
+            Key::CAPS_LOCK
+                | Key::NUM_LOCK
+                | Key::ALT_LEFT
+                | Key::ALT_RIGHT
+                | Key::CONTROL_LEFT
+                | Key::CONTROL_RIGHT
+                | Key::SHIFT_LEFT
+                | Key::SHIFT_RIGHT
+                | Key::META_LEFT
+                | Key::META_RIGHT
+        ),
     ))
 }
 
 fn kitty(e: KeyEvent<'_>, flags: u8) -> Vec<u8> {
-    let events = flags & 2 != 0;
-    let all = flags & 8 != 0;
+    const REPORT_EVENTS: u8 = 2;
+    const REPORT_ALTERNATES: u8 = 4;
+    const REPORT_ALL: u8 = 8;
+    const REPORT_TEXT: u8 = 16;
+    let events = flags & REPORT_EVENTS != 0;
+    let all = flags & REPORT_ALL != 0;
     let release = e.action == KeyAction::Release;
     let simple = matches!(e.key, Key::ENTER | Key::TAB | Key::BACKSPACE);
     if release && (!events || (!all && simple)) {
@@ -383,7 +398,7 @@ fn kitty(e: KeyEvent<'_>, flags: u8) -> Vec<u8> {
         .into_bytes();
     }
     let mut seq = format!("\x1b[{code}");
-    if flags & 4 != 0 && code >= 32 && code != 127 {
+    if flags & REPORT_ALTERNATES != 0 && code >= 32 && code != 127 {
         let mut chars = e.text.chars();
         let first = chars.next();
         let shifted = first.filter(|&c| c as u32 != code && e.mods & SHIFT != 0);
@@ -406,7 +421,7 @@ fn kitty(e: KeyEvent<'_>, flags: u8) -> Vec<u8> {
             seq.push_str(&format!(":{kind}"));
         }
     }
-    if flags & 16 != 0 && !release && e.mods & (ALT | CTRL | SUPER) == 0 {
+    if flags & REPORT_TEXT != 0 && !release && e.mods & (ALT | CTRL | SUPER) == 0 {
         for (i, c) in e.text.chars().filter(|c| !c.is_ascii_control()).enumerate() {
             if i == 0 && !report_kind && m == 1 {
                 seq.push(';');
