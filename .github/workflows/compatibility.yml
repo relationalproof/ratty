@@ -49,6 +49,7 @@ jobs:
       - name: Run 100,000 deterministic sessions overnight
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
+          python3 -B bench/soak.py
           seed=$(date -u +%Y%m%d)
           echo "Interactive seed $seed"
           RATTY_GRAPHICS_REPORT=build/graphics-nightly.json RATTY_GRAPHICS_SEED="$seed" RATTY_GRAPHICS_CASES=1000 python3 -B bench/test_graphics.py Graphics.test_seeded_sessions
@@ -78,6 +79,8 @@ jobs:
             ratty/build/regression.json
             ratty/build/verify.json
             ratty/build/input.json
+            ratty/build/abi-input.json
+            ratty/build/soak.json
             ratty/build/graphics*.json
             ratty/build/sixel.json
             ratty/build/inventory.json
