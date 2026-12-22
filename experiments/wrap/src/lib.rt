@@ -215,3 +215,51 @@ fn raster_and_height_bounds() {
     assert_eq!(height_pull(1, 2, true), 1);
     assert_eq!(height_pull(3, 2, true), 2);
 }
+
+/// Remaining pixel bytes after charging a screen for its retained frames.
+#[total]
+pub fn image_budget(limit: u64, used: u64) -> u64
+    ensures bounded { result ≤ limit }
+    ensures exact { result ≡ limit - used }
+    ensures exhausted { limit ≤ used → result ≡ 0 }
+{
+    if used < limit { limit - used } else { 0 }
+}
+
+/// Intersect a nonnegative span with the remaining space on a destination axis.
+#[total]
+pub fn clipped_span(start: u32, length: u32, extent: u32) -> u32
+    ensures available { result ≤ extent - start }
+    ensures bounded { result ≤ length }
+    ensures exact { result ≡ min length (extent - start) }
+{
+    if start >= extent { 0 } else {
+        let room = extent - start;
+        if length < room { length } else { room }
+    }
+}
+
+/// Advance, wrap, or hold at the last animation frame.
+#[total]
+pub fn next_frame(current: u32, count: u32, repeat: bool) -> u32
+    requires valid { current < count }
+    ensures bounded { result < count }
+    ensures progress { current + 1 < count → result ≡ current + 1 }
+    ensures edge { current + 1 ≡ count → result ≡ cond repeat 0 current }
+{
+    if current == count - 1 {
+        if repeat { 0 } else { current }
+    } else { current + 1 }
+}
+
+#[test]
+fn image_transition_bounds() {
+    assert_eq!(image_budget(12, 4), 8);
+    assert_eq!(image_budget(0, 1), 0);
+    assert_eq!(clipped_span(3, 8, 5), 2);
+    assert_eq!(clipped_span(0, 1, 5), 1);
+    assert_eq!(clipped_span(5, 8, 5), 0);
+    assert_eq!(next_frame(0, 2, false), 1);
+    assert_eq!(next_frame(1, 2, true), 0);
+    assert_eq!(next_frame(1, 2, false), 1);
+}

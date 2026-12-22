@@ -319,7 +319,10 @@ impl Bank {
             || (action == b'd' && matches!(c.get(b'd'), 70 | 102))
         {
             let id = self.lookup(c);
-            let available = limit - self.images.iter().map(Image::cost).sum::<usize>();
+            let available = wrap::image_budget(
+                limit as u64,
+                self.images.iter().map(Image::cost).sum::<usize>() as u64,
+            ) as usize;
             let Some(img) = self.images.iter_mut().find(|i| i.id == id) else {
                 return Err(MISSING);
             };

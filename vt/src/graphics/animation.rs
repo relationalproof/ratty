@@ -75,8 +75,8 @@ impl Image {
         let (dst, gap) = &mut self.frames[i];
         let (x, y) = (c.get(b'x'), c.get(b'y'));
         let size = (
-            w.saturating_sub(x).min(source.width),
-            h.saturating_sub(y).min(source.height),
+            wrap::clipped_span(x, source.width, w),
+            wrap::clipped_span(y, source.height, h),
         );
         composite(dst, &source, (0, 0), (x, y), size, c.get(b'X') == 1);
         if c.get(b'z') != 0 {
@@ -160,8 +160,12 @@ impl Image {
         let mut elapsed = self.elapsed as u64 + ms as u64;
         while elapsed >= self.frames[self.current].1 as u64 {
             elapsed -= self.frames[self.current].1 as u64;
-            if self.current + 1 == self.frames.len() {
-                if self.state == 2 || self.loops == 1 {
+            let count = self.frames.len() as u32;
+            let index = self.current as u32;
+            assert!(index < count);
+            let next = wrap::next_frame(index, count, self.state != 2 && self.loops != 1) as usize;
+            if next <= self.current {
+                if next == self.current {
                     if self.loops == 1 {
                         self.state = 1;
                     }
@@ -176,10 +180,8 @@ impl Image {
                 } else {
                     elapsed %= period;
                 }
-                self.current = 0;
-            } else {
-                self.current += 1;
             }
+            self.current = next;
         }
         self.elapsed = elapsed as u32;
         start != self.current
