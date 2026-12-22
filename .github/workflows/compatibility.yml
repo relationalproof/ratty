@@ -43,7 +43,11 @@ jobs:
         run: ./check.sh --reference --strict --fuzz
       - name: Run 100,000 deterministic sessions overnight
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        run: python3 -B bench/fuzz.py --seed 7501 --cases 100000
+        run: |
+          seed=$(date -u +%Y%m%d)
+          echo "Interactive seed $seed"
+          python3 -B bench/fuzz.py --seed 7501 --cases 100000
+          python3 -B bench/fuzz.py --interactive --seed "$seed" --cases 10000
       - name: Save compatibility results and replay files
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

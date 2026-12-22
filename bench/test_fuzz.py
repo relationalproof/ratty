@@ -19,6 +19,28 @@ class TestFuzz(unittest.TestCase):
         self.assertEqual(cases[5], fuzz.encode(fuzz.generate(7501, 5)[2]))
         self.assertNotEqual(cases[5], fuzz.encode(fuzz.generate(7502, 5)[2]))
 
+    def test_interactive_sequences_round_trip_and_match(self):
+        cases = []
+        for index in range(8):
+            history, chunk, steps = fuzz.interactive(7501, index)
+            cases.append(fuzz.encode(steps))
+            record = dict(version=2, history=history, chunk=chunk, steps=cases[-1])
+            self.assertEqual(fuzz.decode(record), (history, chunk, steps))
+            self.assertEqual(fuzz.compare(history, chunk, steps), {})
+        digest = sha256(json.dumps(cases, sort_keys=True).encode()).hexdigest()
+        self.assertEqual(digest, "a5ba86f005a6d9877a07d6b1cc94f6a3d35b20b94b47faccf2f60dc35f732745")
+
+    def test_reduce_and_validate_host_input(self):
+        event = fuzz.HostInput(b"F\x01")
+        failure = dict(step=2, differences={"input": ["", "1b5b49"]})
+        steps = [b"noise", b"mode", event, b"skip"]
+        reduced = fuzz.minimize(steps, failure, lambda ops: failure if event in ops else {})
+        self.assertEqual(reduced, [event])
+        for raw in (b"", b"F", b"F\x02", b"L", b"K", b"K" + b"\xff" * 12,
+                    b"M", b"M\x03" + bytes(11), b"P" * 4097):
+            with self.assertRaises(ValueError):
+                fuzz.decode(dict(version=2, history=0, chunk=1, steps=[{"input": raw.hex()}]))
+
     def test_replay_limits(self):
         for op in ({"write": ""}, {"write": "xx"}, {"resize": [10, 0]},
                    {"resize": [65536, 4]}, {"resize": [1, 1], "write": "61"}, {}):

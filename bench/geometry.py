@@ -1,4 +1,5 @@
 """Compare every write and geometry change, including old history and replies."""
+from dataclasses import dataclass
 import random
 
 from probes import COLS, ROWS, decode, differences, session
@@ -69,12 +70,23 @@ def history_cases():
             ]
 
 
+@dataclass(frozen=True)
+class HostInput:
+    data: bytes
+
+
 def compare_steps(steps, history=1000, chunks=(1, 7, 16384), *, bulk=False):
     for chunk in chunks:
         cols, rows = COLS, ROWS
         with (session("ratty", history, chunk=chunk) as ratty,
               session("ghostty", history, chunk=chunk) as ghostty):
             for i, op in enumerate(steps):
+                if isinstance(op, HostInput):
+                    a = ratty(op.data, host_input=True)[2]
+                    b = ghostty(op.data, host_input=True)[2]
+                    if a != b:
+                        return dict(step=i, chunk=chunk, differences={"input": [a.hex(), b.hex()]})
+                    continue
                 if isinstance(op, tuple):
                     cols, rows = op[:2]
                     parts = [op]

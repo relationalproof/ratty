@@ -6,7 +6,8 @@ from pathlib import Path
 from random import Random
 import re
 
-from geometry import compare_steps
+from geometry import HostInput, compare_steps
+from input_check import key, mouse
 from probes import ROOT, validate_geometry
 
 VERSION = 1
@@ -57,6 +58,35 @@ def generate(seed, index):
             steps.append(choose([line(), style(), b"\x1b[?u", b"\x1b[?1049$p",
                                  b"\x1b]7501;?\x07", b"\x1b[5n\x07", b"\x1b[6n"]))
         steps += [b"\x1b[?1049l", b"\x1b[6n"]
+    return history, chunk, steps
+
+
+def interactive(seed, index):
+    """Interleave negotiated input with the original VT operations."""
+    history, chunk, ops = generate(seed, index)
+    rng = Random(f"interactive-2-{seed}-{index}")
+    pick = rng.choice
+    cols, rows = ops[0]
+    tracking = pick([9, 1000, 1002, 1003])
+    fmt = pick([1005, 1006, 1015, 1016])
+    mode = f"\x1b[?1;1004;2004;{tracking};{fmt}".encode()
+    flags = rng.randrange(32)
+    start = mode + b"h" + f"\x1b[>{flags}u".encode()
+    stop = b"\x1b[<u" + mode + b"l"
+    events = [key(pick([75, 76, 77, 78]), rng.randrange(8), action=rng.randrange(3)),
+              key(20, pick([0, 1, 2, 4]), "a", 97),
+              b"F\x01", b"F\x00", b"P" + pick([b"one\ntwo", b"\x1b[201~", "文".encode()])]
+    rng.shuffle(events)
+    x, y = rng.randrange(cols * 10), rng.randrange(rows * 21)
+    steps = [ops[0], start, HostInput(events.pop()), ops[1], HostInput(events.pop())]
+    steps += [HostInput(mouse(action, 1, x + action, y, held=action != 1))
+              for action in [0, 2, 2, 1]]
+    for op in ops[2:]:
+        steps.append(op)
+        if events:
+            steps.append(HostInput(events.pop()))
+    steps.extend(HostInput(event) for event in events)
+    steps += [stop, HostInput(key(78)), HostInput(b"F\x00"), HostInput(b"Ptail\n")]
     return history, chunk, steps
 
 
@@ -119,12 +149,29 @@ def minimize(steps, failure, check, budget=512):
 
 
 def encode(steps):
-    return [{"write": op.hex()} if isinstance(op, bytes) else {"resize": list(op)} for op in steps]
+    return [{"input": op.data.hex()} if isinstance(op, HostInput) else
+            {"write": op.hex()} if isinstance(op, bytes) else {"resize": list(op)} for op in steps]
+
+
+def host_event(data):
+    if not 1 <= len(data) <= 4096:
+        raise ValueError("Invalid event length")
+    if data[:1] == b"P" or data in (b"F\x00", b"F\x01"):
+        return HostInput(data)
+    if (data[:1] == b"M" and len(data) == 13 and data[1] <= 2
+            and data[2] <= 11 and data[3] <= 63 and data[4] <= 1):
+        return HostInput(data)
+    if (data[:1] == b"K" and len(data) >= 10 and data[1] < 176 and data[2] <= 2
+            and max(data[3:5]) <= 63 and data[5] <= 1):
+        chr(int.from_bytes(data[6:10], "little")).encode()
+        data[10:].decode()
+        return HostInput(data)
+    raise ValueError("Invalid host event")
 
 
 def decode(record):
     history, chunk = record["history"], record["chunk"]
-    if record["version"] != VERSION or not 1 <= len(record["steps"]) <= 128:
+    if record["version"] not in (VERSION, 2) or not 1 <= len(record["steps"]) <= 128:
         raise ValueError("Unsupported replay version or step count")
     if type(history) is not int or type(chunk) is not int or not 0 <= history <= 1000 or not 1 <= chunk <= 65536:
         raise ValueError("Invalid replay limits")
@@ -135,6 +182,8 @@ def decode(record):
             if not 1 <= len(data) <= 65536:
                 raise ValueError("Invalid replay write length")
             steps.append(data)
+        elif op.keys() == {"input"} and record["version"] == 2:
+            steps.append(host_event(bytes.fromhex(op["input"])))
         elif op.keys() == {"resize"}:
             validate_geometry(op["resize"], history)
             steps.append(tuple(op["resize"]))
@@ -148,8 +197,8 @@ def save(path, record):
     path.write_text(json.dumps(record, indent=2) + "\n")
 
 
-def run_case(seed, index, output, oracle=compare):
-    history, chunk, steps = generate(seed, index)
+def run_case(seed, index, output, oracle=compare, version=VERSION):
+    history, chunk, steps = (interactive if version == 2 else generate)(seed, index)
 
     def check(ops):
         return oracle(history, chunk, ops)
@@ -157,7 +206,7 @@ def run_case(seed, index, output, oracle=compare):
     failure = check(steps)
     if not failure:
         return True
-    base = dict(version=VERSION, seed=seed, case=index, history=history, chunk=chunk)
+    base = dict(version=version, seed=seed, case=index, history=history, chunk=chunk)
     save(output / "original.json", dict(base, steps=encode(steps), failure=failure))
     reduced = minimize(steps, failure, check)
     result = check(reduced)
@@ -173,6 +222,7 @@ def run_case(seed, index, output, oracle=compare):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "build/fuzz")
+    parser.add_argument("--interactive", action="store_true", help="generate version 2 host input sessions")
     parser.add_argument("--seed", type=int, default=DEFAULT_SEED)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--cases", type=int, default=DEFAULT_CASES)
@@ -186,10 +236,11 @@ def main():
     if args.cases < 1 or (args.case is not None and args.case < 0):
         parser.error("Expected a positive case count or a nonnegative case index")
     indices = range(args.cases) if args.case is None else [args.case]
+    version = 2 if args.interactive else VERSION
     for index in indices:
-        if not run_case(args.seed, index, args.output):
+        if not run_case(args.seed, index, args.output, version=version):
             return 1
-    print(f"{len(indices)} differential sessions matched (v{VERSION}, seed {args.seed})")
+    print(f"{len(indices)} differential sessions matched (v{version}, seed {args.seed})")
     return 0
 
 
