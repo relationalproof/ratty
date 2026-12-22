@@ -8,10 +8,20 @@ fn number(bytes: &[u8]) -> Option<u16> {
 // Report each negotiated DEC mode independently of the selected input format.
 const PRIVATE: &[u16] = &[
     1, 3, 4, 5, 8, 9, 12, 40, 45, 47, 66, 67, 69, 1000, 1002, 1003, 1004, 1005, 1006, 1007, 1015,
-    1016, 1035, 1036, 1039, 1045, 1047, 1048, 1049, 2004, 2026, 2027, 2031, 2033, 2048,
+    1016, 1035, 1036, 1039, 1045, 1047, 1048, 1049, 2004, 2026, 2027, 2031, 2033, 2048, 5522,
 ];
 
 impl Terminal {
+    /// Opt into reporting the Kitty paste event bit when the host provides
+    /// clipboard callbacks. The host still owns Kitty clipboard transactions.
+    pub fn set_clipboard_host(&mut self, enabled: bool) {
+        self.clipboard_host = enabled;
+        if !enabled {
+            self.set_private(5522, false);
+            self.saved_modes.retain(|&(id, _)| id != 5522);
+        }
+    }
+
     pub(super) fn set_private(&mut self, id: u16, on: bool) {
         // DECRQM reports the individual bits. The most recent command
         // selects the effective mouse protocol even if another bit is set.
@@ -43,6 +53,7 @@ impl Terminal {
 
     fn apply_private(&mut self, code: u16, on: bool) {
         match code {
+            5522 if !self.clipboard_host => {}
             3 if !self.modes.contains(&40) => {}
             6 => {
                 self.origin = on;
@@ -79,6 +90,7 @@ impl Terminal {
     /// Query the negotiated mode bit. Unknown modes have no state.
     pub fn mode_enabled(&self, private: bool, id: u16) -> Option<bool> {
         Some(match (private, id) {
+            (true, 5522) if !self.clipboard_host => return None,
             (true, 6) => self.origin,
             (true, 7) => self.autowrap,
             (true, 25) => self.cursor.visible,
@@ -119,6 +131,7 @@ impl Terminal {
         };
         let enabled = self.mode_enabled(private, id).unwrap_or(false);
         let state = match (private, id) {
+            (true, 5522) if !self.clipboard_host => 0,
             (true, 6 | 7 | 25) => 2 - enabled as u8,
             (true, _) if PRIVATE.contains(&id) => 2 - enabled as u8,
             (false, 1 | 5 | 7) => 4,

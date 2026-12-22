@@ -17,10 +17,9 @@ struct Engine(Terminal, MouseEncoder);
 
 impl Engine {
     fn new(history: usize) -> Self {
-        Self(
-            Terminal::with_ghostty_history(COLS, ROWS, history).unwrap(),
-            MouseEncoder::default(),
-        )
+        let mut terminal = Terminal::with_ghostty_history(COLS, ROWS, history).unwrap();
+        terminal.set_clipboard_host(true);
+        Self(terminal, MouseEncoder::default())
     }
 
     fn resize(&mut self, dims: [u16; 4], trace: &mut Vec<u8>) {

@@ -1703,3 +1703,21 @@ fn overlapping_search_matches_ascii_case_and_hard_breaks() {
     assert!(t.search("xyz123456", 1).is_empty());
     assert!(t.search("aaab", 1).is_empty());
 }
+
+#[test]
+fn paste_event_mode_requires_an_opted_in_host() {
+    let mut t = Terminal::new(4, 2, 0).unwrap();
+    t.feed(b"\x1b[?5522h\x1b[?5522$p");
+    assert_eq!(
+        t.take_events(),
+        vec![Event::PtyWrite(b"\x1b[?5522;0$y".to_vec())]
+    );
+    assert_eq!(t.mode_enabled(true, 5522), None);
+    t.set_clipboard_host(true);
+    t.feed(b"\x1b[?5522h\x1b[?5522s");
+    assert_eq!(t.mode_enabled(true, 5522), Some(true));
+    t.set_clipboard_host(false);
+    t.set_clipboard_host(true);
+    t.feed(b"\x1b[?5522r\x1bc");
+    assert_eq!(t.mode_enabled(true, 5522), Some(false));
+}

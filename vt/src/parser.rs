@@ -425,9 +425,11 @@ impl Terminal {
                     self.events.push(Event::SynchronizedOutput(false));
                 }
                 let events = self.take_events();
+                let clipboard_host = self.clipboard_host;
                 let padded = self.padded_queries;
                 let metrics = self.metrics;
                 *self = Self::with_budget(self.cols, self.rows, self.budget).unwrap();
+                self.clipboard_host = clipboard_host;
                 self.padded_queries = padded;
                 self.metrics = metrics;
                 self.events = events;
