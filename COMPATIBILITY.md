@@ -1,4 +1,4 @@
-# Ratty v0.6.0 compatibility matrix
+# Ratty v0.7.0 compatibility matrix
 
 The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty implements a Rattle API. The [C adapter](bench/ghost/adapter.c) calls the public reference API with the host settings described in the [benchmark guide](bench/README.md). The comparisons cover terminal behavior and input bytes. They do not imply binary compatibility or exhaustive coverage.
 
@@ -93,10 +93,10 @@ The [input comparison](bench/input_check.py) sends identical state changes to bo
 | Control strings | Partial | The suite checks title, working directory, progress, and OSC 7501. The strict event stream omits raw prompt marker payloads. SOS and PM payloads remain opaque. |
 | Live PTY | Matched | [Raw slave and editor](bench/test_pty.py) and [interactive TUI tests](bench/test_tui.py) exercise Bash Readline, fzf, Neovim, less, and less inside tmux. The pager comparison excludes the tmux status line. |
 | Display, fonts, and processes | Host | [Offscreen tests](bench/test_latency.py) use the same simplified CPU renderer for both engines. |
-| Session persistence | Partial | [Versions 1 and 2](SNAPSHOT.md) store Ratty state, including built-in graphics in version 2. Differential tests resume Ratty alongside uninterrupted libghostty-vt. Ghostty snapshot interchange is unsupported. |
+| Session persistence | Partial | [Versions 1 through 3](SNAPSHOT.md) store Ratty state, including built-in graphics and persistent Sixel colors. Differential tests resume Ratty alongside uninterrupted libghostty-vt. Ghostty snapshot interchange is unsupported. |
 | OSC 5522 | Partial | [60 transaction comparisons](bench/test_annotations.py) cover two terminators and three input chunk sizes. [Native tests](vt/src/tests.rs) cover MIME lists, aliases, paste grants, and atomic writes. Consent, grant lifetime, and OS access belong to the host. |
-| Kitty graphics | Partial | [81 fixed and 64 generated sessions](bench/test_graphics.py) compare replies, frames, pixels, and placement rectangles. Native checks cover virtual tiles, host-provided media, animation timing, and blending. Relative placement chains and rendered output lack exhaustive comparison. |
-| Sixel | Partial | [Native decoder tests](vt/src/graphics/tests.rs) cover raster dimensions, palette changes, transparency, repeats, and overprinting. See [device-specific limits](GRAPHICS.md#protocol-support). No libghostty-vt Sixel pixel comparison is claimed. |
+| Kitty graphics | Partial | [118 fixed and 64 generated sessions](bench/test_graphics.py) compare replies, pixels, and placement rectangles, including relative chains. Ratty full and incremental surfaces match an independent CPU composition of reference data at [1,023 checkpoints](bench/graphics.json). Host GPU behavior is outside the comparison. |
+| Sixel | Partial | [99 images](bench/sixel.json) match libsixel on 23,304 pixels. Native tests cover palette persistence and vertical scaling. The Sixel reference is independent of libghostty-vt. [Device-specific limits](GRAPHICS.md#protocol-support) apply. |
 
 ## Reproduce and diagnose
 

@@ -15,14 +15,14 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
 - Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.6.0 is experimental.** The API may change. Ratty matched libghostty-vt 1.0.0 in [3,371 fixed cases](bench/compatibility.json), [138,120 input events](bench/input_counts.json), [145 graphics sessions](bench/graphics.json), 8,192 generated VT sessions, and 1,024 interactive sessions in routine CI. The [feature matrix](COMPATIBILITY.md) lists the tested behavior, host responsibilities, and known gaps.
+**v0.7.0 is experimental.** The API may change. Ratty matched libghostty-vt 1.0.0 in [3,371 fixed cases](bench/compatibility.json), [138,120 input events](bench/input_counts.json), [182 graphics sessions](bench/graphics.json), 8,192 generated VT sessions, and 1,024 interactive sessions in routine CI. The [feature matrix](COMPATIBILITY.md) lists the tested behavior, host responsibilities, and known gaps.
 
 ## Quick start
 
 Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
-git clone --branch v0.6.0 https://github.com/relationalproof/ratty.git
+git clone --branch v0.7.0 https://github.com/relationalproof/ratty.git
 cd ratty
 ./tools/bootstrap.sh
 ./check.sh
@@ -48,7 +48,7 @@ The replay command takes optional positional arguments in order, with defaults o
 A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
 
 ```starlark
-bazel_dep(name = "ratty", version = "0.6.0")
+bazel_dep(name = "ratty", version = "0.7.0")
 bazel_dep(name = "rattle")
 bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "ratty", path = "../ratty")
@@ -130,9 +130,13 @@ The host updates the kernel PTY size and writes each reply to the master once. T
 
 Terminal display also depends on mode 2027, cell width, and available storage. For example, the Unicode Prepend rule joins U+0600 and ASCII A in the boundary API. The terminal stores Latin-1 characters in separate cells after Prepend to match libghostty-vt. See [Unicode verification](TESTING.md#unicode-conformance) for the boundary tests and display limits.
 
-## Changes for v0.5.0 callers
+## Changes for v0.6.0 callers
 
-Handle `KittyOperation::Alias` in exhaustive matches or use `clipboard::Transactions` to assemble authorized writes. Raw graphics delivery remains available. Choose `set_image_limit(bytes)` to let Ratty decode and store images. Terminals with built-in images emit snapshot version 2. The reader accepts versions 1 and 2.
+Use [`ImageSurface`](GRAPHICS.md#incremental-repainting) to retain an image layer across frames. The existing `paint_images` method remains available for full composition. Kitty retransmission begins replacing the old resource at the first chunk. Relative placement deletion follows the parent chain. Sixel color changes persist across packets and can produce [version 3 snapshots](SNAPSHOT.md).
+
+### Changes for v0.5.0 callers
+
+Handle `KittyOperation::Alias` in exhaustive matches or use `clipboard::Transactions` to assemble authorized writes. Raw graphics delivery remains available. Choose `set_image_limit(bytes)` to let Ratty decode and store images. The reader accepts snapshot versions 1 through 3.
 
 ### Changes for v0.4.0 callers
 
@@ -157,7 +161,7 @@ The host owns text rendering, clipboard authorization, and selection gestures. T
 
 ## Tests and verification
 
-The [compatibility workflow](.github/workflows/compatibility.yml) runs the public probes on every push to main and every pull request. From the quick start checkout, install Rust with rustup and run the same checks locally. Install tmux, less, and fzf for the live TUI tests. The reference build requires xz and libpng development headers and verifies the public libghostty-vt source, dependency bundle, Zig, and Neovim archives by SHA-256.
+The [compatibility workflow](.github/workflows/compatibility.yml) runs the public probes on every push to main and every pull request. From the quick start checkout, install Rust with rustup and run the same checks locally. Install tmux, less, and fzf for the live TUI tests. The reference build requires xz, libpng, and libsixel development packages and verifies the public libghostty-vt source, dependency bundle, Zig, and Neovim archives by SHA-256.
 
 ```sh
 rustup toolchain install 1.99.1 --profile minimal
