@@ -20,7 +20,7 @@ assert_eq!(resumed.plain_text(), "abc界!\n");
 - The image includes the active and retained screens, history and page policy, wrap flags, cells and styles, links and prompt annotations, tracked endpoints, cursors and saved attributes, keyboard stacks, modes and saved modes, margins, tabs, damage, host metrics, opt-in settings, partial parser input, and queued events in order.
 - Repaint the full surface once after attaching a new renderer. The image preserves previously recorded damage. Allocation caches and discarded rows are omitted.
 - Restoration performs no I/O. Draining the queue returns pending requests and replies. Only the active PTY owner should transmit replies. Reapply host permissions before processing requests. Replaying an image twice can repeat an external effect.
-- The host persists the PTY stream offset, process and connection state, pointer encoder, clipboard transactions, graphics resources, notification store, and other application state independently. Restart incremental searches after restoration. Restoring a terminal cannot restart the shell that produced its bytes.
+- The host persists the PTY stream offset, process and connection state, pointer encoder, clipboard transactions, external image sources, renderer caches, notification store, and other application state independently. Restart incremental searches after restoration. Restoring a terminal cannot restart the shell that produced its bytes.
 - Treat snapshots as sensitive, trusted local data. They can contain command lines, scrollback, partial control strings, and clipboard contents. Keep access restricted and use host-provided protection for storage and transfer.
 
 ## Replay CLI
@@ -35,8 +35,10 @@ The first visible row reads `abc界!`. The replay header contains the image size
 
 `--restore` reads this envelope from stdin and feeds all trailing bytes as new output. It takes no positional arguments. Add `--snapshot` to produce another checkpoint or `--dump` to inspect the replay result. These two output options are mutually exclusive.
 
-## Image version 1
+## Image versions 1 and 2
+
+`SNAPSHOT_VERSION` is the highest supported version. Terminals with the built-in image engine disabled still emit version 1. Version 2 adds cell pins and both image stores, including decoded frames, placement commands, ID counters, animation state, and incomplete transfers. Restore accepts both formats. A large terminal can exceed the 128 MiB snapshot ceiling even when each screen is within its own pixel budget. Handle `TooLarge` before discarding the live terminal.
 
 The library format starts with the eight bytes `RATTYVT\0` and a little-endian u16 version. The [codec](vt/src/snapshot.rs) defines the wire layout. Integer fields use little-endian order. Byte strings have u32 lengths. A screen can mix compact rows with local style palettes and expanded rows with annotated graphemes. Consecutive equal link values can reuse the preceding link definition. The last eight bytes contain an FNV-1a checksum over all preceding image bytes. It detects accidental corruption and provides no authentication. The CLI counters are outside this checksum.
 
-`SnapshotError::UnsupportedVersion` identifies an unknown format. `Invalid` covers malformed data and checksum failures. `TooLarge` indicates an encoded size limit. Version 1 is specific to Ratty. It does not read Ghostty snapshot data. A [fixed replay fixture](tests/fixtures/replay-v1.hex) tests both encoding and decoding. Future incompatible changes require a new version and an explicit migration decision.
+`SnapshotError::UnsupportedVersion` identifies an unknown format. `Invalid` covers malformed data and checksum failures. `TooLarge` indicates an encoded size limit. Both versions are specific to Ratty. Ghostty snapshot data is unsupported. A [fixed replay fixture](tests/fixtures/replay-v1.hex) tests both encoding and decoding. Future incompatible changes require a new version and an explicit migration decision.

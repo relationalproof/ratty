@@ -31,11 +31,14 @@ A single p or s selects primary or selection storage. An empty selector or anoth
 
 ### Kitty clipboard and graphics
 
-OSC 5522 support is experimental. Validate the target and get consent for every operation. Ignore untrusted identity claims. The API does not implement password grants.
+Call `set_clipboard_host(true)` to receive `Event::KittyClipboard` and negotiate mode 5522. Keep one `clipboard::Transactions::new(byte_limit)` per PTY. Pass each [OSC 5522](https://sw.kovidgoyal.net/kitty/clipboard/) packet to `accept` in order. The return value is optional while a write is incomplete.
 
-- `KittyOperation::Read` carries a list of MIME types. After approval use `read_reply(mime, data)` for one requested type. The reply echoes the filtered ID, primary selection, and terminator. Supply listing data explicitly for a targets request.
-- `Write` starts a fresh transaction. Keep the original request, stage `Data` fragments by MIME type, and decode each Base64 stream with strict validation and a host size limit. A fragment may end within a Base64 group. On `Commit`, finish validation and obtain consent before replacing any contents. Use `write_reply(accepted)` on the original request. Discard staged data on `Abort`, reset, replacement, cancellation, or disconnect. MIME aliases are unsupported. The per-packet OSC limit applies.
-- `set_graphics_host(true)` enables `Event::Graphics` and survives reset. `Graphics::Kitty` includes the leading G of the APC body. `Graphics::Sixel` includes the numeric DCS parameters and q. Each body excludes ST and is limited to 4,096 bytes. `Overflow` signals that the host should discard pending fragments. Apply host resource and access limits before decoding. Ratty provides packet delivery only. The host handles image storage, placement, rendering, and replies.
+- For `Action::Read(request)`, check the requested selection and obtain consent. Supply only approved `Content` items to `request.read_contents`. A dot requests a MIME listing. Ratty lists up to 16 formats and answers up to four individual formats, with 4,096 decoded bytes per data chunk. Use `read_reply` for one format or `deny` to refuse.
+- For `Action::Write(request, contents)`, authorize the destination and replace all formats atomically. Return `request.write_reply(accepted)` with the actual outcome. The assembler validates split Base64 groups, supports up to 64 formats and 64 aliases with shared storage, and caps the cumulative decoded write budget at 64 MiB. Each incoming OSC body is limited to 4,096 bytes.
+- Send `Action::Reply(bytes)` in stream order. Call `reset()` on the assembler for RIS, cancellation, disconnect, or a change in authorization. Pending host transactions are external to terminal snapshots.
+- For a user paste, `clipboard_paste(primary, available, grant)` returns an unsolicited listing when mode 5522 is active and the host supplies a one-time grant of 1 to 128 bytes. The host generates the grant and checks the follow-up request's `grant()` against its selection, lifetime, and intended recipient. Consume it once. Treat `requester()` as an untrusted label. Ratty has no OS clipboard access.
+
+Use [built-in image decoding and rendering](GRAPHICS.md) or call `set_graphics_host(true)` to receive raw `Event::Graphics` packets. `Graphics::Kitty` includes the leading G of the APC body. `Graphics::Sixel` includes the numeric DCS parameters and q. Raw bodies exclude ST and are limited to 4,096 bytes. On `Overflow`, discard pending fragments. In raw mode the host owns decoding, storage, rendering, and replies.
 
 ### Display modes
 
