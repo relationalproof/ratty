@@ -77,6 +77,7 @@ impl Writer {
 
     fn annotation(&mut self, a: &Annotation) {
         self.byte(a.semantic as u8);
+        self.byte(a.anchor);
         match &a.link {
             None => self.byte(0),
             Some(link) if self.last.as_ref() == Some(link) => self.byte(1),
@@ -258,6 +259,10 @@ impl<'a> Reader<'a> {
             2 => Semantic::Prompt,
             _ => return None,
         };
+        let anchor = self.byte()?;
+        if anchor > 7 {
+            return None;
+        }
         let link = match self.byte()? {
             0 => None,
             1 => Some(self.last.clone()?),
@@ -273,7 +278,11 @@ impl<'a> Reader<'a> {
             }
             _ => return None,
         };
-        Some(Annotation { semantic, link })
+        Some(Annotation {
+            semantic,
+            link,
+            anchor,
+        })
     }
 
     fn row(&mut self, cols: u16) -> Option<Row> {

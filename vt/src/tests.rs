@@ -1896,3 +1896,44 @@ fn snapshot_validates_cell_shapes_and_keyboard_limits() {
     t.keys[0] = 32;
     assert!(Terminal::restore(&t.snapshot().unwrap()).is_err());
 }
+
+#[test]
+fn tracked_endpoints_survive_editing_scrolling_reflow_and_restore() {
+    let mut t = Terminal::new(6, 2, 4).unwrap();
+    t.feed("ab界cd123".as_bytes());
+    let hit = t.search("界cd1", 1)[0];
+    assert!(t.set_selection(Some(hit)));
+    assert!(!t.set_selection(Some(Selection {
+        end: TextPoint { row: 99, column: 0 },
+        ..hit
+    })));
+    assert_eq!(t.selection(), Some(hit));
+    t.feed(b"\r\nnext");
+    assert_eq!(t.extract(t.selection().unwrap()).unwrap(), "界cd1");
+    t.resize(5, 3);
+    let mut t = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    assert_eq!(t.extract(t.selection().unwrap()).unwrap(), "界cd1");
+    t.feed(b"\x1b[?1049h");
+    assert!(t.selection().is_none());
+    t.feed(b"\x1b[?1049l");
+    assert!(t.selection().is_some());
+    t.feed(b"\r\nx\r\nx\r\nx\r\nx\r\nx\r\nx\r\nx");
+    assert_eq!(t.selection(), None);
+    t.feed("\x1b[H界".as_bytes());
+    let point = TextPoint {
+        row: t.history.len(),
+        column: 1,
+    };
+    assert!(t.set_selection(Some(Selection {
+        start: point,
+        end: point,
+        rectangular: true
+    })));
+    assert_eq!(t.extract(t.selection().unwrap()).unwrap(), "界");
+    assert!(t.selection().unwrap().rectangular);
+    t.feed(b"\r\x1b[@");
+    assert_eq!(t.selection().unwrap().start.column, 1);
+    t.feed(b"\x1b[2G!");
+    assert!(t.selection().is_none());
+    assert!(t.set_selection(None));
+}

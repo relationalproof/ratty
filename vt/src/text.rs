@@ -158,3 +158,69 @@ impl Terminal {
         hits
     }
 }
+
+impl Terminal {
+    /// Track one selection per screen. Endpoints travel with surviving
+    /// glyphs. Erasing or evicting either endpoint invalidates the range.
+    pub fn set_selection(&mut self, selection: Option<Selection>) -> bool {
+        let len = self.history.len();
+        if let Some(s) = selection {
+            if s.start.row.max(s.end.row) >= len + self.rows as usize
+                || s.start.column.max(s.end.column) >= self.cols
+            {
+                return false;
+            }
+        }
+        for row in self.history.iter_mut().chain(&mut self.grid.rows) {
+            if let Some(cells) = row.cells.expanded.get_mut() {
+                for cell in cells {
+                    cell.annotation.anchor = 0;
+                }
+            }
+        }
+        if let Some(s) = selection {
+            for (point, role) in [(s.start, 1), (s.end, 2)] {
+                let r = if point.row < len {
+                    &mut self.history[point.row]
+                } else {
+                    &mut self.grid[point.row - len]
+                };
+                let mut x = point.column as usize;
+                if r.cells[x].kind == CellKind::Tail {
+                    x -= 1;
+                }
+                r.cells[x].annotation.anchor |= role | ((s.rectangular as u8) << 2);
+            }
+        }
+        true
+    }
+
+    /// Resolve surviving anchors to the current history and viewport.
+    pub fn selection(&self) -> Option<Selection> {
+        let (mut start, mut end, mut rectangular) = (None, None, false);
+        for (row, r) in self.history.iter().chain(self.viewport()).enumerate() {
+            let Some(cells) = r.cells.expanded.get() else {
+                continue;
+            };
+            for (x, cell) in cells.iter().enumerate() {
+                let bits = cell.annotation.anchor;
+                let point = TextPoint {
+                    row,
+                    column: x as u16,
+                };
+                if bits & 1 != 0 {
+                    start = Some(point);
+                    rectangular = bits & 4 != 0;
+                }
+                if bits & 2 != 0 {
+                    end = Some(point);
+                }
+            }
+        }
+        Some(Selection {
+            start: start?,
+            end: end?,
+            rectangular,
+        })
+    }
+}

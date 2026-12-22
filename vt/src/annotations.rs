@@ -18,6 +18,7 @@ pub enum Semantic {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Annotation {
+    pub(super) anchor: u8,
     pub link: Option<Arc<Hyperlink>>,
     pub semantic: Semantic,
 }

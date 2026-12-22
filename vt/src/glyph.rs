@@ -135,7 +135,10 @@ impl Terminal {
             let target = &mut self.grid[y];
             target.unlink(1, style.bg);
             target.cells[1] = Cell {
-                annotation: head.annotation.clone(),
+                annotation: super::Annotation {
+                    anchor: 0,
+                    ..head.annotation.clone()
+                },
                 text: String::new(),
                 kind: CellKind::Tail,
                 style,
@@ -156,7 +159,10 @@ impl Terminal {
             row.unlink(x + 1, style.bg);
             row.cells[x].kind = CellKind::Wide;
             row.cells[x + 1] = Cell {
-                annotation: row.cells[x].annotation.clone(),
+                annotation: super::Annotation {
+                    anchor: 0,
+                    ..row.cells[x].annotation.clone()
+                },
                 text: String::new(),
                 kind: CellKind::Tail,
                 style,
