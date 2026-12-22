@@ -48,7 +48,7 @@ jobs:
           echo "Interactive seed $seed"
           python3 -B bench/fuzz.py --seed 7501 --cases 100000
           python3 -B bench/fuzz.py --interactive --seed "$seed" --cases 10000
-      - name: Track relative throughput against v0.3.0
+      - name: Compare throughput with v0.4.0 on matching CPU models
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
           for history in 0 1000; do

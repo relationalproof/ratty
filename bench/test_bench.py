@@ -12,12 +12,19 @@ class TestProbes(unittest.TestCase):
         import regression
 
         def record(rate, digest="same"):
-            return dict(chunk=64, throughput_history=0, workloads=dict(
+            return dict(cpu="test", chunk=64, throughput_history=0, workloads=dict(
                 sample=dict(sha256=digest, median_mib_s=dict(ratty=rate, ghostty=100))))
 
         self.assertFalse(regression.compare(record(200), record(190), 15)[0]["review"])
         self.assertTrue(regression.compare(record(200), record(150), 15)[0]["review"])
         self.assertTrue(regression.compare(record(105), record(99), 15)[0]["review"])
+        unmatched = regression.compare(record(200), dict(record(120), cpu="new"), 15)[0]
+        self.assertFalse(unmatched["review"])
+        self.assertIsNone(unmatched["change_pct"])
+        self.assertIsNone(unmatched["ratty_change_pct"])
+        self.assertTrue(regression.compare(record(200), dict(record(90), cpu="new"), 15)[0]["review"])
+        for cpu in ("Intel(R) Xeon(R) 6975P-C", "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S"):
+            self.assertEqual(regression.select_baseline(dict(record(100), cpu=cpu))["cpu"], cpu)
         for invalid in (record(0), record(200, "changed"), dict(record(200), chunk=7),
                         dict(record(200), workloads={})):
             with self.assertRaises(ValueError):
