@@ -66,6 +66,16 @@ class TestProbes(unittest.TestCase):
         left["events"], right["events"] = b"B", b"C"
         self.assertIn("events", differences(left, right))
 
+    def test_reference_margin_matches_a_fresh_snapshot(self):
+        data = "abcd界".encode()
+        with session("ghostty") as observed, session("ghostty") as fresh:
+            observed((5, 3))
+            fresh((5, 3))
+            observed(data)
+            frame = observed(b"\rX")[2]
+            self.assertEqual(frame, fresh(data + b"\rX")[2])
+            self.assertEqual(decode(frame, cols=5, rows=3)["cells"][4][1], 0)
+
     def test_large_coordinates(self):
         for engine in ENGINES:
             with session(engine) as exchange:

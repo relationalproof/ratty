@@ -287,6 +287,7 @@ void probe_dump(Probe *p, void *out) {
   CHECK(ghostty_render_state_update(p->frame, p->t));
   CHECK(ghostty_render_state_get(
       p->frame, GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &p->rows));
+  uint16_t row_index = 0;
   while (ghostty_render_state_row_iterator_next(p->rows)) {
     GhosttyRow row;
     CHECK(ghostty_render_state_row_get(
@@ -294,8 +295,20 @@ void probe_dump(Probe *p, void *out) {
     wrap(p, row);
     CHECK(ghostty_render_state_row_get(
         p->rows, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, &p->cells));
-    while (ghostty_render_state_row_cells_next(p->cells))
-      dump_cell(p, NULL);
+    // Replacing a wrapped glyph may change the preceding spacer without
+    // invalidating its cached render row. Read the margin from the grid.
+    uint16_t column = 0;
+    while (ghostty_render_state_row_cells_next(p->cells)) {
+      if (++column == cols) {
+        GhosttyPoint pt = {.tag = GHOSTTY_POINT_TAG_VIEWPORT,
+                           .value.coordinate = {cols - 1, row_index}};
+        GhosttyGridRef ref;
+        CHECK(ghostty_terminal_grid_ref(p->t, pt, &ref));
+        dump_cell(p, &ref);
+      } else
+        dump_cell(p, NULL);
+    }
+    ++row_index;
   }
   for (size_t j = 0; j < history; ++j) {
     for (uint16_t i = 0; i < cols; ++i) {
