@@ -344,6 +344,25 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
   uint8_t buf[32768];
   size_t n = 0;
   switch (data[0]) {
+  case 'L': {
+    if (len != 3)
+      abort();
+    GhosttyPoint pt = {.tag = GHOSTTY_POINT_TAG_VIEWPORT,
+                       .value.coordinate = {data[1], data[2]}};
+    GhosttyGridRef ref;
+    GhosttyCell cell;
+    GhosttyCellSemanticContent semantic;
+    bool prompt;
+    CHECK(ghostty_terminal_grid_ref(p->t, pt, &ref));
+    CHECK(ghostty_grid_ref_cell(&ref, &cell));
+    CHECK(ghostty_cell_get(cell, GHOSTTY_CELL_DATA_SEMANTIC_CONTENT, &semantic));
+    CHECK(ghostty_terminal_get(p->t, GHOSTTY_TERMINAL_DATA_CURSOR_AT_PROMPT, &prompt));
+    buf[0] = semantic;
+    buf[1] = prompt;
+    CHECK(ghostty_grid_ref_hyperlink_uri(&ref, buf + 2, sizeof buf - 2, &n));
+    n += 2;
+    break;
+  }
   case 'P': {
     char text[4096];
     memcpy(text, data + 1, len - 1);

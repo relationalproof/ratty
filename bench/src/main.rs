@@ -97,6 +97,14 @@ impl Engine {
 
     fn input(&mut self, data: &[u8], out: &mut Vec<u8>) {
         match data[0] {
+            b'L' => {
+                let a = &self.0.viewport()[data[2] as usize].cells[data[1] as usize].annotation;
+                out.push(a.semantic as u8);
+                out.push(self.0.cursor_at_prompt() as u8);
+                if let Some(link) = &a.link {
+                    out.extend_from_slice(link.uri.as_bytes());
+                }
+            }
             b'P' => out.extend(self.0.encode_paste(&data[1..])),
             b'F' => out.extend_from_slice(self.0.encode_focus(data[1] != 0)),
             b'K' => {
