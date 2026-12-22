@@ -27,6 +27,27 @@ assert_eq!(&surface[32..36], &[0, 0, 0, 0]);
 
 In a PTY loop handle short writes and drain replies as described in the [host guide](HOST.md). Supply a cleared surface or a fresh background on each repaint. Reusing the previous output can accumulate translucent layers. Call `paint_images` with disjoint inclusive z ranges to interleave images with backgrounds and text. The host owns glyph rendering and display timing.
 
+## Incremental repainting
+
+Create one `ImageSurface` per retained z range. This example continues the red cell example. Each call returns disjoint rectangles in pixels. Upload just those regions from `pixels()`, using a row stride of four times the surface width.
+
+```rust
+use ratty_vt::graphics::ImageSurface;
+
+let mut layer = ImageSurface::new(80, 64).unwrap();
+assert_eq!(layer.repaint(&term, -10..=10).len(), 1);
+assert!(layer.repaint(&term, -10..=10).is_empty());
+let erase = b"\x1b_Ga=d,d=I,i=7\x1b\\";
+assert_eq!(term.feed(erase), erase.len());
+let changed = layer.repaint(&term, -10..=10);
+assert_eq!((changed[0].width, changed[0].height), (8, 16));
+assert_eq!(&layer.pixels()[..4], &[0, 0, 0, 0]);
+```
+
+The first call covers the entire transparent layer. Later calls compare ordered placements, clipping, and frame identity. The renderer clears both old and new bounds and replays every intersecting layer in z order. Overlapping regions merge before blending. More than 64 disjoint regions trigger a full update. An unchanged scene still requires layout and comparison. The surface keeps weak references to frame allocations so evicted image bytes can be freed.
+
+Recreate the surface when the output dimensions change. Call `repaint` after feeding output, advancing animations, resizing, restoring, or changing z ranges. This API does not consume `take_dirty_rows()`. Composite the transparent result over the host background and repaint text separately. See the [paired measurements](bench/README.md#image-compositor-and-memory) for the timing boundary.
+
 ## Layout and lifetime
 
 - `image(id)` borrows the current frame on the active screen. Pixels are row-major straight-alpha RGBA8.
@@ -35,7 +56,7 @@ In a PTY loop handle short writes and drain replies as described in the [host gu
 - `paint_images` clips the rectangles, samples the source with nearest-neighbor scaling, and blends into the supplied RGBA8 surface. A false result indicates invalid dimensions or buffer size.
 - `tick_images(elapsed_ms)` advances animations on the active screen. Pass elapsed milliseconds once per update. A changed frame marks the viewport dirty. Checkpoints preserve playback progress without storing a wall clock.
 
-An ordinary placement follows an annotated cell through scrolling and reflow. A relative placement uses an earlier visible parent and signed offsets. The primary and alternate screens have separate image stores. Erasing a text line preserves its pins. Erasing the entire display clears the active store. Erasing history removes detached placements and retains image data. Use Kitty deletion commands to remove placements or release unreferenced images explicitly.
+An ordinary placement follows an annotated cell through scrolling and reflow. A relative placement binds to its parent and applies signed offsets. An omitted parent placement ID selects the lowest named placement first. Ratty rejects self-references, cycles, and new chains longer than eight links. Moving a parent moves descendants. Deleting the parent removes dependent placements. A virtual parent uses the minimum coordinates of its visible placeholder cells. The primary and alternate screens have separate image stores. Erasing a text line preserves its pins. Erasing the entire display clears the active store. Erasing history removes detached placements and retains image data. A visible delete skips unplaced data and virtual templates. Retransmitting an explicit image ID discards its previous placements at the first chunk. Numbered images take the lowest available positive ID. Anonymous Kitty IDs start at 2,147,483,647.
 
 ## Protocol support
 
@@ -43,10 +64,12 @@ The [Kitty protocol](https://sw.kovidgoyal.net/kitty/graphics-protocol/) engine 
 
 For file, temporary file, or shared memory media, use `feed_with_images(bytes, sources)`. Each `graphics::Source` specifies a `Medium`, an exact byte name, and a borrowed slice. Ratty resolves only sources authorized for the call that consumes the packet terminator. It applies the requested offset and byte count to that slice. The normal `feed` call supplies an empty list. Ratty never opens, maps, or removes a resource named in terminal output. The host controls access, cleanup, and any temporary file lifetime. Never use an incoming path directly as authorization.
 
-The [Sixel decoder](https://vt100.net/docs/vt3xx-gp/chapter14.html) accepts a numeric DCS header followed by q, up to 256 palette registers, RGB and DEC HLS definitions, repeats, raster dimensions, transparent backgrounds, overprinting, and six-row bands. The built-in path places the result at the cursor. It uses square pixels, an initial 16-color palette, and black for an opaque background. Device-specific aspect ratios, palette persistence across packets, and printer controls are outside this profile.
+The [Sixel decoder](https://vt100.net/docs/vt3xx-gp/chapter14.html) accepts a numeric DCS header followed by q, up to 256 palette registers, RGB and DEC HLS definitions, repeats, raster dimensions, transparent backgrounds, overprinting, and six-row bands. The built-in path places the result at the cursor. The built-in engine uses square pixels and retains color registers across successful packets until reset or reconfiguration. Opaque background pixels use register zero. `Bitmap::from_sixel` starts with fresh defaults. Reuse a `graphics::SixelDecoder::default()` and call `decode(body, limit, true)` to apply the P1 or raster attribute aspect ratio to the vertical axis. The size limit applies to both the unscaled and scaled images. Printer controls and device-specific scrolling modes remain outside this profile.
 
 ## Limits and verification
 
+Use `Terminal::image_usage()` to read the active screen's limit, decoded RGBA bytes, staged transfer bytes, image count, frame count, and placement count. The method returns `None` with the built-in engine disabled. Logical bytes charge every frame at full size even if storage is shared.
+
 Each screen retains up to 1,024 images and 4,096 placements. An image can contain up to 1,024 frames. All decoded frames count against the per-screen budget, capped at 64 MiB. New images evict unplaced images first, then older images. Frame appends fail when out of space. Each axis is limited to 16,384 pixels. Built-in graphics packets allow 8 MiB each. The assembled transfer has a separate 64 MiB limit. The compositor accepts up to 64 MiB of output. These limits do not bound total process memory. Decoder scratch space, placement lists, history, and [snapshots](SNAPSHOT.md) require additional storage.
 
-[Graphics differential tests](bench/test_graphics.py) compare replies, terminal frames, decoded bytes, and placement geometry with libghostty-vt 1.0.0 using an independent libpng callback. They restore Ratty between steps. [Native tests](vt/src/graphics/tests.rs) also cover Sixel, external media, alpha blending, virtual tiles, animation timing, and resource limits. The reference comparison does not cover every malformed packet, host policy, animation schedule, relative placement graph, or final rendered surface.
+[Graphics differential tests](bench/test_graphics.py) feed libghostty-vt 1.0.0 with an independent libpng callback. A [Python compositor](bench/pixels.py) uses the reference pixels, cell offsets, and placement rectangles to compute the expected image under the same sampling and alpha policy. Each step compares the entire output of both Ratty renderers. [Sixel tests](bench/test_sixel.py) compare RGB and transparency with libsixel. [Native tests](vt/src/graphics/tests.rs) additionally cover virtual tiles, external media, animation timing, and resource limits. The comparisons cover controlled scenes. They do not verify Ghostty's GPU output, every placement graph, malformed input, or device-dependent behavior.
