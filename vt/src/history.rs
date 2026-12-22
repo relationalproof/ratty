@@ -45,11 +45,7 @@ impl HistoryBudget {
     }
 
     pub fn limit(self) -> usize {
-        if self.lines == 0 {
-            0
-        } else {
-            self.lines.max(self.page_rows)
-        }
+        wrap::history_limit(self.lines as u64, self.page_rows as u64) as usize
     }
 
     pub fn fits(self, cols: u16, rows: u16) -> bool {

@@ -63,7 +63,8 @@ fn adjust(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
     if absolute < first {
         c.x = 0;
     }
-    c.y = absolute.saturating_sub(first).min(size.rows as usize - 1) as u16;
+    assert!(size.rows > 0);
+    c.y = wrap::resize_row(absolute as u64, first as u64, size.rows as u64) as u16;
     assert!(size.cols > 0);
     c.x = wrap::clamp_cursor(c.x, size.cols);
     if c.pending && c.x + 1 < size.cols {
@@ -213,7 +214,10 @@ fn rebuild(
             if out.x == cols {
                 out.push(true);
             }
-            let n = (end - offset).min(cols - out.x);
+            let remaining = (end - offset) as u16;
+            let free = (cols - out.x) as u16;
+            assert!(remaining > 0 && free > 0);
+            let n = wrap::reflow_span(remaining, free) as usize;
             if !out.current.cells.copy_run(out.x, &row.cells, offset, n) {
                 break;
             }
