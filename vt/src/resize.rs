@@ -63,7 +63,8 @@ fn adjust(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
         c.x = 0;
     }
     c.y = absolute.saturating_sub(first).min(size.rows as usize - 1) as u16;
-    c.x = c.x.min(size.cols - 1);
+    assert!(size.cols > 0);
+    c.x = wrap::clamp_cursor(c.x, size.cols);
     if c.pending && c.x + 1 < size.cols {
         c.x += 1;
         c.pending = false;

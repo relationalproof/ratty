@@ -122,8 +122,9 @@ impl Terminal {
                 self.keys.push(if arg.is_empty() { 0 } else { n as u8 });
             }
             b'<' => {
-                self.keys
-                    .truncate(self.keys.len().saturating_sub(n as usize));
+                let depth = self.keys.len() as u16;
+                assert!(depth <= 8);
+                self.keys.truncate(wrap::pop_depth(depth, n) as usize);
                 if self.keys.is_empty() {
                     self.keys.push(0);
                 }

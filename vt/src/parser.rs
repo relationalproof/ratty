@@ -511,8 +511,8 @@ impl Terminal {
                 if n >= bottom || bottom > self.rows {
                     return;
                 }
-                self.top = n - 1;
-                self.bottom = bottom - 1;
+                assert!(n > 0 && n < bottom && bottom <= self.rows);
+                (self.top, self.bottom) = wrap::margins(n, bottom, self.rows);
                 c.x = 0;
                 c.y = if self.origin { self.top } else { 0 };
             }

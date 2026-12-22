@@ -87,3 +87,57 @@ fn pointer_coordinates() {
     assert_eq!(report_cell(8, 8), 8);
     assert_eq!(report_cell(65535, 65535), 65535);
 }
+
+/// Clamp a zero-based cursor after a grid change.
+#[total]
+pub fn clamp_cursor(index: u16, count: u16) -> u16
+    requires nonempty { 0 < count }
+    ensures bounded { result < count }
+    ensures exact { result ≡ min index (count - 1) }
+{
+    if index < count { index } else { count - 1 }
+}
+
+/// A wide head and its adjacent tail must both fit in the row.
+#[total]
+pub fn wide_tail(head: u16, cols: u16) -> u16
+    requires fits { head + 1 < cols }
+    ensures adjacent { result ≡ head + 1 }
+    ensures bounded { result < cols }
+{
+    head + 1
+}
+
+/// Convert valid inclusive DECSTBM margins to grid indices.
+#[total]
+pub fn margins(first: u16, last: u16, rows: u16) -> (u16, u16)
+    requires start { 0 < first }
+    requires ordered { first < last }
+    requires end { last ≤ rows }
+    ensures top { result.0 + 1 ≡ first }
+    ensures bottom { result.1 + 1 ≡ last }
+    ensures ordered_pair { result.0 < result.1 }
+    ensures bounded { result.1 < rows }
+{
+    (first - 1, last - 1)
+}
+
+/// Compute the surviving depth before restoring the default entry.
+#[total]
+pub fn pop_depth(depth: u16, count: u16) -> u16
+    requires capacity { depth ≤ 8 }
+    ensures remaining { result ≡ depth - count }
+    ensures bounded { result ≤ depth }
+{
+    if count < depth { depth - count } else { 0 }
+}
+
+#[test]
+fn grid_and_stack_bounds() {
+    assert_eq!(clamp_cursor(65535, 1), 0);
+    assert_eq!(clamp_cursor(3, 8), 3);
+    assert_eq!(wide_tail(65533, 65535), 65534);
+    assert_eq!(margins(1, 65535, 65535), (0, 65534));
+    assert_eq!(pop_depth(8, 1), 7);
+    assert_eq!(pop_depth(8, 65535), 0);
+}

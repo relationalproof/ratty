@@ -23,7 +23,12 @@ impl Row {
     /// Clear the other half before replacing a wide cell.
     pub(super) fn unlink(&mut self, x: usize, bg: Color) {
         match self.cells[x].kind {
-            CellKind::Wide => self.cells[x + 1] = Cell::blank(bg),
+            CellKind::Wide => {
+                let head = x as u16;
+                let cols = self.cells.len() as u16;
+                assert!(head + 1 < cols);
+                self.cells[wrap::wide_tail(head, cols) as usize] = Cell::blank(bg);
+            }
             CellKind::Tail => self.cells[x - 1] = Cell::blank(bg),
             _ => {}
         }
