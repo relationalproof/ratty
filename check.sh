@@ -4,14 +4,16 @@ cd "$(dirname "$0")"
 coverage=false
 reference=false
 strict=false
+fuzz=false
 frames=false
 for arg in "$@"; do
     case "$arg" in
         --coverage) coverage=true ;;
         --reference) reference=true ;;
         --strict) strict=true ;;
+        --fuzz) fuzz=true ;;
         --frames) strict=true; frames=true ;;
-        *) echo "Usage: ./check.sh [--coverage] [--reference] [--strict] [--frames]" >&2; exit 2 ;;
+        *) echo "Usage: ./check.sh [--coverage] [--reference] [--strict] [--fuzz] [--frames]" >&2; exit 2 ;;
     esac
 done
 
@@ -21,7 +23,7 @@ if [[ -n ${BAZEL_JOBS:-} ]]; then jobs=("--jobs=$BAZEL_JOBS"); fi
 "$bazel" test "${jobs[@]}" //experiments/wrap:unit //vt:unit --test_output=all
 "$bazel" build "${jobs[@]}" //replay:ratty_replay
 python3 -B tests/replay.py
-if "$reference" || "$strict"; then ./bench/build.sh; fi
+if "$reference" || "$strict" || "$fuzz"; then ./bench/build.sh; fi
 if "$reference"; then python3 -B tests/reference.py; fi
 if "$coverage"; then tests/coverage.sh; fi
 if "$strict"; then
@@ -30,3 +32,8 @@ if "$strict"; then
     python3 -B bench/verify.py --strict --editor --json build/verify.json
 fi
 if "$frames"; then python3 -B bench/test_latency.py; fi
+if "$fuzz"; then
+    python3 -B bench/test_fuzz.py
+    python3 -B bench/fuzz.py --seed 7501 --cases 4096
+    python3 -B bench/fuzz.py --seed 20261221 --cases 4096
+fi

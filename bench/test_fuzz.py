@@ -1,0 +1,75 @@
+"""Exercise deterministic generation, differential comparison, and failure replay."""
+from contextlib import redirect_stdout
+from hashlib import sha256
+from io import StringIO
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import fuzz
+
+
+class TestFuzz(unittest.TestCase):
+    def test_golden_inputs_and_direct_index(self):
+        cases = [fuzz.encode(fuzz.generate(7501, i)[2]) for i in range(8)]
+        digest = sha256(json.dumps(cases, sort_keys=True).encode()).hexdigest()
+        self.assertEqual(digest, "d349f1e565e856414e6892bb154ac49070c924c1572f5bc180e15e814c4b0175")
+        self.assertEqual(cases[5], fuzz.encode(fuzz.generate(7501, 5)[2]))
+        self.assertNotEqual(cases[5], fuzz.encode(fuzz.generate(7502, 5)[2]))
+
+    def test_replay_limits(self):
+        for op in ({"write": ""}, {"write": "xx"}, {"resize": [10, 0]},
+                   {"resize": [65536, 4]}, {"resize": [1, 1], "write": "61"}, {}):
+            with self.assertRaises(ValueError):
+                fuzz.decode(dict(version=1, chunk=1, history=0, steps=[op]))
+
+    def test_failure_files_preserve_bounds_and_signature(self):
+        steps = [b"noise", (8, 3), b"abX", b"Ycd", b"unused"]
+
+        def oracle(history, chunk, ops):
+            self.assertEqual((history, chunk), (1, 7))
+            data = b"".join(op for op in ops if isinstance(op, bytes))
+            if (8, 3) in ops and b"XY" in data:
+                return dict(step=ops.index(next(op for op in ops if b"Y" in op)), differences={"wraps": True})
+            return dict(step=0, differences={"cursor": True}) if b"X" in data else {}
+
+        with TemporaryDirectory() as tmp, redirect_stdout(StringIO()):
+            output = Path(tmp)
+            with patch.object(fuzz, "generate", return_value=(1, 7, steps)):
+                self.assertFalse(fuzz.run_case(12, 34, output, oracle))
+            for name, expected in [("original", steps), ("minimized", [(8, 3), b"X", b"Y"])]:
+                record = json.loads((output / f"{name}.json").read_text())
+                self.assertEqual(fuzz.decode(record), (1, 7, expected))
+                self.assertEqual(oracle(*fuzz.decode(record)), record["failure"])
+                self.assertEqual((record["seed"], record["case"]), (12, 34))
+
+    def test_preserve_utf8_and_bound_attempts(self):
+        failure = dict(step=0, differences={"text": True})
+        calls = []
+
+        def check(ops):
+            calls.append(ops)
+            return failure if b"X" in ops[0] else {}
+
+        self.assertEqual(fuzz.minimize(["文X文".encode()], failure, check), [b"X"])
+        for ops in calls:
+            ops[0].decode()
+        calls.clear()
+        fuzz.minimize([b"abcX"], failure, check, budget=1)
+        self.assertEqual(len(calls), 1)
+
+    def test_probe_errors_fail_closed(self):
+        with patch.object(fuzz, "compare_steps", side_effect=EOFError("missing frame")):
+            self.assertIn("EOFError", fuzz.compare(0, 1, [b"X"])["differences"])
+
+    def test_regressions_on_both_probes(self):
+        for seed, cases in [(7501, [817, 2225, 2405, 2962, 4025]), (20261221, [773, 1069, 1517])]:
+            for index in cases:
+                with self.subTest(seed=seed, index=index):
+                    self.assertEqual(fuzz.compare(*fuzz.generate(seed, index)), {})
+
+
+if __name__ == "__main__":
+    unittest.main()
