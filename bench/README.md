@@ -11,6 +11,7 @@ Start in the Ratty root with the [usual prerequisites](../README.md) and a sibli
 python3 -B bench/test_bench.py
 python3 -B bench/test_pty.py
 python3 -B bench/verify.py --editor --json build/comparison.json
+python3 -B bench/resize_bench.py --cpu 6 --json build/resize.json
 python3 -B bench/measure.py --cpu 6 --json build/large.json
 python3 -B bench/measure.py --cpu 6 --chunk 64 --json build/small.json
 python3 -B bench/measure.py --cpu 6 --history 1000 --json build/history-large.json
@@ -71,9 +72,26 @@ The reference removes complete pages. The Ratty probe uses `Terminal::with_ghost
 
 At 96 columns, adding the 1,001st scrollback row removes 478 rows and leaves 523. Five numbered streams check the actual retained cells before and after two evictions. The width sweep crosses a page boundary at every width supported by the probe with a one-line budget. Twenty additional sequences resize populated history at a 1,000-line budget and keep scrolling after resizing back. Other builds, widths above 255, and pages split by resource pressure require separate validation. The default `Terminal::new` keeps an exact line limit.
 
+## Resize latency on December 21, 2026
+
+[resize_bench.py](resize_bench.py) runs persistent probes pinned to logical CPU 6 on an AMD Ryzen AI Max+ 395. Each starts at 96 × 26 with a 1,000-line budget. The height cycle uses 16, 40, then 26 rows. All other cycles use 80, 120, then 96 columns. One warmup cycle precedes seven measured cycles. The harness alternates engine order at every resize and compares complete frames, including history, outside the timer.
+
+The table shows median microseconds per resize over 21 samples per engine. Timing includes resizing and draining events. It excludes IPC, frame extraction, and painting. The ratio divides Ghostty time by Ratty time. See the [paired results](results/2026-12-21/resize.json) and the [earlier run before storage reuse](results/2026-12-21/resize-before.json). Timing varied across runs, particularly for height changes. The 40 ns median difference for height alone is too small to establish a consistent lead.
+
+| Workload | Ratty µs | Ghostty µs | Ratio |
+| --- | ---: | ---: | ---: |
+| Height only | 0.270 | 0.310 | 1.15× |
+| 600 hard lines | 16.040 | 84.618 | 5.28× |
+| 48,000 continuous ASCII bytes | 15.800 | 63.018 | 3.99× |
+| Colored CJK | 9.558 | 64.942 | 6.79× |
+| Emoji and combining marks | 32.942 | 173.205 | 5.26× |
+| Alternate screen over primary history | 13.596 | 76.674 | 5.64× |
+
+Height changes move rows across the viewport boundary. Intact hard lines keep their storage. Wrapped runs copy compact codes when the palettes agree and both halves of every wide character fit. The fallback handles split pairs, padding, and expanded graphemes.
+
 ## Interactive and frame latency
 
-The latency, throughput, and memory results below were recorded on December 20, 2026, before the resize and Unicode changes. The latency workload keeps the original one-way replay protocol. Live negotiation has its own correctness tests.
+The remaining measurements use the same December 21 probe binaries. The latency workload keeps the original one-way replay protocol. Live negotiation has its own correctness tests.
 
 Use Linux with Neovim, Fontconfig, Pycairo, PyGObject, Pango, and the PangoCairo introspection bindings. The tests run without a display server.
 
@@ -86,16 +104,16 @@ The [latency harness](latency.py) starts a separate persistent probe for each en
 
 The live test types into a fresh `nvim --clean` in insert mode. The timer starts before writing one key to the PTY. The harness reads through Neovim's cursor-show sequence, feeds the update, decodes the frame, and stops after Cairo flushes the surface. It checks the resulting cursor and typed character. A missing cursor-show sequence raises a timeout. This boundary depends on Neovim's output behavior. The three replay tests start immediately before sending precomputed bytes to the probe. All totals include IPC and Python decoding. Extraction includes serializing the viewport in the probe. The renderer is a test fixture with simplified decorations and a fixed palette. These measurements exclude GPU presentation, compositor scheduling, and physical display latency.
 
-Each replay workload has 192 measured frames per engine. The Neovim run has 252 measured keys per engine, including backspace and Enter. Each of six trials discards the first update. Times below are in microseconds. P50 is the median and P95 uses nearest rank across pooled samples. The [raw latency record](results/2026-12-20-frames/latency.json) includes separate feed, extraction, paint, and total intervals, plus font and package versions.
+Each replay workload has 192 measured frames per engine. The Neovim run has 252 measured keys per engine, including backspace and Enter. Each of six trials discards the first update. Times below are in microseconds. P50 is the median and P95 uses nearest rank across pooled samples. The [raw latency record](results/2026-12-21/latency.json) includes separate feed, extraction, paint, and total intervals, plus font and package versions.
 
 | Workload | Ratty extraction P50 | Ghostty extraction P50 | Ratty total P50 / P95 | Ghostty total P50 / P95 |
 | --- | ---: | ---: | ---: | ---: |
-| Progress redraw | 19.56 | 59.26 | 172.58 / 197.39 | 207.21 / 224.78 |
-| Log scroll | 21.28 | 68.87 | 1,671.60 / 1,708.39 | 1,710.94 / 1,737.49 |
-| CJK scroll | 21.20 | 65.35 | 1,058.07 / 1,069.75 | 1,098.91 / 1,118.78 |
-| Live Neovim | 20.10 | 61.23 | 153.83 / 191.78 | 191.37 / 229.55 |
+| Progress redraw | 17.52 | 59.41 | 170.27 / 190.84 | 206.63 / 220.38 |
+| Log scroll | 18.48 | 68.94 | 1,682.58 / 1,733.32 | 1,728.24 / 1,784.89 |
+| CJK scroll | 18.29 | 65.56 | 1,060.29 / 1,128.53 | 1,108.30 / 1,201.12 |
+| Live Neovim | 18.42 | 61.25 | 159.58 / 216.29 | 193.20 / 238.15 |
 
-Full-screen painting dominates log and CJK updates. The Neovim median improved by about 20% in this local setup. The comparison covers the two adapters and the common host. A different rendering backend or PTY workload can change the outcome.
+Full-screen painting dominates log and CJK updates. The Neovim median was about 17% lower for Ratty in this local setup. The comparison covers the two adapters and the common host. A different rendering backend or PTY workload can change the outcome.
 
 ## Parse and event throughput
 
@@ -107,37 +125,37 @@ Timing covers feeding preloaded data and collecting events. It excludes terminal
 
 ### With scrollback disabled
 
-See the [16 KiB samples](results/2026-12-20-frames/optimized-16384.json) and [64-byte samples](results/2026-12-20-frames/optimized-64.json) for every input hash, executable hash, elapsed time, and retained row count.
+See the [16 KiB samples](results/2026-12-21/throughput-0-16384.json) and [64-byte samples](results/2026-12-21/throughput-0-64.json) for every input hash, executable hash, elapsed time, and retained row count.
 
 | Workload | Ratty 16 KiB | Ghostty 16 KiB | Ratio | Ratty 64 B | Ghostty 64 B | Ratio |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Continuous ASCII | 4,987.3 | 2,237.2 | 2.23× | 2,174.6 | 1,498.4 | 1.45× |
-| Log lines | 2,942.2 | 1,535.5 | 1.92× | 1,379.6 | 1,032.3 | 1.34× |
-| CJK with color | 833.3 | 278.7 | 2.99× | 561.4 | 232.5 | 2.41× |
-| Progress redraw | 797.2 | 381.0 | 2.09× | 648.1 | 332.3 | 1.95× |
-| Short lines | 273.7 | 151.9 | 1.80× | 244.0 | 147.6 | 1.65× |
-| RGB and bold | 452.5 | 243.7 | 1.86× | 362.2 | 231.7 | 1.56× |
+| Continuous ASCII | 4,866.2 | 2,005.1 | 2.43× | 2,192.0 | 1,383.2 | 1.58× |
+| Log lines | 2,914.1 | 1,442.2 | 2.02× | 1,439.5 | 1,029.8 | 1.40× |
+| CJK with color | 829.7 | 257.2 | 3.23× | 556.1 | 217.8 | 2.55× |
+| Progress redraw | 816.6 | 385.7 | 2.12× | 666.5 | 332.1 | 2.01× |
+| Short lines | 271.0 | 151.1 | 1.79× | 242.6 | 145.0 | 1.67× |
+| RGB and bold | 457.6 | 232.6 | 1.97× | 362.3 | 216.1 | 1.68× |
 
 ### With a 1,000-row history budget
 
-See the [16 KiB samples](results/2026-12-20-frames/history-16384.json) and [64-byte samples](results/2026-12-20-frames/history-64.json) for every input hash, executable hash, elapsed time, and retained row count.
+See the [16 KiB samples](results/2026-12-21/throughput-1000-16384.json) and [64-byte samples](results/2026-12-21/throughput-1000-64.json) for every input hash, executable hash, elapsed time, and retained row count.
 
 | Workload | Ratty 16 KiB | Ghostty 16 KiB | Ratio | Ratty 64 B | Ghostty 64 B | Ratio |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Continuous ASCII | 3,682.2 | 910.3 | 4.05× | 1,887.1 | 644.1 | 2.93× |
-| Log lines | 2,316.8 | 530.9 | 4.36× | 1,221.0 | 412.9 | 2.96× |
-| CJK with color | 757.9 | 216.2 | 3.51× | 529.0 | 179.5 | 2.95× |
-| Progress redraw | 810.4 | 379.6 | 2.13× | 639.3 | 331.9 | 1.93× |
-| Short lines | 222.4 | 41.9 | 5.31× | 199.4 | 41.4 | 4.82× |
-| RGB and bold | 428.3 | 190.0 | 2.25× | 344.9 | 180.6 | 1.91× |
+| Continuous ASCII | 3,583.4 | 906.4 | 3.95× | 1,875.6 | 623.3 | 3.01× |
+| Log lines | 2,206.3 | 524.6 | 4.21× | 1,227.7 | 410.3 | 2.99× |
+| CJK with color | 745.7 | 214.8 | 3.47× | 517.3 | 184.9 | 2.80× |
+| Progress redraw | 821.3 | 385.6 | 2.13× | 649.9 | 323.5 | 2.01× |
+| Short lines | 211.6 | 41.7 | 5.08× | 190.7 | 40.4 | 4.72× |
+| RGB and bold | 426.8 | 190.5 | 2.24× | 345.0 | 180.0 | 1.92× |
 
 ## Private memory
 
-[measure.py](measure.py) samples Linux `Private_Clean + Private_Dirty` from `/proc/PID/smaps_rollup` before constructing 32 panes and after feeding them. The table uses the median increase per pane across three fresh processes from the [16 KiB run](results/2026-12-20-frames/optimized-16384.json). The memory test always uses a 1,000-line budget. The filled case sends each pane 600 deterministic varied lines of 80 ASCII characters plus CR/LF. Both retained 575 rows.
+[measure.py](measure.py) samples Linux `Private_Clean + Private_Dirty` from `/proc/PID/smaps_rollup` before constructing 32 panes and after feeding them. The table uses the median increase per pane across three fresh processes from the [16 KiB run](results/2026-12-21/throughput-0-16384.json). The memory test always uses a 1,000-line budget. The filled case sends each pane 600 deterministic varied lines of 80 ASCII characters plus CR/LF. Both retained 575 rows.
 
 | Workload | Ratty KiB/pane | Ghostty KiB/pane |
 | --- | ---: | ---: |
 | Empty | 13.75 | 31.00 |
-| Filled | 297.50 | 496.00 |
+| Filled | 297.50 | 495.25 |
 
 The filled run used about 40% less private memory per pane for Ratty. These counters include allocator behavior and runtime pages. Sampling happens before either probe extracts its frame. Expanding the entire history into owned cells can increase Ratty's memory use substantially.
