@@ -121,7 +121,7 @@ impl MouseEncoder {
         if !enabled {
             return Vec::new();
         }
-        let (w, h) = terminal.metrics.unwrap_or((1, 1));
+        let (w, h, _) = terminal.metrics.unwrap_or((1, 1, terminal.cols));
         let axis = |position: i32, pixels: u32, count: u16| {
             assert!(count > 0);
             let size = pixels.max(1);

@@ -312,7 +312,7 @@ impl Terminal {
 
     /// Resize using the previous cell metrics, or zero before the first report.
     pub fn resize(&mut self, cols: u16, rows: u16) -> bool {
-        let (width, height) = self.metrics.unwrap_or((0, 0));
+        let (width, height, _) = self.metrics.unwrap_or((0, 0, self.cols));
         self.resize_with_pixels(cols, rows, width, height)
     }
 
@@ -325,6 +325,42 @@ impl Terminal {
         if !budget.fits(cols, rows) || self.events.len() + sync as usize + report as usize > 256 {
             return false;
         }
+        self.reshape(cols, rows, budget);
+        self.metrics = Some((width, height, cols));
+        if sync {
+            self.modes.retain(|&m| m != 2026);
+            self.events.push(Event::SynchronizedOutput(false));
+        }
+        if report {
+            self.size_report(48);
+        }
+        true
+    }
+
+    // A DECCOLM command changes the grid without a host resize notification.
+    pub(super) fn column_mode(&mut self, wide: bool) {
+        if !self.modes.contains(&40) {
+            self.set_private(3, false);
+            return;
+        }
+        let cols = if wide { 132 } else { 80 };
+        let budget = self.budget.resized(cols);
+        if !budget.fits(cols, self.rows) {
+            return;
+        }
+        self.set_private(3, wide);
+        self.reshape(cols, self.rows, budget);
+        for row in &mut self.grid.rows {
+            row.cells.reset(self.style.bg);
+            row.wrapped = false;
+        }
+        self.dirty.fill(true);
+        self.cursor.x = if self.origin { self.left_margin } else { 0 };
+        self.cursor.y = if self.origin { self.top } else { 0 };
+        self.cursor.pending = false;
+    }
+
+    fn reshape(&mut self, cols: u16, rows: u16, budget: super::HistoryBudget) {
         if (cols, rows) != (self.cols, self.rows) {
             let size = Size {
                 cols,
@@ -389,20 +425,13 @@ impl Terminal {
             self.dirty.clear();
             self.dirty.resize(rows as usize, true);
         }
-        self.metrics = Some((width, height));
-        if sync {
-            self.modes.retain(|&m| m != 2026);
-            self.events.push(Event::SynchronizedOutput(false));
-        }
-        if report {
-            self.size_report(48);
-        }
-        true
     }
 
     pub(super) fn size_report(&mut self, op: u16) {
-        let Some((w, h)) = self.metrics else { return };
-        let (r, c) = (self.rows, self.cols);
+        let Some((w, h, c)) = self.metrics else {
+            return;
+        };
+        let r = self.rows;
         let px = w as u64 * c as u64;
         let py = h as u64 * r as u64;
         let reply = match op {

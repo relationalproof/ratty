@@ -525,9 +525,10 @@ impl Terminal {
         w.byte(self.cursor_shape);
         w.style(self.style);
         w.flag(self.metrics.is_some());
-        if let Some((x, y)) = self.metrics {
+        if let Some((x, y, host_cols)) = self.metrics {
             w.number(x);
             w.number(y);
+            w.word(host_cols);
         }
         w.flag(self.clipboard_host);
         w.flag(self.graphics_host);
@@ -629,7 +630,11 @@ impl Reader<'_> {
         }
         let style = self.style()?;
         let metrics = if self.flag()? {
-            Some((self.number()?, self.number()?))
+            let m = (self.number()?, self.number()?, self.word()?);
+            if m.2 == 0 {
+                return None;
+            }
+            Some(m)
         } else {
             None
         };

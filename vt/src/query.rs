@@ -54,7 +54,13 @@ impl Terminal {
     fn apply_private(&mut self, code: u16, on: bool) {
         match code {
             5522 if !self.clipboard_host => {}
-            3 if !self.modes.contains(&40) => {}
+            3 => self.column_mode(on),
+            5 => {
+                if self.modes.contains(&5) != on {
+                    self.dirty.fill(true);
+                }
+                self.set_private(5, on);
+            }
             6 => {
                 self.origin = on;
                 self.cursor.x = if on { self.left_margin } else { 0 };
@@ -163,9 +169,8 @@ impl Terminal {
 
     pub(super) fn keyboard(&mut self) {
         let data = self.parser.payload.as_slice();
-        let Some((&op, arg)) = data.split_first() else {
-            return;
-        };
+        // Empty CSI u is dispatched as a cursor restore by the parser.
+        let (&op, arg) = data.split_first().unwrap();
         let flags = *self.keys.last().unwrap();
         let mut parts = arg.split(|&b| b == b';');
         let n = number(parts.next().unwrap()).unwrap_or(1);

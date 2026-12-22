@@ -2101,3 +2101,35 @@ fn graphics_packets_are_bounded_opaque_and_opt_in() {
     t.feed(b"\\");
     assert!(t.take_events().is_empty());
 }
+
+#[test]
+fn column_switching_requires_permission_and_reverse_video_repaints() {
+    let mut t = Terminal::new(8, 2, 2).unwrap();
+    t.resize_with_pixels(8, 2, 10, 20);
+    t.feed(b"text\x1b[?3h");
+    assert_eq!(t.dimensions(), (8, 2));
+    t.feed(b"\x1b[?40;3h");
+    assert_eq!(t.dimensions(), (132, 2));
+    let mut t = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    t.feed(b"\x1b[18t");
+    assert_eq!(
+        t.take_events(),
+        vec![Event::PtyWrite(b"\x1b[8;2;8t".to_vec())]
+    );
+    assert_eq!(t.mode_enabled(true, 3), Some(true));
+    assert_eq!(t.plain_text(), "\n");
+    t.feed(b"next\x1b[?3l!");
+    assert_eq!(t.dimensions(), (80, 2));
+    assert_eq!(t.plain_text(), "!\n");
+    t.take_dirty_rows();
+    t.feed(b"\x1b[?5h");
+    assert_eq!(t.take_dirty_rows(), vec![0, 1]);
+    t.feed(b"\x1b[?5h");
+    assert!(t.take_dirty_rows().is_empty());
+    t.feed(b"\x1b[?5l");
+    assert_eq!(t.take_dirty_rows(), vec![0, 1]);
+    let mut limited = Terminal::new(2, 1, 10000).unwrap();
+    limited.feed(b"\x1b[?40;3h");
+    assert_eq!(limited.dimensions(), (2, 1));
+    assert_eq!(limited.mode_enabled(true, 3), Some(false));
+}

@@ -137,7 +137,21 @@ def margin_cases():
     yield "resize", [(10, 4), setup, b"\x1b[?6hABC", (12, 6), b"\x1bP$qs\x1b\\"]
 
 
+def column_cases():
+    # Each frame ends at 80 columns. Reports sample the intermediate width.
+    for i, data in enumerate((
+        b"abc\x1b[?3h\x1b[?3$p",
+        b"abc\x1b[?40;3l\x1b[?3$p",
+        b"abc\x1b[?40;3h\x1b[?3$p\x1b[18t\x1b[?3l!",
+        b"\x1b[?40;3h\x1b[1;132H\x1b[6n\x1b[?3l",
+        b"\x1b[?40;3h\x1b[?3s\x1b[?3l\x1b[?3r\x1b[18t\x1b[?3l",
+        b"\x1b[?5h\x1b[?5$p\x1b[?5l\x1b[?5$p",
+    )):
+        yield f"column-{i}", [(80, 4), data]
+
+
 GROUPS = {
+    "column_modes": (column_cases, 0, True),
     "horizontal_margins": (margin_cases, 0, False),
     "geometry": (cases, 1000, False),
     "unicode_resize": (unicode_cases, 1000, False),

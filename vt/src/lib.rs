@@ -189,7 +189,7 @@ pub struct Terminal {
     pen: annotations::Pen,
     primary: Option<Screen>,
     inactive_alt: Option<Box<Screen>>,
-    metrics: Option<(u32, u32)>,
+    metrics: Option<(u32, u32, u16)>,
     origin: bool,
     saved_origin: bool,
     left_margin: u16,
