@@ -137,7 +137,8 @@ impl Terminal {
 
     pub(super) fn print(&mut self, ch: char) {
         let c = self.cursor;
-        if !self.annotating()
+        if self.ansi & (1 << 4) == 0
+            && !self.annotating()
             && simple_wide(ch)
             && c.x + 1 < self.cols
             && self.grid[c.y as usize]

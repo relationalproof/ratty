@@ -184,6 +184,9 @@ pub struct Terminal {
     autowrap: bool,
     cursor_shape: u8,
     modes: Vec<u16>,
+    ansi: u32,
+    saved_modes: Vec<(u16, bool)>,
+    tabs: Vec<bool>,
     input: input::InputModes,
     padded_queries: bool,
     parser: parser::Parser,
@@ -242,6 +245,9 @@ impl Terminal {
             bottom: rows - 1,
             autowrap: true,
             cursor_shape: 2,
+            ansi: 1 << 12,
+            saved_modes: Vec::new(),
+            tabs: (0..cols).map(|x| x % 8 == 0).collect(),
             modes: vec![1007, 1035, 1036, 2027],
             input: input::InputModes::default(),
             keys: vec![0],
@@ -488,6 +494,18 @@ impl Terminal {
                 spacer.kind = CellKind::Blank;
                 spacer.text.push(' ');
                 self.dirty[y - 1] = true;
+            }
+        }
+        if self.ansi & (1 << 4) != 0 {
+            let row = &mut self.grid[y];
+            let count = 1 + wide as usize;
+            if x + count < self.cols as usize {
+                if row.cells[x].kind == CellKind::Tail {
+                    row.unlink(x, self.style.bg);
+                }
+                row.cells[x..].rotate_right(count);
+                row.cells[x..x + count].fill(Cell::blank(self.style.bg));
+                row.repair(self.style.bg);
             }
         }
         if self.annotating() || !self.grid[y].cells.single(x, ch, self.style) {

@@ -8,7 +8,7 @@ fn number(bytes: &[u8]) -> Option<u16> {
 // Report each negotiated DEC mode independently of the selected input format.
 const PRIVATE: &[u16] = &[
     1, 3, 4, 5, 8, 9, 12, 40, 45, 47, 66, 67, 69, 1000, 1002, 1003, 1004, 1005, 1006, 1007, 1015,
-    1016, 1035, 1036, 1039, 1047, 1048, 1049, 2004, 2026, 2027, 2031, 2048,
+    1016, 1035, 1036, 1039, 1045, 1047, 1048, 1049, 2004, 2026, 2027, 2031, 2033, 2048,
 ];
 
 impl Terminal {
@@ -32,33 +32,77 @@ impl Terminal {
         let private = data.starts_with(b"?");
         for part in data[private as usize..].split(|&b| b == b';').take(32) {
             let Some(code) = number(part) else { continue };
-            match (private, code) {
-                (true, 6) => {
-                    self.origin = on;
-                    self.cursor.x = 0;
-                    self.cursor.y = if on { self.top } else { 0 };
-                    self.cursor.pending = false;
+            if private {
+                self.apply_private(code, on);
+            } else if matches!(code, 2 | 4 | 12 | 20) {
+                self.ansi = (self.ansi & !(1 << code)) | ((on as u32) << code);
+            }
+        }
+        self.parser.payload = data;
+    }
+
+    fn apply_private(&mut self, code: u16, on: bool) {
+        match code {
+            3 if !self.modes.contains(&40) => {}
+            6 => {
+                self.origin = on;
+                self.cursor.x = 0;
+                self.cursor.y = if on { self.top } else { 0 };
+                self.cursor.pending = false;
+            }
+            7 => self.autowrap = on,
+            25 => self.cursor.visible = on,
+            47 | 1047 | 1049 => {
+                self.set_private(code, on);
+                self.alternate(code, on);
+            }
+            1048 => {
+                self.set_private(code, on);
+                self.escape(if on { b'7' } else { b'8' });
+            }
+            id if PRIVATE.contains(&id) => {
+                if id == 2048 && on {
+                    self.size_report(48);
                 }
-                (true, 7) => self.autowrap = on,
-                (true, 25) => self.cursor.visible = on,
-                (true, id @ (47 | 1047 | 1049)) => {
-                    self.set_private(id, on);
-                    self.alternate(id, on);
+                if id == 2033 && on {
+                    self.events.push(Event::PtyWrite(b"\x1b[?999;1n".to_vec()));
                 }
-                (true, 1048) => {
-                    self.set_private(1048, on);
-                    self.escape(if on { b'7' } else { b'8' });
+                if id == 2026 && self.modes.contains(&2026) != on {
+                    self.events.push(Event::SynchronizedOutput(on));
                 }
-                (true, id) if PRIVATE.contains(&id) => {
-                    if id == 2048 && on {
-                        self.size_report(48);
-                    }
-                    if id == 2026 && self.modes.contains(&2026) != on {
-                        self.events.push(Event::SynchronizedOutput(on));
-                    }
-                    self.set_private(id, on);
-                }
-                _ => {}
+                self.set_private(id, on);
+            }
+            _ => {}
+        }
+    }
+
+    /// Query the negotiated mode bit. Unknown modes have no state.
+    pub fn mode_enabled(&self, private: bool, id: u16) -> Option<bool> {
+        Some(match (private, id) {
+            (true, 6) => self.origin,
+            (true, 7) => self.autowrap,
+            (true, 25) => self.cursor.visible,
+            (true, _) if PRIVATE.contains(&id) => self.modes.contains(&id),
+            (false, 2 | 4 | 12 | 20) => self.ansi & (1 << id) != 0,
+            _ => return None,
+        })
+    }
+
+    pub(super) fn save_modes(&mut self, restore: bool) {
+        let data = std::mem::take(&mut self.parser.payload);
+        for part in data[1..].split(|&b| b == b';').take(32) {
+            let Some(id) = number(part) else { continue };
+            let Some(current) = self.mode_enabled(true, id) else {
+                continue;
+            };
+            let entry = self.saved_modes.iter_mut().find(|(n, _)| *n == id);
+            if restore {
+                let on = entry.map_or(matches!(id, 7 | 25 | 1007 | 1035 | 1036 | 2027), |v| v.1);
+                self.apply_private(id, on);
+            } else if let Some(v) = entry {
+                v.1 = current;
+            } else {
+                self.saved_modes.push((id, current));
             }
         }
         self.parser.payload = data;
@@ -73,18 +117,12 @@ impl Terminal {
         let Some(id) = number(&raw[private as usize..]) else {
             return;
         };
-        let enabled = match (private, id) {
-            (true, 6) => self.origin,
-            (true, 7) => self.autowrap,
-            (true, 25) => self.cursor.visible,
-            _ => self.modes.contains(&id),
-        };
+        let enabled = self.mode_enabled(private, id).unwrap_or(false);
         let state = match (private, id) {
             (true, 6 | 7 | 25) => 2 - enabled as u8,
             (true, _) if PRIVATE.contains(&id) => 2 - enabled as u8,
             (false, 1 | 5 | 7) => 4,
-            (false, 2 | 4 | 20) => 2,
-            (false, 12) => 1,
+            (false, 2 | 4 | 12 | 20) => 2 - enabled as u8,
             _ => 0,
         };
         let marker = if private { "?" } else { "" };

@@ -372,6 +372,9 @@ impl Terminal {
                 self.saved.pending = false;
             }
             self.budget = budget;
+            if cols != self.cols {
+                self.tabs = (0..cols).map(|x| x % 8 == 0).collect();
+            }
             self.cols = cols;
             self.rows = rows;
             self.spare.clear();

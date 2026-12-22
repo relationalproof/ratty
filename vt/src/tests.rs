@@ -1607,3 +1607,45 @@ fn prompt_regions_follow_shell_markers_and_screen_switches() {
     t.feed(b"\x1b]133;L\x07\x1b]133;I\x07x\n");
     assert_eq!(t.semantic(), Semantic::Output);
 }
+
+#[test]
+fn ansi_insert_newlines_and_saved_dec_modes() {
+    let mut t = Terminal::new(8, 3, 0).unwrap();
+    t.feed(b"abc\x1b[2G\x1b[4;20hX\nY\x1b[4;20l");
+    assert_eq!(t.plain_text(), "aXbc\nY\n");
+    t.feed("界\x1b[3G\x1b[4h界".as_bytes());
+    assert_eq!(t.viewport()[1].cells[1].kind, CellKind::Blank);
+    t.feed(b"\x1b[8Gz\x1b[?3h\x1b[?1;7;2033h\x1b[?1;7;9999;xs");
+    assert_eq!(t.mode_enabled(true, 3), Some(false));
+    assert_eq!(t.mode_enabled(false, 4), Some(true));
+    assert_eq!(t.mode_enabled(true, 7), Some(true));
+    assert_eq!(t.mode_enabled(true, 9999), None);
+    assert_eq!(
+        t.take_events(),
+        vec![Event::PtyWrite(b"\x1b[?999;1n".to_vec())]
+    );
+    t.feed(b"\x1b[?1;7;9999;s\x1b[?1;7s\x1b[?1;7l\x1b[?1;7r");
+    assert_eq!(t.mode_enabled(true, 1), Some(true));
+    assert!(t.autowrap);
+    t.feed(b"\x1b[?25l\x1b[?25r");
+    assert!(t.cursor.visible);
+}
+
+#[test]
+fn custom_tabs_and_reverse_wrap() {
+    let mut t = Terminal::new(10, 3, 0).unwrap();
+    t.feed(b"\x1b[3g\x1b[4G\x1bH\r\t");
+    assert_eq!(t.cursor.x, 3);
+    t.feed(b"\x1b[g\r\x1b[I");
+    assert_eq!(t.cursor.x, 9);
+    t.feed(b"\x1b[Z\x1b[?45h\x08");
+    assert_eq!(t.cursor.x, 0);
+    t.feed(b"1234567890\x08");
+    assert_eq!(t.cursor.x, 9);
+    t.feed(b"ab\x1b[2D");
+    assert_eq!((t.cursor.x, t.cursor.y), (9, 0));
+    t.feed(b"\x1b[3;1H\x08");
+    assert_eq!(t.cursor.y, 2);
+    t.feed(b"\x1b[?1045h\x1b[H\x08");
+    assert_eq!((t.cursor.x, t.cursor.y), (9, 2));
+}

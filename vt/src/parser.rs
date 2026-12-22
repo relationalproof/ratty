@@ -107,7 +107,11 @@ impl Terminal {
         let Some(first) = triple(bytes) else {
             return 0;
         };
-        if !self.annotating() && self.cursor.x + 1 < self.cols && super::glyph::simple_wide(first) {
+        if self.ansi & (1 << 4) == 0
+            && !self.annotating()
+            && self.cursor.x + 1 < self.cols
+            && super::glyph::simple_wide(first)
+        {
             let x = self.cursor.x as usize;
             let y = self.cursor.y as usize;
             let rest = bytes[3..]
@@ -147,12 +151,16 @@ impl Terminal {
                     && self.parser.payload.len() / 5 + self.events.len() > 256)
                 || (self.events.len() > 224
                     && self.parser.state == State::Csi
-                    && matches!(b, b'h' | b'l'))
+                    && matches!(b, b'h' | b'l' | b'r'))
             {
                 break;
             }
             if self.parser.state == State::Ground && self.parser.utf.is_empty() {
-                if (32..=126).contains(&b) && self.autowrap && !self.annotating() {
+                if (32..=126).contains(&b)
+                    && self.autowrap
+                    && !self.annotating()
+                    && self.ansi & (1 << 4) == 0
+                {
                     i += self.ascii_run(&bytes[i..]);
                     continue;
                 }
@@ -260,9 +268,14 @@ impl Terminal {
                     self.events.push(Event::Bell);
                     return;
                 }
-                8 => self.cursor.x = self.cursor.x.saturating_sub(1),
-                9 => self.cursor.x = (self.cursor.x / 8 * 8).saturating_add(8).min(self.cols - 1),
-                10..=12 => self.line_feed(),
+                8 => self.left(1),
+                9 => self.tab(1, false),
+                10..=12 => {
+                    if self.ansi & (1 << 20) != 0 {
+                        self.cursor.x = 0;
+                    }
+                    self.line_feed();
+                }
                 13 => self.cursor.x = 0,
                 _ => return,
             }
@@ -383,6 +396,7 @@ impl Terminal {
                 self.cursor.visible = visible;
             }
             b'=' | b'>' => self.set_private(66, b == b'='),
+            b'H' => self.tabs[self.cursor.x as usize] = true,
             b'D' => self.line_feed(),
             b'M' if self.cursor.y == self.top => self.shift_lines(self.top, 1, true),
             b'M' => self.cursor.y = self.cursor.y.saturating_sub(1),
@@ -404,6 +418,52 @@ impl Terminal {
                 self.events.push(Event::Reset);
             }
             _ => {}
+        }
+    }
+
+    fn tab(&mut self, mut count: u16, back: bool) {
+        self.cursor.pending = false;
+        let limit = if back { 0 } else { self.cols - 1 };
+        while self.cursor.x != limit && count != 0 {
+            if back {
+                self.cursor.x -= 1;
+            } else {
+                self.cursor.x += 1;
+            }
+            if self.tabs[self.cursor.x as usize] {
+                count -= 1;
+            }
+        }
+    }
+
+    fn left(&mut self, mut count: u16) {
+        let extended = self.modes.contains(&1045);
+        let reverse = self.autowrap && (extended || self.modes.contains(&45));
+        if reverse && self.cursor.pending {
+            count -= 1;
+        }
+        self.cursor.pending = false;
+        loop {
+            let step = count.min(self.cursor.x);
+            self.cursor.x -= step;
+            count -= step;
+            if count == 0 || !reverse {
+                break;
+            }
+            let y = self.cursor.y;
+            if y <= self.top {
+                if !extended {
+                    break;
+                }
+                self.cursor.y = self.bottom;
+            } else {
+                if !extended && !self.grid[y as usize - 1].wrapped {
+                    break;
+                }
+                self.cursor.y -= 1;
+            }
+            self.cursor.x = self.cols - 1;
+            count -= 1;
         }
     }
 
@@ -429,6 +489,7 @@ impl Terminal {
             b'h' | b'l' => return self.mode(op == b'h'),
             b'p' => return self.report_mode(),
             b'c' => return self.attributes(),
+            b's' | b'r' if data.starts_with(b"?") => return self.save_modes(op == b'r'),
             b's' if data.is_empty() => return self.escape(b'7'),
             b'u' if data.is_empty() => return self.escape(b'8'),
             b'u' => return self.keyboard(),
@@ -470,6 +531,13 @@ impl Terminal {
         }
         let n = args[0].max(1);
         match op {
+            b'I' | b'Z' => return self.tab(n, op == b'Z'),
+            b'g' if args[0] == 3 => return self.tabs.fill(false),
+            b'g' if args[0] == 0 => {
+                self.tabs[self.cursor.x as usize] = false;
+                return;
+            }
+            b'D' => return self.left(n),
             b'L' | b'M' => {
                 if (self.top..=self.bottom).contains(&self.cursor.y) {
                     self.shift_lines(self.cursor.y, n, op == b'L');
@@ -514,7 +582,6 @@ impl Terminal {
                 }
             }
             b'C' | b'a' => c.x = c.x.saturating_add(n).min(self.cols - 1),
-            b'D' => c.x = c.x.saturating_sub(n),
             b'G' | b'\x60' => c.x = n.min(self.cols) - 1,
             b'd' | b'H' | b'f' => {
                 c.y = if self.origin {
