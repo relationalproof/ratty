@@ -3,7 +3,9 @@ use std::collections::VecDeque;
 
 pub use osc7501::{Message, Terminator};
 mod cells;
+mod clipboard;
 pub use cells::Cells;
+pub use clipboard::{Clipboard, ClipboardQuery};
 #[cfg(test)]
 mod breaks;
 mod glyph;
@@ -28,6 +30,7 @@ pub use text::{Selection, TextPoint};
 #[derive(Debug, PartialEq, Eq)]
 pub enum Event {
     Bell,
+    Clipboard(Clipboard),
     Title(String),
     WorkingDirectory(String),
     Prompt(String),

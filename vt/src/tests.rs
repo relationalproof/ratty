@@ -1512,3 +1512,46 @@ fn select_and_search_across_history_and_soft_wraps() {
     t.feed(b"\x1b[?1049h");
     assert!(t.search("abc", 10).is_empty());
 }
+
+#[test]
+fn clipboard_requires_host_approval_and_preserves_the_request_terminator() {
+    let mut t = Terminal::new(4, 2, 0).unwrap();
+    for byte in b"\x1b]52;;?\x07\x1b]52;p;?\x1b\\" {
+        t.feed(&[*byte]);
+    }
+    let requests = t.take_events();
+    assert_eq!(requests.len(), 2);
+    for (i, event) in requests.iter().enumerate() {
+        let Event::Clipboard(Clipboard::Read(q)) = event else {
+            panic!()
+        };
+        assert_eq!(q.targets(), ["c", "p"][i]);
+        for data in [&b""[..], b"a", b"hi", b"\xff\0\x07", "文字🙂".as_bytes()] {
+            let bytes = q.reply(data);
+            assert!(bytes.ends_with(if i == 0 { b"\x07" } else { b"\x1b\\" }));
+            if data == b"hi" {
+                assert_eq!(&bytes[7..11], b"aGk=");
+            }
+            t.feed(&bytes);
+            assert_eq!(
+                t.take_events(),
+                vec![Event::Clipboard(Clipboard::Write {
+                    targets: q.targets().to_string(),
+                    data: data.to_vec()
+                })]
+            );
+        }
+    }
+    for payload in ["c", "x;?", "c;A", "p;abc==", "c;A===", "c;aG!=", "c;AB=="] {
+        t.feed(format!("\x1b]52;{payload}\x07").as_bytes());
+    }
+    assert!(t.take_events().is_empty());
+    t.feed(b"\x1b]52;cs0;aGk\x07");
+    assert_eq!(
+        t.take_events(),
+        vec![Event::Clipboard(Clipboard::Write {
+            targets: "cs0".to_string(),
+            data: b"hi".to_vec()
+        })]
+    );
+}

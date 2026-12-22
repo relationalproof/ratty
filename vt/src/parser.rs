@@ -340,6 +340,17 @@ impl Terminal {
         let event = match code {
             "0" | "2" => Event::Title(value.to_string()),
             "7" => Event::WorkingDirectory(value.to_string()),
+            "52" => {
+                let end = if st {
+                    super::Terminator::St
+                } else {
+                    super::Terminator::Bel
+                };
+                let Some(request) = super::Clipboard::parse(value, end) else {
+                    return;
+                };
+                Event::Clipboard(request)
+            }
             "133" => Event::Prompt(value.to_string()),
             "9" if value.starts_with("4;") => Event::Progress(value[2..].to_string()),
             _ => return,
