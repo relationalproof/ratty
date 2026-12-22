@@ -1,0 +1,67 @@
+"""Measure in-process resize times while comparing complete persistent frames."""
+import argparse
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+from statistics import median
+
+from probes import ENGINES, ROOT, session
+
+
+def workloads():
+    lines = b"".join(f"log {i:04d} ".encode() + b"abcdef" * 10 + b"\r\n" for i in range(600))
+    widths = [(80, 26), (120, 26), (96, 26)]
+    yield "height", lines, [(96, 16), (96, 40), (96, 26)]
+    yield "lines", lines, widths
+    yield "wrapped", b"0123456789abcdef" * 3000, widths
+    yield "color", (b"\x1b[32m" + "界語".encode() * 16 + b"\x1b[0m\r\n") * 400, widths
+    yield "clusters", ("👩🏾‍💻e\u0301界" * 6 + "\r\n").encode() * 300, widths
+    yield "alternate", lines + b"\x1b[?1049h\x1b[H" + b"status\r\n" * 25, widths
+
+
+def measure(data, sizes, runs):
+    times = {name: [] for name in ENGINES}
+    with session("ratty", 1000) as a, session("ghostty", 1000) as b:
+        if a(data)[2] != b(data)[2]:
+            raise RuntimeError("Unequal initial frames")
+        engines = [("ratty", a), ("ghostty", b)]
+        for cycle in range(runs + 1):
+            for size in sizes:
+                frame = None
+                for name, exchange in engines:
+                    ns, _, result = exchange(size)
+                    if frame is not None and frame != result:
+                        raise RuntimeError(f"Unequal frames at {size} in cycle {cycle}")
+                    if cycle:
+                        times[name].append(ns)
+                    frame = result
+                engines.reverse()
+    return dict(bytes=len(data), sha256=sha256(data).hexdigest(), sizes=sizes, ns=times,
+                median_us={name: median(samples) / 1000 for name, samples in times.items()})
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)))
+    parser.add_argument("--runs", type=int, default=7)
+    parser.add_argument("--json", type=Path, default=ROOT / "build/resize.json")
+    args = parser.parse_args()
+    if args.runs < 1:
+        parser.error("Use a positive cycle count")
+    os.sched_setaffinity(0, {args.cpu})
+    cpu = next(line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
+               if line.startswith("model name"))
+    results = {}
+    for name, data, sizes in workloads():
+        results[name] = measure(data, sizes, args.runs)
+        print(name, results[name]["median_us"], flush=True)
+    report = dict(cpu=cpu, logical_cpu=args.cpu, runs=args.runs, warmups=1, history=1000,
+                  binaries={k: sha256(v.read_bytes()).hexdigest() for k, v in ENGINES.items()},
+                  workloads=results)
+    args.json.parent.mkdir(parents=True, exist_ok=True)
+    args.json.write_text(json.dumps(report, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()
