@@ -1,0 +1,44 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {deflateSync} from "node:zlib";
+import {loadRatty} from "./ratty.mjs";
+
+const bytes = readFileSync(process.argv[2] ?? "build/wasm/ratty.wasm");
+assert.deepEqual(WebAssembly.Module.imports(new WebAssembly.Module(bytes)), []);
+const Terminal = await loadRatty(bytes);
+assert.throws(() => new Terminal(65537, 2), RangeError);
+assert.throws(() => new Terminal(0, 1), /status 1/);
+assert.throws(() => Terminal.restore(new Uint8Array()), /status/);
+for (const v of [1, 2, 3]) {
+  const data = readFileSync("tests/fixtures/terminal-v" + v + ".bin");
+  const t = Terminal.restore(data);
+  assert.deepEqual(t.snapshot(data.length), new Uint8Array(data));
+  assert.throws(() => t.snapshot(data.length - 1), /status 3/);
+  assert.equal(t.feed(Uint8Array.of(0x95, 0x8c)), 2);
+  assert.equal(t.text(), v === 3 ? "\n ab界" : "ab界\n");
+  t.close();
+  t.close();
+  assert.throws(() => t.text(), /closed/);
+}
+const t = new Terminal(10, 4);
+assert.equal(t.feed("\x07".repeat(300)), 256);
+assert.equal(t.events().length, 256);
+assert.equal(t.feed("\x07".repeat(44)), 44);
+assert.equal(t.events().length, 44);
+t.resize(10, 4);
+t.imageLimit(4096);
+const [full] = t.repaint(80, 64);
+assert.equal(full.pixels.length, 80 * 64 * 4);
+assert.deepEqual(t.repaint(80, 64), []);
+const red = deflateSync(Uint8Array.of(255, 0, 0)).toString("base64");
+t.feed("\x1b[2;3H\x1b_Ga=T,i=7,f=24,s=1,v=1,c=1,r=1,C=1,o=z;" + red + "\x1b\\");
+const [tile] = t.repaint(80, 64);
+assert.deepEqual([tile.x, tile.y, tile.width, tile.height], [16, 16, 8, 16]);
+assert.deepEqual(tile.pixels.slice(0, 4), Uint8Array.of(255, 0, 0, 255));
+t.feed("\x1b_Ga=d,d=A;\x1b\\");
+assert.ok(t.repaint(80, 64)[0].pixels.every(b => !b));
+t.dropSurface();
+assert.equal(t.repaint(80, 64)[0].width, 80);
+t.close();
+assert.equal(tile.pixels[0], 255);
+console.log("WebAssembly migration, backpressure, and compressed RGBA updates passed");
