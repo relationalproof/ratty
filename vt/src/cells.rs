@@ -198,6 +198,20 @@ impl Cells {
         n
     }
 
+    /// True when every column is an unstyled, unannotated blank. A printed
+    /// space is text. Reading this predicate keeps compact rows compact.
+    pub fn is_plain_blank(&self) -> bool {
+        if let Some(cells) = self.expanded.get() {
+            cells.iter().all(|cell| {
+                cell.kind == CellKind::Blank
+                    && cell.style == Style::plain()
+                    && cell.annotation == super::Annotation::default()
+            })
+        } else {
+            self.codes.iter().all(|&code| code == 0)
+        }
+    }
+
     /// Visit each column without materializing compact rows. A text borrow
     /// lasts for one callback. Blank cells contain a space and tails are empty.
     pub fn visit(&self, mut emit: impl FnMut(CellKind, &str, Style)) {

@@ -312,8 +312,18 @@ impl Engine {
             self.0.is_alternate() as u8,
         ]);
         out.extend_from_slice(&(self.0.history().len() as u32).to_le_bytes());
+        let mut empty = None;
         for row in self.0.viewport().iter().chain(self.0.history().iter()) {
             out.push(row.wrapped as u8);
+            // All rows share one width. Reuse the first blank payload within
+            // this frame without caching state across terminal mutations.
+            if row.cells.is_plain_blank() {
+                if let Some(start) = empty {
+                    out.extend_from_within(start..start + cols as usize * 20);
+                    continue;
+                }
+                empty = Some(out.len());
+            }
             row.cells.visit(|kind, text, s| {
                 let text = if kind == CellKind::Blank {
                     b"".as_slice()

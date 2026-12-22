@@ -2337,3 +2337,19 @@ fn hard_lines_keep_history_storage_and_pending_wrap_on_resize() {
     assert_eq!(t.history().len(), 3);
     assert_eq!(t.plain_text(), "ee!\n");
 }
+
+#[test]
+fn blank_row_shortcut_preserves_spaces_styles_and_annotations() {
+    let mut t = Terminal::new(8, 2, 0).unwrap();
+    assert!(t.viewport()[0].cells.is_plain_blank());
+    assert!(t.grid[0].cells.expanded.get().is_none());
+    t.feed(b" \r\n\x1b[41m\x1b[K");
+    for row in t.viewport() {
+        assert!(!row.cells.is_plain_blank());
+    }
+    let mut row = Row::new(8, Color::Default);
+    row.cells[3].annotation.pin = 5;
+    assert!(!row.cells.is_plain_blank());
+    row.cells[3].annotation.pin = 0;
+    assert!(row.cells.is_plain_blank());
+}
