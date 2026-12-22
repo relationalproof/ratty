@@ -239,6 +239,9 @@ impl Engine {
     }
 
     fn dump(&self, out: &mut Vec<u8>) {
+        // Reserve the fixed headers once, plus one byte per cell for typical text.
+        let (cols, rows) = self.0.dimensions();
+        out.reserve(11 + (rows as usize + self.0.history().len()) * (1 + 21 * cols as usize));
         let c = self.0.cursor();
         out.extend_from_slice(&c.x.to_le_bytes());
         out.extend_from_slice(&c.y.to_le_bytes());
@@ -251,25 +254,26 @@ impl Engine {
         for row in self.0.viewport().iter().chain(self.0.history().iter()) {
             out.push(row.wrapped as u8);
             row.cells.visit(|kind, text, s| {
-                out.push(match kind {
+                let text = if kind == CellKind::Blank {
+                    b"".as_slice()
+                } else {
+                    text.as_bytes()
+                };
+                let mut header = [0u8; 20];
+                header[0] = match kind {
                     CellKind::Blank | CellKind::Single => 0,
                     CellKind::Wide => 1,
                     CellKind::Tail => 2,
                     CellKind::Padding => 3,
-                });
-                for ink in [s.fg, s.bg, s.underline_color] {
-                    out.extend_from_slice(&color(ink).to_le_bytes());
-                }
-                out.extend_from_slice(&s.flags.to_le_bytes());
-                out.push(s.underline);
-                field(
-                    out,
-                    if kind == CellKind::Blank {
-                        b""
-                    } else {
-                        text.as_bytes()
-                    },
-                );
+                };
+                header[1..5].copy_from_slice(&color(s.fg).to_le_bytes());
+                header[5..9].copy_from_slice(&color(s.bg).to_le_bytes());
+                header[9..13].copy_from_slice(&color(s.underline_color).to_le_bytes());
+                header[13..15].copy_from_slice(&s.flags.to_le_bytes());
+                header[15] = s.underline;
+                header[16..].copy_from_slice(&(text.len() as u32).to_le_bytes());
+                out.extend_from_slice(&header);
+                out.extend_from_slice(text);
             });
         }
     }
