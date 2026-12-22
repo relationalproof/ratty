@@ -373,3 +373,27 @@ fn animation_frames_compose_pause_and_resume() {
     t.set_image_limit(0);
     assert!(!t.tick_images(10));
 }
+
+#[test]
+fn virtual_placement_inherits_columns_and_high_id() {
+    let mut t = term(64);
+    t.resize_with_pixels(8, 4, 1, 1);
+    send(&mut t, "a=T,i=7,U=1,c=2,r=1,f=24,s=2,v=1;/wAAAP8A");
+    t.feed("\x1b[38;2;0;0;7m\u{10eeee}\u{305}\u{305}\u{10eeee}".as_bytes());
+    restore(&mut t);
+    let mut pixels = [0; 8];
+    assert!(t.paint_images(2, 1, &mut pixels, 0..=0));
+    assert_eq!(pixels, [255, 0, 0, 255, 0, 255, 0, 255]);
+    send(
+        &mut t,
+        "a=T,i=16777223,U=1,p=3,c=2,r=1,f=24,s=2,v=1;/wAAAP8A",
+    );
+    t.feed(
+        "\r\n\x1b[38;5;7;58;5;3m\u{10eeee}\u{305}\u{305}\u{30d}\u{10eeee}\u{10eeee} \u{10eeee}"
+            .as_bytes(),
+    );
+    let tiles = t.image_tiles();
+    assert_eq!(tiles.len(), 4);
+    assert_eq!(tiles[3].image, 16777223);
+    assert_eq!(tiles[3].clip, Some((1, 1)));
+}

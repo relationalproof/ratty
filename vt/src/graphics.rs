@@ -1,5 +1,6 @@
 //! Bounded raster decoders and a CPU compositor for headless hosts.
 mod animation;
+mod placeholder;
 mod png;
 mod sixel;
 
@@ -86,6 +87,9 @@ pub struct Draw {
     pub columns: u32,
     pub rows: u32,
     pub visible: bool,
+    pub virtual_image: bool,
+    /// Optional single-cell clip in viewport coordinates.
+    pub clip: Option<(u32, u32)>,
     pub offset_x: u32,
     pub offset_y: u32,
     pub width: u32,
@@ -136,6 +140,7 @@ fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Option<Draw> {
         return None;
     }
     Some(Draw {
+        virtual_image: c.get(b'U') == 1,
         placement: c.get(b'p'),
         z: c.get(b'z') as i32,
         columns: (width + ox).div_ceil(cw),
@@ -233,16 +238,28 @@ impl Terminal {
             return false;
         }
         let (cw, ch) = metrics(self);
-        for d in self.placements() {
+        for d in self.image_tiles() {
             if !d.visible || !layers.contains(&d.z) {
                 continue;
             }
             let bitmap = self.image(d.image).unwrap();
             let left = d.col as i64 * cw as i64 + d.offset_x as i64;
             let top = d.row as i64 * ch as i64 + d.offset_y as i64;
-            for y in top.max(0)..(top + d.height as i64).min(height as i64) {
+            let (x1, y1, x2, y2) = if let Some((x, y)) = d.clip {
+                let x = x as i64 * cw as i64;
+                let y = y as i64 * ch as i64;
+                (
+                    x,
+                    y,
+                    (x + cw as i64).min(width as i64),
+                    (y + ch as i64).min(height as i64),
+                )
+            } else {
+                (0, 0, width as i64, height as i64)
+            };
+            for y in top.max(y1)..(top + d.height as i64).min(y2) {
                 let sy = d.source_y as i64 + (y - top) * d.source_height as i64 / d.height as i64;
-                for x in left.max(0)..(left + d.width as i64).min(width as i64) {
+                for x in left.max(x1)..(left + d.width as i64).min(x2) {
                     let sx =
                         d.source_x as i64 + (x - left) * d.source_width as i64 / d.width as i64;
                     let from = (sy * bitmap.width as i64 + sx) as usize * 4;
