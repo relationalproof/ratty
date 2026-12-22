@@ -145,6 +145,25 @@ impl Cells {
         Some((self.palette.len() as u32) << 24)
     }
 
+    /// Erase a nonempty compact range and both halves of any split pair.
+    /// Fall back to the expanded path when a new palette slot is unavailable.
+    pub(super) fn erase(&mut self, mut start: usize, mut end: usize, bg: Color) -> bool {
+        let Some(blank) = self.tag(Style {
+            bg,
+            ..Style::plain()
+        }) else {
+            return false;
+        };
+        if self.codes[start] & TAIL != 0 {
+            start -= 1;
+        }
+        if self.codes[end - 1] & WIDE != 0 {
+            end += 1;
+        }
+        self.codes[start..end].fill(blank);
+        true
+    }
+
     pub(super) fn ascii(&mut self, x: usize, bytes: &[u8], style: Style) -> bool {
         let Some(tag) = self.tag(style) else {
             return false;

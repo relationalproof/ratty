@@ -876,7 +876,7 @@ impl Terminal {
                         row.repair(self.style.bg);
                     } else if start == 0 && end == self.cols {
                         row.cells.reset(self.style.bg);
-                    } else {
+                    } else if !row.cells.erase(start as usize, end as usize, self.style.bg) {
                         row.cells[start as usize..end as usize]
                             .fill(super::Cell::blank(self.style.bg));
                         row.repair(self.style.bg);

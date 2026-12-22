@@ -2444,3 +2444,29 @@ fn run_visits_preserve_glyphs_styles_and_cell_boundaries() {
         }
     }
 }
+
+#[test]
+fn partial_erase_keeps_compact_rows_and_repairs_split_pairs() {
+    for command in [
+        "\x1b[3G\x1b[K",
+        "\x1b[2G\x1b[1K",
+        "\x1b[3G\x1b[J",
+        "\x1b[2G\x1b[1J",
+    ] {
+        let mut compact = Terminal::new(9, 2, 0).unwrap();
+        let mut expanded = Terminal::new(9, 2, 0).unwrap();
+        for t in [&mut compact, &mut expanded] {
+            t.feed("a界b界c\x1b[42m".as_bytes());
+        }
+        assert_eq!(expanded.grid[0].cells[1].kind, CellKind::Wide);
+        compact.feed(command.as_bytes());
+        expanded.feed(command.as_bytes());
+        assert!(compact.grid[0].cells.expanded.get().is_none());
+        assert_eq!(compact.grid[0], expanded.grid[0]);
+        for x in [1, 2] {
+            assert_eq!(compact.grid[0].cells[x], Cell::blank(Color::Indexed(2)));
+        }
+    }
+    let row = Row::new(5, Color::Indexed(1));
+    assert!(!row.cells.is_plain_blank());
+}
