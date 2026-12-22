@@ -27,6 +27,7 @@ if "$reference" || "$strict" || "$fuzz"; then ./bench/build.sh; fi
 if "$reference"; then python3 -B tests/reference.py; fi
 if "$coverage"; then tests/coverage.sh; fi
 if "$strict"; then
+    ./abi/check.sh
     python3 -B bench/test_bench.py
     python3 -B bench/test_annotations.py
     RATTY_GRAPHICS_REPORT=build/graphics.json python3 -B bench/test_graphics.py
