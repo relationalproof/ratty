@@ -8,9 +8,10 @@ import tty
 import unittest
 from unittest.mock import patch
 
+from input_check import key, mouse
 from negotiation import host
 from nvim_capture import editor
-from probes import ENGINES, differences, replies
+from probes import ENGINES, differences, read_exact, replies
 
 
 @contextmanager
@@ -78,6 +79,21 @@ class TestNegotiation(unittest.TestCase):
 
                 with patch("os.write", short_write):
                     check(b"\x1b[0n" * 64, b"\x1b[5n" * 64)
+
+    def test_host_input_on_raw_slave(self):
+        for engine in ENGINES:
+            with self.subTest(engine=engine), raw_pair() as (master, slave), host(engine, master) as t:
+                os.write(slave, b"\x1b[?1003;1004;1006;2004h\x1b[>31u")
+                t.pump(resize=(96, 26), quiet=0.02)
+                payload = t.encode(b"F\x01", mouse(0, 1, 15, 42), mouse(2, 1, 16, 43, held=True),
+                                   mouse(1, 1, 15, 42), key(20, text="a", base=97),
+                                   b"Pline\nnext", b"F\x00")
+                expected = (b"\x1b[I\x1b[<0;2;3M\x1b[<0;2;3m\x1b[97;;97u"
+                            b"\x1b[200~line\nnext\x1b[201~\x1b[O")
+                self.assertEqual(payload, expected)
+                self.assertEqual(os.write(master, payload), len(payload))
+                with os.fdopen(slave, "rb", closefd=False) as reader:
+                    self.assertEqual(read_exact(reader, len(expected)), expected)
 
     def test_neovim_round_trip(self):
         command = "call setline(1, map(range(1, 120), 'printf(\"Row %03d\", v:val)'))"
