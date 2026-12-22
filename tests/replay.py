@@ -58,6 +58,13 @@ class Replay(unittest.TestCase):
         self.assertEqual(run(image + suffix, "--restore", "--dump"),
                          run(prefix + suffix, "--dump", 5, 2, 1, 3))
 
+    def test_hidden_alternate_screen_after_scroll(self):
+        prefix = b"\x1b[?47habc\x1b[?47l"
+        suffix = b"\x1b[?47h"
+        frame = run(prefix, "--snapshot", 1, 2)
+        self.assertEqual(run(frame + suffix, "--restore"), b"b\nc\n")
+        self.assertEqual(run(prefix + suffix, 1, 2), run(frame + suffix, "--restore"))
+
     def test_bad_images(self):
         frame = run(b"a", "--snapshot", 2, 1)
         for data, args, code in [(b"", [], 1), (frame[:-1], [], 1), (frame, [1], 2),

@@ -349,6 +349,9 @@ impl Terminal {
     // The current cursor and pen cross the screen boundary. Saved
     // cursors, keyboard stacks, grids, and history belong to each screen.
     fn switch_screen(&mut self, next: Screen) -> Screen {
+        // A switch can hide a scrolled grid before feed aligns its rows.
+        // Both retained screens must be stored in logical order.
+        self.grid.align();
         let old = Screen {
             pen: std::mem::replace(&mut self.pen, next.pen),
             keys: std::mem::replace(&mut self.keys, next.keys),
@@ -378,7 +381,6 @@ impl Terminal {
             self.dirty.fill(true);
         }
         if on && !self.is_alternate() {
-            self.grid.align();
             let mut alt = self
                 .inactive_alt
                 .take()
