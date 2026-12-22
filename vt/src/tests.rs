@@ -1543,15 +1543,15 @@ fn clipboard_requires_host_approval_and_preserves_the_request_terminator() {
             );
         }
     }
-    for payload in ["c", "x;?", "c;A", "p;abc==", "c;A===", "c;aG!=", "c;AB=="] {
+    for payload in ["c", "cp;?", "c;A", "p;abc==", "c;A===", "c;aG!=", "c;AB=="] {
         t.feed(format!("\x1b]52;{payload}\x07").as_bytes());
     }
     assert!(t.take_events().is_empty());
-    t.feed(b"\x1b]52;cs0;aGk\x07");
+    t.feed(b"\x1b]52;s;aGk\x07");
     assert_eq!(
         t.take_events(),
         vec![Event::Clipboard(Clipboard::Write {
-            targets: "cs0".to_string(),
+            targets: "s".to_string(),
             data: b"hi".to_vec()
         })]
     );

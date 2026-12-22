@@ -48,11 +48,14 @@ impl ClipboardQuery {
 impl Clipboard {
     pub(super) fn parse(value: &str, terminator: Terminator) -> Option<Self> {
         let (targets, payload) = value.split_once(';')?;
-        let targets = if targets.is_empty() { "c" } else { targets };
-        if !targets.bytes().all(|c| b"cpsq01234567".contains(&c)) {
-            return None;
+        // The reference accepts a single selector. Other single-byte
+        // destinations fall back to the standard clipboard.
+        let targets = match targets {
+            "p" | "s" => targets,
+            _ if targets.len() <= 1 => "c",
+            _ => return None,
         }
-        let targets = targets.to_string();
+        .to_string();
         if payload == "?" {
             return Some(Self::Read(ClipboardQuery {
                 targets,
