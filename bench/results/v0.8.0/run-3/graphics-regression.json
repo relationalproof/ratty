@@ -6,114 +6,114 @@
   "comparisons": [
     {
       "metric": "static.full.p50_ns",
-      "current": 181971,
+      "current": 182663,
       "baseline": 183114,
-      "change_pct": -0.6242013172122252,
+      "change_pct": -0.2462946579726344,
       "review": false
     },
     {
       "metric": "static.full.p95_ns",
-      "current": 185498,
+      "current": 184937,
       "baseline": 192862,
-      "change_pct": -3.8182742064273967,
+      "change_pct": -4.109155769410256,
       "review": false
     },
     {
       "metric": "static.incremental.p50_ns",
-      "current": 691,
+      "current": 682,
       "baseline": 692,
-      "change_pct": -0.14450867052022698,
+      "change_pct": -1.4450867052023142,
       "review": false
     },
     {
       "metric": "static.incremental.p95_ns",
-      "current": 1092,
+      "current": 781,
       "baseline": 1032,
-      "change_pct": 5.813953488372103,
+      "change_pct": -24.321705426356587,
       "review": false
     },
     {
       "metric": "move.full.p50_ns",
-      "current": 183064,
+      "current": 183013,
       "baseline": 184195,
-      "change_pct": -0.6140231819539044,
+      "change_pct": -0.6417112299465288,
       "review": false
     },
     {
       "metric": "move.full.p95_ns",
-      "current": 190697,
+      "current": 187281,
       "baseline": 189305,
-      "change_pct": 0.7353213068857167,
+      "change_pct": -1.0691740841499153,
       "review": false
     },
     {
       "metric": "move.incremental.p50_ns",
-      "current": 20168,
+      "current": 20188,
       "baseline": 20428,
-      "change_pct": -1.2727628744859998,
+      "change_pct": -1.174858037987081,
       "review": false
     },
     {
       "metric": "move.incremental.p95_ns",
-      "current": 21050,
+      "current": 22412,
       "baseline": 21390,
-      "change_pct": -1.589527816736791,
+      "change_pct": 4.777933613838248,
       "review": false
     },
     {
       "metric": "overlap.full.p50_ns",
-      "current": 879880,
+      "current": 879280,
       "baseline": 885121,
-      "change_pct": -0.5921224329780927,
+      "change_pct": -0.6599097750477068,
       "review": false
     },
     {
       "metric": "overlap.full.p95_ns",
-      "current": 882255,
+      "current": 890041,
       "baseline": 953349,
-      "change_pct": -7.457290037541342,
+      "change_pct": -6.640590172119554,
       "review": false
     },
     {
       "metric": "overlap.incremental.p50_ns",
-      "current": 51397,
+      "current": 51526,
       "baseline": 52068,
-      "change_pct": -1.2886993931013335,
+      "change_pct": -1.040946454636249,
       "review": false
     },
     {
       "metric": "overlap.incremental.p95_ns",
-      "current": 52027,
+      "current": 52348,
       "baseline": 55464,
-      "change_pct": -6.196812346747437,
+      "change_pct": -5.618058560507722,
       "review": false
     },
     {
       "metric": "replace.full.p50_ns",
-      "current": 183264,
+      "current": 182533,
       "baseline": 184285,
-      "change_pct": -0.5540331551672661,
+      "change_pct": -0.950701359307593,
       "review": false
     },
     {
       "metric": "replace.full.p95_ns",
-      "current": 190618,
+      "current": 186079,
       "baseline": 190327,
-      "change_pct": 0.15289475481670145,
+      "change_pct": -2.231948173406817,
       "review": false
     },
     {
       "metric": "replace.incremental.p50_ns",
-      "current": 177273,
+      "current": 177072,
       "baseline": 178845,
-      "change_pct": -0.8789734127316984,
+      "change_pct": -0.9913612345886058,
       "review": false
     },
     {
       "metric": "replace.incremental.p95_ns",
-      "current": 180770,
+      "current": 184707,
       "baseline": 187111,
-      "change_pct": -3.3888974993453114,
+      "change_pct": -1.2847988627071594,
       "review": false
     },
     {

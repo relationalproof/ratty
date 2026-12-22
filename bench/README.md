@@ -106,24 +106,24 @@ At 96 columns, adding the 1,001st scrollback row removes 478 rows and leaves 523
 
 The [first](results/v0.8.0/run-1/), [second](results/v0.8.0/run-2/), and [third](results/v0.8.0/run-3/) trials used the same two probe binaries on logical CPU 4 of an AMD Ryzen AI Max+ 395. Each trial includes 21 ingestion samples per workload, 31 resize cycles, six frame runs per engine, and 31 samples per image scene. All comparisons check identical output. See the reproduction commands above and the [frame requirements](#interactive-and-frame-latency).
 
-Across the 24 workloads, the median of the three paired throughput ratios ranged from **1.52× to 4.78×** relative to libghostty-vt 1.0.0. The first run raised four ingestion and eight image timing flags against the v0.7.0 baselines. Neither repeat raised any flags. The first run remains in all summaries. CPU pinning does not isolate scheduling or clock changes.
+Across the 24 workloads, the median of the three paired throughput ratios ranged from **1.51× to 4.77×** relative to libghostty-vt 1.0.0. No trial raised an ingestion flag against v0.7.0. The second trial raised seven image timing flags. The first and third raised none. All three trials remain in the summaries. CPU pinning does not isolate scheduling or clock changes.
 
 The table shows microseconds. Each new entry is the median of three run-level statistics. Resize uses the median of 93 operations within each run. Frame latency uses the P95 of the complete update, including transport, decoding and painting. The historical column is the single recorded v0.7.0 run. A difference from that column can include changes in system load.
 
 | Workload | Ratty v0.7.0 historical | Ratty v0.8.0 | libghostty-vt 1.0.0 |
 | --- | ---: | ---: | ---: |
-| Height only | 0.461 | 0.541 | 0.420 |
-| 600 hard lines | 15.279 | 13.175 | 93.996 |
-| 48,000 continuous ASCII bytes | 14.958 | 14.998 | 67.186 |
-| Colored CJK | 9.959 | 5.530 | 64.190 |
-| Emoji and combining marks | 37.370 | 34.174 | 169.368 |
-| Alternate over primary history | 14.317 | 7.404 | 70.041 |
-| Progress redraw P95 | 198.583 | 173.836 | 229.080 |
-| Log scroll P95 | 1,772.276 | 1,739.714 | 1,797.863 |
-| CJK scroll P95 | 1,115.564 | 1,183.109 | 1,202.005 |
-| Neovim P95 | 247.043 | 376.186 | 515.827 |
+| Height only | 0.461 | 0.220 | 0.271 |
+| 600 hard lines | 15.279 | 7.124 | 70.693 |
+| 48,000 continuous ASCII bytes | 14.958 | 12.714 | 57.387 |
+| Colored CJK | 9.959 | 5.250 | 61.575 |
+| Emoji and combining marks | 37.370 | 36.359 | 167.064 |
+| Alternate over primary history | 14.317 | 7.163 | 69.029 |
+| Progress redraw P95 | 198.583 | 197.641 | 274.596 |
+| Log scroll P95 | 1772.276 | 1703.910 | 1805.369 |
+| CJK scroll P95 | 1115.564 | 1079.176 | 1183.973 |
+| Neovim P95 | 247.043 | 183.044 | 270.248 |
 
-Ratty's median full and incremental image times were 183.13 and 20.25 µs for movement, and 881.77 and 51.62 µs for overlap. All three trials measured a 4,556 KiB private memory increase with 4 MiB of decoded images. The [graphics comparison](#image-compositor-and-memory) checks the same scenes and pixel hashes as v0.7.0.
+Ratty's median full and incremental image times were 184.02 and 20.24 µs for movement, and 885.94 and 51.77 µs for overlap. All three trials measured a 4,556 KiB private memory increase with 4 MiB of decoded images. The [graphics comparison](#image-compositor-and-memory) checks the same scenes and pixel hashes as v0.7.0.
 
 ### Direct release comparison
 
@@ -141,7 +141,7 @@ python3 -B bench/version_pair.py ../ratty-v0.7.0/bazel-bin/bench/ratty_probe --c
 | Neovim frame extraction P95 | 16.486 | 12.769 |
 | Neovim end-to-end P95 | 197.150 | 192.397 |
 
-Partial erases can now stay compact. The probe batches repeated cells and identical empty rows within a frame. Extraction includes this serialization work. Total latency includes PTY scheduling and the shared renderer. The smaller end-to-end difference in this run should be interpreted cautiously.
+Partial erases can now stay compact. The probe batches repeated cells and identical empty rows within a frame. Extraction includes this serialization work. Total latency includes PTY scheduling and the shared renderer. Extraction P95 fell in all four trials. End-to-end P95 rose in three of the four pairs, with a median paired increase of 1.197 µs. The separate column medians do not establish an end-to-end improvement.
 
 ## Image compositor and memory
 
