@@ -76,6 +76,16 @@ def graphics(cycles):
     return memory
 
 
+def growth(samples, budget=1024):
+    """Bound peak private memory growth after the first sampled warmup."""
+    values = list(samples.values())
+    if not values or min(values) <= 0:
+        raise ValueError("Missing private memory measurements")
+    delta = max(values) - values[0]
+    return dict(start_kib=values[0], peak_kib=max(values), final_kib=values[-1],
+                growth_kib=delta, budget_kib=budget, exceeded=delta > budget)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--cycles", type=int, default=50000)
@@ -85,7 +95,12 @@ def main():
         p.error("Expected 1 to 10000000 cycles")
     result = dict(cycles=args.cycles, pty_private_kib=terminal(args.cycles),
                   graphics_private_kib=graphics(args.cycles))
+    result["memory"] = {key: growth(result[key + "_private_kib"]) for key in ("pty", "graphics")}
     args.json.write_text(json.dumps(result, indent=2) + "\n")
+    for name, row in result["memory"].items():
+        print(name, "peak private growth (KiB)", row["growth_kib"], "budget", row["budget_kib"])
+    if any(row["exceeded"] for row in result["memory"].values()):
+        raise SystemExit("Private memory growth exceeded the soak budget")
     print(args.cycles, "PTY round trips and image lifecycles passed")
 
 

@@ -8,6 +8,17 @@ from verify import compare, trace_info
 
 
 class TestProbes(unittest.TestCase):
+    def test_soak_growth(self):
+        from soak import growth
+
+        self.assertFalse(growth({100: 900, 1100: 1924})["exceeded"])
+        spike = growth({100: 900, 1100: 1925, 2100: 900})
+        self.assertTrue(spike["exceeded"])
+        self.assertEqual(spike["growth_kib"], 1025)
+        for samples in ({}, {100: 0}):
+            with self.assertRaises(ValueError):
+                growth(samples)
+
     def test_graphics_review(self):
         import graphics_regression as tracking
         import json
