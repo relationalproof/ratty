@@ -12,6 +12,7 @@ pub use clipboard::{Clipboard, ClipboardQuery, KittyClipboard, KittyOperation};
 mod breaks;
 mod glyph;
 mod grapheme;
+pub mod graphics;
 mod history;
 pub mod input;
 mod keyboard;

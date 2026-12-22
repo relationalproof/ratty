@@ -2229,3 +2229,30 @@ fn clipboard_transactions_are_atomic_bounded_and_support_aliases() {
     assert!(matches!(tx.accept(end()),Some(Action::Write(_,v)) if v.len()==64));
     tx.reset();
 }
+
+#[test]
+fn decode_rgba_png() {
+    let raw = &[
+        137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6,
+        0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 156, 99, 16, 84, 50, 118, 1,
+        0, 1, 89, 0, 171, 19, 42, 37, 171, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+    ];
+    let bitmap = graphics::Bitmap::from_png(raw, 4).unwrap();
+    assert_eq!(bitmap.pixels(), &[17, 34, 51, 68]);
+    assert_eq!((bitmap.width(), bitmap.height()), (1, 1));
+    for i in 0..raw.len() {
+        assert!(graphics::Bitmap::from_png(&raw[..i], 4).is_none());
+    }
+    assert!(graphics::Bitmap::from_png(raw, 3).is_none());
+    assert_eq!(
+        graphics::Bitmap::from_raw(1, 1, 4, bitmap.pixels(), 4).unwrap(),
+        bitmap
+    );
+    assert_eq!(
+        graphics::Bitmap::from_raw(1, 1, 3, &[1, 2, 3], 4)
+            .unwrap()
+            .pixels(),
+        &[1, 2, 3, 255]
+    );
+    assert!(graphics::Bitmap::from_raw(1, 1, 1, &[], 4).is_none());
+}
