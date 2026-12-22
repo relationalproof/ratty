@@ -2175,6 +2175,15 @@ fn clipboard_transactions_are_atomic_bounded_and_support_aliases() {
         KittyClipboard::parse(s.as_bytes(), Terminator::Bel).unwrap()
     }
     let mut tx = Transactions::new(8);
+    assert_eq!(
+        packet("type=walias:mime=???;YQ==").operation,
+        KittyOperation::Abort
+    );
+    assert!(packet("type=read;YQ==").read_contents(&[]).is_some());
+    assert_eq!(
+        packet("type=walias:mime=;YQ==").operation,
+        KittyOperation::Abort
+    );
     let begin = || packet("type=write:id=7");
     let end = || packet("type=wdata");
     assert!(tx.accept(end()).is_none());

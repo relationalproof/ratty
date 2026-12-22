@@ -453,3 +453,45 @@ fn indirect_images_require_explicit_per_call_sources() {
         }
     }
 }
+
+#[test]
+fn enforce_image_and_placement_caps_before_copying() {
+    // Paeth must select the diagonal when the two neighbors straddle it.
+    let data = png(2, 2, 8, 0, 0, &[], &[0, 50, 100, 4, 206, 1]);
+    assert_eq!(Bitmap::from_png(&data, 16).unwrap().pixels()[12], 51);
+    let mut t = term(64);
+    let mut large = vec![0; MAX_BYTES + 1];
+    assert!(Bitmap::from_png(&large, 64).is_none());
+    let wire = b"\x1b_Ga=q,t=f,i=7;aW1n\x1b\\";
+    t.feed_with_images(
+        wire,
+        &[Source {
+            medium: Medium::File,
+            name: b"img",
+            bytes: &large,
+        }],
+    );
+    send(&mut t, "a=q,i=1,t=x");
+    large.pop();
+    t.rasters.as_mut().unwrap().banks[0].pending = Some((Command::default(), large));
+    send(&mut t, "m=0;AQID");
+    assert!(t.rasters.as_ref().unwrap().banks[0].pending.is_none());
+    send(&mut t, "a=T,i=7,s=1,v=1,U=1;YWJjZA==");
+    send(&mut t, "a=d,i=7,d=f,r=99");
+    t.feed("\x1b[38;5;7m\u{10eeee}\u{305}\u{305}\u{a8e6}".as_bytes());
+    assert!(t.image_tiles().is_empty());
+    let bank = &mut t.rasters.as_mut().unwrap().banks[0];
+    bank.placements.resize_with(4096, || kitty::Placement {
+        image: 7,
+        pin: 0,
+        cmd: Command::default(),
+    });
+    t.take_events();
+    send(&mut t, "a=p,i=7");
+    assert_eq!(
+        t.take_events(),
+        vec![crate::Event::PtyWrite(
+            b"\x1b_Gi=7;EINVAL: dimensions too large\x1b\\".to_vec()
+        )]
+    );
+}
