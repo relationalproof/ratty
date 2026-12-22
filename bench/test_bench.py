@@ -48,7 +48,7 @@ class TestProbes(unittest.TestCase):
         self.assertIsNone(unmatched["change_pct"])
         self.assertIsNone(unmatched["ratty_change_pct"])
         self.assertTrue(regression.compare(record(200), dict(record(90), cpu="new"), 15)[0]["review"])
-        for cpu in ("Intel(R) Xeon(R) 6975P-C", "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S"):
+        for cpu in ("AMD EPYC 9V74 80-Core Processor", "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S"):
             self.assertEqual(regression.select_baseline(dict(record(100), cpu=cpu))["cpu"], cpu)
         for invalid in (record(0), record(200, "changed"), dict(record(200), chunk=7),
                         dict(record(200), workloads={})):

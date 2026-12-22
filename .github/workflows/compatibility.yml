@@ -55,7 +55,7 @@ jobs:
           python3 -B tests/checkpoints.py --seed "$seed" --cases 5000
           python3 -B bench/fuzz.py --seed 7501 --cases 100000
           python3 -B bench/fuzz.py --interactive --seed "$seed" --cases 10000
-      - name: Compare throughput with v0.6.0 on matching CPU models
+      - name: Compare throughput with v0.7.0 on matching CPU models
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
           for history in 0 1000; do
