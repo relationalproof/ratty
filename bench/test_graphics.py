@@ -1,5 +1,6 @@
 """Compare Kitty replies, cells, stored pixels, and resolved placement rectangles."""
 from base64 import b64encode
+import os
 from random import Random
 from struct import pack, unpack_from
 import unittest
@@ -42,6 +43,29 @@ class Graphics(unittest.TestCase):
                 self.assertEqual(left, right, (i, data))
                 a(b"V", host_input=True)
                 self.assertEqual(image(a, key), image(b, key), (i, data))
+
+    def test_seeded_sessions(self):
+        seed = int(os.environ.get("RATTY_GRAPHICS_SEED", "7501"))
+        cases = int(os.environ.get("RATTY_GRAPHICS_CASES", "64"))
+        for index in range(cases):
+            rng = Random(f"graphics-1-{seed}-{index}")
+            w, h = rng.randint(2, 12), rng.randint(2, 20)
+            channels = rng.choice([3, 4])
+            raw = rng.randbytes(w * h * channels)
+            cmd = f"a=t,i=7,s={w},v={h},f={channels * 8}"
+            if channels == 4 and rng.getrandbits(1):
+                cmd, raw = "a=t,i=7,f=100", png(w, h, raw)
+            elif rng.getrandbits(1):
+                cmd, raw = cmd + ",o=z", zlib.compress(raw)
+            x, y = rng.randrange(w), rng.randrange(h)
+            crop = f"x={x},y={y},w={rng.randint(1,w-x)},h={rng.randint(1,h-y)}"
+            place = (f"a=p,i=7,p=3,C=1,z={rng.randint(-10,10)},q={rng.randrange(3)},"
+                     f"c={rng.randint(1,5)},r={rng.randint(1,3)},{crop}")
+            steps = [packet(cmd, raw), b"A" * rng.randint(1, 8), packet(place),
+                     (rng.randint(10, 20), 5, 10, 20), b"\x1b[5;1H\n",
+                     packet("a=d,d=i,i=7,p=3"), packet("a=d,d=I,i=7")]
+            with self.subTest(seed=seed, index=index):
+                self.compare(steps, chunk=rng.choice([1, 7, 64, 16384]))
 
     def test_transmissions(self):
         rng = Random(7501)
