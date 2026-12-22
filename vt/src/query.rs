@@ -6,7 +6,7 @@ fn number(bytes: &[u8]) -> Option<u16> {
 }
 
 // Report each negotiated DEC mode independently of the selected input format.
-const PRIVATE: &[u16] = &[
+pub(super) const PRIVATE: &[u16] = &[
     1, 3, 4, 5, 8, 9, 12, 40, 45, 47, 66, 67, 69, 1000, 1002, 1003, 1004, 1005, 1006, 1007, 1015,
     1016, 1035, 1036, 1039, 1045, 1047, 1048, 1049, 2004, 2026, 2027, 2031, 2033, 2048, 5522,
 ];

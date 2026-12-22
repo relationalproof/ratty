@@ -5,7 +5,7 @@ const CSI_LIMIT: usize = 128;
 const OSC_LIMIT: usize = 4096;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum State {
+pub(super) enum State {
     Ground,
     Esc,
     Intermediate,
@@ -19,9 +19,9 @@ enum State {
 
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Parser {
-    state: State,
+    pub(super) state: State,
     pub(super) payload: Vec<u8>,
-    utf: Vec<u8>,
+    pub(super) utf: Vec<u8>,
 }
 
 impl Parser {

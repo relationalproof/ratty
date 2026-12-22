@@ -3,9 +3,9 @@ use super::MAX_CELLS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) struct HistoryBudget {
-    lines: usize,
+    pub(super) lines: usize,
     pub page_rows: usize,
-    adaptive: bool,
+    pub(super) adaptive: bool,
 }
 
 impl HistoryBudget {

@@ -1721,3 +1721,178 @@ fn paste_event_mode_requires_an_opted_in_host() {
     t.feed(b"\x1b[?5522r\x1bc");
     assert_eq!(t.mode_enabled(true, 5522), Some(false));
 }
+
+#[test]
+fn snapshot_at_every_byte_keeps_partial_parser_and_pending_events() {
+    let data = concat!(
+        "\x1b]2;test\x07\x1b]7;file:///tmp\x07\x1b]9;4;1;25\x07\x07",
+        "\x1b]7501;state=working:id=build\x1b\\\x1b]52;p;?\x1b\\\x1b]52;c;aGk=\x07",
+        "\x1b[?2026h\x1b[?2048h\x1b[?1;25s\x1b[?1002;1006h\x1b[>4;2m",
+        "\x1b[>31u\x1b[38;2;5;6;7;48;5;9;4:3mhello界",
+        "\x1b]8;id=1;https://example.org\x1b\\link👩🏾‍💻\x1b]8;;\x07",
+        "\x1b]133;A\x07$\x1b]133;B\x07ls\x1b]133;C\x07\r\n",
+        "\x1b7\x1b[?1049h\x1b[>8u\x1b[?u\x1b[6n\x1b[?1049l\x1b8",
+        "\x1bP$qm\x1b\\\x1b_opaque\x1b\\\x1b(B\x1b[?2026l\x1bcOK"
+    )
+    .as_bytes();
+    let mut original = Terminal::with_ghostty_history(9, 3, 5).unwrap();
+    original.set_clipboard_host(true);
+    original.set_padded_queries(true);
+    assert!(original.resize_with_pixels(9, 3, 8, 16));
+    original.take_dirty_rows();
+    let mut image = original.snapshot().unwrap();
+    for &byte in data {
+        let mut restored = Terminal::restore(&image).unwrap();
+        assert_eq!(image, restored.snapshot().unwrap());
+        assert_eq!(original.feed(&[byte]), 1);
+        assert_eq!(restored.feed(&[byte]), 1);
+        image = original.snapshot().unwrap();
+        assert_eq!(image, restored.snapshot().unwrap());
+    }
+    let mut restored = Terminal::restore(&image).unwrap();
+    assert_eq!(original.take_events(), restored.take_events());
+    assert!(restored.take_events().is_empty());
+    assert_eq!(original, restored);
+}
+
+#[test]
+fn snapshot_preserves_history_policy_screen_and_full_queue() {
+    let mut t = Terminal::with_history_pages(4, 2, 4, 2).unwrap();
+    t.feed("a界b界e\u{301}\r\nbb\r\ncc\r\ndd\r\nee\r\nff".as_bytes());
+    t.feed(b"\x1b[?47hALT\x1b[?47l\x1b[?6h\x1b[?1;7s");
+    assert_eq!(t.feed(&[7; 257]), 256);
+    let mut copy = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    assert_eq!(copy.feed(b"A"), 0);
+    assert_eq!(copy.take_events(), t.take_events());
+    for cols in [7, 3, 6, 2, 4] {
+        for v in [&mut t, &mut copy] {
+            assert!(v.resize(cols, 3));
+            v.feed(b"\x1b[?47h\x1b[6n\x1b[?47l\x1b[?1;7rnext\r\n");
+        }
+        assert_eq!(copy.snapshot().unwrap(), t.snapshot().unwrap());
+    }
+}
+
+#[test]
+fn snapshot_rejects_corruption_and_inconsistent_state() {
+    let mut t = Terminal::new(4, 2, 2).unwrap();
+    t.feed(
+        "界\u{301}x\r\ny\x1b[?1s\x1b]52;c;?\x07\x1b[?1049h\x1b]8;;uri\x07abc\x1b]133;A\x07"
+            .as_bytes(),
+    );
+    t.feed(&[0xf0]);
+    let image = t.snapshot().unwrap();
+    for n in 0..image.len() {
+        assert!(Terminal::restore(&image[..n]).is_err());
+    }
+    let mut damaged = image.clone();
+    damaged[8] = 99;
+    assert_eq!(
+        Terminal::restore(&damaged),
+        Err(SnapshotError::UnsupportedVersion)
+    );
+    damaged = image.clone();
+    damaged[12] ^= 1;
+    assert_eq!(Terminal::restore(&damaged), Err(SnapshotError::Invalid));
+    let mut invalid = Terminal::new(4, 2, 0).unwrap();
+    invalid.keys.clear();
+    assert!(Terminal::restore(&invalid.snapshot().unwrap()).is_err());
+    invalid.keys.push(0);
+    invalid.grid[0].cells[3].kind = CellKind::Wide;
+    invalid.grid[0].cells[3].text = "界".to_string();
+    assert!(Terminal::restore(&invalid.snapshot().unwrap()).is_err());
+}
+
+#[test]
+fn snapshot_validates_the_inner_format_independently_of_checksum() {
+    fn signed(payload: &[u8]) -> Vec<u8> {
+        let mut image = payload.to_vec();
+        image.extend_from_slice(&snapshot::checksum(payload).to_le_bytes());
+        image
+    }
+    let mut t = Terminal::new(4, 2, 2).unwrap();
+    t.resize_with_pixels(4, 2, 10, 21);
+    t.set_clipboard_host(true);
+    t.feed(
+        concat!(
+            "\x1bc\x07\x1b[?1;7;5522s\x1b[?2026h\x1b[?2048h\x1b]2;t\x07\x1b]7;pwd\x07",
+            "\x1b]133;A\x07\x1b]9;4;1;3\x07\x1b]7501;?\x07\x1b]52;c;?\x07\x1b]52;s;YQ==\x07",
+            "\x1b]8;id=k;target\x07\x1b[38;2;1;2;3;48;5;4mabc界\x1b]8;;\x07\r\n",
+            "\x1b[?1049h界\x1b]8;;target\x07ab"
+        )
+        .as_bytes(),
+    );
+    t.feed(&[0xf0]);
+    let image = t.snapshot().unwrap();
+    assert_eq!(
+        Terminal::restore(&image).unwrap().snapshot().unwrap(),
+        image
+    );
+    let body = &image[..image.len() - 8];
+    for n in 10..body.len() {
+        assert!(Terminal::restore(&signed(&body[..n])).is_err());
+        let mut bytes = body.to_vec();
+        bytes[n] = 255;
+        if let Ok(restored) = Terminal::restore(&signed(&bytes)) {
+            assert_eq!(restored.snapshot().unwrap(), signed(&bytes));
+        }
+    }
+    let mut extra = body.to_vec();
+    extra.push(0);
+    assert!(Terminal::restore(&signed(&extra)).is_err());
+    assert_eq!(t.snapshot_with_limit(1), Err(SnapshotError::TooLarge));
+    assert_eq!(
+        t.snapshot_with_limit(image.len() - 1),
+        Err(SnapshotError::TooLarge)
+    );
+    assert_eq!(
+        Terminal::restore_with_limit(&image, 128),
+        Err(SnapshotError::TooLarge)
+    );
+    let mut compact = Terminal::new(5, 1, 0).unwrap();
+    assert_eq!(compact.snapshot_with_limit(1), Err(SnapshotError::TooLarge));
+    compact.feed(b"\x1b[31mred");
+    compact.grid[0].cells.codes[0] = 0xffffffff;
+    assert!(Terminal::restore(&compact.snapshot().unwrap()).is_err());
+    let mut active = Terminal::new(1, 1, 0).unwrap();
+    active.feed(b"\x1b[?47h");
+    let active = active.snapshot().unwrap();
+    // Both blank screens have identical encodings. Omit the second
+    // one while leaving the alternate screen active.
+    let mut no_primary = active[..active.len() - 8].to_vec();
+    let len = no_primary.len();
+    let size = (1..len / 2)
+        .rev()
+        .find(|&n| {
+            no_primary[len - n - 1] == 1
+                && no_primary[len - n..] == no_primary[len - 2 * n - 1..len - n - 1]
+        })
+        .unwrap();
+    no_primary.truncate(len - size);
+    *no_primary.last_mut().unwrap() = 0;
+    assert!(Terminal::restore(&signed(&no_primary)).is_err());
+}
+
+#[test]
+fn snapshot_validates_cell_shapes_and_keyboard_limits() {
+    let mut t = Terminal::new(4, 1, 0).unwrap();
+    t.feed(b"\x1b[>4;2m");
+    let mut e = input::KeyEvent::press(input::Key::DIGIT_1, "!");
+    e.mods = input::SHIFT;
+    assert_eq!(t.encode_key(e), b"!");
+    t.grid[0].cells[0].text.clear();
+    assert_eq!(t.snapshot_with_limit(1), Err(SnapshotError::TooLarge));
+    assert!(Terminal::restore(&t.snapshot().unwrap()).is_err());
+    t.grid[0].cells[0].text.push('x');
+    assert!(Terminal::restore(&t.snapshot().unwrap()).is_err());
+    t.grid[0].cells[0].kind = CellKind::Tail;
+    assert!(Terminal::restore(&t.snapshot().unwrap()).is_err());
+    t.grid[0].cells.reset(Color::Default);
+    for code in [0x800000, 0x110000, 0x200000, 0x400000, 0x00600000] {
+        t.grid[0].cells.codes[0] = code;
+        assert!(Terminal::restore(&t.snapshot().unwrap()).is_err());
+    }
+    t.grid[0].cells.codes[0] = 0;
+    t.keys[0] = 32;
+    assert!(Terminal::restore(&t.snapshot().unwrap()).is_err());
+}

@@ -12,8 +12,8 @@ pub enum Clipboard {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClipboardQuery {
-    targets: String,
-    terminator: Terminator,
+    pub(super) targets: String,
+    pub(super) terminator: Terminator,
 }
 
 impl ClipboardQuery {

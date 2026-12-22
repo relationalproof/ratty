@@ -12,9 +12,9 @@ const TAIL: u32 = 1 << 22;
 /// Zero denotes an untouched blank. The high byte selects a row-local style.
 #[derive(Clone, Debug)]
 pub struct Cells {
-    codes: Vec<u32>,
-    palette: Vec<Style>,
-    expanded: OnceLock<Vec<Cell>>,
+    pub(super) codes: Vec<u32>,
+    pub(super) palette: Vec<Style>,
+    pub(super) expanded: OnceLock<Vec<Cell>>,
 }
 
 impl Cells {

@@ -22,6 +22,8 @@ pub use grapheme::GraphemeState;
 mod parser;
 mod query;
 mod resize;
+mod snapshot;
+pub use snapshot::{SNAPSHOT_VERSION, SnapshotError};
 mod style;
 mod tables;
 mod text;
