@@ -76,6 +76,7 @@ impl Terminal {
         if end == 0 {
             return zero;
         }
+        let edge = self.print_edge() as usize;
         let row = &mut self.grid[y];
         let mut x = end - 1;
         if row.cells[x].kind == CellKind::Tail {
@@ -115,26 +116,33 @@ impl Terminal {
         let style = base.style;
         // A selector or joining scalar can widen an already printed glyph
         // at the margin. Move its full text and attributes to the next row.
-        if grow && x + 1 == row.cells.len() {
+        if grow && x == edge {
             if !self.autowrap || self.cols == 1 {
                 return true;
             }
             let mut head = base.clone();
             head.kind = CellKind::Wide;
             head.text.push(ch);
-            row.cells[x] = Cell {
-                annotation: super::Annotation::default(),
-                text: String::new(),
-                kind: CellKind::Padding,
-                style,
+            row.cells[x] = if x + 1 == row.cells.len() {
+                Cell {
+                    annotation: super::Annotation::default(),
+                    text: String::new(),
+                    kind: CellKind::Padding,
+                    style,
+                }
+            } else {
+                Cell::blank(style.bg)
             };
-            row.wrapped = true;
+            row.wrapped = x + 1 == row.cells.len();
             self.dirty[y] = true;
+            self.cursor.x = self.left_margin;
             self.line_feed();
             let y = self.cursor.y as usize;
             let target = &mut self.grid[y];
-            target.unlink(1, style.bg);
-            target.cells[1] = Cell {
+            let start = self.left_margin as usize;
+            target.unlink(start, style.bg);
+            target.unlink(start + 1, style.bg);
+            target.cells[start + 1] = Cell {
                 annotation: super::Annotation {
                     anchor: 0,
                     ..head.annotation.clone()
@@ -143,9 +151,9 @@ impl Terminal {
                 kind: CellKind::Tail,
                 style,
             };
-            target.cells[0] = head;
-            self.cursor.x = 2.min(self.cols - 1);
-            self.cursor.pending = self.cols == 2;
+            target.cells[start] = head;
+            self.cursor.x = (self.left_margin + 2).min(self.right_margin);
+            self.cursor.pending = self.left_margin + 1 == self.right_margin;
             self.dirty[y] = true;
             return true;
         }
@@ -167,8 +175,8 @@ impl Terminal {
                 kind: CellKind::Tail,
                 style,
             };
-            self.cursor.x = (x + 2).min(row.cells.len() - 1) as u16;
-            self.cursor.pending = x + 2 == row.cells.len();
+            self.cursor.x = (x + 2).min(edge) as u16;
+            self.cursor.pending = x + 1 == edge;
         }
         self.dirty[y] = true;
         true
@@ -176,7 +184,9 @@ impl Terminal {
 
     pub(super) fn print(&mut self, ch: char) {
         let c = self.cursor;
-        if self.ansi & (1 << 4) == 0
+        if !self.partial_width()
+            && !c.pending
+            && self.ansi & (1 << 4) == 0
             && !self.annotating()
             && simple_wide(ch)
             && c.x + 1 < self.cols
@@ -198,18 +208,22 @@ impl Terminal {
             self.print_scalar('�', false);
             return;
         }
-        if wide && (!c.pending || !self.autowrap) && c.x + 1 == self.cols {
+        if wide && (!c.pending || !self.autowrap) && c.x == self.print_edge() {
             if !self.autowrap {
                 self.cursor.pending = false;
                 return;
             }
             let row = &mut self.grid[c.y as usize];
             row.unlink(c.x as usize, self.style.bg);
-            row.cells[c.x as usize] = Cell {
-                text: String::new(),
-                annotation: super::Annotation::default(),
-                kind: CellKind::Padding,
-                style: self.style,
+            row.cells[c.x as usize] = if c.x + 1 == self.cols {
+                Cell {
+                    text: String::new(),
+                    annotation: super::Annotation::default(),
+                    kind: CellKind::Padding,
+                    style: self.style,
+                }
+            } else {
+                Cell::blank(self.style.bg)
             };
             self.cursor.pending = true;
         }
@@ -217,6 +231,7 @@ impl Terminal {
         if wide {
             let y = self.cursor.y as usize;
             let x = self.cursor.x as usize;
+            let edge = self.print_edge() as usize;
             let row = &mut self.grid[y];
             row.unlink(x, self.style.bg);
             row.cells[x - 1].kind = CellKind::Wide;
@@ -226,8 +241,8 @@ impl Terminal {
                 kind: CellKind::Tail,
                 style: self.style,
             };
-            self.cursor.pending = x + 1 == row.cells.len();
-            self.cursor.x = (x + 1).min(row.cells.len() - 1) as u16;
+            self.cursor.pending = x == edge;
+            self.cursor.x = (x + 1).min(edge) as u16;
         }
     }
 }

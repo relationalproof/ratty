@@ -1832,9 +1832,11 @@ fn snapshot_validates_the_inner_format_independently_of_checksum() {
     for n in 10..body.len() {
         assert!(Terminal::restore(&signed(&body[..n])).is_err());
         let mut bytes = body.to_vec();
-        bytes[n] = 255;
-        if let Ok(restored) = Terminal::restore(&signed(&bytes)) {
-            assert_eq!(restored.snapshot().unwrap(), signed(&bytes));
+        for v in [0, 1, 2, 255] {
+            bytes[n] = v;
+            if let Ok(restored) = Terminal::restore(&signed(&bytes)) {
+                assert_eq!(restored.snapshot().unwrap(), signed(&bytes));
+            }
         }
     }
     let mut extra = body.to_vec();
@@ -1956,4 +1958,50 @@ fn incremental_search_stays_bounded_across_empty_lines_and_history() {
     let hit = t.search("a界z", 1)[0];
     assert!(t.set_selection(Some(hit)));
     assert_eq!(t.selection(), Some(hit));
+}
+
+#[test]
+fn horizontal_margins_preserve_neighbors_and_report_relative_positions() {
+    let mut t = Terminal::new(10, 3, 4).unwrap();
+    t.feed(b"aaaaaaaaaa\r\nbbbbbbbbbb\r\ncccccccccc");
+    t.feed(b"\x1b[?69h\x1b[3;7s\x1b[9;2s\x1bP$qs\x1b\\\x1b[?6h\x1b[2;4H\x1b[6n");
+    assert_eq!(
+        t.take_events(),
+        vec![
+            Event::PtyWrite(b"\x1bP1$r3;7s\x1b\\".to_vec()),
+            Event::PtyWrite(b"\x1b[2;4R".to_vec()),
+        ]
+    );
+    let mut t = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    t.feed(b"\x1b[L");
+    assert_eq!(t.plain_text(), "aaaaaaaaaa\nbb     bbb\nccbbbbbccc");
+    t.feed(b"\x1b[3;1H\n");
+    assert_eq!(t.plain_text(), "aa     aaa\nbbbbbbbbbb\ncc     ccc");
+    assert!(t.history().is_empty());
+    t.feed(b"\x1b[?6l\x1b[H\r\x1b[2P\x1b[10G\x1b[2@X");
+    assert!(t.plain_text().starts_with("aa     aaX"));
+    t.feed(b"\x1b[?6h\t\x1b[Z\x1bE");
+    assert_eq!((t.cursor.x, t.cursor.y), (2, 1));
+    t.feed(b"\x1b[?69l");
+    assert!(!t.partial_width());
+    t.feed(b"\x1b[?69h\x1b[3;7s\x1b[s\x1b[2;s");
+    assert!(t.resize(7, 4));
+    assert!(!t.partial_width());
+}
+
+#[test]
+fn horizontal_margins_wrap_wide_and_joined_glyphs() {
+    for glyph in ["界", "❤️"] {
+        let mut t = Terminal::new(10, 3, 2).unwrap();
+        t.feed(b"\x1b[?69h\x1b[3;7s\x1b[7G");
+        t.feed(glyph.as_bytes());
+        assert_eq!((t.cursor.x, t.cursor.y), (4, 1));
+        assert!(!t.grid[0].wrapped);
+        assert_eq!(t.grid[1].cells[2].text, glyph);
+        t.feed(b"\x1b[6G");
+        t.feed(glyph.as_bytes());
+        assert!(t.cursor.pending);
+        t.feed(b"\x1b[?69lZ");
+        assert_eq!((t.cursor.x, t.cursor.y), (1, 2));
+    }
 }

@@ -378,6 +378,8 @@ impl Terminal {
             self.cols = cols;
             self.rows = rows;
             self.spare.clear();
+            self.left_margin = 0;
+            self.right_margin = cols - 1;
             self.top = 0;
             self.bottom = rows - 1;
             self.dirty.clear();

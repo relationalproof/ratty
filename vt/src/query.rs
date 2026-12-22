@@ -57,9 +57,16 @@ impl Terminal {
             3 if !self.modes.contains(&40) => {}
             6 => {
                 self.origin = on;
-                self.cursor.x = 0;
+                self.cursor.x = if on { self.left_margin } else { 0 };
                 self.cursor.y = if on { self.top } else { 0 };
                 self.cursor.pending = false;
+            }
+            69 => {
+                self.set_private(69, on);
+                if !on {
+                    self.left_margin = 0;
+                    self.right_margin = self.cols - 1;
+                }
             }
             7 => self.autowrap = on,
             25 => self.cursor.visible = on,
@@ -249,6 +256,9 @@ impl Terminal {
         } else if let Some(setting) = data.strip_prefix(b"$q") {
             let status = match setting {
                 b"m" => self.style.report(),
+                b"s" if self.modes.contains(&69) => {
+                    format!("{};{}s", self.left_margin + 1, self.right_margin + 1)
+                }
                 b"r" => format!("{};{}r", self.top + 1, self.bottom + 1),
                 b" q" => format!("{} q", self.cursor_shape),
                 _ if setting.len() > 2 => return,

@@ -107,7 +107,9 @@ impl Terminal {
         let Some(first) = triple(bytes) else {
             return 0;
         };
-        if self.ansi & (1 << 4) == 0
+        if !self.partial_width()
+            && !self.cursor.pending
+            && self.ansi & (1 << 4) == 0
             && !self.annotating()
             && self.cursor.x + 1 < self.cols
             && super::glyph::simple_wide(first)
@@ -157,6 +159,8 @@ impl Terminal {
             }
             if self.parser.state == State::Ground && self.parser.utf.is_empty() {
                 if (32..=126).contains(&b)
+                    && !self.partial_width()
+                    && (!self.cursor.pending || self.cursor.x + 1 == self.cols)
                     && self.autowrap
                     && !self.annotating()
                     && self.ansi & (1 << 4) == 0
@@ -181,7 +185,7 @@ impl Terminal {
                     }
                 }
                 if b == b'\r' && bytes.get(i + 1) == Some(&b'\n') {
-                    self.cursor.x = 0;
+                    self.cursor.x = self.home_column();
                     self.line_feed();
                     i += 2;
                     continue;
@@ -288,11 +292,11 @@ impl Terminal {
                 9 => self.tab(1, false),
                 10..=12 => {
                     if self.ansi & (1 << 20) != 0 {
-                        self.cursor.x = 0;
+                        self.cursor.x = self.home_column();
                     }
                     self.line_feed();
                 }
-                13 => self.cursor.x = 0,
+                13 => self.cursor.x = self.home_column(),
                 _ => return,
             }
             self.cursor.pending = false;
@@ -414,10 +418,14 @@ impl Terminal {
             b'=' | b'>' => self.set_private(66, b == b'='),
             b'H' => self.tabs[self.cursor.x as usize] = true,
             b'D' => self.line_feed(),
-            b'M' if self.cursor.y == self.top => self.shift_lines(self.top, 1, true),
+            b'M' if self.cursor.y == self.top
+                && (self.left_margin..=self.right_margin).contains(&self.cursor.x) =>
+            {
+                self.shift_lines(self.top, 1, true)
+            }
             b'M' => self.cursor.y = self.cursor.y.saturating_sub(1),
             b'E' => {
-                self.cursor.x = 0;
+                self.cursor.x = self.home_column();
                 self.line_feed();
             }
             b'c' => {
@@ -441,7 +449,11 @@ impl Terminal {
 
     fn tab(&mut self, mut count: u16, back: bool) {
         self.cursor.pending = false;
-        let limit = if back { 0 } else { self.cols - 1 };
+        let limit = if back {
+            if self.origin { self.home_column() } else { 0 }
+        } else {
+            self.right_margin.max(self.cursor.x)
+        };
         while self.cursor.x != limit && count != 0 {
             if back {
                 self.cursor.x -= 1;
@@ -462,7 +474,7 @@ impl Terminal {
         }
         self.cursor.pending = false;
         loop {
-            let step = count.min(self.cursor.x);
+            let step = count.min(self.cursor.x - self.home_column());
             self.cursor.x -= step;
             count -= step;
             if count == 0 || !reverse {
@@ -480,7 +492,7 @@ impl Terminal {
                 }
                 self.cursor.y -= 1;
             }
-            self.cursor.x = self.cols - 1;
+            self.cursor.x = self.right_margin;
             count -= 1;
         }
     }
@@ -488,7 +500,11 @@ impl Terminal {
     fn report_position(&mut self, private: bool) {
         let offset = if self.origin { self.top } else { 0 };
         let y = self.cursor.y.saturating_sub(offset) + 1;
-        let x = self.cursor.x + 1;
+        let x = self
+            .cursor
+            .x
+            .saturating_sub(if self.origin { self.left_margin } else { 0 })
+            + 1;
         let reply = if private {
             format!("\x1b[?{y};{x};1R")
         } else {
@@ -508,7 +524,7 @@ impl Terminal {
             b'p' => return self.report_mode(),
             b'c' => return self.attributes(),
             b's' | b'r' if data.starts_with(b"?") => return self.save_modes(op == b'r'),
-            b's' if data.is_empty() => return self.escape(b'7'),
+            b's' if data.is_empty() && !self.modes.contains(&69) => return self.escape(b'7'),
             b'u' if data.is_empty() => return self.escape(b'8'),
             b'u' => return self.keyboard(),
             b'n' if data == b"?6" => return self.report_position(true),
@@ -549,6 +565,16 @@ impl Terminal {
         }
         let n = args[0].max(1);
         match op {
+            b's' if self.modes.contains(&69) && i < 2 => {
+                let right = if args[1] == 0 { self.cols } else { args[1] };
+                if n < right && right <= self.cols {
+                    (self.left_margin, self.right_margin) = wrap::margins(n, right, self.cols);
+                    self.cursor.x = if self.origin { self.left_margin } else { 0 };
+                    self.cursor.y = if self.origin { self.top } else { 0 };
+                    self.cursor.pending = false;
+                }
+                return;
+            }
             b'I' | b'Z' => return self.tab(n, op == b'Z'),
             b'g' if args[0] == 3 => return self.tabs.fill(false),
             b'g' if args[0] == 0 => {
@@ -557,9 +583,11 @@ impl Terminal {
             }
             b'D' => return self.left(n),
             b'L' | b'M' => {
-                if (self.top..=self.bottom).contains(&self.cursor.y) {
+                if (self.top..=self.bottom).contains(&self.cursor.y)
+                    && (self.left_margin..=self.right_margin).contains(&self.cursor.x)
+                {
                     self.shift_lines(self.cursor.y, n, op == b'L');
-                    self.cursor.x = 0;
+                    self.cursor.x = self.home_column();
                     self.cursor.pending = false;
                 }
                 return;
@@ -577,13 +605,24 @@ impl Terminal {
             b'T' if i == 0 => return self.shift_lines(self.top, n, true),
             _ => {}
         }
+        let edge = self.print_edge();
+        let home = self.home_column();
+        let column = |n: u16| {
+            if self.origin {
+                self.left_margin
+                    .saturating_add(n.max(1) - 1)
+                    .min(self.right_margin)
+            } else {
+                n.max(1).min(self.cols) - 1
+            }
+        };
         let c = &mut self.cursor;
         match op {
             b'A' | b'F' => {
                 let limit = if c.y >= self.top { self.top } else { 0 };
                 c.y = c.y.saturating_sub(n).max(limit);
                 if op == b'F' {
-                    c.x = 0;
+                    c.x = home;
                 }
             }
             b'B' | b'E' | b'e' => {
@@ -596,11 +635,11 @@ impl Terminal {
                 };
                 c.y = c.y.saturating_add(n).min(limit);
                 if op == b'E' {
-                    c.x = 0;
+                    c.x = home;
                 }
             }
-            b'C' | b'a' => c.x = c.x.saturating_add(n).min(self.cols - 1),
-            b'G' | b'\x60' => c.x = n.min(self.cols) - 1,
+            b'C' | b'a' => c.x = c.x.saturating_add(n).min(edge),
+            b'G' | b'\x60' => c.x = column(n),
             b'd' | b'H' | b'f' => {
                 c.y = if self.origin {
                     self.top.saturating_add(n - 1).min(self.bottom)
@@ -608,7 +647,7 @@ impl Terminal {
                     n.min(self.rows) - 1
                 };
                 if op != b'd' {
-                    c.x = args[1].max(1).min(self.cols) - 1;
+                    c.x = column(args[1]);
                 }
             }
             b'r' => {
@@ -618,10 +657,14 @@ impl Terminal {
                 }
                 assert!(n > 0 && n < bottom && bottom <= self.rows);
                 (self.top, self.bottom) = wrap::margins(n, bottom, self.rows);
-                c.x = 0;
+                c.x = column(1);
                 c.y = if self.origin { self.top } else { 0 };
             }
             b'@' | b'P' | b'X' => {
+                if op != b'X' && !(self.left_margin..=self.right_margin).contains(&c.x) {
+                    return;
+                }
+                let edge = if op == b'X' { self.cols - 1 } else { edge };
                 let y = c.y as usize;
                 let last = self.cols as usize - 1;
                 // DCH and ECH split a wrapped wide glyph at either half.
@@ -651,7 +694,7 @@ impl Terminal {
                 // Cut wide pairs at edit boundaries before moving cells. Otherwise
                 // deleting a tail and the next head can splice two unrelated glyphs.
                 let start = c.x as usize;
-                let end = start.saturating_add(n as usize).min(row.cells.len());
+                let end = start.saturating_add(n as usize).min(edge as usize + 1);
                 if row.cells[start].kind == super::CellKind::Tail {
                     row.cells[start - 1] = super::Cell::blank(self.style.bg);
                 }
@@ -661,7 +704,7 @@ impl Terminal {
                 {
                     row.cells[end] = super::Cell::blank(self.style.bg);
                 }
-                let rest = &mut row.cells[start..];
+                let rest = &mut row.cells[start..=edge as usize];
                 let width = rest.len();
                 let count = width.min(n as usize);
                 let blank = super::Cell::blank(self.style.bg);

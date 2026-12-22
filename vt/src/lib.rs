@@ -181,6 +181,8 @@ pub struct Terminal {
     metrics: Option<(u32, u32)>,
     origin: bool,
     saved_origin: bool,
+    left_margin: u16,
+    right_margin: u16,
     top: u16,
     bottom: u16,
     autowrap: bool,
@@ -244,6 +246,8 @@ impl Terminal {
             origin: false,
             saved_valid: false,
             saved_origin: false,
+            left_margin: 0,
+            right_margin: cols - 1,
             top: 0,
             bottom: rows - 1,
             autowrap: true,
@@ -403,13 +407,35 @@ impl Terminal {
         }
     }
 
+    fn home_column(&self) -> u16 {
+        if self.cursor.x < self.left_margin {
+            0
+        } else {
+            self.left_margin
+        }
+    }
+
+    fn print_edge(&self) -> u16 {
+        if self.cursor.x > self.right_margin {
+            self.cols - 1
+        } else {
+            self.right_margin
+        }
+    }
+
+    fn partial_width(&self) -> bool {
+        self.left_margin != 0 || self.right_margin + 1 != self.cols
+    }
+
     fn line_feed(&mut self) {
         if self.pen.clear_eol {
             self.pen.clear_eol = false;
             self.pen.annotation.semantic = Semantic::Output;
         }
         self.cursor.pending = false;
-        if self.cursor.y != self.bottom {
+        if self.cursor.y != self.bottom
+            || !(self.left_margin..=self.right_margin).contains(&self.cursor.x)
+        {
             self.cursor.y = (self.cursor.y + 1).min(self.rows - 1);
             return;
         }
@@ -417,6 +443,10 @@ impl Terminal {
     }
 
     fn scroll_up(&mut self) {
+        if self.partial_width() {
+            self.shift_lines(self.top, 1, false);
+            return;
+        }
         let full = self.top == 0 && self.bottom + 1 == self.rows;
         if full {
             self.grid.scroll();
@@ -453,8 +483,36 @@ impl Terminal {
     // IL, DL, RI, and SD discard displaced lines even when editing row zero.
     fn shift_lines(&mut self, top: u16, count: u16, down: bool) {
         self.grid.align();
+        let partial = self.partial_width();
         let rows = &mut self.grid.rows[top as usize..=self.bottom as usize];
         let n = rows.len().min(count as usize);
+        if partial {
+            // Move only the rectangle. Repair pairs crossing either edge.
+            let left = self.left_margin as usize;
+            let end = self.right_margin as usize + 1;
+            for offset in 0..rows.len() {
+                let dst = if down {
+                    rows.len() - offset - 1
+                } else {
+                    offset
+                };
+                let src = if down {
+                    dst.checked_sub(n)
+                } else {
+                    (dst + n < rows.len()).then_some(dst + n)
+                };
+                if let Some(i) = src {
+                    let part = rows[i].cells[left..end].to_vec();
+                    rows[dst].cells[left..end].clone_from_slice(&part);
+                } else {
+                    rows[dst].cells[left..end].fill(Cell::blank(self.style.bg));
+                }
+                rows[dst].wrapped = false;
+                rows[dst].repair(self.style.bg);
+            }
+            self.dirty[top as usize..=self.bottom as usize].fill(true);
+            return;
+        }
         let first = if down {
             rows.rotate_right(n);
             0
@@ -475,15 +533,18 @@ impl Terminal {
 
     fn print_scalar(&mut self, ch: char, wide: bool) {
         let c = self.cursor;
-        assert!(c.x < self.cols && (!c.pending || c.x + 1 == self.cols));
-        let (next, pending, advance) = wrap::print_one(self.cols, c.x, c.pending && self.autowrap);
+        let advance = c.pending && self.autowrap;
         if advance {
-            self.grid[c.y as usize].wrapped = true;
+            self.grid[c.y as usize].wrapped = c.x + 1 == self.cols;
             self.dirty[c.y as usize] = true;
+            self.cursor.x = self.left_margin;
             self.line_feed();
         }
         let y = self.cursor.y as usize;
-        let x = if advance { 0 } else { c.x as usize };
+        let x = self.cursor.x as usize;
+        let width = self.print_edge() + 1;
+        assert!(self.cursor.x < width);
+        let (next, pending, _) = wrap::print_one(width, self.cursor.x, false);
         // Overwriting either half of a wrapped pair invalidates the spacer
         // on the preceding row. An intact wide replacement keeps the pair.
         if x < 2 && y > 0 && self.grid[y - 1].cells.has_padding() {
@@ -503,11 +564,11 @@ impl Terminal {
         if self.ansi & (1 << 4) != 0 {
             let row = &mut self.grid[y];
             let count = 1 + wide as usize;
-            if x + count < self.cols as usize {
+            if x + count < width as usize {
                 if row.cells[x].kind == CellKind::Tail {
                     row.unlink(x, self.style.bg);
                 }
-                row.cells[x..].rotate_right(count);
+                row.cells[x..width as usize].rotate_right(count);
                 row.cells[x..x + count].fill(Cell::blank(self.style.bg));
                 row.repair(self.style.bg);
             }

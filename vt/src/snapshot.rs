@@ -250,7 +250,7 @@ impl<'a> Reader<'a> {
             pending: self.flag()?,
             visible: self.flag()?,
         };
-        (c.x < cols && c.y < rows && (!c.pending || c.x + 1 == cols)).then_some(c)
+        (c.x < cols && c.y < rows).then_some(c)
     }
     fn annotation(&mut self) -> Option<Annotation> {
         let semantic = match self.byte()? {
@@ -492,6 +492,8 @@ impl Terminal {
             .extend_from_slice(&(self.budget.page_rows as u64).to_le_bytes());
         w.flag(self.budget.adaptive);
         w.flag(self.origin);
+        w.word(self.left_margin);
+        w.word(self.right_margin);
         w.word(self.top);
         w.word(self.bottom);
         w.byte(self.cursor_shape);
@@ -584,6 +586,14 @@ impl Reader<'_> {
             return None;
         }
         let origin = self.flag()?;
+        let left_margin = self.word()?;
+        let right_margin = self.word()?;
+        if right_margin >= cols
+            || left_margin > right_margin
+            || (left_margin == right_margin && cols > 1)
+        {
+            return None;
+        }
         let top = self.word()?;
         let bottom = self.word()?;
         let cursor_shape = self.byte()?;
@@ -700,6 +710,8 @@ impl Reader<'_> {
             cols,
             rows,
             origin,
+            left_margin,
+            right_margin,
             top,
             bottom,
             cursor_shape,

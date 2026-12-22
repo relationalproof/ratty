@@ -108,7 +108,37 @@ def compare_steps(steps, history=1000, chunks=(1, 7, 16384), *, bulk=False, rest
     return {}
 
 
+def margin_cases():
+    setup = b"\x1b[?69h\x1b[3;7s"
+    streams = [
+        b"1234567890", b"\x1b[3Gabcdefg", b"\x1b[?6h12345", b"\x1b[?6h\x1b[2;2H\x1b[6n",
+        b"\x1b[?6h\x1b[99;99H", b"\x1b[3G\rX", b"\x1b[9G\rX", b"X\rY", b"\t!", b"\x1b[3G\t!",
+        b"\x1b[3G\x1b[99C!", b"\x1b[99C!", b"\x1b[9G\x1b[99D!", b"\x1b[?6h\x1b[4;1H123456",
+        b"\x1b[?6h\x1b[99GZ", b"\x1b[?6h\x1b[1GZ", b"\x1b[?6h\x1b[?69lX", b"\x1b[4G123456789012",
+        b"\x1b[2;3r\x1b[?6habcdefghijk", b"\x1bP$qs\x1b\\", b"\x1b[9Gxyz",
+        "\x1b[7G界".encode(), "\x1b[6G界".encode(), b"\x1b[7GX\x1b[?69lZ",
+        b"\x1b[?6h\x1b[2;3H\x1b[?6n", b"\x1b[?6h\x1b[4;8s!", b"\x1b[7GX\x1b7\x1b[?69l\x1b8Y",
+        b"\x1b[4;1H\n!", b"\x1b[?69l\x1bP$qs\x1b\\", b"\x1b[?6h\x1b[1;1H\x1b[9C!",
+    ]
+    for i, seq in enumerate(streams):
+        yield f"margin-{i}", [(10, 4), setup, seq]
+    fill = b"\r\n".join(bytes([c]) * 10 for c in b"abcd")
+    for op in (b"L", b"M", b"2L", b"2M", b"S", b"T", b"@", b"P", b"X"):
+        yield op.decode(), [(10, 4), fill, setup, b"\x1b[2;4H\x1b[" + op]
+    for origin in (False, True):
+        for col in (1, 3, 6, 7, 8, 10):
+            move = (b"\x1b[?6h" if origin else b"") + f"\x1b[1;{col}H".encode()
+            for i, action in enumerate((
+                b"\x1b[2P", b"\x1b[2@", b"\x1b[5X", b"\x1b[1E", b"\x1b[1F",
+                b"\x1b[9D", b"\x1b[Z", b"\x1b[9C", b"\x1bM", b"\x1bE", b"\t",
+                b"\r", b"!@#$%", "❤️".encode(),
+            )):
+                yield f"edit-{origin}-{col}-{i}", [(10, 4), fill, setup, move + action]
+    yield "resize", [(10, 4), setup, b"\x1b[?6hABC", (12, 6), b"\x1bP$qs\x1b\\"]
+
+
 GROUPS = {
+    "horizontal_margins": (margin_cases, 0, False),
     "geometry": (cases, 1000, False),
     "unicode_resize": (unicode_cases, 1000, False),
     "unicode_resize_no_history": (unicode_cases, 0, False),
