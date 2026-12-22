@@ -516,24 +516,36 @@ impl Terminal {
 
     /// Impose a smaller storage limit, including framing and checksum.
     pub fn snapshot_with_limit(&self, limit: usize) -> Result<Vec<u8>, SnapshotError> {
+        self.snapshot_for_reader(SNAPSHOT_VERSION, limit)
+    }
+
+    /// The oldest wire format that preserves the current state.
+    pub fn snapshot_version(&self) -> u16 {
+        match &self.rasters {
+            None => 1,
+            Some(engine) if engine.sixel == graphics::SixelDecoder::default() => 2,
+            Some(_) => 3,
+        }
+    }
+
+    /// Save for a peer that reads all formats through max_version. Reject
+    /// incompatible state before encoding. Never drop images or reset colors.
+    pub fn snapshot_for_reader(
+        &self,
+        max_version: u16,
+        limit: usize,
+    ) -> Result<Vec<u8>, SnapshotError> {
+        let version = self.snapshot_version();
+        if version > max_version {
+            return Err(SnapshotError::UnsupportedVersion);
+        }
         let mut w = Writer {
             limit: limit.min(LIMIT),
             raster: self.rasters.is_some(),
             ..Writer::default()
         };
         w.data.extend_from_slice(MAGIC);
-        let palette = self
-            .rasters
-            .as_ref()
-            .map(|e| &e.sixel)
-            .filter(|d| **d != graphics::SixelDecoder::default());
-        w.word(if palette.is_some() {
-            SNAPSHOT_VERSION
-        } else if w.raster {
-            2
-        } else {
-            1
-        });
+        w.word(version);
         w.word(self.cols);
         w.word(self.rows);
         w.number(self.budget.lines as u32);
@@ -587,8 +599,8 @@ impl Terminal {
         }
         if let Some(e) = &self.rasters {
             w.engine(e)?;
-            if let Some(colors) = palette {
-                for color in &colors.0 {
+            if version >= 3 {
+                for color in &e.sixel.0 {
                     w.data.extend_from_slice(&color[..3]);
                 }
             }

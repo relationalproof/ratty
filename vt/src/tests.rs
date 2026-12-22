@@ -2285,3 +2285,38 @@ fn user_paste_lists_formats_without_transmitting_contents() {
     assert_eq!(q.grant(), None);
     assert_eq!(q.requester(), None);
 }
+
+#[test]
+fn negotiate_snapshot_version_without_losing_state() {
+    let mut t = Terminal::new(8, 3, 8).unwrap();
+    t.feed(b"\x07\xe7");
+    assert_eq!(t.snapshot_version(), 1);
+    let original = t.snapshot_for_reader(1, 2048).unwrap();
+    assert_eq!(
+        t.snapshot_for_reader(0, 2048),
+        Err(SnapshotError::UnsupportedVersion)
+    );
+    let mut t = Terminal::restore(&original).unwrap();
+    t.feed(b"\x95\x8c");
+    assert_eq!(t.take_events(), [Event::Bell]);
+    t.set_image_limit(4096);
+    assert_eq!(t.snapshot_version(), 2);
+    assert_eq!(
+        t.snapshot_for_reader(1, 0),
+        Err(SnapshotError::UnsupportedVersion)
+    );
+    let mut t = Terminal::restore(&t.snapshot_for_reader(2, 4096).unwrap()).unwrap();
+    t.feed(b"\x1bPq#1;2;0;100;0~\x1b\\");
+    assert_eq!(t.snapshot_version(), 3);
+    let image = t.snapshot().unwrap();
+    assert_eq!(
+        t.snapshot_for_reader(2, 4096),
+        Err(SnapshotError::UnsupportedVersion)
+    );
+    assert_eq!(t.snapshot_for_reader(3, 100), Err(SnapshotError::TooLarge));
+    assert_eq!(t.snapshot_for_reader(4, 4096).unwrap(), image);
+    assert_eq!(
+        Terminal::restore(&image).unwrap().snapshot().unwrap(),
+        image
+    );
+}

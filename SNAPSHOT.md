@@ -42,3 +42,9 @@ The first visible row reads `abc界!`. The replay header contains the image size
 The library format starts with the eight bytes `RATTYVT\0` and a little-endian u16 version. The [codec](vt/src/snapshot.rs) defines the wire layout. Integer fields use little-endian order. Byte strings have u32 lengths. A screen can mix compact rows with local style palettes and expanded rows with annotated graphemes. Consecutive equal link values can reuse the preceding link definition. The last eight bytes contain an FNV-1a checksum over all preceding image bytes. It detects accidental corruption and provides no authentication. The CLI counters are outside this checksum.
 
 `SnapshotError::UnsupportedVersion` identifies an unknown format. `Invalid` covers malformed data and checksum failures. `TooLarge` indicates an encoded size limit. All three versions are specific to Ratty. Ghostty snapshot data is unsupported. A [fixed replay fixture](tests/fixtures/replay-v1.hex) tests both encoding and decoding. Future incompatible changes require a new version and an explicit migration decision.
+
+## Migrating between releases
+
+Ask the destination for its highest supported format. Call `snapshot_for_reader(max_version, limit)` on the source. It returns the same bytes as `snapshot_with_limit` when the peer can read them. It returns `UnsupportedVersion` before encoding if the peer is too old. Inspect `snapshot_version()` to display the required reader version. The required version can change after each feed.
+
+Restore into a new terminal and keep the original until the destination acknowledges the image and unread input offset. Loading version 2 supplies default Sixel registers. Changing one and saving again upgrades the image to version 3. Ratty never discards pixels or palette state to satisfy an older reader.
