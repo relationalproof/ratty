@@ -1,0 +1,11 @@
+[package]
+name = "zip"
+version = "0.9.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+miniz_oxide = "=0.8.9"
+
+[profile.release]
+panic = "abort"

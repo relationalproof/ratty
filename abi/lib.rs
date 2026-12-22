@@ -1,5 +1,8 @@
 //! C ABI v1. Callers serialize access and provide live, non-overlapping buffers.
 //! The handle owns all returned byte storage. No Rust enum crosses the ABI.
+#[cfg(target_arch = "wasm32")]
+mod wasm;
+
 use ratty_vt::graphics::ImageSurface;
 use ratty_vt::{CellKind, Color, SNAPSHOT_VERSION, SnapshotError, Terminal, input::*};
 use std::mem::MaybeUninit;
