@@ -1,0 +1,36 @@
+name: Shared source coverage
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      RUSTUP_TOOLCHAIN: 1.99.1
+    defaults:
+      run:
+        working-directory: ratty
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: ratty
+          persist-credentials: false
+      - name: Prepare OSC fixtures and matching LLVM tools
+        run: |
+          ./tools/bootstrap.sh --coverage-only
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component llvm-tools-preview
+          host=$(rustc -vV | awk '/^host:/ {print $2}')
+          echo "$(rustc --print sysroot)/lib/rustlib/$host/bin" >> "$GITHUB_PATH"
+      - name: Run the shared source tests and enforce coverage thresholds
+        run: |
+          ./tests/coverage.sh
+          echo '### Shared source coverage' >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/    /' build/coverage/report.txt >> "$GITHUB_STEP_SUMMARY"
