@@ -503,7 +503,32 @@ impl Terminal {
                 c.y = if self.origin { self.top } else { 0 };
             }
             b'@' | b'P' | b'X' => {
-                let row = &mut self.grid[c.y as usize];
+                let y = c.y as usize;
+                let last = self.cols as usize - 1;
+                // DCH and ECH split a wrapped wide glyph at either half.
+                // Its spacer can be in the last row of scrollback.
+                if op != b'@' && c.x < 2 && self.grid[y].cells[0].kind == super::CellKind::Wide {
+                    let previous = if y == 0 {
+                        self.history.back_mut()
+                    } else {
+                        Some(&mut self.grid[y - 1])
+                    };
+                    if let Some(prev) = previous {
+                        if prev.wrapped && prev.cells[last].kind == super::CellKind::Padding {
+                            prev.cells[last] = super::Cell::blank(self.style.bg);
+                            if y != 0 {
+                                self.dirty[y - 1] = true;
+                            }
+                        }
+                    }
+                }
+                let row = &mut self.grid[y];
+                if op != b'@' && row.wrapped {
+                    row.wrapped = false;
+                    if row.cells[last].kind == super::CellKind::Padding {
+                        row.cells[last] = super::Cell::blank(self.style.bg);
+                    }
+                }
                 // Cut wide pairs at edit boundaries before moving cells. Otherwise
                 // deleting a tail and the next head can splice two unrelated glyphs.
                 let start = c.x as usize;

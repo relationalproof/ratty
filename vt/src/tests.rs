@@ -1096,3 +1096,24 @@ fn growing_without_wrap_preserves_history_above_a_positioned_cursor() {
         assert_eq!(t.cursor().y, 0);
     }
 }
+
+#[test]
+fn character_edits_reset_wrap_and_clear_wide_spacers() {
+    for edit in [b'P', b'X'] {
+        let mut t = Terminal::new(5, 3, 0).unwrap();
+        t.feed("abcd界1234\x1b[2;1H\x1b[".as_bytes());
+        t.take_dirty_rows();
+        t.feed(&[edit]);
+        assert_eq!(t.take_dirty_rows(), vec![0, 1]);
+        assert!(t.viewport()[0].wrapped);
+        assert_eq!(t.viewport()[0].cells[4].kind, CellKind::Blank);
+        assert!(!t.viewport()[1].wrapped);
+    }
+    let mut t = Terminal::new(5, 2, 0).unwrap();
+    t.feed("abcd界\x1b[H\x1b[44m\x1b[X".as_bytes());
+    assert!(!t.viewport()[0].wrapped);
+    assert_eq!(t.viewport()[0].cells[4], Cell::blank(Color::Indexed(4)));
+    let mut t = Terminal::new(5, 1, 1).unwrap();
+    t.feed("abcd界\r\x1b[P".as_bytes());
+    assert_eq!(t.history()[0].cells[4].kind, CellKind::Blank);
+}
