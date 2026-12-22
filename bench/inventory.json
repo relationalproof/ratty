@@ -1,0 +1,799 @@
+{
+  "reference": "libghostty-vt 1.0.0",
+  "external_functions": 214,
+  "adapter_references": [
+    "ghostty_cell_get",
+    "ghostty_focus_encode",
+    "ghostty_grid_ref_cell",
+    "ghostty_grid_ref_graphemes",
+    "ghostty_grid_ref_hyperlink_uri",
+    "ghostty_grid_ref_row",
+    "ghostty_grid_ref_style",
+    "ghostty_key_encoder_encode",
+    "ghostty_key_encoder_free",
+    "ghostty_key_encoder_new",
+    "ghostty_key_encoder_set_from_terminal",
+    "ghostty_key_event_free",
+    "ghostty_key_event_new",
+    "ghostty_key_event_set_action",
+    "ghostty_key_event_set_composing",
+    "ghostty_key_event_set_consumed_mods",
+    "ghostty_key_event_set_key",
+    "ghostty_key_event_set_mods",
+    "ghostty_key_event_set_unshifted_codepoint",
+    "ghostty_key_event_set_utf8",
+    "ghostty_mouse_encoder_encode",
+    "ghostty_mouse_encoder_free",
+    "ghostty_mouse_encoder_new",
+    "ghostty_mouse_encoder_set",
+    "ghostty_mouse_encoder_set_from_terminal",
+    "ghostty_mouse_event_free",
+    "ghostty_mouse_event_new",
+    "ghostty_mouse_event_set_action",
+    "ghostty_mouse_event_set_button",
+    "ghostty_mouse_event_set_mods",
+    "ghostty_mouse_event_set_position",
+    "ghostty_paste_encode",
+    "ghostty_render_state_free",
+    "ghostty_render_state_get",
+    "ghostty_render_state_new",
+    "ghostty_render_state_row_cells_free",
+    "ghostty_render_state_row_cells_get",
+    "ghostty_render_state_row_cells_new",
+    "ghostty_render_state_row_cells_next",
+    "ghostty_render_state_row_get",
+    "ghostty_render_state_row_iterator_free",
+    "ghostty_render_state_row_iterator_new",
+    "ghostty_render_state_row_iterator_next",
+    "ghostty_render_state_update",
+    "ghostty_row_get",
+    "ghostty_terminal_free",
+    "ghostty_terminal_get",
+    "ghostty_terminal_grid_ref",
+    "ghostty_terminal_new",
+    "ghostty_terminal_resize",
+    "ghostty_terminal_set",
+    "ghostty_terminal_vt_write"
+  ],
+  "headers": {
+    "vt/allocator.h": [
+      "ghostty_alloc",
+      "ghostty_free"
+    ],
+    "vt/build_info.h": [
+      "ghostty_build_info",
+      "ghostty_version"
+    ],
+    "vt/color.h": [
+      "ghostty_color_contrast",
+      "ghostty_color_luminance",
+      "ghostty_color_palette_default",
+      "ghostty_color_palette_generate",
+      "ghostty_color_parse",
+      "ghostty_color_parse_palette_entry",
+      "ghostty_color_parse_x11",
+      "ghostty_color_perceived_luminance",
+      "ghostty_color_rgb_get",
+      "ghostty_color_x11_name_count",
+      "ghostty_color_x11_names"
+    ],
+    "vt/color_scheme.h": [
+      "ghostty_color_scheme_report_encode"
+    ],
+    "vt/focus.h": [
+      "ghostty_focus_encode"
+    ],
+    "vt/formatter.h": [
+      "ghostty_formatter_format",
+      "ghostty_formatter_format_alloc",
+      "ghostty_formatter_format_buf",
+      "ghostty_formatter_free",
+      "ghostty_formatter_get",
+      "ghostty_formatter_set",
+      "ghostty_formatter_terminal_new"
+    ],
+    "vt/grid_ref.h": [
+      "ghostty_grid_ref_cell",
+      "ghostty_grid_ref_graphemes",
+      "ghostty_grid_ref_hyperlink_uri",
+      "ghostty_grid_ref_row",
+      "ghostty_grid_ref_style"
+    ],
+    "vt/grid_ref_tracked.h": [
+      "ghostty_tracked_grid_ref_free",
+      "ghostty_tracked_grid_ref_has_value",
+      "ghostty_tracked_grid_ref_point",
+      "ghostty_tracked_grid_ref_set",
+      "ghostty_tracked_grid_ref_snapshot"
+    ],
+    "vt/key/encoder.h": [
+      "ghostty_key_encoder_encode",
+      "ghostty_key_encoder_free",
+      "ghostty_key_encoder_new",
+      "ghostty_key_encoder_set",
+      "ghostty_key_encoder_set_from_terminal"
+    ],
+    "vt/key/event.h": [
+      "ghostty_key_event_free",
+      "ghostty_key_event_get_action",
+      "ghostty_key_event_get_composing",
+      "ghostty_key_event_get_consumed_mods",
+      "ghostty_key_event_get_key",
+      "ghostty_key_event_get_mods",
+      "ghostty_key_event_get_unshifted_codepoint",
+      "ghostty_key_event_get_utf8",
+      "ghostty_key_event_new",
+      "ghostty_key_event_set_action",
+      "ghostty_key_event_set_composing",
+      "ghostty_key_event_set_consumed_mods",
+      "ghostty_key_event_set_key",
+      "ghostty_key_event_set_mods",
+      "ghostty_key_event_set_unshifted_codepoint",
+      "ghostty_key_event_set_utf8"
+    ],
+    "vt/kitty_graphics.h": [
+      "ghostty_kitty_graphics_animation_tick",
+      "ghostty_kitty_graphics_get",
+      "ghostty_kitty_graphics_image",
+      "ghostty_kitty_graphics_image_get",
+      "ghostty_kitty_graphics_image_get_multi",
+      "ghostty_kitty_graphics_placement_get",
+      "ghostty_kitty_graphics_placement_get_multi",
+      "ghostty_kitty_graphics_placement_grid_size",
+      "ghostty_kitty_graphics_placement_iterator_free",
+      "ghostty_kitty_graphics_placement_iterator_new",
+      "ghostty_kitty_graphics_placement_iterator_set",
+      "ghostty_kitty_graphics_placement_next",
+      "ghostty_kitty_graphics_placement_pixel_size",
+      "ghostty_kitty_graphics_placement_rect",
+      "ghostty_kitty_graphics_placement_render_info",
+      "ghostty_kitty_graphics_placement_source_rect",
+      "ghostty_kitty_graphics_placement_viewport_pos"
+    ],
+    "vt/modes.h": [
+      "ghostty_mode_report_encode"
+    ],
+    "vt/mouse/encoder.h": [
+      "ghostty_mouse_encoder_encode",
+      "ghostty_mouse_encoder_free",
+      "ghostty_mouse_encoder_new",
+      "ghostty_mouse_encoder_reset",
+      "ghostty_mouse_encoder_set",
+      "ghostty_mouse_encoder_set_from_terminal"
+    ],
+    "vt/mouse/event.h": [
+      "ghostty_mouse_event_clear_button",
+      "ghostty_mouse_event_free",
+      "ghostty_mouse_event_get_action",
+      "ghostty_mouse_event_get_button",
+      "ghostty_mouse_event_get_mods",
+      "ghostty_mouse_event_get_position",
+      "ghostty_mouse_event_new",
+      "ghostty_mouse_event_set_action",
+      "ghostty_mouse_event_set_button",
+      "ghostty_mouse_event_set_mods",
+      "ghostty_mouse_event_set_position"
+    ],
+    "vt/osc.h": [
+      "ghostty_osc_command_data",
+      "ghostty_osc_command_type",
+      "ghostty_osc_end",
+      "ghostty_osc_free",
+      "ghostty_osc_new",
+      "ghostty_osc_next",
+      "ghostty_osc_reset",
+      "ghostty_osc_set"
+    ],
+    "vt/paste.h": [
+      "ghostty_paste_encode",
+      "ghostty_paste_is_safe",
+      "ghostty_terminal_paste"
+    ],
+    "vt/render.h": [
+      "ghostty_render_state_begin_update",
+      "ghostty_render_state_clean",
+      "ghostty_render_state_end_update",
+      "ghostty_render_state_free",
+      "ghostty_render_state_get",
+      "ghostty_render_state_get_multi",
+      "ghostty_render_state_image_get",
+      "ghostty_render_state_image_get_multi",
+      "ghostty_render_state_image_iterator_free",
+      "ghostty_render_state_image_iterator_new",
+      "ghostty_render_state_image_iterator_next",
+      "ghostty_render_state_new",
+      "ghostty_render_state_row_cells_free",
+      "ghostty_render_state_row_cells_get",
+      "ghostty_render_state_row_cells_get_multi",
+      "ghostty_render_state_row_cells_new",
+      "ghostty_render_state_row_cells_next",
+      "ghostty_render_state_row_cells_select",
+      "ghostty_render_state_row_get",
+      "ghostty_render_state_row_get_multi",
+      "ghostty_render_state_row_iterator_free",
+      "ghostty_render_state_row_iterator_new",
+      "ghostty_render_state_row_iterator_next",
+      "ghostty_render_state_row_iterator_next_dirty",
+      "ghostty_render_state_row_set",
+      "ghostty_render_state_set",
+      "ghostty_render_state_update"
+    ],
+    "vt/screen.h": [
+      "ghostty_cell_get",
+      "ghostty_cell_get_multi",
+      "ghostty_row_get",
+      "ghostty_row_get_multi"
+    ],
+    "vt/search.h": [
+      "ghostty_search_feed",
+      "ghostty_search_free",
+      "ghostty_search_get",
+      "ghostty_search_get_multi",
+      "ghostty_search_new",
+      "ghostty_search_run",
+      "ghostty_search_select_next",
+      "ghostty_search_select_prev",
+      "ghostty_search_set",
+      "ghostty_search_tick"
+    ],
+    "vt/selection.h": [
+      "ghostty_selection_gesture_event",
+      "ghostty_selection_gesture_event_free",
+      "ghostty_selection_gesture_event_new",
+      "ghostty_selection_gesture_event_set",
+      "ghostty_selection_gesture_free",
+      "ghostty_selection_gesture_get",
+      "ghostty_selection_gesture_get_multi",
+      "ghostty_selection_gesture_new",
+      "ghostty_selection_gesture_reset",
+      "ghostty_terminal_select_all",
+      "ghostty_terminal_select_line",
+      "ghostty_terminal_select_output",
+      "ghostty_terminal_select_word",
+      "ghostty_terminal_select_word_between",
+      "ghostty_terminal_selection_adjust",
+      "ghostty_terminal_selection_contains",
+      "ghostty_terminal_selection_equal",
+      "ghostty_terminal_selection_order",
+      "ghostty_terminal_selection_ordered"
+    ],
+    "vt/sgr.h": [
+      "ghostty_sgr_attribute_tag",
+      "ghostty_sgr_attribute_value",
+      "ghostty_sgr_free",
+      "ghostty_sgr_new",
+      "ghostty_sgr_next",
+      "ghostty_sgr_reset",
+      "ghostty_sgr_set_params",
+      "ghostty_sgr_unknown_full",
+      "ghostty_sgr_unknown_partial"
+    ],
+    "vt/size_report.h": [
+      "ghostty_size_report_encode"
+    ],
+    "vt/snapshot.h": [
+      "ghostty_snapshot_decoder_decode",
+      "ghostty_snapshot_decoder_free",
+      "ghostty_snapshot_decoder_get",
+      "ghostty_snapshot_decoder_get_multi",
+      "ghostty_snapshot_decoder_new",
+      "ghostty_snapshot_decoder_new_buf",
+      "ghostty_snapshot_decoder_next",
+      "ghostty_snapshot_decoder_ready",
+      "ghostty_snapshot_decoder_set",
+      "ghostty_snapshot_encode",
+      "ghostty_snapshot_encode_alloc",
+      "ghostty_snapshot_encode_buf"
+    ],
+    "vt/style.h": [
+      "ghostty_style_default",
+      "ghostty_style_is_default"
+    ],
+    "vt/sys.h": [
+      "ghostty_sys_log_stderr",
+      "ghostty_sys_set"
+    ],
+    "vt/terminal.h": [
+      "ghostty_terminal_compress",
+      "ghostty_terminal_compression_activity",
+      "ghostty_terminal_continuation_alloc",
+      "ghostty_terminal_continuation_buf",
+      "ghostty_terminal_continuation_write",
+      "ghostty_terminal_free",
+      "ghostty_terminal_get",
+      "ghostty_terminal_get_multi",
+      "ghostty_terminal_grid_ref",
+      "ghostty_terminal_grid_ref_track",
+      "ghostty_terminal_new",
+      "ghostty_terminal_point_from_grid_ref",
+      "ghostty_terminal_reset",
+      "ghostty_terminal_resize",
+      "ghostty_terminal_scroll_viewport",
+      "ghostty_terminal_set",
+      "ghostty_terminal_vt_write",
+      "ghostty_terminal_vt_write_until"
+    ],
+    "vt/types.h": [
+      "ghostty_sized_init",
+      "ghostty_type_json"
+    ],
+    "vt/unicode.h": [
+      "ghostty_unicode_codepoint_width",
+      "ghostty_unicode_grapheme_width"
+    ],
+    "vt/wasm.h": [
+      "ghostty_wasm_alloc",
+      "ghostty_wasm_alloc_opaque",
+      "ghostty_wasm_free",
+      "ghostty_wasm_free_opaque",
+      "ghostty_wasm_take_opaque"
+    ]
+  },
+  "modes": {
+    "DISABLE_KEYBOARD": {
+      "code": "2",
+      "reports": [
+        2,
+        1,
+        2,
+        2
+      ]
+    },
+    "INSERT": {
+      "code": "4",
+      "reports": [
+        2,
+        1,
+        2,
+        2
+      ]
+    },
+    "SEND_RECEIVE_MODE": {
+      "code": "12",
+      "reports": [
+        1,
+        1,
+        2,
+        1
+      ]
+    },
+    "LINEFEED": {
+      "code": "20",
+      "reports": [
+        2,
+        1,
+        2,
+        2
+      ]
+    },
+    "CURSOR_KEYS": {
+      "code": "?1",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "132_COLUMN": {
+      "code": "?3",
+      "reports": [
+        2,
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    "SLOW_SCROLL": {
+      "code": "?4",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "REVERSE_COLORS": {
+      "code": "?5",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "ORIGIN": {
+      "code": "?6",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "WRAPAROUND": {
+      "code": "?7",
+      "reports": [
+        1,
+        1,
+        1,
+        2,
+        1,
+        1
+      ]
+    },
+    "AUTOREPEAT": {
+      "code": "?8",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "MOUSE_EVENT_X10": {
+      "code": "?9",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "CURSOR_BLINKING": {
+      "code": "?12",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "CURSOR_VISIBLE": {
+      "code": "?25",
+      "reports": [
+        1,
+        1,
+        1,
+        2,
+        1,
+        1
+      ]
+    },
+    "ENABLE_MODE_3": {
+      "code": "?40",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "REVERSE_WRAP": {
+      "code": "?45",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "ALT_SCREEN_LEGACY": {
+      "code": "?47",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "KEYPAD_KEYS": {
+      "code": "?66",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "BACKARROW_KEY_MODE": {
+      "code": "?67",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "ENABLE_LEFT_AND_RIGHT_MARGIN": {
+      "code": "?69",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "MOUSE_EVENT_NORMAL": {
+      "code": "?1000",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "MOUSE_EVENT_BUTTON": {
+      "code": "?1002",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "MOUSE_EVENT_ANY": {
+      "code": "?1003",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "FOCUS_EVENT": {
+      "code": "?1004",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "MOUSE_FORMAT_UTF8": {
+      "code": "?1005",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "MOUSE_FORMAT_SGR": {
+      "code": "?1006",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "MOUSE_ALTERNATE_SCROLL": {
+      "code": "?1007",
+      "reports": [
+        1,
+        1,
+        1,
+        2,
+        1,
+        1
+      ]
+    },
+    "MOUSE_FORMAT_URXVT": {
+      "code": "?1015",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "MOUSE_FORMAT_SGR_PIXELS": {
+      "code": "?1016",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "IGNORE_KEYPAD_WITH_NUMLOCK": {
+      "code": "?1035",
+      "reports": [
+        1,
+        1,
+        1,
+        2,
+        1,
+        1
+      ]
+    },
+    "ALT_ESC_PREFIX": {
+      "code": "?1036",
+      "reports": [
+        1,
+        1,
+        1,
+        2,
+        1,
+        1
+      ]
+    },
+    "ALT_SENDS_ESCAPE": {
+      "code": "?1039",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "REVERSE_WRAP_EXTENDED": {
+      "code": "?1045",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "ALT_SCREEN": {
+      "code": "?1047",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "SAVE_CURSOR": {
+      "code": "?1048",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "ALT_SCREEN_SAVE_CURSOR_CLEAR_ENTER": {
+      "code": "?1049",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "BRACKETED_PASTE": {
+      "code": "?2004",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "SYNCHRONIZED_OUTPUT": {
+      "code": "?2026",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "GRAPHEME_CLUSTER": {
+      "code": "?2027",
+      "reports": [
+        1,
+        1,
+        1,
+        2,
+        1,
+        1
+      ]
+    },
+    "REPORT_COLOR_SCHEME": {
+      "code": "?2031",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "REPORT_VISIBILITY": {
+      "code": "?2033",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "IN_BAND_SIZE_REPORTS": {
+      "code": "?2048",
+      "reports": [
+        2,
+        1,
+        1,
+        2,
+        1,
+        2
+      ]
+    },
+    "KITTY_PASTE_EVENTS": {
+      "code": "?5522",
+      "reports": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}
