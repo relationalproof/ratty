@@ -38,10 +38,13 @@ def read_exact(pipe, n):
 
 
 @contextmanager
-def session(name, history=0):
+def session(name, history=0, *, chunk=65536):
     """Yield a function that returns feed ns, extraction ns, and one raw frame."""
     header = struct.Struct("<QQI")
-    with subprocess.Popen([ENGINES[name], "--frames", str(history)], stdin=-1, stdout=-1) as proc:
+    if not 1 <= chunk <= 65536:
+        raise ValueError("Invalid probe chunk size")
+    command = [ENGINES[name], "--frames", str(history), str(chunk)]
+    with subprocess.Popen(command, stdin=-1, stdout=-1) as proc:
         def exchange(data):
             if isinstance(data, tuple):
                 if len(data) == 2:

@@ -24,7 +24,11 @@ fn interactive() {
     let history = std::env::args()
         .nth(2)
         .map_or(0, |v| v.parse::<usize>().unwrap());
-    assert!(history <= 1000);
+    // Large history checks sample once per operation, even with byte writes.
+    let chunk = std::env::args()
+        .nth(3)
+        .map_or(65536, |v| v.parse::<usize>().unwrap());
+    assert!(history <= 1000 && (1..=65536).contains(&chunk));
     let mut engine = Engine::new(history);
     let mut input = Vec::new();
     let mut trace = Vec::new();
@@ -52,7 +56,9 @@ fn interactive() {
             }
             engine.resize(dims, &mut trace);
         } else {
-            engine.feed(&input, &mut trace);
+            for part in input.chunks(chunk) {
+                engine.feed(part, &mut trace);
+            }
         }
         let feed = start.elapsed().as_nanos() as u64;
         let start = Instant::now();

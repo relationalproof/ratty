@@ -89,6 +89,16 @@
     "matched": 300,
     "differences": {}
   },
+  "page_widths": {
+    "total": 255,
+    "matched": 255,
+    "differences": {}
+  },
+  "history_resize": {
+    "total": 20,
+    "matched": 20,
+    "differences": {}
+  },
   "neovim": {
     "total": 3,
     "matched": 3,

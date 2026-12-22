@@ -140,9 +140,8 @@ def main():
     parser.add_argument("--json", type=Path)
     args = parser.parse_args()
     groups = dict(fixtures())
-    groups["geometry"] = dict(geometry.cases())
-    groups["unicode_resize"] = dict(geometry.unicode_cases())
-    groups["unicode_resize_no_history"] = groups["unicode_resize"]
+    for group, (source, _, _) in geometry.GROUPS.items():
+        groups[group] = dict(source())
     if args.editor:
         from nvim_capture import capture
         groups["neovim"] = capture()
@@ -150,10 +149,7 @@ def main():
     for group, cases in groups.items():
         missed = {}
         for name, data in cases.items():
-            if group in ("geometry", "unicode_resize", "unicode_resize_no_history"):
-                diff = geometry.compare_steps(data, history=0 if group.endswith("no_history") else 1000)
-            else:
-                diff = compare(data)
+            diff = geometry.compare(group, data) if group in geometry.GROUPS else compare(data)
             if diff:
                 missed[name] = diff
                 print(group, name, diff)

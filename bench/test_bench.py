@@ -36,6 +36,14 @@ class TestProbes(unittest.TestCase):
                 current["events"] = trace
                 self.assertEqual(current, decode(run("ratty", cumulative, history=0)[1]))
 
+    def test_bulk_write_observes_the_same_ordered_events(self):
+        with self.assertRaises(ValueError), session("ratty", chunk=0):
+            pass
+        data = "漢字\x1b[6n\x1b[31mA\x1b[5n".encode()
+        for engine in ENGINES:
+            with session(engine, chunk=1) as split, session(engine) as whole:
+                self.assertEqual(split(data)[2], whole(data)[2])
+
     def test_history_content_and_printed_spaces(self):
         data = b" A\x1b[31m" + "界e\u0301".encode() + b"\x1b[0m" + b"\r\n" * 26
         self.assertEqual(compare(data), {})

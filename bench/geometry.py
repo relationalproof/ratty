@@ -45,13 +45,37 @@ def unicode_cases():
         yield str(i), [old, data.encode(), new, old]
 
 
-def compare_steps(steps, history=1000, chunks=(1, 7, 16384)):
+def page_cases():
+    """Cross one complete page with a one-line budget at every probe width."""
+    for cols in range(1, 256):
+        # A standard page holds fewer than 47,000 cells and row headers.
+        # Include markers so equal history lengths alone cannot pass.
+        yield str(cols), [(cols, 4), b"\n" * (47000 // (cols + 1)),
+                          b"A\r\nB\r\nC\r\nD\r\nE\r\nF\r\nG\r\nH\r\n"]
+
+
+def history_cases():
+    """Resize while numbered scrollback is populated, then evict more pages."""
+    lines = b"".join(f"{i:04}\r\n".encode() for i in range(1025))
+    for start, end in [(40, 120), (64, 80), (80, 96), (96, 80), (96, 132),
+                       (132, 80), (160, 255), (255, 120), (96, 1), (8, 255)]:
+        for count in (999, 1025):
+            yield f"{start}-{end}-{count}", [
+                (start, 26), lines[:count * 6], (end, 20), b"\n" * 530,
+                (start, 26), b"\n" * 1005,
+            ]
+
+
+def compare_steps(steps, history=1000, chunks=(1, 7, 16384), *, bulk=False):
     for chunk in chunks:
         cols, rows = COLS, ROWS
-        with session("ratty", history) as ratty, session("ghostty", history) as ghostty:
+        with (session("ratty", history, chunk=chunk) as ratty,
+              session("ghostty", history, chunk=chunk) as ghostty):
             for i, op in enumerate(steps):
                 if isinstance(op, tuple):
                     cols, rows = op[:2]
+                    parts = [op]
+                elif bulk:
                     parts = [op]
                 else:
                     parts = (op[j:j + chunk] for j in range(0, len(op), chunk))
@@ -63,13 +87,27 @@ def compare_steps(steps, history=1000, chunks=(1, 7, 16384)):
     return {}
 
 
+GROUPS = {
+    "geometry": (cases, 1000, False),
+    "unicode_resize": (unicode_cases, 1000, False),
+    "unicode_resize_no_history": (unicode_cases, 0, False),
+    "page_widths": (page_cases, 1, True),
+    "history_resize": (history_cases, 1000, True),
+}
+
+
+def compare(group, steps):
+    _, limit, bulk = GROUPS[group]
+    return compare_steps(steps, history=limit, bulk=bulk)
+
+
 if __name__ == "__main__":
     bad = 0
-    for source, limit in [(cases, 1000), (unicode_cases, 1000), (unicode_cases, 0)]:
+    for group, (source, _, _) in GROUPS.items():
         for name, steps in source():
-            diff = compare_steps(steps, history=limit)
+            diff = compare(group, steps)
             if diff:
-                print(source.__name__, limit, name, diff)
+                print(group, name, diff)
                 bad += 1
     print("Missed", bad)
     raise SystemExit(bool(bad))
