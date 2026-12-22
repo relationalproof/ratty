@@ -49,8 +49,8 @@ def unicode_cases():
 
 
 def page_cases():
-    """Cross one complete page with a one-line budget at every probe width."""
-    for cols in range(1, 256):
+    """Cross one complete page with a one-line budget at each sampled width."""
+    for cols in [*range(1, 257), 257, 320, 384, 512]:
         # A standard page holds fewer than 47,000 cells and row headers.
         # Include markers so equal history lengths alone cannot pass.
         yield str(cols), [(cols, 4), b"\n" * (47000 // (cols + 1)),

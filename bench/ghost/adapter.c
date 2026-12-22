@@ -273,8 +273,7 @@ void probe_dump(Probe *p, void *out) {
   GET(SCROLLBACK_ROWS, history);
   GET(COLS, cols);
 #undef GET
-  byte(p, x);
-  byte(p, y);
+  word(p, (uint32_t)x | ((uint32_t)y << 16));
   byte(p, visible);
   byte(p, pending);
   byte(p, screen == GHOSTTY_TERMINAL_SCREEN_ALTERNATE);

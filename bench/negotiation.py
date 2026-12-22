@@ -6,7 +6,7 @@ import select
 import termios
 import time
 
-from probes import COLS, ROWS, decode, replies, session
+from probes import COLS, ROWS, decode, replies, session, validate_geometry
 
 
 @dataclass
@@ -41,9 +41,8 @@ class PtyHost:
                 sent.extend(reply)
 
         if resize is not None:
+            validate_geometry(resize)
             cols, rows = resize[:2]
-            if len(resize) not in (2, 4) or not (1 <= cols <= 255 and 1 <= rows <= 255):
-                raise ValueError("Invalid PTY geometry")
             termios.tcsetwinsize(self.master, (rows, cols))
             self.cols, self.rows = cols, rows
             process(resize)

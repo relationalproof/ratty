@@ -66,6 +66,17 @@ class TestProbes(unittest.TestCase):
         left["events"], right["events"] = b"B", b"C"
         self.assertIn("events", differences(left, right))
 
+    def test_large_coordinates(self):
+        for engine in ENGINES:
+            with session(engine) as exchange:
+                for invalid in [(0, 3), (1, 65536), (2048, 2048), (4, 2, 0, 10)]:
+                    with self.assertRaises(ValueError):
+                        exchange(invalid)
+                exchange((320, 260))
+                view = decode(exchange(b"\x1b[260;320HZ")[2], cols=320, rows=260)
+                self.assertEqual(view["cursor"], (319, 259, 1))
+                self.assertEqual(view["cells"][-1][0], "Z")
+
     def test_reject_truncated_frame(self):
         with self.assertRaises(ValueError):
             decode(run("ratty", b"abc")[1][:-1])

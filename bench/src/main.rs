@@ -84,9 +84,9 @@ impl Engine {
 
     fn dump(&self, out: &mut Vec<u8>) {
         let c = self.0.cursor();
+        out.extend_from_slice(&c.x.to_le_bytes());
+        out.extend_from_slice(&c.y.to_le_bytes());
         out.extend_from_slice(&[
-            c.x as u8,
-            c.y as u8,
             c.visible as u8,
             c.pending as u8,
             self.0.is_alternate() as u8,

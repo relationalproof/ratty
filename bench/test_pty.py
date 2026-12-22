@@ -37,7 +37,7 @@ class TestNegotiation(unittest.TestCase):
                 with self.assertRaises(TimeoutError):
                     terminal.pump(timeout=0.02)
                 with self.assertRaises(ValueError):
-                    terminal.pump(resize=(256, 26))
+                    terminal.pump(resize=(65536, 26))
                 os.write(slave, b"\x1b[5n")
                 with self.assertRaises(ValueError):
                     terminal.pump(limit=5)

@@ -13,7 +13,7 @@ ENGINES = {
 }
 COLS, ROWS = 96, 26
 CELL = struct.Struct("<BIIIHBI")
-META = struct.Struct("<BBBBBI")
+META = struct.Struct("<HHBBBI")
 
 
 def run(name, data, chunk=16384, history=1000):
@@ -37,10 +37,18 @@ def read_exact(pipe, n):
     return bytes(data)
 
 
+def validate_geometry(dims, history=0):
+    if (len(dims) not in (2, 4) or any(type(x) is not int or not 1 <= x <= 65535 for x in dims)
+            or dims[0] * (dims[1] + history) > 1_000_000):
+        raise ValueError("Invalid geometry or excessive frame size")
+
+
 @contextmanager
 def session(name, history=0, *, chunk=65536):
     """Yield a function that returns feed ns, extraction ns, and one raw frame."""
     header = struct.Struct("<QQI")
+    if not 0 <= history <= 1000:
+        raise ValueError("Invalid history limit")
     if not 1 <= chunk <= 65536:
         raise ValueError("Invalid probe chunk size")
     command = [ENGINES[name], "--frames", str(history), str(chunk)]
@@ -49,8 +57,7 @@ def session(name, history=0, *, chunk=65536):
             if isinstance(data, tuple):
                 if len(data) == 2:
                     data = (*data, 10, 21)
-                if len(data) != 4 or any(not 1 <= x <= 255 for x in data[:2]):
-                    raise ValueError("Frame dimensions must fit the probe protocol")
+                validate_geometry(data, history)
                 proc.stdin.write(struct.pack("<I4H", 0xffffffff, *data))
             elif not 1 <= len(data) <= 65536:
                 raise ValueError("A frame needs 1 to 65536 bytes")
