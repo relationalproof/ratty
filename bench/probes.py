@@ -133,27 +133,32 @@ def differences(actual, reference, cols=COLS):
     return result
 
 
-def replies(trace):
-    """Validate a complete event trace before returning ordered PTY writes."""
+def events(trace):
+    """Parse ordered events with length-prefixed fields."""
     fields = {b"H": 0, b"R": 0, b"D": 1, b"G": 1, b"B": 0,
               b"P": 1, b"T": 1, b"C": 1, b"S": 6}
     pos = 0
-    writes = []
     while pos < len(trace):
         tag = trace[pos:pos + 1]
         pos += 1
         if tag not in fields:
             raise ValueError("Unknown event")
+        values = []
         for i in range(fields[tag]):
             if tag == b"S" and i == 2:
-                pos += 1  # One progress byte separates kind and ID.
+                values.append(trace[pos:pos + 1])  # Progress separates kind and ID.
+                pos += 1
             if pos + 4 > len(trace):
                 raise ValueError("Missing event length")
             size = int.from_bytes(trace[pos:pos + 4], "little")
             pos += 4
             if pos + size > len(trace):
                 raise ValueError("Truncated event")
-            if tag == b"P":
-                writes.append(trace[pos:pos + size])
+            values.append(trace[pos:pos + size])
             pos += size
-    return writes
+        yield tag, values
+
+
+def replies(trace):
+    """Validate a complete event trace before returning ordered PTY writes."""
+    return [values[0] for tag, values in events(trace) if tag == b"P"]

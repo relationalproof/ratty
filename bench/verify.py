@@ -1,6 +1,6 @@
 """Strict differential checks, independent of timing results."""
 import argparse
-import importlib.util
+from fixtures import BASELINE, EDGES
 from pathlib import Path
 import json
 import geometry
@@ -27,11 +27,8 @@ def trace_info(data):
 
 
 def fixtures():
-    spec = importlib.util.spec_from_file_location("edge", ROOT / "experiments/replay.py")
-    edge = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(edge)
-    yield "duvy", edge.compare.examples()
-    yield "edges", edge.CASES
+    yield "baseline", BASELINE
+    yield "edges", EDGES
     sequence = [
         b"abc\x1b[6n\x07", b"\x1b]2;first\x07\x1b[5n", b"\x1b[?1049h",
         b"\x1b[1;31mALT\x1b[6n", b"\x1b[?1049l", b"\r" + b"x" * 96,

@@ -21,10 +21,10 @@ if [[ -n ${BAZEL_JOBS:-} ]]; then jobs=("--jobs=$BAZEL_JOBS"); fi
 "$bazel" test "${jobs[@]}" //experiments/wrap:unit //vt:unit --test_output=all
 "$bazel" build "${jobs[@]}" //replay:ratty_replay
 python3 -B tests/replay.py
+if "$reference" || "$strict"; then ./bench/build.sh; fi
 if "$reference"; then python3 -B tests/reference.py; fi
 if "$coverage"; then tests/coverage.sh; fi
 if "$strict"; then
-    ./bench/build.sh
     python3 -B bench/test_bench.py
     python3 -B bench/test_pty.py
     python3 -B bench/verify.py --strict --editor --json build/verify.json
