@@ -272,7 +272,7 @@ fn delete_selectors_storage_eviction_and_bad_transfers() {
     for s in ["bad", "a=x", "1=4", "a=q,i=1,q=2", "t=f", "a=d,d=j", ""] {
         send(&mut t, s);
     }
-    t.raster_packet(crate::Graphics::Overflow);
+    t.raster_packet(crate::Graphics::Overflow, &[]);
     assert!(t.take_events().is_empty());
     t.set_image_limit(0);
     assert!(t.placements().is_empty());
@@ -423,4 +423,33 @@ fn resetting_banks_releases_hidden_pins_and_discards_oversized_packets() {
         t.take_events(),
         vec![crate::Event::Graphics(crate::Graphics::Overflow)]
     );
+}
+
+#[test]
+fn indirect_images_require_explicit_per_call_sources() {
+    let mut t = term(32);
+    for (tag, medium) in [
+        ('f', Medium::File),
+        ('t', Medium::TemporaryFile),
+        ('s', Medium::SharedMemory),
+    ] {
+        let sources = [Source {
+            medium,
+            name: b"img",
+            bytes: b"_RGBA_",
+        }];
+        let wire = format!("\x1b_Ga=t,i=1,t={tag},O=1,S=4,s=1,v=1;aW1n\x1b\\");
+        t.feed(wire.as_bytes());
+        assert!(t.image(1).is_none());
+        t.feed(&wire.as_bytes()[..wire.len() - 1]);
+        restore(&mut t);
+        assert_eq!(t.feed_with_images(b"\\", &sources), 1);
+        assert_eq!(t.image(1).unwrap().pixels(), b"RGBA");
+        send(&mut t, "a=d,d=I,i=1");
+        for (size, offset) in [(0, 0), (4, 3), (1, 99)] {
+            let data = format!("\x1b_Ga=t,i=1,t={tag},O={offset},S={size},s=1,v=1;aW1n\x1b\\");
+            t.feed_with_images(data.as_bytes(), &sources);
+            assert!(t.image(1).is_none());
+        }
+    }
 }

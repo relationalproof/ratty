@@ -203,6 +203,15 @@ impl Terminal {
     /// Return the number of bytes consumed. Drain events and retry the suffix
     /// on short writes, including a zero return when the queue is full.
     pub fn feed(&mut self, bytes: &[u8]) -> usize {
+        self.feed_with_images(bytes, &[])
+    }
+
+    /// Provide authorized external image sources when the packet terminator arrives.
+    pub fn feed_with_images(
+        &mut self,
+        bytes: &[u8],
+        sources: &[super::graphics::Source<'_>],
+    ) -> usize {
         let mut i = 0;
         while i < bytes.len() {
             let b = bytes[i];
@@ -264,7 +273,7 @@ impl Terminal {
                     }
                 }
             }
-            self.byte(b);
+            self.byte(b, sources);
             i += 1;
         }
         self.grid.align();
@@ -276,7 +285,7 @@ impl Terminal {
         std::mem::take(&mut self.events)
     }
 
-    fn byte(&mut self, b: u8) {
+    fn byte(&mut self, b: u8, sources: &[super::graphics::Source<'_>]) {
         use State::*;
         if !self.parser.utf.is_empty() {
             self.parser.utf.push(b);
@@ -349,7 +358,7 @@ impl Terminal {
                         } else {
                             super::Graphics::Sixel(data)
                         };
-                        self.raster_packet(packet);
+                        self.raster_packet(packet, sources);
                     }
                     self.parser.state = Ground;
                 } else {

@@ -4,6 +4,21 @@ mod placeholder;
 mod png;
 mod sixel;
 
+/// External Kitty media. Hosts retain ownership of these resources.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Medium {
+    File,
+    TemporaryFile,
+    SharedMemory,
+}
+
+/// Host-approved bytes for an exact medium and name during a single feed call.
+pub struct Source<'a> {
+    pub medium: Medium,
+    pub name: &'a [u8],
+    pub bytes: &'a [u8],
+}
+
 pub const MAX_BYTES: usize = 64 << 20;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

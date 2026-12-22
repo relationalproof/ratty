@@ -1,5 +1,5 @@
 //! Kitty direct transmission, query, placement, and deletion.
-use super::{Bitmap, MAX_BYTES, inflate, size};
+use super::{Bitmap, MAX_BYTES, Medium, Source, inflate, size};
 use crate::{Event, Graphics, Terminal, clipboard};
 use std::fmt::Write;
 
@@ -359,9 +359,6 @@ impl Bank {
         if !matches!(action, b't' | b'T' | b'q') {
             return Ok(false);
         }
-        if c.byte(b't', b'd') != b'd' {
-            return Err(MEDIUM);
-        }
         let img = c.bitmap(bytes, limit)?;
         if action == b'q' {
             return Ok(true);
@@ -376,7 +373,13 @@ impl Bank {
         Ok(true)
     }
 
-    fn kitty(&mut self, t: &mut Terminal, body: &[u8], limit: usize) -> Option<Event> {
+    fn kitty(
+        &mut self,
+        t: &mut Terminal,
+        body: &[u8],
+        limit: usize,
+        sources: &[Source<'_>],
+    ) -> Option<Event> {
         let body = body.strip_prefix(b"G")?;
         let mut fields = body.splitn(2, |&b| b == b';');
         let Some(mut c) = Command::parse(fields.next()?) else {
@@ -386,11 +389,38 @@ impl Bank {
         let mut bytes = Vec::new();
         let more = c.get(b'm') == 1;
         let transfer = matches!(c.byte(b'a', b't'), b't' | b'T' | b'f');
-        if transfer {
-            if c.byte(b't', b'd') != b'd' {
-                self.pending = None;
+        let medium = c.byte(b't', b'd');
+        if (transfer || c.get(b'a') == b'q' as u32) && medium != b'd' {
+            self.pending = None;
+            let name =
+                clipboard::decode(std::str::from_utf8(fields.next().unwrap_or_default()).ok()?)?;
+            let kind = match medium {
+                b'f' => Medium::File,
+                b't' => Medium::TemporaryFile,
+                b's' => Medium::SharedMemory,
+                _ => return c.reply(MEDIUM),
+            };
+            let Some(source) = sources.iter().find(|s| s.medium == kind && s.name == name) else {
                 return c.reply(MEDIUM);
+            };
+            let offset = c.get(b'O') as usize;
+            let count = c.get(b'S') as usize;
+            let Some(tail) = source.bytes.get(offset..) else {
+                return c.reply(INVALID);
+            };
+            let data = if count == 0 {
+                tail
+            } else if let Some(part) = tail.get(..count) {
+                part
+            } else {
+                return c.reply(INVALID);
+            };
+            if data.len() > MAX_BYTES {
+                return c.reply(LARGE);
             }
+            return self.run(t, c, data, limit);
+        }
+        if transfer {
             if let Some((mut initial, previous)) = self.pending.take() {
                 if c.get(b'q') != 0 {
                     initial.set(b'q', c.get(b'q') as i64);
@@ -409,7 +439,17 @@ impl Bank {
             self.pending = Some((c, bytes));
             return None;
         }
-        match self.execute(t, &mut c, &bytes, limit) {
+        self.run(t, c, &bytes, limit)
+    }
+
+    fn run(
+        &mut self,
+        t: &mut Terminal,
+        mut c: Command,
+        bytes: &[u8],
+        limit: usize,
+    ) -> Option<Event> {
+        match self.execute(t, &mut c, bytes, limit) {
             Ok(false) => None,
             Ok(true) => c.reply("OK"),
             Err(message) => c.reply(message),
@@ -481,7 +521,7 @@ impl Terminal {
         Some(self.bank()?.image(id)?.bitmap())
     }
 
-    pub(crate) fn raster_packet(&mut self, packet: Graphics) {
+    pub(crate) fn raster_packet(&mut self, packet: Graphics, sources: &[Source<'_>]) {
         let Some(mut engine) = self.rasters.take() else {
             self.events.push(Event::Graphics(packet));
             return;
@@ -492,7 +532,7 @@ impl Terminal {
         match packet {
             Graphics::Overflow => bank.pending = None,
             Graphics::Kitty(data) => {
-                if let Some(event) = bank.kitty(self, &data, limit) {
+                if let Some(event) = bank.kitty(self, &data, limit, sources) {
                     self.events.push(event);
                 }
             }
