@@ -65,6 +65,13 @@ for i in range(1, len(props)):
         start = i
 assert props[-1] == 0
 lines.append("];")
+lines.append("pub(super) static MODIFIER_BASES: &[(u32, u32)] = &[")
+for record in records("emoji/emoji-data.txt"):
+    span, prop = map(str.strip, record.split(";"))
+    if prop == "Emoji_Modifier_Base":
+        bounds = span.split("..")
+        lines.append(f"    (0x{int(bounds[0], 16):x}, 0x{int(bounds[-1], 16):x}),")
+lines.append("];")
 lines.append("pub(super) static VARIANTS: &[u32] = &[")
 for cp in sorted({int(r.split()[0], 16) for r in records("emoji/emoji-variation-sequences.txt")}):
     lines.append(f"    0x{cp:x},")

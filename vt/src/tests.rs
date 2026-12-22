@@ -1117,3 +1117,21 @@ fn character_edits_reset_wrap_and_clear_wide_spacers() {
     t.feed("abcd界\r\x1b[P".as_bytes());
     assert_eq!(t.history()[0].cells[4].kind, CellKind::Blank);
 }
+
+#[test]
+fn emoji_modifiers_need_a_display_base() {
+    let mut t = Terminal::new(16, 2, 0).unwrap();
+    t.feed("🏾a🏾☝🏾👩🏾🏾".as_bytes());
+    let cells = &t.viewport()[0].cells;
+    for (i, text) in [
+        (0, "🏾"),
+        (2, "a"),
+        (3, "🏾"),
+        (5, "☝🏾"),
+        (6, "👩🏾"),
+        (8, "🏾"),
+    ] {
+        assert_eq!(cells[i].text, text);
+    }
+    assert_eq!(t.cursor().x, 10);
+}

@@ -58,7 +58,10 @@ impl Terminal {
         if class == CONTROL {
             return true;
         }
-        let zero = matches!(class, EXTEND | ZWJ);
+        // The display profile renders an unattached emoji modifier as a
+        // wide glyph. UAX #29 still classifies the scalar as Extend.
+        let modifier = ('\u{1f3fb}'..='\u{1f3ff}').contains(&ch);
+        let zero = !modifier && matches!(class, EXTEND | ZWJ);
         let enabled = self.modes.contains(&2027);
         if !enabled && !zero {
             return false;
@@ -76,6 +79,9 @@ impl Terminal {
         let base = &row.cells[x];
         if matches!(base.kind, CellKind::Blank | CellKind::Padding) {
             return zero;
+        }
+        if modifier && !contains(MODIFIER_BASES, base.text.chars().last().unwrap()) {
+            return false;
         }
         // Reconstruct context from the actual cell after cursor movement,
         // edits, and resize. The storage limit bounds the amount of work.
@@ -97,7 +103,9 @@ impl Terminal {
         if base.text.len() + ch.len_utf8() > 128 {
             return true;
         }
-        let grow = base.kind == CellKind::Single && class != PREPEND && (!zero || ch == '\u{fe0f}');
+        let grow = base.kind == CellKind::Single
+            && class != PREPEND
+            && ((!zero && !modifier) || ch == '\u{fe0f}');
         let shrink = base.kind == CellKind::Wide && ch == '\u{fe0e}';
         let style = base.style;
         row.cells[x].text.push(ch);
