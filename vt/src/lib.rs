@@ -10,6 +10,8 @@ mod glyph;
 mod grapheme;
 mod history;
 pub mod input;
+mod keyboard;
+mod keys;
 use history::HistoryBudget;
 mod properties;
 pub use grapheme::GraphemeState;

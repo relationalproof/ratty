@@ -1,6 +1,8 @@
 //! Encode host input against the terminal's current output modes.
 //! The caller owns the PTY and writes each returned sequence once.
 use super::Terminal;
+pub use super::keyboard::{KeyAction, KeyEvent};
+pub use super::keys::Key;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(super) struct InputModes {

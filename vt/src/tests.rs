@@ -1250,3 +1250,111 @@ fn pointer_formats_and_tracking() {
     e.button = Some(10);
     assert!(mouse.encode(&t, e).is_empty());
 }
+
+#[test]
+fn keyboard_legacy_and_keypad() {
+    use input::*;
+    let mut t = Terminal::new(8, 3, 0).unwrap();
+    let send = |t: &Terminal, key, text, mods| {
+        let mut e = KeyEvent::press(key, text);
+        e.mods = mods;
+        t.encode_key(e)
+    };
+    assert_eq!(send(&t, Key::A, "a", CTRL), b"\x01");
+    assert_eq!(send(&t, Key::A, "A", SHIFT | CTRL), b"\x1b[97;6u");
+    assert_eq!(send(&t, Key::A, "", ALT), b"\x1ba");
+    assert_eq!(send(&t, Key::A, "a", ALT), b"\x1ba");
+    assert_eq!(send(&t, Key::I, "i", CTRL), b"\x1b[105;5u");
+    assert_eq!(send(&t, Key::TAB, "", SHIFT), b"\x1b[Z");
+    assert_eq!(send(&t, Key::ARROW_UP, "", 0), b"\x1b[A");
+    assert_eq!(send(&t, Key::ENTER, "", ALT), b"\x1b\r");
+    assert_eq!(send(&t, Key::BACKSPACE, "", CTRL), b"\x08");
+    t.feed(b"\x1b[?1;67h\x1b=");
+    assert_eq!(send(&t, Key::ARROW_UP, "", 0), b"\x1bOA");
+    assert_eq!(send(&t, Key::BACKSPACE, "", CTRL), b"\x7f");
+    assert_eq!(send(&t, Key::NUMPAD_2, "", 0), b"2");
+    t.feed(b"\x1b[?1035l");
+    assert_eq!(send(&t, Key::NUMPAD_2, "", 0), b"\x1bOr");
+    assert_eq!(send(&t, Key::NUMPAD_ENTER, "", CTRL), b"\x1bO5M");
+    t.feed(b"\x1b[>4;2m");
+    assert_eq!(send(&t, Key::A, "A", SHIFT), b"\x1b[27;2;65~");
+    assert_eq!(send(&t, Key::ENTER, "", SHIFT), b"\x1b[27;2;13~");
+    assert_eq!(send(&t, Key::BACKSPACE, "X", 0), b"");
+    assert_eq!(send(&t, Key::ESCAPE, "e", 0), b"e");
+    assert_eq!(send(&t, Key::ENTER, "文", 0), "文".as_bytes());
+}
+
+#[test]
+fn kitty_alternates_text_and_key_lifecycle() {
+    use input::*;
+    let mut t = Terminal::new(8, 3, 0).unwrap();
+    let mut e = KeyEvent::press(Key::A, "Ф");
+    e.unshifted = Some('ф');
+    e.mods = SHIFT;
+    e.consumed = SHIFT;
+    t.feed(b"\x1b[>1u");
+    assert_eq!(t.encode_key(e), "Ф".as_bytes());
+    t.feed(b"\x1b[>31u");
+    assert_eq!(t.encode_key(e), b"\x1b[1092:1060:97;2;1060u");
+    e.action = KeyAction::Repeat;
+    assert_eq!(t.encode_key(e), b"\x1b[1092:1060:97;2:2;1060u");
+    e.action = KeyAction::Release;
+    assert_eq!(t.encode_key(e), b"\x1b[1092:1060:97;2:3u");
+    e.mods = 0;
+    e.text = "";
+    assert_eq!(t.encode_key(e), b"\x1b[1092::97;1:3u");
+    assert_eq!(
+        t.encode_key(KeyEvent::press(Key::A, "e\u{301}")),
+        b"\x1b[97;;101:769u"
+    );
+    assert_eq!(
+        t.encode_key(KeyEvent::press(Key::ARROW_UP, "")),
+        b"\x1b[1;1:1A"
+    );
+    assert!(
+        t.encode_key(KeyEvent::press(Key::BACKSPACE, "ime"))
+            .is_empty()
+    );
+    assert_eq!(t.encode_key(KeyEvent::press(Key::ENTER, "ok")), b"ok");
+    t.feed(b"\x1b[<u");
+    e.action = KeyAction::Press;
+    e.composing = true;
+    assert!(t.encode_key(e).is_empty());
+    assert_eq!(
+        t.encode_key(KeyEvent::press(Key::UNIDENTIFIED, "中文")),
+        "中文".as_bytes()
+    );
+}
+
+#[test]
+fn physical_key_space_and_control_bytes() {
+    use input::*;
+    let mut t = Terminal::new(8, 3, 0).unwrap();
+    for c in 32..=127u8 {
+        let text = (c as char).to_string();
+        let mut event = KeyEvent::press(Key::UNIDENTIFIED, &text);
+        event.mods = CTRL;
+        let result = t.encode_key(event);
+        assert!(result.len() == 1 || result.ends_with(b"u"));
+    }
+    for seq in [b"\r".as_slice(), b"\x1b[>1u", b"\x1b[>31u"] {
+        t.feed(seq);
+        for i in 0..=175 {
+            for mods in [0, CTRL, SHIFT | ALT, 63] {
+                let mut event = KeyEvent::press(Key(i), "");
+                event.mods = mods;
+                for action in [KeyAction::Press, KeyAction::Release, KeyAction::Repeat] {
+                    event.action = action;
+                    let bytes = t.encode_key(event);
+                    assert!(bytes.len() < 32);
+                    if action == KeyAction::Release && t.keyboard_flags() != 31 {
+                        assert!(bytes.is_empty());
+                    }
+                    if t.keyboard_flags() != 0 && bytes.len() > 1 {
+                        assert!(bytes.starts_with(b"\x1b["));
+                    }
+                }
+            }
+        }
+    }
+}
