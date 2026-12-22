@@ -57,7 +57,7 @@ impl Clipboard {
     }
 }
 
-fn encode(data: &[u8], reply: &mut Vec<u8>) {
+pub(super) fn encode(data: &[u8], reply: &mut Vec<u8>) {
     for chunk in data.chunks(3) {
         let mut bits = 0u32;
         for (i, &b) in chunk.iter().enumerate() {
@@ -73,7 +73,7 @@ fn encode(data: &[u8], reply: &mut Vec<u8>) {
     }
 }
 
-fn decode(payload: &str) -> Option<Vec<u8>> {
+pub(super) fn decode(payload: &str) -> Option<Vec<u8>> {
     let digits = payload.trim_end_matches('=');
     let padding = payload.len() - digits.len();
     if padding > 2 || (padding != 0 && payload.len() % 4 != 0) || digits.len() % 4 == 1 {
@@ -105,6 +105,10 @@ pub enum KittyOperation {
     Data {
         mime: String,
         base64: String,
+    },
+    Alias {
+        target: String,
+        names: Vec<String>,
     },
     Commit,
     /// Discard the entire pending transaction, including any previous fragments.
@@ -167,7 +171,7 @@ impl KittyClipboard {
                     .collect(),
             ),
             "write" => KittyOperation::Write,
-            "wdata" if mime.is_empty() && payload.is_empty() => KittyOperation::Commit,
+            "wdata" if mime.is_empty() => KittyOperation::Commit,
             "wdata" => {
                 let Some(mime) = decoded_text(mime) else {
                     return Some(request);
@@ -184,7 +188,23 @@ impl KittyClipboard {
                     base64: payload.to_string(),
                 }
             }
-            "walias" => KittyOperation::Abort,
+            "walias" => {
+                let (Some(target), Some(names)) = (decoded_text(mime), decoded_text(payload))
+                else {
+                    return Some(request);
+                };
+                if target.is_empty() || target.len() > 256 {
+                    return Some(request);
+                }
+                KittyOperation::Alias {
+                    target,
+                    names: names
+                        .split_ascii_whitespace()
+                        .filter(|s| s.len() <= 256)
+                        .map(str::to_string)
+                        .collect(),
+                }
+            }
             _ => return None,
         };
         Some(request)
@@ -201,7 +221,7 @@ impl KittyClipboard {
             "write"
         };
         out.extend_from_slice(format!("\x1b]5522;type={op}:status={status}").as_bytes());
-        if self.primary {
+        if status == "OK" && self.primary {
             out.extend_from_slice(b":loc=primary");
         }
         if !self.id.is_empty() {
@@ -232,7 +252,7 @@ impl KittyClipboard {
         }
         let mut out = Vec::new();
         self.response("OK", "", &[], &mut out);
-        for part in data.chunks(2048) {
+        for part in data.chunks(4096) {
             self.response("DATA", mime, part, &mut out);
         }
         self.response("DONE", "", &[], &mut out);
@@ -247,5 +267,186 @@ impl KittyClipboard {
         let mut out = Vec::new();
         self.response(if accepted { "DONE" } else { "EPERM" }, "", &[], &mut out);
         Some(out)
+    }
+}
+
+/// A host-approved representation. Aliases share storage.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Content {
+    pub mime: String,
+    pub bytes: std::sync::Arc<Vec<u8>>,
+}
+
+pub enum Action {
+    Read(KittyClipboard),
+    /// Apply all representations atomically, then acknowledge the request.
+    Write(KittyClipboard, Vec<Content>),
+    Reply(Vec<u8>),
+}
+
+impl KittyClipboard {
+    fn status(&self, status: &str) -> Vec<u8> {
+        let mut out = Vec::new();
+        self.response(status, "", &[], &mut out);
+        out
+    }
+
+    pub fn deny(&self) -> Vec<u8> {
+        self.status("EPERM")
+    }
+
+    /// Supply only the contents the host permits this program to read.
+    pub fn read_contents(&self, available: &[Content]) -> Option<Vec<u8>> {
+        let KittyOperation::Read(types) = &self.operation else {
+            return None;
+        };
+        let mut out = self.status("OK");
+        if types.iter().any(|t| t == ".") {
+            let mut listing = Vec::new();
+            for item in available.iter().take(16) {
+                if listing.len() + item.mime.len() + 2 > 4096 {
+                    break;
+                }
+                if !listing.is_empty() {
+                    listing.push(b' ');
+                }
+                listing.extend_from_slice(item.mime.as_bytes());
+            }
+            if !listing.is_empty() {
+                listing.push(b'\n');
+            }
+            self.response("DATA", ".", &listing, &mut out);
+        }
+        for mime in types.iter().filter(|s| *s != "." && s.len() <= 256).take(4) {
+            if let Some(item) = available.iter().find(|c| c.mime == *mime) {
+                for part in item.bytes.chunks(4096) {
+                    self.response("DATA", mime, part, &mut out);
+                }
+            }
+        }
+        self.response("DONE", "", &[], &mut out);
+        Some(out)
+    }
+}
+
+struct Write {
+    request: KittyClipboard,
+    entries: Vec<(String, Vec<u8>)>,
+    aliases: Vec<(String, String)>,
+    active: Option<usize>,
+    used: usize,
+    partial: String,
+}
+
+/// Per-PTY transaction state. Drop or reset it on disconnect and RIS.
+pub struct Transactions {
+    limit: usize,
+    write: Option<Write>,
+}
+
+impl Transactions {
+    pub fn new(limit: usize) -> Self {
+        Self {
+            limit: limit.min(64 << 20),
+            write: None,
+        }
+    }
+    pub fn reset(&mut self) {
+        self.write = None;
+    }
+
+    pub fn accept(&mut self, packet: KittyClipboard) -> Option<Action> {
+        match packet.operation {
+            KittyOperation::Read(_) => return Some(Action::Read(packet)),
+            KittyOperation::Write => {
+                self.write = Some(Write {
+                    request: packet,
+                    entries: Vec::new(),
+                    aliases: Vec::new(),
+                    active: None,
+                    used: 0,
+                    partial: String::new(),
+                });
+                return None;
+            }
+            _ => {}
+        }
+        let mut w = self.write.take()?;
+        w.request.end = packet.end;
+        match packet.operation {
+            KittyOperation::Data { mime, base64 } => {
+                if let Err(status) = w.append(mime, &base64, self.limit) {
+                    return Some(Action::Reply(w.request.status(status)));
+                }
+            }
+            KittyOperation::Alias { target, names } => {
+                for name in names {
+                    if let Some(item) = w.aliases.iter_mut().find(|(n, _)| n == &name) {
+                        item.1 = target.clone();
+                    } else if w.aliases.len() < 64 {
+                        w.aliases.push((name, target.clone()));
+                    }
+                }
+            }
+            KittyOperation::Commit if w.partial.is_empty() => {
+                let mut items: Vec<Content> = w
+                    .entries
+                    .into_iter()
+                    .map(|(mime, bytes)| Content {
+                        mime,
+                        bytes: std::sync::Arc::new(bytes),
+                    })
+                    .collect();
+                for (mime, target) in w.aliases {
+                    if let Some(source) = items.iter().find(|item| item.mime == target) {
+                        let bytes = source.bytes.clone();
+                        if let Some(item) = items.iter_mut().find(|item| item.mime == mime) {
+                            item.bytes = bytes;
+                        } else {
+                            items.push(Content { mime, bytes });
+                        }
+                    }
+                }
+                return Some(Action::Write(w.request, items));
+            }
+            _ => return Some(Action::Reply(w.request.status("EINVAL"))),
+        }
+        self.write = Some(w);
+        None
+    }
+}
+
+impl Write {
+    fn append(&mut self, mime: String, chunk: &str, limit: usize) -> Result<(), &'static str> {
+        let index = self.entries.iter().position(|(m, _)| *m == mime);
+        if self.active != index || index.is_none() {
+            if !self.partial.is_empty() {
+                return Err("EINVAL");
+            }
+            if let Some(i) = index {
+                self.entries[i].1.clear();
+                self.active = Some(i);
+            } else if self.entries.len() < 64 {
+                self.active = Some(self.entries.len());
+                self.entries.push((mime, Vec::new()));
+            } else {
+                self.active = None;
+                return Ok(());
+            }
+        }
+        self.partial.push_str(chunk);
+        let n = self.partial.len() / 4 * 4;
+        for block in self.partial.as_bytes()[..n].chunks_exact(4) {
+            let part = decode(std::str::from_utf8(block).unwrap()).ok_or("EINVAL")?;
+            self.used += part.len();
+            if self.used > limit {
+                return Err("EFBIG");
+            }
+            self.entries[self.active.unwrap()]
+                .1
+                .extend_from_slice(&part);
+        }
+        self.partial.drain(..n);
+        Ok(())
     }
 }

@@ -2023,7 +2023,7 @@ fn kitty_clipboard_packets_require_a_host_and_survive_checkpoints() {
     assert!(q.primary);
     assert_eq!(q.id(), "x");
     assert!(q.read_reply("other", b"").is_none() && q.write_reply(true).is_none());
-    assert_eq!(q.read_reply("text/plain",b"Ghostty").unwrap(),b"\x1b]5522;type=read:status=OK:loc=primary:id=x\x1b\\\x1b]5522;type=read:status=DATA:loc=primary:id=x:mime=dGV4dC9wbGFpbg==;R2hvc3R0eQ==\x1b\\\x1b]5522;type=read:status=DONE:loc=primary:id=x\x1b\\");
+    assert_eq!(q.read_reply("text/plain",b"Ghostty").unwrap(),b"\x1b]5522;type=read:status=OK:loc=primary:id=x\x1b\\\x1b]5522;type=read:status=DATA:id=x:mime=dGV4dC9wbGFpbg==;R2hvc3R0eQ==\x1b\\\x1b]5522;type=read:status=DONE:id=x\x1b\\");
     t.feed(b"\x1b]5522;type=write:id=42:other=a\x07\x1b]5522;type=wdata:mime=dGV4dC9wbGFpbg==;YQ==\x07\x1b]5522;type=wdata\x07");
     let mut events = Terminal::restore(&t.snapshot().unwrap())
         .unwrap()
@@ -2166,4 +2166,66 @@ fn snapshot_checks_mode_and_parser_consistency() {
         t.parser.state = state;
         assert!(Terminal::restore(&t.snapshot().unwrap()).is_err());
     }
+}
+
+#[test]
+fn clipboard_transactions_are_atomic_bounded_and_support_aliases() {
+    use clipboard::{Action, Transactions};
+    fn packet(s: &str) -> KittyClipboard {
+        KittyClipboard::parse(s.as_bytes(), Terminator::Bel).unwrap()
+    }
+    let mut tx = Transactions::new(8);
+    let begin = || packet("type=write:id=7");
+    let end = || packet("type=wdata");
+    assert!(tx.accept(end()).is_none());
+    tx.accept(begin());
+    tx.accept(packet("type=wdata:mime=YQ==;Y"));
+    tx.accept(packet("type=wdata:mime=YQ==;Q==Yg=="));
+    tx.accept(packet("type=wdata:mime=Yg==;Yw=="));
+    tx.accept(packet("type=walias:mime=YQ==;YiBj"));
+    tx.accept(packet("type=walias:mime=Yw==;ZA=="));
+    tx.accept(packet("type=walias:mime=YQ==;Yg=="));
+    tx.accept(packet("type=walias:mime=eg==;eA=="));
+    let Some(Action::Write(request, contents)) = tx.accept(end()) else {
+        panic!()
+    };
+    assert_eq!(request.id(), "7");
+    assert_eq!(contents.len(), 4);
+    assert!(contents.iter().all(|v| v.bytes.as_slice() == b"ab"));
+    let Some(Action::Read(q)) = tx.accept(packet("type=read;LiBhIGI=")) else {
+        panic!()
+    };
+    assert!(request.read_contents(&contents).is_none());
+    assert_eq!(q.read_contents(&contents).unwrap(),b"\x1b]5522;type=read:status=OK\x07\x1b]5522;type=read:status=DATA:mime=Lg==;YSBiIGMgZAo=\x07\x1b]5522;type=read:status=DATA:mime=YQ==;YWI=\x07\x1b]5522;type=read:status=DATA:mime=Yg==;YWI=\x07\x1b]5522;type=read:status=DONE\x07");
+    assert_eq!(q.deny(), b"\x1b]5522;type=read:status=EPERM\x07");
+    let huge = clipboard::Content {
+        mime: "z".repeat(4096),
+        bytes: contents[0].bytes.clone(),
+    };
+    assert!(q.read_contents(&[huge]).is_some());
+    tx.accept(begin());
+    tx.accept(packet("type=wdata:mime=YQ==;Y"));
+    assert!(matches!(tx.accept(end()), Some(Action::Reply(_))));
+    for (part, other) in [
+        ("Y", "type=wdata:mime=Yg=="),
+        ("", "type=wdata:mime=YQ==;YWJjYWJjYWJj"),
+        ("", "type=wdata:mime=YQ==;===="),
+    ] {
+        tx.accept(begin());
+        tx.accept(packet(&format!("type=wdata:mime=YQ==;{part}")));
+        assert!(matches!(tx.accept(packet(other)), Some(Action::Reply(_))));
+        assert!(tx.accept(end()).is_none());
+    }
+    tx.accept(begin());
+    for i in 0..66 {
+        let mut name = Vec::new();
+        clipboard::encode(i.to_string().as_bytes(), &mut name);
+        tx.accept(packet(&format!(
+            "type=wdata:mime={}",
+            String::from_utf8(name).unwrap()
+        )));
+    }
+    tx.accept(packet("type=wdata:mime=MA==;YQ=="));
+    assert!(matches!(tx.accept(end()),Some(Action::Write(_,v)) if v.len()==64));
+    tx.reset();
 }

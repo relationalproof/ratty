@@ -5,7 +5,7 @@ pub use osc7501::{Message, Terminator};
 mod annotations;
 pub use annotations::{Annotation, Hyperlink, Semantic};
 mod cells;
-mod clipboard;
+pub mod clipboard;
 pub use cells::Cells;
 pub use clipboard::{Clipboard, ClipboardQuery, KittyClipboard, KittyOperation};
 #[cfg(test)]
