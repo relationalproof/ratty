@@ -1481,7 +1481,7 @@ fn reset_releases_a_single_hold_with_backpressure() {
 fn select_and_search_across_history_and_soft_wraps() {
     let mut t = Terminal::new(4, 2, 10).unwrap();
     t.feed("abc界e\u{301}f\r\nabc \r\nz".as_bytes());
-    assert_eq!(t.logical_text(), "abc界e\u{301}f\nabc \nz");
+    assert_eq!(t.logical_text(), "abc界e\u{301}f\nabc\nz");
     let hit = t.search("c界", 1)[0];
     assert_eq!(t.extract(hit).unwrap(), "c界");
     assert_eq!(
@@ -1690,4 +1690,16 @@ fn complete_csi_matches_bytewise_controls_and_event_pressure() {
         assert_eq!(a.take_events(), b.take_events());
         assert_eq!(a, b);
     }
+}
+
+#[test]
+fn overlapping_search_matches_ascii_case_and_hard_breaks() {
+    let mut t = Terminal::new(6, 2, 10).unwrap();
+    t.feed(b"Aaaa  \r\nB");
+    assert_eq!(t.search("aa", 9).len(), 3);
+    assert_eq!(t.search("aa", 2).len(), 2);
+    let hit = t.search("a\nb", 1)[0];
+    assert_eq!(t.extract(hit).unwrap(), "a\nB");
+    assert!(t.search("xyz123456", 1).is_empty());
+    assert!(t.search("aaab", 1).is_empty());
 }

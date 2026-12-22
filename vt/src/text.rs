@@ -18,7 +18,7 @@ pub struct Selection {
 
 impl Row {
     // Keep compact rows compact. A range touching either half includes
-    // the entire glyph. Untouched cells at a hard line end are omitted.
+    // the entire glyph. Spaces at a hard line end are omitted.
     fn collect_text(
         &self,
         left: u16,
@@ -39,7 +39,7 @@ impl Row {
             }
             mark(text.len(), x);
             text.push_str(glyph);
-            if kind != CellKind::Blank || self.wrapped {
+            if glyph != " " || self.wrapped {
                 keep = text.len();
             }
         });
@@ -92,35 +92,68 @@ impl Terminal {
         .unwrap()
     }
 
-    /// Find nonoverlapping, case-sensitive literals on logical lines.
-    /// A match inside a grapheme selects the complete display cell.
+    /// Find overlapping literals across the retained screen. ASCII letters
+    /// ignore case. Non-ASCII bytes match exactly. Results are oldest first.
     pub fn search(&self, needle: &str, limit: usize) -> Vec<Selection> {
         let mut hits = Vec::new();
         if needle.is_empty() || limit == 0 {
             return hits;
         }
-        let mut line = String::new();
+        let mut text = String::new();
         let mut points = Vec::new();
         for (row, r) in self.history.iter().chain(self.viewport()).enumerate() {
-            r.collect_text(0, self.cols - 1, &mut line, |byte, column| {
+            let start = points.len();
+            r.collect_text(0, self.cols - 1, &mut text, |byte, column| {
                 points.push((byte, TextPoint { row, column }));
             });
-            if r.wrapped && row + 1 < self.history.len() + self.rows as usize {
-                continue;
+            if !r.wrapped {
+                // Discard locations for trimmed trailing spaces before adding
+                // the logical separator at the same byte offset.
+                while points.len() > start && points.last().unwrap().0 >= text.len() {
+                    points.pop();
+                }
+                if row + 1 < self.history.len() + self.rows as usize {
+                    points.push((
+                        text.len(),
+                        TextPoint {
+                            row,
+                            column: self.cols - 1,
+                        },
+                    ));
+                    text.push('\n');
+                }
             }
-            let point = |offset| points[points.partition_point(|&(i, _)| i <= offset) - 1].1;
-            for (i, _) in line.match_indices(needle) {
+        }
+        if needle.len() > text.len() {
+            return hits;
+        }
+        // KMP prefix lengths allow overlaps without rescanning long runs.
+        let key = needle.as_bytes().to_ascii_lowercase();
+        let mut prefix = vec![0; key.len()];
+        let advance = |mut n: usize, b: u8, prefix: &[usize]| {
+            while n > 0 && key[n] != b {
+                n = prefix[n - 1];
+            }
+            n + (key[n] == b) as usize
+        };
+        for i in 1..key.len() {
+            prefix[i] = advance(prefix[i - 1], key[i], &prefix);
+        }
+        let point = |offset| points[points.partition_point(|&(i, _)| i <= offset) - 1].1;
+        let mut n = 0;
+        for (i, b) in text.bytes().enumerate() {
+            n = advance(n, b.to_ascii_lowercase(), &prefix);
+            if n == key.len() {
                 hits.push(Selection {
-                    start: point(i),
-                    end: point(i + needle.len() - 1),
+                    start: point(i + 1 - n),
+                    end: point(i),
                     rectangular: false,
                 });
                 if hits.len() == limit {
-                    return hits;
+                    break;
                 }
+                n = prefix[n - 1];
             }
-            line.clear();
-            points.clear();
         }
         hits
     }
