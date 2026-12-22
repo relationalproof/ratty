@@ -113,6 +113,39 @@ impl Terminal {
             && ((!zero && !modifier) || ch == '\u{fe0f}');
         let shrink = base.kind == CellKind::Wide && ch == '\u{fe0e}';
         let style = base.style;
+        // A selector or joining scalar can widen an already printed glyph
+        // at the margin. Move its full text and attributes to the next row.
+        if grow && x + 1 == row.cells.len() {
+            if !self.autowrap || self.cols == 1 {
+                return true;
+            }
+            let mut head = base.clone();
+            head.kind = CellKind::Wide;
+            head.text.push(ch);
+            row.cells[x] = Cell {
+                annotation: super::Annotation::default(),
+                text: String::new(),
+                kind: CellKind::Padding,
+                style,
+            };
+            row.wrapped = true;
+            self.dirty[y] = true;
+            self.line_feed();
+            let y = self.cursor.y as usize;
+            let target = &mut self.grid[y];
+            target.unlink(1, style.bg);
+            target.cells[1] = Cell {
+                annotation: head.annotation.clone(),
+                text: String::new(),
+                kind: CellKind::Tail,
+                style,
+            };
+            target.cells[0] = head;
+            self.cursor.x = 2.min(self.cols - 1);
+            self.cursor.pending = self.cols == 2;
+            self.dirty[y] = true;
+            return true;
+        }
         row.cells[x].text.push(ch);
         if shrink {
             row.cells[x].kind = CellKind::Single;

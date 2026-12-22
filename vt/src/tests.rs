@@ -1649,3 +1649,23 @@ fn custom_tabs_and_reverse_wrap() {
     t.feed(b"\x1b[?1045h\x1b[H\x08");
     assert_eq!((t.cursor.x, t.cursor.y), (9, 2));
 }
+
+#[test]
+fn late_width_change_at_the_margin_preserves_the_entire_cluster() {
+    for cols in 1..=4 {
+        let mut t = Terminal::new(cols, 1, 2).unwrap();
+        t.feed(&vec![b'x'; cols as usize - 1]);
+        t.feed("❤".as_bytes());
+        t.feed("\u{fe0f}".as_bytes());
+        if cols == 1 {
+            assert_eq!(t.plain_text(), "❤");
+        } else {
+            assert_eq!(t.plain_text(), "❤️");
+            assert_eq!(
+                t.history()[0].cells[cols as usize - 1].kind,
+                CellKind::Padding
+            );
+            assert_eq!(t.cursor.pending, cols == 2);
+        }
+    }
+}
