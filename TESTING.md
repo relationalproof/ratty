@@ -85,7 +85,7 @@ rustfmt --edition 2024 vt/src/lib.rs
 git diff -- vt/src/properties.rs vt/src/breaks.rs
 ```
 
-To regenerate [the checked-in width table](vt/src/tables.rs), run `python3 tools/unicode_tables.py` with Python's Unicode 16.0.0 database. Check the resulting diff before committing a data update.
+To regenerate [the checked-in width table](vt/src/tables.rs), run `python3 tools/unicode_tables.py` using the pinned Unicode 17.0.0 EastAsianWidth.txt data. Check the resulting diff before committing a data update.
 
 ## Detailed compatibility and performance
 

@@ -1154,3 +1154,14 @@ fn overwriting_wrapped_pairs_updates_previous_padding() {
     t.feed("\x1b[1;5H語".as_bytes());
     assert_eq!(t.viewport()[0].cells[4].kind, CellKind::Padding);
 }
+
+#[test]
+fn unicode_17_display_widths() {
+    let mut t = Terminal::new(8, 2, 0).unwrap();
+    t.feed("\u{1faea}\u{1faef}\u{323b0}".as_bytes());
+    assert_eq!(t.cursor().x, 6);
+    for pair in t.viewport()[0].cells[..6].chunks_exact(2) {
+        assert_eq!(pair[0].kind, CellKind::Wide);
+        assert_eq!(pair[1].kind, CellKind::Tail);
+    }
+}
