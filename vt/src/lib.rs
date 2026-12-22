@@ -9,6 +9,7 @@ mod breaks;
 mod glyph;
 mod grapheme;
 mod history;
+pub mod input;
 use history::HistoryBudget;
 mod properties;
 pub use grapheme::GraphemeState;
@@ -170,6 +171,7 @@ pub struct Terminal {
     autowrap: bool,
     cursor_shape: u8,
     modes: Vec<u16>,
+    input: input::InputModes,
     padded_queries: bool,
     parser: parser::Parser,
     events: Vec<Event>,
@@ -225,7 +227,8 @@ impl Terminal {
             bottom: rows - 1,
             autowrap: true,
             cursor_shape: 2,
-            modes: vec![2027],
+            modes: vec![1007, 1035, 1036, 2027],
+            input: input::InputModes::default(),
             keys: vec![0],
             padded_queries: false,
             parser: parser::Parser::new(),

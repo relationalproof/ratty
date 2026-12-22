@@ -1165,3 +1165,34 @@ fn unicode_17_display_widths() {
         assert_eq!(pair[1].kind, CellKind::Tail);
     }
 }
+
+#[test]
+fn host_input_modes_and_reset() {
+    let mut t = Terminal::new(5, 2, 0).unwrap();
+    assert_eq!(t.encode_focus(true), b"");
+    assert_eq!(t.encode_paste(b"a\nb\t\x1b"), b"a\rb\t ");
+    assert!(t.paste_needs_confirmation(b"a\rb"));
+    assert!(!t.paste_needs_confirmation(b"ok"));
+    t.feed(b"\x1b[?1004;2004h\x1b[>3u\x1b=");
+    assert_eq!(t.encode_focus(true), b"\x1b[I");
+    assert_eq!(t.encode_focus(false), b"\x1b[O");
+    assert!(!t.paste_needs_confirmation(b"\na"));
+    assert!(t.paste_needs_confirmation(b"x\x1b[201~"));
+    assert_eq!(
+        t.encode_paste(b"\n\x1b[201~"),
+        b"\x1b[200~\n [201~\x1b[201~"
+    );
+    assert!(t.modes.contains(&66));
+    t.feed(b"\x1b>\x1b[?1049h");
+    assert!(!t.modes.contains(&66));
+    assert!(t.alternate_scroll());
+    assert_eq!(t.keyboard_flags(), 0);
+    t.feed(b"\x1b[?1003h\x1b[?1006h");
+    assert!(!t.alternate_scroll());
+    t.feed(b"\x1b[?1003;1006l\x1b[?1049l");
+    assert_eq!(t.keyboard_flags(), 3);
+    t.feed(b"\x1b[>4;2m\x1bc");
+    assert_eq!(t.encode_focus(false), b"");
+    assert_eq!(t.encode_paste(b""), b"");
+    assert!(!t.input.modify_other);
+}

@@ -8,11 +8,26 @@ fn number(bytes: &[u8]) -> Option<u16> {
 // These switches can be negotiated by the host. Input encoding and rendering
 // effects remain outside the VT stream parser.
 const PRIVATE: &[u16] = &[
-    1, 3, 4, 5, 8, 9, 12, 45, 66, 67, 69, 1000, 1002, 1003, 1004, 1005, 1006, 1015, 1016, 2004,
-    2026, 2027, 2031, 2048,
+    1, 3, 4, 5, 8, 9, 12, 45, 66, 67, 69, 1000, 1002, 1003, 1004, 1005, 1006, 1007, 1015, 1016,
+    1035, 1036, 2004, 2026, 2027, 2031, 2048,
 ];
 
 impl Terminal {
+    pub(super) fn set_private(&mut self, id: u16, on: bool) {
+        // DECRQM reports the individual bits. The most recent command
+        // selects the effective mouse protocol even if another bit is set.
+        match id {
+            9 | 1000 | 1002 | 1003 => self.input.tracking = if on { id } else { 0 },
+            1005 | 1006 | 1015 | 1016 => self.input.format = if on { id } else { 0 },
+            _ => {}
+        }
+        if on && !self.modes.contains(&id) {
+            self.modes.push(id);
+        } else if !on {
+            self.modes.retain(|&v| v != id);
+        }
+    }
+
     pub(super) fn mode(&mut self, on: bool) {
         let data = std::mem::take(&mut self.parser.payload);
         let private = data.starts_with(b"?");
@@ -35,11 +50,7 @@ impl Terminal {
                     if id == 2026 {
                         self.events.push(Event::SynchronizedOutput(on));
                     }
-                    if on && !self.modes.contains(&id) {
-                        self.modes.push(id);
-                    } else if !on {
-                        self.modes.retain(|&v| v != id);
-                    }
+                    self.set_private(id, on);
                 }
                 _ => {}
             }

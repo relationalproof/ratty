@@ -358,6 +358,7 @@ impl Terminal {
                 self.style = self.saved_style;
                 self.cursor.visible = visible;
             }
+            b'=' | b'>' => self.set_private(66, b == b'='),
             b'D' => self.line_feed(),
             b'M' if self.cursor.y == self.top => self.shift_lines(self.top, 1, true),
             b'M' => self.cursor.y = self.cursor.y.saturating_sub(1),
@@ -394,6 +395,10 @@ impl Terminal {
     fn csi(&mut self, op: u8) {
         let data = &self.parser.payload;
         match op {
+            b'm' if data.starts_with(b">") => {
+                self.input.modify_other = data == b">4;2";
+                return;
+            }
             b'h' | b'l' => return self.mode(op == b'h'),
             b'p' => return self.report_mode(),
             b'c' => return self.attributes(),
