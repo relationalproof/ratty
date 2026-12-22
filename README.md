@@ -10,16 +10,16 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 
 - Embed `//vt:ratty_vt` or pipe a recording into `//replay:ratty_replay`.
 - Resize a terminal while preserving soft wraps, styled text, and cursor positions. Stream Unicode 17 grapheme boundaries across reads.
-- Inspect [AnTT proofs for cursor operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
+- Inspect [AnTT proofs for cursor and pointer operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.2.0 is experimental.** The API may change. The [recorded comparison](bench/compatibility.json) matched 1,477 of 1,477 cases against libghostty-vt 1.0.0. Two deterministic fuzz runs matched another 8,192 sessions. The suite covers selected terminal behavior and does not establish complete Ghostty compatibility.
+**v0.3.0 is experimental.** The API may change. Ratty matched libghostty-vt 1.0.0 in [3,065 fixed cases](bench/compatibility.json), [138,120 input events](bench/input_counts.json), and 8,192 generated sessions. The [feature matrix](COMPATIBILITY.md) lists the tested behavior, host responsibilities, and known gaps.
 
 ## Quick start
 
 Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
-git clone --branch v0.2.0 https://github.com/relationalproof/ratty.git
+git clone --branch v0.3.0 https://github.com/relationalproof/ratty.git
 cd ratty
 ./tools/bootstrap.sh
 ./check.sh
@@ -45,7 +45,7 @@ The replay command takes optional positional arguments in order, with defaults o
 A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
 
 ```starlark
-bazel_dep(name = "ratty", version = "0.2.0")
+bazel_dep(name = "ratty", version = "0.3.0")
 bazel_dep(name = "rattle")
 bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "ratty", path = "../ratty")
@@ -77,6 +77,22 @@ assert_eq!(events, vec![Event::PtyWrite(b"\x1b[1;3R".to_vec())]);
 - `PtyWrite` contains the exact reply bytes. Only the host with the active PTY should send them. `ProgramStatus` carries an owned OSC 7501 message and the original terminator. By default, only a bare `?` requests capabilities. The replay CLI calls `set_padded_queries(true)` to accept surrounding whitespace per the shared codec. This host preference survives reset. The host answers queries once and owns the per-pane store. A reset event preserves earlier events in the same batch.
 - The remaining events expose bells, titles, working directories, prompt markers, progress, and synchronized output requests. Decide how to handle these in the host. Ratty performs no clipboard access and never launches a process.
 
+### Encoding host input
+
+Feed application output before encoding the next input event. The terminal uses the active screen's keyboard flags and the negotiated modes. Send each nonempty result to the PTY once.
+
+```rust
+use ratty_vt::{Terminal, input::{Key, KeyEvent}};
+
+let mut term = Terminal::new(80, 24, 0).unwrap();
+term.feed(b"\x1b[?1;1004;2004h");
+assert_eq!(term.encode_key(KeyEvent::press(Key::ARROW_UP, "")), b"\x1bOA");
+assert_eq!(term.encode_focus(true), b"\x1b[I");
+assert_eq!(term.encode_paste(b"hi"), b"\x1b[200~hi\x1b[201~");
+```
+
+See [host input](HOST.md#encoding-input) for keyboard layouts, Kitty events, pointer tracking, and paste confirmation.
+
 ### Resize and PTY ownership
 
 Call `resize_with_pixels(cols, rows, cell_width, cell_height)` when the host learns the cell size. The last two arguments are pixels per cell. `resize(cols, rows)` reuses the previous metrics or assumes zero until the host supplies them. Both methods return false without changing state for zero dimensions, an excessive cell budget, or insufficient space for pending events. Drain events before retrying a valid request. Read the accepted size with `dimensions()`.
@@ -96,24 +112,24 @@ Terminal display also depends on mode 2027, cell width, and available storage. F
 | Area | Current behavior |
 | --- | --- |
 | Parser | Incremental UTF-8 and seven-bit escapes. CSI accepts up to 128 payload bytes and 32 parameters. OSC and DCS accept up to 4,096 payload bytes. APC, SOS, and PM are opaque. |
-| Reports | Device attributes and status, DEC mode queries, cell and viewport size reports (CSI 14/16/18 t and mode 2048), and per-screen Kitty keyboard flags. DCS supports DECRQSS for SGR, vertical margins, and cursor shape plus a subset of XTGETTCAP with up to 256 requested names. Some mode switches only track negotiation state. These reports do not implement host input encoding. |
-| Screen | CR, LF, BS, HT, cursor positioning, save and restore, delayed wrap, erase, character and line insertion and deletion, reverse index, explicit scrolling, origin mode, scrolling margins, and the 1049 alternate screen. |
+| Reports | Device attributes and status, DEC mode queries, cell and viewport size reports (CSI 14/16/18 t and mode 2048), and per-screen Kitty keyboard flags. DCS supports DECRQSS for SGR, vertical margins, and cursor shape plus a subset of XTGETTCAP with up to 256 requested names. Some mode switches only track negotiation state. |
+| Screen | CR, LF, BS, HT, cursor positioning, save and restore, delayed wrap, erase, character and line insertion and deletion, reverse index, explicit scrolling, origin mode, scrolling margins, and DEC modes 47, 1047, 1048, and 1049. |
 | Storage | Nonzero u16 dimensions. The primary viewport and configured history together may cover up to 1,048,576 cells. The alternate viewport is separate and has no history. The limit counts cells, not heap bytes. |
 | Style | ANSI and bright colors, 256-color and RGB SGR, text attributes, overline, underline variants, and underline color. |
 | Text | Unicode 17.0 extended grapheme boundaries, Unicode 17.0 width tables, wide-cell pairs, margin padding, and emoji presentation selectors. A cluster stores at most 128 UTF-8 bytes. Excess marks are ignored. A two-column glyph on a one-column screen becomes U+FFFD. |
 
-Versioned restore, keyboard and mouse encoding, graphics, and selection remain future work. The project does not provide Ghostty's C ABI. [Rattle is a research preview](https://github.com/relationalproof/rattle#security-considerations). Use trusted local inputs for these experiments.
+Versioned restore, graphics, and selection remain future work. The project does not provide Ghostty's C ABI. [Rattle is a research preview](https://github.com/relationalproof/rattle#security-considerations). Use trusted local inputs for these experiments.
 
 ## Tests and verification
 
-The [compatibility workflow](.github/workflows/compatibility.yml) runs the public probes on every push to main and every pull request. From the quick start checkout, install Rust with rustup and run the same checks locally. The reference build requires xz and verifies the public libghostty-vt source, dependency bundle, Zig, and Neovim archives by SHA-256.
+The [compatibility workflow](.github/workflows/compatibility.yml) runs the public probes on every push to main and every pull request. From the quick start checkout, install Rust with rustup and run the same checks locally. Install tmux and less for the live TUI tests. The reference build requires xz and verifies the public libghostty-vt source, dependency bundle, Zig, and Neovim archives by SHA-256.
 
 ```sh
 rustup toolchain install 1.99.1 --profile minimal
 RUSTUP_TOOLCHAIN=1.99.1 ./check.sh --reference --strict --fuzz
 ```
 
-Use `--reference` for the CLI comparison, `--strict` for full frames and live PTY negotiation, or `--fuzz` for indexed sessions and automatic failure reduction. Add `--coverage` for shared source coverage or `--frames` for strict checks plus offscreen rendering. See [test dependencies and replay instructions](TESTING.md), [performance results](bench/README.md), and the [host integration guide](HOST.md).
+Use `--reference` for the CLI comparison, `--strict` for full frames, input encoding, and live PTY tests, or `--fuzz` for indexed sessions and automatic failure reduction. Add `--coverage` for shared source coverage or `--frames` for strict checks plus offscreen rendering. See [test dependencies and replay instructions](TESTING.md), [performance results](bench/README.md), and the [host integration guide](HOST.md).
 
 ## License
 
