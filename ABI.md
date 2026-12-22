@@ -1,10 +1,10 @@
 # Embedding Ratty from C and C++
 
-Ratty v0.8.0 introduces ABI 1 on x86-64 Linux. The [header](abi/ratty.h) and [export list](abi/v1.symbols) define a separate Ratty interface. Applications using Ghostty handles must adapt their calls. The native Rattle library remains available as `//vt:ratty_vt`.
+Ratty v0.9.0 supports ABI 1 on x86-64 Linux, ARM64 Linux, and Apple Silicon macOS. See the [bindings and release files](BINDINGS.md). The [header](abi/ratty.h) and [export list](abi/v1.symbols) define a separate Ratty interface. Applications using Ghostty handles must adapt their calls. The native Rattle library remains available as `//vt:ratty_vt`.
 
 ## Build and link
 
-Use a fresh checkout with Bash, Git, a C/C++ toolchain, GNU binutils, Rust 1.99.1, and zlib development files. The host build needs only the pinned OSC sibling. It compiles the shared VT sources with rustc, removes proof annotations from the model and uses the [system zlib adapter](tools/zip.rs). The [native build](README.md#quick-start) checks the proofs and uses Rattle zip.
+Use a fresh checkout with Bash, Git, a C/C++ toolchain, platform linker tools, Rust 1.99.1, and zlib development files. The host build needs only the pinned OSC sibling. It compiles the shared VT sources with rustc, removes proof annotations from the model and uses the [system zlib adapter](tools/zip.rs). The [native build](README.md#quick-start) checks the proofs and uses Rattle zip.
 
 ```sh
 ./tools/bootstrap.sh --coverage-only
@@ -14,11 +14,19 @@ cc -std=c11 -Ibuild/abi abi/example.c -Lbuild/abi -lratty \
 build/example
 ```
 
-The [example](abi/example.c) prints two lines. The release archive contains the tested Ubuntu 24.04 library, header, example and licenses together. To use that directory, extract it and run the following commands from inside it.
+The [example](abi/example.c) prints two lines. The Linux release archive contains the tested Ubuntu 24.04 library, header, example and licenses together. To use that directory, extract it and run the following commands from inside it.
 
 ```sh
 ln -sf libratty.so.1 libratty.so
 cc -I. example.c -L. -lratty -Wl,-rpath,'$ORIGIN' -o example
+./example
+```
+
+On macOS, run the same bootstrap and ABI checks. When building the example from the extracted macOS archive use the following commands.
+
+```sh
+ln -sf libratty.1.dylib libratty.dylib
+cc -I. example.c -L. -lratty -Wl,-rpath,@loader_path -o example
 ./example
 ```
 
@@ -72,3 +80,11 @@ Some host-specific records can arrive through restored sessions. The host decide
 - Mouse actions 0, 1, and 2 are press, release, and motion. Button 0 means none. Buttons 1 through 11 follow the [input API](vt/src/input.rs). Report signed pixel coordinates and cell metrics through resize. The handle tracks one pointer and resets motion suppression on output or resize.
 - Use `paste_check` to decide whether to request confirmation before `paste`. Focus, paste, keyboard and mouse functions return bytes for the host to send to the PTY. An empty result means no write.
 - Enable the built-in image engine with a nonzero `image_limit` up to 64 MiB per screen. Reconfiguration clears stored images. `tick` advances playback in milliseconds. `paint` returns the complete transparent, straight-alpha RGBA8 layer with all z levels and no text. See [graphics limits](GRAPHICS.md#limits-and-verification).
+
+## Incremental texture updates
+
+ABI 1 in v0.9.0 adds `ratty_v1_repaint` and `ratty_v1_drop_surface`. Existing callers keep their signatures and layouts. Applications that link these new functions need a v0.9.0 or later library.
+
+Pass positive pixel dimensions and an inclusive z range. The first repaint and each dimension change return full damage. Later calls report up to 64 dirty regions. Zero regions means the existing texture is current. The handle retains one surface up to 64 MiB. Drop it after losing the GPU texture or to free the cache without removing images. A restored terminal starts with no surface.
+
+Both arrays in `RattyFrame` are borrowed until the next call on the handle. Rectangles use a top-left origin. For each row of a rectangle, copy `width * 4` bytes starting at `pixels.data + (y + row) * stride + x * 4`. Stride is in bytes. Composite the straight-alpha image layer separately from text. See the [WebGL example](bindings/js/demo.html) for partial texture uploads.
