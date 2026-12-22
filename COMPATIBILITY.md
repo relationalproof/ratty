@@ -1,0 +1,59 @@
+# Ratty v0.3.0 compatibility matrix
+
+The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty implements a Rattle API. The [C adapter](bench/ghost/adapter.c) calls the public reference API with the host settings described in the [benchmark guide](bench/README.md). The comparisons cover terminal behavior and input bytes. They do not imply binary compatibility or exhaustive coverage.
+
+**Matched** means the listed checks agree for the tested examples. **Partial** indicates known gaps or a limited comparison. **Host** marks responsibilities outside the headless library. **Open** marks missing features.
+
+## Host input
+
+| Feature | Status | Evidence and limits |
+| --- | --- | --- |
+| Legacy keyboard | Matched | Physical key identifiers 0 through 175, press, repeat, release, composition, function keys, modifiers, and control characters. Unmapped keys can produce no bytes. |
+| VT keyboard modes | Matched | Application cursor (1), application keypad (66 and ESC = / ESC >), backarrow (67), keypad policy (1035), Alt prefix (1036), and modifyOtherKeys level 2. |
+| Kitty keyboard | Matched | All 32 flag combinations on layout events, selected combinations on every physical key, alternate keys, text, repeat, release, and eight stack slots per screen. |
+| Layout and IME | Host | Supply committed UTF-8, unshifted scalar, consumed modifiers, and composition state. Platform keyboard mapping and macOS Option policy are outside the Linux profile. |
+| Mouse tracking | Matched | X10 (9), normal (1000), button (1002), and any motion (1003), including same-cell suppression, drags, releases, and wheel buttons. |
+| Mouse wire format | Matched | X10, UTF-8 (1005), SGR (1006), URXVT (1015), and SGR pixels (1016). Input uses integer pixels relative to the terminal. The host removes padding. |
+| Alternate scroll | Partial | Mode 1007 tells the host when it can translate wheel input to cursor keys. The host chooses the scroll distance. |
+| Paste and focus | Matched | Mode 2004 frames paste data. Mode 1004 gates focus reports. The tests compare control replacement, multiline text, embedded terminators, Unicode, and empty input. |
+| Clipboard policy | Host | The host reads the clipboard, checks consent, and sends approved bytes. No OSC 52 clipboard integration or Kitty clipboard protocol is provided. |
+
+The [input comparison](bench/input_check.py) sends identical state changes to both terminals before encoding events. It checks the complete byte sequence, including empty results. The [release counts](bench/input_counts.json) cover **138,120 events**.
+
+| Input group | Compared |
+| --- | ---: |
+| Legacy physical keys | 30,976 |
+| Legacy layout events | 11,520 |
+| Kitty flag combinations and layout | 46,080 |
+| Kitty physical keys | 15,488 |
+| Kitty stack and screen transitions | 27,008 |
+| Mouse | 7,020 |
+| Paste | 20 |
+| Focus | 8 |
+
+## Terminal output and host integration
+
+| Feature | Status | Evidence and limits |
+| --- | --- | --- |
+| Grid, cursor, editing, and SGR | Matched | The [strict report](bench/compatibility.json) covers individual color channels, style flags, underline types, wraps, pending wrap, visibility, and ordered events. |
+| Screen switching | Matched | 47 retains alternate content, 1047 clears it on exit, 1048 saves or restores the cursor, and 1049 clears on entry and restores on exit. |
+| Resize and history | Matched | [Geometry tests](bench/geometry.py) cover reflow, clipping, pixel metrics, partial writes, saved cursors, and sampled x86-64 page boundaries up to 512 columns. |
+| Unicode | Partial | Unicode 17.0 segmentation passes 766 boundary vectors. Width uses assigned W and F ranges from Unicode 17.0. The terminal applies its own display policy, including mode 2027 and a 128-byte per-cell limit. |
+| Device and mode reports | Partial | DA, DSR, DECRQM, DECRQSS, window sizes, synchronized output, and a subset of XTGETTCAP. Tracking a mode for queries does not guarantee its complete rendering behavior. |
+| Control strings | Partial | The suite checks title, working directory, progress, and OSC 7501. Semantic prompt markers are exposed but omitted from the strict event comparison. APC, SOS, and PM payloads remain opaque. |
+| Live PTY | Matched | [Raw slave and editor](bench/test_pty.py) and [interactive TUI tests](bench/test_tui.py) exercise Neovim, less, and less inside tmux. The pager comparison excludes the tmux status line. |
+| Display, fonts, and processes | Host | [Offscreen tests](bench/test_latency.py) use the same simplified CPU renderer for both engines. |
+| Versioned snapshot restore, selection, hyperlinks, and graphics | Open | No portable session format, selection API, OSC 8 hyperlink storage, Kitty graphics, or Sixel renderer. |
+
+## Reproduce and diagnose
+
+Follow the [prerequisites](TESTING.md#reference-comparisons), then run the same local command as the [compatibility job](.github/workflows/compatibility.yml).
+
+```sh
+./check.sh --reference --strict --fuzz
+python3 -B bench/fuzz.py --seed 7501 --cases 100000
+```
+
+The fixed suite contains 3,065 cases. The two routine fuzz runs cover 8,192 generated sessions. The nightly command covers indices 0 through 99,999 for seed 7501, including the first 4,096 cases from that seed in routine CI. Event counts, fixed cases, and sessions measure different things. Keep their totals separate.
+
+For input differences, the log shows the group, mode setup, hex event, actual bytes, and expected bytes. Rerun `python3 -B bench/input_check.py` to repeat the same sequence, including prior pointer positions. Generated VT failures have [automatic reduction and replay](TESTING.md#deterministic-differential-fuzzing).
