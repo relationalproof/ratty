@@ -153,9 +153,31 @@ fn rebuild(
     if old_cols == cols {
         return change_height(grid, history, cursor, saved, size, last);
     }
+    // A width-only resize of independent hard lines needs no new row
+    // containers. Check the entire suffix before mutating any row. A saved
+    // cursor beyond the new margin can itself cause a wrap.
+    if rows == old_rows
+        && last + 1 == rows
+        && history_len <= size.limit
+        && reflow
+        && !grid.continued
+        && cx < cols
+        && sx < cols
+        && history
+            .iter()
+            .chain(grid.rows.iter())
+            .all(|r| !r.wrapped && (cols > old_cols || r.cells.content_len() <= cols))
+    {
+        for row in history.iter_mut().chain(grid.rows.iter_mut()) {
+            row.cells.resize(cols);
+        }
+        adjust(cursor, active, history_len, size);
+        adjust(saved, saved_row, history_len, size);
+        return;
+    }
     let mut out = Layout {
         size,
-        lines: VecDeque::new(),
+        lines: VecDeque::with_capacity((history_len + last + 1).min(size.limit + rows)),
         count: 0,
         continued: grid.continued && !reflow,
         x: 0,
@@ -299,12 +321,8 @@ fn rebuild(
     grid.continued = out.continued;
     grid.rows.clear();
     let old = out.lines.len() - rows;
-    for _ in 0..old {
-        history.push_back(out.lines.pop_front().unwrap());
-    }
-    while let Some(row) = out.lines.pop_front() {
-        grid.rows.push(row);
-    }
+    grid.rows.extend(out.lines.drain(old..));
+    *history = out.lines;
 }
 
 impl Terminal {

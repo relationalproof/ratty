@@ -2320,3 +2320,20 @@ fn negotiate_snapshot_version_without_losing_state() {
         image
     );
 }
+
+#[test]
+fn hard_lines_keep_history_storage_and_pending_wrap_on_resize() {
+    let mut t = Terminal::new(6, 2, 5).unwrap();
+    t.feed(b"one\r\ntwo\r\nthree!");
+    let first = &t.history()[0] as *const Row;
+    assert!(t.cursor().pending);
+    assert!(t.resize(8, 2));
+    assert_eq!(&t.history()[0] as *const Row, first);
+    assert_eq!(t.cursor().x, 6);
+    assert!(!t.cursor().pending);
+    assert!(t.resize(7, 2));
+    assert_eq!(t.plain_text(), "two\nthree!");
+    assert!(t.resize(3, 2));
+    assert_eq!(t.history().len(), 3);
+    assert_eq!(t.plain_text(), "ee!\n");
+}
