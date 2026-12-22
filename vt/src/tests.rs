@@ -988,3 +988,30 @@ fn repeated_resize_preserves_grid_invariants_under_edits() {
         }
     }
 }
+
+#[test]
+fn ghostty_history_tracks_width_without_inflating_the_requested_limit() {
+    let mut t = Terminal::with_ghostty_history(96, 3, 1).unwrap();
+    assert_eq!(t.budget.limit(), 478);
+    assert!(t.resize(1, 2));
+    assert_eq!(t.budget.limit(), 23218);
+    t.feed(b"\x1bc");
+    assert!(t.resize(80, 3));
+    assert_eq!(t.budget.limit(), 573);
+    t.feed(&[10; 575]);
+    assert_eq!(t.history().len(), 573);
+    t.feed(b"\n");
+    assert_eq!(t.history().len(), 1);
+    assert!(!t.resize(0, 4));
+    assert_eq!(t.budget.limit(), 573);
+    assert!(t.resize(132, 4));
+    assert_eq!(t.budget.limit(), 349);
+    assert_eq!(HistoryBudget::ghostty(1, u16::MAX).limit(), 1);
+    assert!(Terminal::with_ghostty_history(96, 3, usize::MAX).is_none());
+    let mut fixed = Terminal::with_history_pages(40, 4, 3, 7).unwrap();
+    assert!(fixed.resize(80, 4));
+    assert_eq!(fixed.budget.limit(), 7);
+    let mut capped = Terminal::with_ghostty_history(80, 3, 1000).unwrap();
+    assert!(!capped.resize(1200, 4));
+    assert_eq!(capped.budget.page_rows, 573);
+}

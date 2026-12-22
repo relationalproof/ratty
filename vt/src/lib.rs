@@ -8,6 +8,8 @@ pub use cells::Cells;
 mod breaks;
 mod glyph;
 mod grapheme;
+mod history;
+use history::HistoryBudget;
 mod properties;
 pub use grapheme::GraphemeState;
 mod parser;
@@ -181,8 +183,7 @@ pub struct Terminal {
     keys: Vec<u8>,
     grid: Grid,
     history: VecDeque<Row>,
-    limit: usize,
-    page_rows: usize,
+    budget: HistoryBudget,
     spare: Vec<Row>,
     dirty: Vec<bool>,
 }
@@ -201,16 +202,17 @@ impl Terminal {
         history_lines: usize,
         page_rows: usize,
     ) -> Option<Self> {
-        let history_lines = if history_lines == 0 {
-            0
-        } else {
-            history_lines.max(page_rows)
-        };
-        if page_rows == 0
-            || cols == 0
-            || rows == 0
-            || history_lines.saturating_add(rows as usize) > MAX_CELLS / cols as usize
-        {
+        Self::with_budget(cols, rows, HistoryBudget::fixed(history_lines, page_rows))
+    }
+
+    /// Follow the standard page layout of libghostty-vt 1.0.0 on x86-64 Linux.
+    /// A nonzero budget always permits one page at the current column count.
+    pub fn with_ghostty_history(cols: u16, rows: u16, history_lines: usize) -> Option<Self> {
+        Self::with_budget(cols, rows, HistoryBudget::ghostty(history_lines, cols))
+    }
+
+    fn with_budget(cols: u16, rows: u16, budget: HistoryBudget) -> Option<Self> {
+        if !budget.fits(cols, rows) {
             return None;
         }
         Some(Self {
@@ -238,8 +240,7 @@ impl Terminal {
             },
             cols,
             rows,
-            limit: history_lines,
-            page_rows,
+            budget,
             spare: Vec::new(),
             cursor: Cursor {
                 x: 0,
@@ -365,14 +366,14 @@ impl Terminal {
             self.grid.align();
             self.grid.rows[self.top as usize..=self.bottom as usize].rotate_left(1);
         }
-        let keep = full && !self.is_alternate() && self.limit != 0;
+        let keep = full && !self.is_alternate() && self.budget.limit() != 0;
         if full && !keep {
             self.grid.continued = self.grid[self.bottom as usize].wrapped;
         }
-        if keep && self.history.len() == self.limit {
+        if keep && self.history.len() == self.budget.limit() {
             // Keep evicted allocations for subsequent scrolls. The sum of
             // spare and live history rows never exceeds the effective limit.
-            for _ in 0..self.page_rows {
+            for _ in 0..self.budget.page_rows {
                 let removed = self.history.pop_front().unwrap();
                 self.grid.continued = removed.wrapped;
                 self.spare.push(removed);

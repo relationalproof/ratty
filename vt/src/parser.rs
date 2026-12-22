@@ -367,8 +367,7 @@ impl Terminal {
                 let events = self.take_events();
                 let padded = self.padded_queries;
                 let metrics = self.metrics;
-                *self = Self::with_history_pages(self.cols, self.rows, self.limit, self.page_rows)
-                    .unwrap();
+                *self = Self::with_budget(self.cols, self.rows, self.budget).unwrap();
                 self.padded_queries = padded;
                 self.metrics = metrics;
                 self.events = events;

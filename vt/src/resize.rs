@@ -1,5 +1,5 @@
 //! Rebuild physical rows without converting the screen to plain text.
-use super::{Cell, CellKind, Color, Cursor, Event, Grid, MAX_CELLS, Row, Terminal};
+use super::{Cell, CellKind, Color, Cursor, Event, Grid, Row, Terminal};
 use std::collections::VecDeque;
 
 #[derive(Clone, Copy)]
@@ -230,19 +230,16 @@ impl Terminal {
     pub fn resize_with_pixels(&mut self, cols: u16, rows: u16, width: u32, height: u32) -> bool {
         let sync = self.modes.contains(&2026);
         let report = self.modes.contains(&2048);
-        if cols == 0
-            || rows == 0
-            || self.limit + rows as usize > MAX_CELLS / cols as usize
-            || self.events.len() + sync as usize + report as usize > 256
-        {
+        let budget = self.budget.resized(cols);
+        if !budget.fits(cols, rows) || self.events.len() + sync as usize + report as usize > 256 {
             return false;
         }
         if (cols, rows) != (self.cols, self.rows) {
             let size = Size {
                 cols,
                 rows,
-                limit: self.limit,
-                page: self.page_rows,
+                limit: budget.limit(),
+                page: budget.page_rows,
             };
             let alt = self.is_alternate();
             if let Some(primary) = &mut self.primary {
@@ -275,6 +272,7 @@ impl Terminal {
                 self.saved.y = 0;
                 self.saved.pending = false;
             }
+            self.budget = budget;
             self.cols = cols;
             self.rows = rows;
             self.spare.clear();
