@@ -123,6 +123,7 @@ impl Terminal {
             row.unlink(x + 1, style.bg);
             row.cells[x].kind = CellKind::Wide;
             row.cells[x + 1] = Cell {
+                annotation: row.cells[x].annotation.clone(),
                 text: String::new(),
                 kind: CellKind::Tail,
                 style,
@@ -136,7 +137,8 @@ impl Terminal {
 
     pub(super) fn print(&mut self, ch: char) {
         let c = self.cursor;
-        if simple_wide(ch)
+        if !self.annotating()
+            && simple_wide(ch)
             && c.x + 1 < self.cols
             && self.grid[c.y as usize]
                 .cells
@@ -165,6 +167,7 @@ impl Terminal {
             row.unlink(c.x as usize, self.style.bg);
             row.cells[c.x as usize] = Cell {
                 text: String::new(),
+                annotation: super::Annotation::default(),
                 kind: CellKind::Padding,
                 style: self.style,
             };
@@ -178,6 +181,7 @@ impl Terminal {
             row.unlink(x, self.style.bg);
             row.cells[x - 1].kind = CellKind::Wide;
             row.cells[x] = Cell {
+                annotation: self.pen.annotation.clone(),
                 text: String::new(),
                 kind: CellKind::Tail,
                 style: self.style,

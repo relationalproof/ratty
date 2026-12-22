@@ -711,6 +711,7 @@ fn visiting_rows_preserves_compact_storage_and_all_columns() {
     let mut visited = Vec::new();
     row.cells.visit(|kind, text, style| {
         visited.push(Cell {
+            annotation: Annotation::default(),
             kind,
             text: text.to_string(),
             style,
@@ -1554,4 +1555,55 @@ fn clipboard_requires_host_approval_and_preserves_the_request_terminator() {
             data: b"hi".to_vec()
         })]
     );
+}
+
+#[test]
+fn links_survive_reflow_and_clear_on_overwrite() {
+    let mut t = Terminal::new(6, 2, 5).unwrap();
+    let data = "\x1b]8;foo:id=x;https://a;b\x1b\\a界❤️\x1b]8;;\x07z";
+    for byte in data.bytes() {
+        t.feed(&[byte]);
+    }
+    assert!(t.resize(4, 3));
+    let mut linked = 0;
+    for row in t.viewport() {
+        for cell in &row.cells {
+            if let Some(link) = &cell.annotation.link {
+                assert_eq!(link.uri, "https://a;b");
+                assert_eq!(link.id.as_deref(), Some("x"));
+                linked += 1;
+            }
+        }
+    }
+    assert_eq!(linked, 5);
+    t.feed(b"\x1b[H!\x1b]8;bad\x07");
+    assert!(t.viewport()[0].cells[0].annotation.link.is_none());
+    t.feed(b"\x1b[2J");
+    assert!(
+        t.viewport()
+            .iter()
+            .all(|r| r.cells.iter().all(|c| c.annotation.link.is_none()))
+    );
+}
+
+#[test]
+fn prompt_regions_follow_shell_markers_and_screen_switches() {
+    let mut t = Terminal::new(10, 4, 0).unwrap();
+    assert!(!t.cursor_at_prompt());
+    t.feed(b"prev\x1b]133;A\x07$\x1b]133;B\x07ls");
+    assert_eq!(t.cursor.y, 1);
+    assert_eq!(t.semantic(), Semantic::Input);
+    assert_eq!(
+        t.viewport()[1].cells[0].annotation.semantic,
+        Semantic::Prompt
+    );
+    assert!(t.cursor_at_prompt());
+    t.feed(b"\x1b[?1049h");
+    assert!(!t.cursor_at_prompt());
+    t.feed(b"\x1b[?1049l\x1b]133;C\x07");
+    assert!(t.cursor_at_prompt());
+    t.feed(b"\r\nout\x1b]133;D;0\x07");
+    assert!(!t.cursor_at_prompt());
+    t.feed(b"\x1b]133;L\x07\x1b]133;I\x07x\n");
+    assert_eq!(t.semantic(), Semantic::Output);
 }

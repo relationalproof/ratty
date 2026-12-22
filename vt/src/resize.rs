@@ -49,6 +49,7 @@ impl Layout {
         }
         if cell.kind == CellKind::Wide && self.x + 1 == cols && cols > 1 {
             self.current.cells[self.x] = Cell {
+                annotation: super::Annotation::default(),
                 kind: CellKind::Padding,
                 text: String::new(),
                 style: super::Style::plain(),

@@ -2,6 +2,8 @@
 use std::collections::VecDeque;
 
 pub use osc7501::{Message, Terminator};
+mod annotations;
+pub use annotations::{Annotation, Hyperlink, Semantic};
 mod cells;
 mod clipboard;
 pub use cells::Cells;
@@ -65,6 +67,7 @@ pub enum CellKind {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cell {
+    pub annotation: Annotation,
     pub kind: CellKind,
     pub text: String,
     pub style: Style,
@@ -73,6 +76,7 @@ pub struct Cell {
 impl Cell {
     fn blank(bg: Color) -> Self {
         Self {
+            annotation: Annotation::default(),
             kind: CellKind::Blank,
             text: " ".to_string(),
             style: Style {
@@ -155,6 +159,7 @@ impl std::ops::IndexMut<usize> for Grid {
 
 #[derive(Debug, PartialEq, Eq)]
 struct Screen {
+    pen: annotations::Pen,
     saved_valid: bool,
     keys: Vec<u8>,
     grid: Grid,
@@ -168,6 +173,7 @@ struct Screen {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Terminal {
+    pen: annotations::Pen,
     primary: Option<Screen>,
     inactive_alt: Option<Box<Screen>>,
     metrics: Option<(u32, u32)>,
@@ -225,6 +231,7 @@ impl Terminal {
             return None;
         }
         Some(Self {
+            pen: annotations::Pen::default(),
             primary: None,
             inactive_alt: None,
             metrics: None,
@@ -316,6 +323,7 @@ impl Terminal {
     // cursors, keyboard stacks, grids, and history belong to each screen.
     fn switch_screen(&mut self, next: Screen) -> Screen {
         let old = Screen {
+            pen: std::mem::replace(&mut self.pen, next.pen),
             keys: std::mem::replace(&mut self.keys, next.keys),
             grid: std::mem::replace(&mut self.grid, next.grid),
             history: std::mem::replace(&mut self.history, next.history),
@@ -349,6 +357,7 @@ impl Terminal {
                 .take()
                 .map(|alt| *alt)
                 .unwrap_or_else(|| Screen {
+                    pen: annotations::Pen::default(),
                     keys: vec![0],
                     grid: Grid::new(self.cols, self.rows),
                     history: VecDeque::new(),
@@ -385,6 +394,10 @@ impl Terminal {
     }
 
     fn line_feed(&mut self) {
+        if self.pen.clear_eol {
+            self.pen.clear_eol = false;
+            self.pen.annotation.semantic = Semantic::Output;
+        }
         self.cursor.pending = false;
         if self.cursor.y != self.bottom {
             self.cursor.y = (self.cursor.y + 1).min(self.rows - 1);
@@ -446,6 +459,10 @@ impl Terminal {
         self.dirty[top as usize..=self.bottom as usize].fill(true);
     }
 
+    fn annotating(&self) -> bool {
+        self.pen.annotation.link.is_some() || self.pen.annotation.semantic != Semantic::Output
+    }
+
     fn print_scalar(&mut self, ch: char, wide: bool) {
         let c = self.cursor;
         assert!(c.x < self.cols && (!c.pending || c.x + 1 == self.cols));
@@ -473,9 +490,10 @@ impl Terminal {
                 self.dirty[y - 1] = true;
             }
         }
-        if !self.grid[y].cells.single(x, ch, self.style) {
+        if self.annotating() || !self.grid[y].cells.single(x, ch, self.style) {
             self.grid[y].unlink(x, self.style.bg);
             self.grid[y].cells[x] = Cell {
+                annotation: self.pen.annotation.clone(),
                 kind: CellKind::Single,
                 text: ch.to_string(),
                 style: self.style,

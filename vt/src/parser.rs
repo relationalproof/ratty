@@ -107,7 +107,7 @@ impl Terminal {
         let Some(first) = triple(bytes) else {
             return 0;
         };
-        if self.cursor.x + 1 < self.cols && super::glyph::simple_wide(first) {
+        if !self.annotating() && self.cursor.x + 1 < self.cols && super::glyph::simple_wide(first) {
             let x = self.cursor.x as usize;
             let y = self.cursor.y as usize;
             let rest = bytes[3..]
@@ -152,7 +152,7 @@ impl Terminal {
                 break;
             }
             if self.parser.state == State::Ground && self.parser.utf.is_empty() {
-                if (32..=126).contains(&b) && self.autowrap {
+                if (32..=126).contains(&b) && self.autowrap && !self.annotating() {
                     i += self.ascii_run(&bytes[i..]);
                     continue;
                 }
@@ -351,7 +351,16 @@ impl Terminal {
                 };
                 Event::Clipboard(request)
             }
-            "133" => Event::Prompt(value.to_string()),
+            "8" => {
+                let target = value.to_string();
+                self.hyperlink(&target);
+                return;
+            }
+            "133" => {
+                let marker = value.to_string();
+                self.prompt(&marker);
+                Event::Prompt(marker)
+            }
             "9" if value.starts_with("4;") => Event::Progress(value[2..].to_string()),
             _ => return,
         };

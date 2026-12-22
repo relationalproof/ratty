@@ -37,6 +37,14 @@ impl Cells {
             .is_some_and(|cells| cells.last().unwrap().kind == CellKind::Padding)
     }
 
+    pub(super) fn has_prompt(&self) -> bool {
+        self.expanded.get().is_some_and(|cells| {
+            cells
+                .iter()
+                .any(|cell| cell.annotation.semantic == super::Semantic::Prompt)
+        })
+    }
+
     pub(super) fn width(&self) -> usize {
         self.codes.len()
     }
@@ -231,6 +239,7 @@ impl Cells {
         let mut cells = Vec::with_capacity(self.codes.len());
         self.visit(|kind, text, style| {
             cells.push(Cell {
+                annotation: super::Annotation::default(),
                 kind,
                 text: text.to_string(),
                 style,
