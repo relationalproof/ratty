@@ -1,4 +1,4 @@
-# Ratty v0.5.0 compatibility matrix
+# Ratty v0.6.0 compatibility matrix
 
 The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty implements a Rattle API. The [C adapter](bench/ghost/adapter.c) calls the public reference API with the host settings described in the [benchmark guide](bench/README.md). The comparisons cover terminal behavior and input bytes. They do not imply binary compatibility or exhaustive coverage.
 
@@ -9,7 +9,7 @@ The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty implements a Rat
 The [inventory script](bench/inventory.py) reads the installed public headers from the pinned reference build. Its [machine-readable inventory](bench/inventory.json) includes each external function name, every mode name and number, and the observed DECRQM states. The strict job checks the inventory for drift.
 
 - **Mode reports** matched for 43 of 43 mode declarations at 250 checkpoints. Each of four ANSI modes has initial, set, reset, and RIS checkpoints. Each of 39 DEC modes also has save and restore checkpoints. The test compares complete frames and reply bytes after each operation. Code 1 means set and code 2 means reset. Mode 3 stays reset without permission from mode 40. The clipboard test host enables reporting for 5522.
-- **Public API use** covers 61 of 214 distinct `GHOSTTY_API` functions (28.5%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. For example, the selection comparison uses the formatter with a `GhosttySelection` value and does not need the gesture API.
+- **Public API use** covers 72 of 214 distinct `GHOSTTY_API` functions (33.6%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. For example, the selection comparison uses the formatter with a `GhosttySelection` value and does not need the gesture API.
 - **Behavioral results** use separate denominators for fixed streams, host events, generated sessions, and feature-specific checks. A matching mode report alone cannot establish implementation of all associated behavior.
 
 <details>
@@ -17,7 +17,7 @@ The [inventory script](bench/inventory.py) reads the installed public headers fr
 
 | Header under ghostty/vt | Functions referenced | Public functions |
 | --- | ---: | ---: |
-| allocator.h | 0 | 2 |
+| allocator.h | 2 | 2 |
 | build_info.h | 0 | 2 |
 | color.h | 0 | 11 |
 | color_scheme.h | 0 | 1 |
@@ -27,7 +27,7 @@ The [inventory script](bench/inventory.py) reads the installed public headers fr
 | grid_ref_tracked.h | 0 | 5 |
 | key/encoder.h | 4 | 5 |
 | key/event.h | 9 | 16 |
-| kitty_graphics.h | 0 | 17 |
+| kitty_graphics.h | 8 | 17 |
 | modes.h | 0 | 1 |
 | mouse/encoder.h | 5 | 6 |
 | mouse/event.h | 6 | 11 |
@@ -41,7 +41,7 @@ The [inventory script](bench/inventory.py) reads the installed public headers fr
 | size_report.h | 0 | 1 |
 | snapshot.h | 0 | 12 |
 | style.h | 0 | 2 |
-| sys.h | 0 | 2 |
+| sys.h | 1 | 2 |
 | terminal.h | 7 | 18 |
 | types.h | 0 | 2 |
 | unicode.h | 0 | 2 |
@@ -93,9 +93,10 @@ The [input comparison](bench/input_check.py) sends identical state changes to bo
 | Control strings | Partial | The suite checks title, working directory, progress, and OSC 7501. The strict event stream omits raw prompt marker payloads. SOS and PM payloads remain opaque. |
 | Live PTY | Matched | [Raw slave and editor](bench/test_pty.py) and [interactive TUI tests](bench/test_tui.py) exercise Bash Readline, fzf, Neovim, less, and less inside tmux. The pager comparison excludes the tmux status line. |
 | Display, fonts, and processes | Host | [Offscreen tests](bench/test_latency.py) use the same simplified CPU renderer for both engines. |
-| Session persistence | Partial | [Version 1](SNAPSHOT.md) stores Ratty state. Differential tests resume Ratty alongside uninterrupted libghostty-vt. Ghostty snapshot interchange is unsupported. |
-| OSC 5522 | Partial | [Native packet tests](vt/src/tests.rs) cover host opt-in, one-type read replies, staged writes, and rejection. Password grants and aliases are unsupported. |
-| Kitty graphics and Sixel | Partial | [Opt-in packet delivery](HOST.md#kitty-clipboard-and-graphics) has native coverage. Decoding, placement, and rendering remain open. |
+| Session persistence | Partial | [Versions 1 and 2](SNAPSHOT.md) store Ratty state, including built-in graphics in version 2. Differential tests resume Ratty alongside uninterrupted libghostty-vt. Ghostty snapshot interchange is unsupported. |
+| OSC 5522 | Partial | [60 transaction comparisons](bench/test_annotations.py) cover two terminators and three input chunk sizes. [Native tests](vt/src/tests.rs) cover MIME lists, aliases, paste grants, and atomic writes. Consent, grant lifetime, and OS access belong to the host. |
+| Kitty graphics | Partial | [81 fixed and 64 generated sessions](bench/test_graphics.py) compare replies, frames, pixels, and placement rectangles. Native checks cover virtual tiles, host-provided media, animation timing, and blending. Relative placement chains and rendered output lack exhaustive comparison. |
+| Sixel | Partial | [Native decoder tests](vt/src/graphics/tests.rs) cover raster dimensions, palette changes, transparency, repeats, and overprinting. See [device-specific limits](GRAPHICS.md#protocol-support). No libghostty-vt Sixel pixel comparison is claimed. |
 
 ## Reproduce and diagnose
 

@@ -6,11 +6,11 @@ After the [quick start](README.md#quick-start), run `./check.sh` to check the na
 
 | Suite | Checks |
 | --- | --- |
-| [Cursor and pointer model](experiments/wrap/src/lib.rt) | Six tests cover the right margin, width one, the largest u16 width, pointer bounds, resize, wide tails, margins, and stack depth. |
-| [VT library](vt/src/tests.rs) | Eighty-nine tests exercise snapshots, graphics packets, horizontal margins, selection, search, links, clipboard, prompts, tabs, keyboard and mouse encoding, focus, paste, compact cell visits, wide runs and their split points, cursor origin, line editing, paged eviction, device and mode queries, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. Another test checks wide pairs, cursor bounds, history, and row lengths after 2,000 interleaved resizes and edits. |
+| [Cursor and pointer model](experiments/wrap/src/lib.rt) | Seven tests cover the right margin, width one, the largest u16 width, pointer bounds, resize, wide tails, margins, stack depth, image crops, and scrollback pulls. |
+| [VT library](vt/src/tests.rs) | 103 tests exercise snapshots, [decoders, placement, and compositing](vt/src/graphics/tests.rs), horizontal margins, selection, search, links, clipboard, prompts, tabs, keyboard and mouse encoding, focus, paste, compact cell visits, wide runs and their split points, cursor origin, line editing, paged eviction, device and mode queries, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. Another test checks wide pairs, cursor bounds, history, and row lengths after 2,000 interleaved resizes and edits. |
 | [Replay integration](tests/replay.py) | Ten tests cover replay checkpoints, the public consumer, invalid arguments, Linux I/O errors, binary output, chunk sizes, and OSC 7501. They replay 139 terminal-facing fixtures from two initial states, including the whitespace query. Six reply-direction fixtures belong to the program side. |
 
-Ten total functions have explicit postconditions. For a nonzero axis length, `report_cell` converts a zero-based pointer index to a one-based coordinate bounded by the axis length. Given a valid column and a pending flag only at the right margin, `print_one` specifies the next column, delayed wrap, and whether to wrap before drawing. `after_csi` models CUU, EL, and SGR. During development, changing CUU and EL to preserve pending wrap made AnTT reject the postcondition for final byte 65 with pending wrap enabled. The scalar path checks the preconditions at runtime. Bulk ASCII and wide-pair paths have separate tests, including byte-by-byte comparisons with expanded rows. The new contracts cover cursor clamping, the adjacent tail index for a wide head with room, ordered in-bounds scrolling margins, and keyboard pop depth before restoring the default slot. `resize_row` clamps absolute rows after history eviction, `reflow_span` proves progress and bounds for both ends of a compact copy, and `history_limit` specifies the effective page budget including disabled history. The proof does not extend to all VT transitions, parser compatibility, Unicode, or I/O.
+Twelve total functions have explicit postconditions. `source_span` proves a cropped source extent is positive and bounded by the remaining pixels. `height_pull` bounds a vertical resize by both available history and new space. For a nonzero axis length, `report_cell` converts a zero-based pointer index to a one-based coordinate bounded by the axis length. Given a valid column and a pending flag only at the right margin, `print_one` specifies the next column, delayed wrap, and whether to wrap before drawing. `after_csi` models CUU, EL, and SGR. During development, changing CUU and EL to preserve pending wrap made AnTT reject the postcondition for final byte 65 with pending wrap enabled. The scalar path checks the preconditions at runtime. Bulk ASCII and wide-pair paths have separate tests, including byte-by-byte comparisons with expanded rows. The new contracts cover cursor clamping, the adjacent tail index for a wide head with room, ordered in-bounds scrolling margins, and keyboard pop depth before restoring the default slot. `resize_row` clamps absolute rows after history eviction, `reflow_span` proves progress and bounds for both ends of a compact copy, and `history_limit` specifies the effective page budget including disabled history. The proof does not extend to all VT transitions, parser compatibility, Unicode, or I/O.
 
 ## Snapshot validation
 
@@ -22,7 +22,7 @@ For interactive sessions and the two new margin and column groups, the Ratty pro
 
 ## Reference comparisons
 
-After the [quick start](README.md#quick-start), use the Rust 1.99.1 toolchain and install xz, tmux, less, and fzf. The [public build](tools/compat.sh) downloads and verifies four release archives. All generated tools stay under `build/public`. The native checks work independently of the reference build.
+After the [quick start](README.md#quick-start), use the Rust 1.99.1 toolchain and install xz, tmux, less, fzf, and libpng development files (`libpng-dev` on Ubuntu). The [public build](tools/compat.sh) downloads and verifies four release archives. All generated tools stay under `build/public`. The native checks work independently of the reference build.
 
 ```sh
 rustup toolchain install 1.99.1 --profile minimal
@@ -35,6 +35,18 @@ The [CLI adapter](tests/reference.py) compares 36 new public baseline sessions a
 The probe's internal `--dump` format starts with seven decimal fields separated by spaces and terminated by LF. They give x, y, cursor visibility, pending wrap, history length, status, and total reply bytes. Each row-major cell follows with little-endian foreground u32, background u32, flags u16, UTF-8 byte count u32, and text. Colors use indices 0 through 255, 256 for default, and `0x01RRGGBB` for RGB. The dump omits underline type and color, soft wrap, and cell kind. It is unsuitable for restoring sessions.
 
 Run `python3 -B experiments/replay.py` after building the probes to inspect nine edge cases with additional write boundaries.
+
+## Graphics and clipboard comparisons
+
+The [graphics suite](bench/test_graphics.py) runs 81 fixed cases and 64 indexed cases with seed 7501. The probes compare PTY replies, complete text frames, stored RGBA8 pixels, and placement rectangles after each operation. Ratty resumes from its image before querying the pixels. The reference uses a libpng callback. The native path uses the pinned Rattle zlib library and Ratty's PNG decoder. Sixel, virtual tile rendering, and the CPU compositor have separate native tests.
+
+Run the following command after building both probes to reproduce a nightly graphics run. Replace the seed with the UTC date recorded in the workflow. Each case has an independent random stream keyed by its seed and index. The workflow runs these additional 1,000 sessions alongside the VT and interactive workloads.
+
+```sh
+RATTY_GRAPHICS_SEED=20261222 RATTY_GRAPHICS_CASES=1000 python3 -B bench/test_graphics.py Graphics.test_seeded_sessions
+```
+
+[OSC 5522 checks](bench/test_annotations.py) compare ten sequences under BEL and ST at chunk sizes of 1, 7, and 16,384 bytes. The probes use synthetic clipboard contents. No OS clipboard is involved.
 
 ## Host input comparisons
 
@@ -95,11 +107,11 @@ To include native verification, run `./check.sh --coverage` with rustc supportin
 
 | Metric | Required | Measured on December 22, 2026 |
 | --- | ---: | ---: |
-| Lines | 99% | 99.90% |
+| Lines | 99% | 99.93% |
 | Functions | 100% | 100% |
-| Regions | 97% | 99.46% |
+| Regions | 97% | 99.09% |
 
-LLVM instruments the shared VT and replay sources plus a line-preserving copy of the cursor and pointer model with proof annotations removed. It excludes the OSC dependency, test code, and toolchain. This measures the Rust compatibility build. Rattle machine code, AnTT proofs, and branch coverage have no LLVM percentage here.
+LLVM instruments the shared VT and replay sources plus a line-preserving copy of the cursor and pointer model with proof annotations removed. It excludes the OSC dependency, test code, toolchain, and external libraries. Install the zlib development package (`zlib1g-dev` on Ubuntu) for the [coverage adapter](tests/zip.rs). Native builds test the Rattle zlib implementation directly. This measures the Rust compatibility build. Rattle machine code, AnTT proofs, and branch coverage have no LLVM percentage here.
 
 ## Unicode conformance
 
