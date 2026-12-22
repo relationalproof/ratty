@@ -2415,3 +2415,32 @@ fn height_shrink_retires_only_unpinned_background_rows() {
     assert!(t.resize(8, 3));
     assert_eq!(t.history().len(), 1);
 }
+
+#[test]
+fn run_visits_preserve_glyphs_styles_and_cell_boundaries() {
+    let mut t = Terminal::new(16, 2, 0).unwrap();
+    t.feed("aaa\x1b[31maaa界界  ".as_bytes());
+    let cells = &t.viewport()[0].cells;
+    let mut expected = Vec::new();
+    cells.visit(|k, text, style| expected.push((k, text.to_string(), style)));
+    for expanded in [false, true] {
+        if expanded {
+            assert_eq!(cells[0].text, "a");
+        }
+        let mut actual = Vec::new();
+        let mut sizes = Vec::new();
+        cells.visit_runs(|n, k, text, style| {
+            sizes.push(n);
+            for _ in 0..n {
+                actual.push((k, text.to_string(), style));
+            }
+        });
+        assert_eq!(expected, actual);
+        if !expanded {
+            assert_eq!(sizes, [3, 3, 1, 1, 1, 1, 2, 4]);
+            assert!(cells.expanded.get().is_none());
+        } else {
+            assert_eq!(sizes, [1; 16]);
+        }
+    }
+}

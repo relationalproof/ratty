@@ -332,7 +332,7 @@ impl Engine {
                 }
                 empty = Some(out.len());
             }
-            row.cells.visit(|kind, text, s| {
+            row.cells.visit_runs(|count, kind, text, s| {
                 let text = if kind == CellKind::Blank {
                     b"".as_slice()
                 } else {
@@ -351,8 +351,16 @@ impl Engine {
                 header[13..15].copy_from_slice(&s.flags.to_le_bytes());
                 header[15] = s.underline;
                 header[16..].copy_from_slice(&(text.len() as u32).to_le_bytes());
+                let start = out.len();
                 out.extend_from_slice(&header);
                 out.extend_from_slice(text);
+                // Double the initialized span until the entire run is present.
+                let mut written = 1;
+                while written < count {
+                    let extra = written.min(count - written);
+                    out.extend_from_within(start..start + extra * (header.len() + text.len()));
+                    written += extra;
+                }
             });
         }
     }

@@ -227,14 +227,33 @@ impl Cells {
     /// Visit each column without materializing compact rows. A text borrow
     /// lasts for one callback. Blank cells contain a space and tails are empty.
     pub fn visit(&self, mut emit: impl FnMut(CellKind, &str, Style)) {
+        self.walk(false, |_, kind, text, style| emit(kind, text, style));
+    }
+
+    /// Emit a positive column count followed by the repeated cell. Identical
+    /// compact codes share one decode. Runs need not be maximal, and expanded
+    /// cells are always emitted individually. Annotations are not included.
+    pub fn visit_runs(&self, emit: impl FnMut(usize, CellKind, &str, Style)) {
+        self.walk(true, emit);
+    }
+
+    fn walk(&self, group: bool, mut emit: impl FnMut(usize, CellKind, &str, Style)) {
         if let Some(cells) = self.expanded.get() {
             for cell in cells {
-                emit(cell.kind, &cell.text, cell.style);
+                emit(1, cell.kind, &cell.text, cell.style);
             }
             return;
         }
         let mut buf = [0; 4];
-        for &code in &self.codes {
+        let mut rest = self.codes.as_slice();
+        while let Some(&code) = rest.first() {
+            let mut count = 1;
+            if group {
+                while count < rest.len() && rest[count] == code {
+                    count += 1;
+                }
+            }
+            rest = &rest[count..];
             let id = (code >> 24) as usize;
             let style = if id == 0 {
                 Style::plain()
@@ -243,9 +262,9 @@ impl Cells {
             };
             let value = code & 0x1fffff;
             if code & TAIL != 0 {
-                emit(CellKind::Tail, "", style);
+                emit(count, CellKind::Tail, "", style);
             } else if value == 0 {
-                emit(CellKind::Blank, " ", style);
+                emit(count, CellKind::Blank, " ", style);
             } else {
                 let kind = if code & WIDE != 0 {
                     CellKind::Wide
@@ -253,6 +272,7 @@ impl Cells {
                     CellKind::Single
                 };
                 emit(
+                    count,
                     kind,
                     char::from_u32(value).unwrap().encode_utf8(&mut buf),
                     style,
