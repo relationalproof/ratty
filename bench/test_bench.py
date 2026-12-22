@@ -142,6 +142,19 @@ class TestProbes(unittest.TestCase):
         record = sample(b"X\r\n" * 1026, 64, 1, history=1000)
         self.assertEqual(record["retained_rows"], 523)
 
+    def test_background_rows_during_resize(self):
+        from geometry import compare_steps
+
+        for mode in (b"", b"\x1b[?1049h", b"\x1b[?7l"):
+            for fill in (b"\x1b[41m\x1b[K", b"\x1b[44m\x1b[2K ", b"\x1b[43m\x1b[J",
+                         b"\x1b[43m\x1b[J\x1b[7G  "):
+                for size in ((8, 3), (6, 3), (10, 3), (6, 5), (10, 5), (8, 4)):
+                    data = mode + b"1\r\n2\r\n3\r\n" + fill + b"\x1b[H"
+                    for history in (0, 1000):
+                        with self.subTest(mode=mode, fill=fill, size=size, history=history):
+                            self.assertEqual(compare_steps([(8, 5), data, size], history,
+                                                           (1, 16384), bulk=True), {})
+
     def test_resize_workloads_match_and_exclude_warmup(self):
         for name, data, sizes in resize_bench.workloads():
             with self.subTest(name=name):

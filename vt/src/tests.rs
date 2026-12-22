@@ -2389,3 +2389,29 @@ fn event_records_drain_once_and_survive_restore() {
     assert_eq!(restored.take_event_bytes().unwrap(), records);
     assert!(restored.take_events().is_empty());
 }
+
+#[test]
+fn height_shrink_retires_only_unpinned_background_rows() {
+    for mode in ["", "\x1b[?7l", "\x1b[?1049h"] {
+        for width in [6, 8, 10] {
+            let mut t = Terminal::new(8, 5, 4).unwrap();
+            t.feed(format!("{mode}1\r\n2\r\n3\r\n\x1b[43m\x1b[J\x1b[H").as_bytes());
+            // Exercise both expanded and compact rows in one resize.
+            assert_eq!(t.viewport()[4].cells[1].style.bg, Color::Indexed(3));
+            assert!(t.resize(width, 3));
+            assert_eq!(t.plain_text(), "1\n2\n3");
+            assert!(t.history().is_empty());
+        }
+    }
+    let mut alt = Terminal::new(8, 4, 0).unwrap();
+    alt.feed(b"\x1b[?1049h1\r\n2\r\n3\r\n\x1b[43m\x1b[K\x1b[7G  \x1b[H");
+    assert!(alt.resize(6, 3));
+    assert_eq!(alt.plain_text(), "1\n2\n3");
+    let mut t = Terminal::new(8, 5, 1).unwrap();
+    t.feed(b"1\r\n2\r\n3\r\n\x1b[43m\x1b[J\x1b[H");
+    assert!(t.resize(8, 4));
+    assert_eq!(t.viewport()[3].cells[0].style.bg, Color::Indexed(3));
+    t.grid[3].cells[0].annotation.pin = 7;
+    assert!(t.resize(8, 3));
+    assert_eq!(t.history().len(), 1);
+}

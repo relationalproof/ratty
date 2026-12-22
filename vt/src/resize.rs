@@ -141,13 +141,24 @@ fn rebuild(
     let saved_row = history_len + saved.y as usize;
     let mut anchors = [active, saved_row];
     let mut last = old_rows - 1;
-    // Discard only unused space below the cursor. Explicit spaces and
-    // background-colored blanks are content.
-    while (old_cols != cols || rows < old_rows)
-        && last > cursor.y as usize
-        && !grid.rows[last].wrapped
-        && grid.rows[last].cells.content_len() == 0
-    {
+    // Shrink from the bottom before scrolling content off the top. A
+    // background alone protects a row during reflow, but not when removing
+    // a physical row. Never trim more colored rows than the height delta.
+    while last > cursor.y as usize && !grid.rows[last].wrapped {
+        // Without reflow the width changes first. Text entirely beyond
+        // the new right edge cannot keep an otherwise empty row alive.
+        if !reflow && cols < old_cols && last >= rows {
+            grid.rows[last].cells.resize(cols);
+        }
+        let cells = &grid.rows[last].cells;
+        let discard = if last >= rows {
+            cells.trimmable()
+        } else {
+            old_cols != cols && cells.content_len() == 0
+        };
+        if !discard {
+            break;
+        }
         last -= 1;
     }
     if old_cols == cols {

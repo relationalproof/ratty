@@ -49,6 +49,18 @@ impl Cells {
         self.codes.len()
     }
 
+    // A height reduction may discard background-only rows. Keep explicit
+    // spaces and any tracked endpoint or image pin, even on an erased row.
+    pub(super) fn trimmable(&self) -> bool {
+        if let Some(cells) = self.expanded.get() {
+            cells.iter().all(|c| {
+                c.kind == CellKind::Blank && c.annotation.pin == 0 && c.annotation.anchor == 0
+            })
+        } else {
+            self.codes.iter().all(|code| code & 0xffffff == 0)
+        }
+    }
+
     // Printed spaces and erased cells with a background still occupy columns.
     // In compact rows the only blank with a default background is code zero.
     pub(super) fn content_len(&self) -> usize {
