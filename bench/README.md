@@ -4,7 +4,7 @@ Use the same preloaded input and compare the observable state before interpretin
 
 ## Reproduce the comparison
 
-Start in the Ratty root with the [usual prerequisites](../README.md) and a sibling Duvy checkout at `../duvy`. The adapters need Duvy's `crates/vt`, Cargo, Rust 1.96 or newer, and Zig 0.17.x. The comparison suite also reads Duvy's local `rattle/bench/compare.py` and replay fixtures. The Duvy experiment may be absent in a release checkout. Use Python 3.11 or later on Linux for PTY window sizing. The live editor tests use Neovim 0.12.6 with mode 2048 support.
+The paired probes require access to a private Duvy checkout and its local experiments. The [public tests](../TESTING.md#native-rattle) and the published measurements are available without it. To reproduce the measurements, start in the Ratty root with the [usual prerequisites](../README.md) and Duvy at `../duvy`. The adapters need Duvy's `crates/vt`, Cargo, Rust 1.96 or newer, and Zig 0.17.x. The comparison suite also reads Duvy's local `rattle/bench/compare.py` and replay fixtures. The Duvy experiment may be absent in a release checkout. Use Python 3.11 or later on Linux for PTY window sizing. The live editor tests use Neovim 0.12.6 with mode 2048 support.
 
 ```sh
 ./bench/build.sh

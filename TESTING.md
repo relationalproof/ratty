@@ -2,7 +2,7 @@
 
 ## Native Rattle
 
-Run `./check.sh` to check the native library, build the replay consumer, and run the following tests. Ratty uses the Rattle compiler's Rust dialect for the VT and replay sources, with plain Rattle for the cursor model. The native build keeps proof checks enabled.
+After the [quick start](README.md#quick-start), run `./check.sh` to check the native library, build the replay consumer, and run the following tests. Ratty uses the Rattle compiler's Rust dialect for the VT and replay sources, with plain Rattle for the cursor model. The native build keeps proof checks enabled.
 
 | Suite | Checks |
 | --- | --- |
@@ -14,7 +14,7 @@ The two total cursor functions have explicit postconditions. Given a valid colum
 
 ## Reference comparisons
 
-Run `./check.sh --reference` with the optional sibling Duvy experiment available. The [adapter](tests/reference.py) imports its fixture reader from `../duvy/rattle/bench/compare.py` and runs `../duvy/target/release/examples/vtprobe`. If necessary, build the reference from the Duvy checkout with Rust, Cargo, and Zig 0.17.x.
+Run `./check.sh --reference` with access to the private Duvy checkout and its local experiments. These optional comparison tests run separately from public CI. The [adapter](tests/reference.py) imports its fixture reader from `../duvy/rattle/bench/compare.py` and runs `../duvy/target/release/examples/vtprobe`. If necessary, build the reference from the Duvy checkout with Rust, Cargo, and Zig 0.17.x.
 
 ```sh
 (cd ../duvy && cargo build --locked -p duvy-vt --release --example vtprobe)
@@ -28,7 +28,17 @@ The older `python3 -B experiments/replay.py` compares two Duvy probes independen
 
 ## Coverage gate
 
-Run `./check.sh --coverage` with rustc supporting edition 2024 and matching LLVM tools. The local run used rustc 1.99.1 and LLVM 23. Set `LLVM_COV` and `LLVM_PROFDATA` to select specific executables. The [script](tests/coverage.sh) writes the summary and annotated source to `build/coverage/report.txt` and `build/coverage/lines.txt`.
+For coverage alone, run the following from the Ratty checkout with rustup installed. The [coverage workflow](.github/workflows/coverage.yml) uses Rust 1.99.1.
+
+```sh
+./tools/bootstrap.sh --coverage-only
+rustup component add llvm-tools-preview
+host=$(rustc -vV | awk '/^host:/ {print $2}')
+export PATH="$(rustc --print sysroot)/lib/rustlib/$host/bin:$PATH"
+./tests/coverage.sh
+```
+
+To include native verification, run `./check.sh --coverage` with rustc supporting edition 2024 and matching LLVM tools. The local run used rustc 1.99.1 and LLVM 23. Set `LLVM_COV` and `LLVM_PROFDATA` to select specific executables. The [script](tests/coverage.sh) writes the summary and annotated source to `build/coverage/report.txt` and `build/coverage/lines.txt`.
 
 | Metric | Required | Measured on December 21, 2026 |
 | --- | ---: | ---: |

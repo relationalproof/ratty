@@ -1,23 +1,26 @@
 # Ratty — Rattle TTY
 
-Ratty is an experimental virtual terminal for Rattle. Feed it bytes from a shell or a recording and read styled cells, cursor state, scrollback, dirty rows, and ordered events. The library runs without a window or PTY. A host such as [Duvy](DUVY-HANDOFF.md) owns the processes, I/O, and user interface.
+[![Native Rattle](https://github.com/relationalproof/ratty/actions/workflows/native.yml/badge.svg?branch=main)](https://github.com/relationalproof/ratty/actions/workflows/native.yml)
+[![Shared source coverage](https://github.com/relationalproof/ratty/actions/workflows/coverage.yml/badge.svg?branch=main)](https://github.com/relationalproof/ratty/actions/workflows/coverage.yml)
+[![GitHub release](https://img.shields.io/github/v/release/relationalproof/ratty)](https://github.com/relationalproof/ratty/releases/latest)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-The public library is `//vt:ratty_vt`. The headless executable is `//replay:ratty_replay`. Both build with Rattle. The optional comparison suite runs [libghostty-vt](https://lib.ghostty.org/vt/index.html) 1.0.0 in a separate process.
+Ratty is a headless terminal emulation engine for [Rattle](https://github.com/relationalproof/rattle). Feed it bytes from a shell or recording and read styled cells, cursor state, scrollback, dirty rows, and ordered events. The host owns the PTY, process, and display.
+
+- Embed `//vt:ratty_vt` or pipe a recording into `//replay:ratty_replay`.
+- Resize a terminal while preserving soft wraps, styled text, and cursor positions. Stream Unicode 17 grapheme boundaries across reads.
+- Inspect [AnTT proofs for cursor operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
+
+**v0.1.0 is experimental.** The API may change. The [recorded comparison](bench/compatibility.json) matched 1,472 of 1,472 cases. The suite covers selected terminal behavior and does not establish complete Ghostty compatibility.
 
 ## Quick start
 
-Use x86-64 Linux, Bash, Python 3, and Bazel 9.3.1. [MODULE.bazel](MODULE.bazel) expects two sibling checkouts. The tested revisions are [Rattle 5584ef617](https://github.com/relationalproof/rattle/tree/5584ef617bb750a2ec46247d2822e75f1314264c) and [rattle-osc7501 3926598](https://github.com/RattleNative/rattle-osc7501/tree/3926598341a20f80d7e3ab186081e452f63cffd4). Local overrides use the files on disk.
-
-```text
-Projects/
-  rattle/rattle/build/    rattle and bazel executables
-  osc7501/                rattle_osc7501 module, version 0.9.0
-  ratty/                  this project
-```
-
-[Bootstrap Rattle](../rattle/rattle/README.md) once. From the Ratty directory, run the following commands. Set `BAZEL` to use a different Bazel executable. The first build checks the standard library and can take several minutes.
+Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
+git clone --branch v0.1.0 https://github.com/relationalproof/ratty.git
+cd ratty
+./tools/bootstrap.sh
 ./check.sh
 printf 'abcd\033[31mX\033[0m\r\nOK' | bazel-bin/replay/ratty_replay 4 3
 ```
@@ -30,14 +33,18 @@ X
 OK
 ```
 
-The command takes optional positional arguments in order, with defaults of 80 columns, 24 rows, 16,384 bytes per read, and 1,000 history lines. Read sizes range from 1 to 65,536. It prints the final viewport, strips trailing spaces on each row, and includes a final newline. Input ending inside a sequence leaves that sequence incomplete. Exit codes are 0 for success, 1 for I/O failure, and 2 for invalid arguments. Use `--dump` only with a binary consumer such as [the replay tests](tests/replay.py).
+The [bootstrap script](tools/bootstrap.sh) checks out [Rattle](https://github.com/relationalproof/rattle/tree/5584ef617bb750a2ec46247d2822e75f1314264c) and [rattle-osc7501 v0.9.0](https://github.com/RattleNative/rattle-osc7501/tree/v0.9.0) in `../rattle` and `../osc7501`. It verifies the pinned [prebuilt compiler](https://github.com/Abreto/rattle-prebuilt/releases/tag/build-3237c1496) and Bazel 9.3.1 using SHA-256. Existing checkouts must match the pinned revisions. The first build checks the standard library and can take several minutes.
+
+For development, clone the default branch. Set `BAZEL` to use another Bazel executable or `BAZEL_JOBS` to limit concurrent build actions. A checkout with the sibling dependencies and tools already in place can run `./check.sh` directly.
+
+The replay command takes optional positional arguments in order, with defaults of 80 columns, 24 rows, 16,384 bytes per read, and 1,000 history lines. Read sizes range from 1 to 65,536. It prints the final viewport, strips trailing spaces on each row, and includes a final newline. Input ending inside a sequence leaves that sequence incomplete. Exit codes are 0 for success, 1 for I/O failure, and 2 for invalid arguments. Use `--dump` only with a binary consumer such as [the replay tests](tests/replay.py).
 
 ## Embed the library
 
 A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
 
 ```starlark
-bazel_dep(name = "ratty")
+bazel_dep(name = "ratty", version = "0.1.0")
 bazel_dep(name = "rattle")
 bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "ratty", path = "../ratty")
@@ -98,6 +105,8 @@ Versioned restore, keyboard and mouse encoding, graphics, selection, and a live 
 
 ## Tests and verification
 
+The public GitHub workflows run native proofs, unit tests, replay tests, and the shared source coverage gate. The last three commands below also require the private Duvy reference checkout. Ratty builds and runs with the public dependencies alone.
+
 ```sh
 ./check.sh                         # Native build, cursor and VT tests, CLI integration
 ./check.sh --coverage              # Also measure shared-source coverage
@@ -108,4 +117,6 @@ Versioned restore, keyboard and mouse encoding, graphics, selection, and a live 
 
 See [verification details](TESTING.md) for dependencies, measured coverage, and what the comparisons establish. The [Duvy handoff](DUVY-HANDOFF.md) records consumer requirements and historical data from a separate prototype.
 
-For a stricter comparison, see [libghostty-vt compatibility and benchmarks](bench/README.md). The paired probes check exact reply bytes and individual styles, then measure throughput and memory. A shared offscreen renderer measures frame latency.
+## License
+
+Ratty is available under the [Apache License 2.0](LICENSE). The generated Unicode tables and test vectors include data covered by the [Unicode license](UNICODE-LICENSE.txt).
