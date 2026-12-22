@@ -178,6 +178,23 @@ static bool decode_png(void *user, const GhosttyAllocator *alloc,
   return ok;
 }
 
+static void install_callbacks(Probe *p) {
+#define SET(key, value) CHECK(ghostty_terminal_set(p->t, GHOSTTY_TERMINAL_OPT_##key, value))
+  SET(USERDATA, p);
+  SET(DEVICE_ATTRIBUTES, attributes);
+  SET(SIZE, size_report);
+  SET(WRITE_PTY, write_pty);
+  SET(BELL, bell);
+  SET(CLIPBOARD_WRITE, clipboard_write);
+  SET(CLIPBOARD_READ, clipboard_read);
+  SET(RENDER_HOLD, hold);
+  SET(TITLE_CHANGED, title);
+  SET(PWD_CHANGED, pwd);
+  SET(PROGRESS_REPORT, progress);
+  SET(PROGRAM_STATUS, status);
+#undef SET
+}
+
 Probe *probe_new(uint16_t cols, uint16_t rows, size_t history) {
   CHECK(ghostty_sys_set(GHOSTTY_SYS_OPT_DECODE_PNG, decode_png));
   Probe *p = calloc(1, sizeof *p);
@@ -192,23 +209,12 @@ Probe *probe_new(uint16_t cols, uint16_t rows, size_t history) {
   GhosttyTerminalModeConfig clusters = {GHOSTTY_MODE_GRAPHEME_CLUSTER, true};
   SET(MODE_DEFAULT, &clusters);
   SET(MODE, &clusters);
-  SET(USERDATA, p);
-  SET(DEVICE_ATTRIBUTES, attributes);
-  SET(SIZE, size_report);
-  SET(WRITE_PTY, write_pty);
-  SET(BELL, bell);
-  SET(CLIPBOARD_WRITE, clipboard_write);
-  SET(CLIPBOARD_READ, clipboard_read);
-  SET(RENDER_HOLD, hold);
-  SET(TITLE_CHANGED, title);
-  SET(PWD_CHANGED, pwd);
-  SET(PROGRESS_REPORT, progress);
-  SET(PROGRAM_STATUS, status);
+  install_callbacks(p);
 #undef SET
   return p;
 }
 
-void probe_free(Probe *p) {
+static void release_terminal(Probe *p) {
   if (p->mouse)
     ghostty_mouse_encoder_free(p->mouse);
   if (p->frame) {
@@ -217,6 +223,15 @@ void probe_free(Probe *p) {
     ghostty_render_state_free(p->frame);
   }
   ghostty_terminal_free(p->t);
+  p->mouse = NULL;
+  p->frame = NULL;
+  p->cells = NULL;
+  p->rows = NULL;
+  p->refresh_mouse = true;
+}
+
+void probe_free(Probe *p) {
+  release_terminal(p);
   free(p);
 }
 
@@ -406,6 +421,30 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
   uint8_t buf[32768];
   size_t n = 0;
   switch (data[0]) {
+  case 'J': {
+    // Opt in before writing the first byte of a migration test.
+    size_t limit = 65536;
+    CHECK(ghostty_terminal_set(p->t, GHOSTTY_TERMINAL_OPT_CONTINUATION_MAX_BYTES, &limit));
+    return;
+  }
+  case 'V': {
+    uint8_t *image;
+    size_t size;
+    CHECK(ghostty_snapshot_encode_alloc(p->t, NULL, &image, &size));
+    GhosttySnapshotDecoder decoder;
+    CHECK(ghostty_snapshot_decoder_new_buf(NULL, &decoder, image, size));
+    bool retain = true;
+    CHECK(ghostty_snapshot_decoder_set(decoder, GHOSTTY_SNAPSHOT_DECODER_OPT_RETAIN_CONTINUATION, &retain));
+    GhosttyTerminal restored;
+    CHECK(ghostty_snapshot_decoder_decode(decoder, &restored));
+    ghostty_snapshot_decoder_free(decoder);
+    ghostty_free(NULL, image, size);
+    release_terminal(p);
+    p->t = restored;
+    install_callbacks(p);
+    probe_dump(p, out);
+    return;
+  }
   case 'G': {
     if (len != 5)
       abort();
