@@ -9,9 +9,32 @@ import unittest
 from unittest.mock import patch
 
 import fuzz
+import endurance
 
 
 class TestFuzz(unittest.TestCase):
+    def test_shards_cover_each_index_once(self):
+        for count in (1, 2, 31, 100):
+            for workers in range(1, min(count, 12) + 1):
+                ranges = endurance.partitions(count, workers)
+                self.assertEqual([i for a, b in ranges for i in range(a, b)], list(range(count)))
+        for invalid in ((0, 1), (3, 0), (3, 4), (100, 65)):
+            with self.assertRaises(ValueError):
+                endurance.partitions(*invalid)
+
+    def test_restart_drops_pending_input_history_and_screen(self):
+        from probes import session
+        for name in ("ratty", "ghostty"):
+            with session(name, 1000) as once, session(name, 0, chunk=1) as fresh:
+                once((5, 2))
+                once(b"a\r\nb\r\nc\x1b[?1049h\x1b[?2004h\xe7")
+                for args in ((-1, 1), (1001, 1), (0, 0), (0, 65537)):
+                    with self.assertRaises(ValueError):
+                        once.restart(*args)
+                once.restart(0, 1)
+                for data in (b"abc", (3, 2), b"a\r\nb\r\nc", b"\x1b[?2004$p"):
+                    self.assertTrue(once(data)[2] == fresh(data)[2])
+
     def test_golden_inputs_and_direct_index(self):
         cases = [fuzz.encode(fuzz.generate(7501, i)[2]) for i in range(8)]
         digest = sha256(json.dumps(cases, sort_keys=True).encode()).hexdigest()

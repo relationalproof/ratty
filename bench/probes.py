@@ -73,6 +73,13 @@ def session(name, history=0, *, chunk=65536):
                 raise ValueError("Excessive probe response")
             return feed, extract, read_exact(proc.stdout, n)
 
+        def restart(history, chunk):
+            if not 0 <= history <= 1000 or not 1 <= chunk <= 65536:
+                raise ValueError("Invalid restart limits")
+            proc.stdin.write(struct.pack("<III", 0xfffffffe, history, chunk))
+            proc.stdin.flush()
+
+        exchange.restart = restart
         exchange.pid = proc.pid
         try:
             yield exchange

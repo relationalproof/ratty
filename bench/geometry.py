@@ -75,11 +75,11 @@ class HostInput:
     data: bytes
 
 
-def compare_steps(steps, history=1000, chunks=(1, 7, 16384), *, bulk=False, restore=False):
+def compare_steps(steps, history=1000, chunks=(1, 7, 16384), *, bulk=False, restore=False, open_session=session):
     for chunk in chunks:
         cols, rows = COLS, ROWS
-        with (session("ratty", history, chunk=chunk) as ratty,
-              session("ghostty", history, chunk=chunk) as ghostty):
+        with (open_session("ratty", history, chunk=chunk) as ratty,
+              open_session("ghostty", history, chunk=chunk) as ghostty):
             for i, op in enumerate(steps):
                 if isinstance(op, HostInput):
                     a = ratty(op.data, host_input=True)[2]

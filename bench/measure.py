@@ -51,7 +51,11 @@ def sample(data, chunk, runs, history=0):
 def private_kib(proc):
     if not select.select([proc.stdout], [], [], 30)[0] or proc.stdout.readline() != b"ready\n":
         raise RuntimeError("Memory sampling handshake failed")
-    fields = Path(f"/proc/{proc.pid}/smaps_rollup").read_text().splitlines()
+    return resident_kib(proc.pid)
+
+
+def resident_kib(pid):
+    fields = Path(f"/proc/{pid}/smaps_rollup").read_text().splitlines()
     values = [int(line.split()[1]) for line in fields if line.startswith(("Private_Clean:", "Private_Dirty:"))]
     if len(values) != 2:
         raise RuntimeError("Missing private memory counters")

@@ -25,7 +25,7 @@ fn interactive() {
         .nth(2)
         .map_or(0, |v| v.parse::<usize>().unwrap());
     // Large history checks sample once per operation, even with byte writes.
-    let chunk = std::env::args()
+    let mut chunk = std::env::args()
         .nth(3)
         .map_or(65536, |v| v.parse::<usize>().unwrap());
     assert!(history <= 1000 && (1..=65536).contains(&chunk));
@@ -41,6 +41,17 @@ fn interactive() {
         let n = u32::from_le_bytes(len) as usize;
         if n == 0 {
             break;
+        }
+        // Construct a fresh engine for the next differential case. Keep
+        // the process and scratch buffers alive across the entire shard.
+        if n == u32::MAX as usize - 1 {
+            reader.read_exact(&mut len).unwrap();
+            let history = u32::from_le_bytes(len) as usize;
+            reader.read_exact(&mut len).unwrap();
+            chunk = u32::from_le_bytes(len) as usize;
+            assert!(history <= 1000 && (1..=65536).contains(&chunk));
+            engine = Engine::new(history);
+            continue;
         }
         // Bit 31 marks a host event. The payload in the response is the
         // resulting PTY byte sequence, with both timing fields set to zero.
