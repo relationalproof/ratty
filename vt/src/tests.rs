@@ -1475,3 +1475,40 @@ fn reset_releases_a_single_hold_with_backpressure() {
         vec![Event::SynchronizedOutput(false), Event::Reset]
     );
 }
+
+#[test]
+fn select_and_search_across_history_and_soft_wraps() {
+    let mut t = Terminal::new(4, 2, 10).unwrap();
+    t.feed("abc界e\u{301}f\r\nabc \r\nz".as_bytes());
+    assert_eq!(t.logical_text(), "abc界e\u{301}f\nabc \nz");
+    let hit = t.search("c界", 1)[0];
+    assert_eq!(t.extract(hit).unwrap(), "c界");
+    assert_eq!(
+        t.extract(Selection {
+            start: hit.end,
+            end: hit.start,
+            ..hit
+        })
+        .unwrap(),
+        "c界"
+    );
+    assert_eq!(t.extract(t.search("\u{301}", 1)[0]).unwrap(), "e\u{301}");
+    assert_eq!(t.search("abc", 10).len(), 2);
+    assert!(t.search("fabc", 2).is_empty());
+    assert!(t.search("", 2).is_empty());
+    assert!(t.search("abc", 0).is_empty());
+    let mut rect = Selection {
+        start: TextPoint { row: 2, column: 2 },
+        end: TextPoint { row: 1, column: 1 },
+        rectangular: true,
+    };
+    assert_eq!(t.extract(rect).unwrap(), "界e\u{301}\nbc");
+    rect.start.column = 4;
+    assert_eq!(t.extract(rect), None);
+    rect.start.row = usize::MAX;
+    assert_eq!(t.extract(rect), None);
+    assert!(t.resize(7, 3));
+    assert_eq!(t.extract(t.search("bc界", 2)[0]).unwrap(), "bc界");
+    t.feed(b"\x1b[?1049h");
+    assert!(t.search("abc", 10).is_empty());
+}

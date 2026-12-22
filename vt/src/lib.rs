@@ -20,7 +20,9 @@ mod query;
 mod resize;
 mod style;
 mod tables;
+mod text;
 pub use style::{Color, Style};
+pub use text::{Selection, TextPoint};
 
 /// Events are owned and ordered. Only the live PTY owner should send replies.
 #[derive(Debug, PartialEq, Eq)]
