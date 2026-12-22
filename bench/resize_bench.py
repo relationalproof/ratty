@@ -37,6 +37,10 @@ def measure(data, sizes, runs):
                         times[name].append(ns)
                     frame = result
                 engines.reverse()
+        # The alternate frame hides primary reflow. Restore and compare it
+        # outside the timed samples before discarding these terminals.
+        if b"\x1b[?1049h" in data and a(b"\x1b[?1049l")[2] != b(b"\x1b[?1049l")[2]:
+            raise RuntimeError("Unequal restored primary frames")
     return dict(bytes=len(data), sha256=sha256(data).hexdigest(), sizes=sizes, ns=times,
                 median_us={name: median(samples) / 1000 for name, samples in times.items()})
 

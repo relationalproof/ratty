@@ -1,6 +1,7 @@
 """Sanity checks for the harness and both optimized binaries."""
 import unittest
 
+import resize_bench
 from measure import measure_memory, sample
 from probes import ENGINES, decode, differences, run, session
 from verify import compare, trace_info
@@ -72,6 +73,14 @@ class TestProbes(unittest.TestCase):
     def test_throughput_with_history_eviction(self):
         record = sample(b"X\r\n" * 1026, 64, 1, history=1000)
         self.assertEqual(record["retained_rows"], 523)
+
+    def test_resize_workloads_match_and_exclude_warmup(self):
+        for name, data, sizes in resize_bench.workloads():
+            with self.subTest(name=name):
+                record = resize_bench.measure(data, sizes, 1)
+                for engine in ENGINES:
+                    self.assertEqual(len(record["ns"][engine]), len(sizes))
+                    self.assertGreater(record["median_us"][engine], 0)
 
     def test_probe_timing_and_memory(self):
         record = sample(b"abc\r\n" * 2048, 7, 2)
