@@ -29,6 +29,21 @@
     "matched": 12,
     "differences": {}
   },
+  "input_modes": {
+    "total": 27,
+    "matched": 27,
+    "differences": {}
+  },
+  "kitty_transitions": {
+    "total": 1536,
+    "matched": 1536,
+    "differences": {}
+  },
+  "unicode17": {
+    "total": 24,
+    "matched": 24,
+    "differences": {}
+  },
   "mixed": {
     "total": 16,
     "matched": 16,

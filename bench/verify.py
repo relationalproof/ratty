@@ -54,6 +54,13 @@ def fixtures():
         "padded-bel": b"\x1b]7501; ? \x07\x1b]7501;?\x07",
         "nowrap-wide": b"\x1b[?7l" + b"x" * 96 + "界".encode(),
     }
+    yield "input_modes", dict(input_modes())
+    yield "kitty_transitions", dict(kitty_transitions())
+    yield "unicode17", {
+        f"{ord(cp):X}-{offset}": b"a" * offset + cp.encode() + b"\x1b[6n"
+        for cp in "\U0001faea\U0001faef\U0001f6d8\U000323b0\U00033479\U00018d80"
+        for offset in (0, 94, 95, 96)
+    }
     yield "mixed", mixed_streams()
     lines = b"\r\n".join(f"row {i:02d}".encode() for i in range(1, 27))
     yield "lines", {
@@ -110,6 +117,36 @@ def fixtures():
         "progress": b"\x1b]9;4;1;50\x07\x1b]9;4;0\x07",
         "synchronized": b"\x1b[?2026hA\x07\x1b[5n\x1b[?2026l",
     }
+
+
+def input_modes():
+    for n in (1, 9, 40, 47, 66, 67, 1000, 1002, 1003, 1004, 1005, 1006, 1007,
+              1015, 1016, 1035, 1036, 1039, 1047, 1048, 1049, 2004):
+        mode = f"\x1b[?{n}".encode()
+        query = mode + b"$p"
+        yield str(n), query + mode + b"h" + query + mode + b"l" + query
+    yield "keypad", b"\x1b=\x1b[?66$p\x1b>\x1b[?66$p"
+    yield "save", b"start\x1b[?1048htext\x1b[?1048l!"
+    for n in (47, 1047, 1049):
+        enter, leave = (f"\x1b[?{n}{op}".encode() for op in "hl")
+        yield f"switch-{n}", b"abc" + enter + b"Z" + leave + b"!" + enter + b"\x1b[6n"
+
+
+def kitty_transitions():
+    """Observe the flag stack before and after screen and mode transitions."""
+    report = b"\x1b[?u"
+    for n in (47, 1047, 1049):
+        enter, leave = (f"\x1b[?{n}{op}".encode() for op in "hl")
+        for flags in range(32):
+            push = f"\x1b[>{flags}u".encode()
+            for mask in (1, 2, 4, 8, 16):
+                for operation in (1, 2, 3):
+                    update = f"\x1b[={mask};{operation}u".encode()
+                    yield f"{n}-{flags}-{mask}-{operation}", (
+                        push + update + report + enter + report + push + report
+                        + leave + report + b"\x1b[<u" + report + enter + report
+                    )
+            yield f"overflow-{n}-{flags}", enter + (push + report) * 9 + b"\x1b[<8u" + report + leave
 
 
 def mixed_streams():
