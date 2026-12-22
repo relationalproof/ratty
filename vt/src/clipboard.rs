@@ -74,16 +74,30 @@ pub(super) fn encode(data: &[u8], reply: &mut Vec<u8>) {
 }
 
 pub(super) fn decode(payload: &str) -> Option<Vec<u8>> {
+    let mut data = Vec::with_capacity(payload.len() / 4 * 3);
+    decode_into(payload, &mut data)?;
+    Some(data)
+}
+
+// Callers discard the destination on any error.
+fn decode_into(payload: &str, data: &mut Vec<u8>) -> Option<()> {
     let digits = payload.trim_end_matches('=');
     let padding = payload.len() - digits.len();
     if padding > 2 || (padding != 0 && payload.len() % 4 != 0) || digits.len() % 4 == 1 {
         return None;
     }
-    let mut data = Vec::new();
     let mut pending = 0;
     let mut bits = 0u16;
     for c in digits.bytes() {
-        bits = (bits << 6) | BASE64.iter().position(|&b| b == c)? as u16;
+        let value = match c {
+            b'A'..=b'Z' => c - b'A',
+            b'a'..=b'z' => c - b'a' + 26,
+            b'0'..=b'9' => c - b'0' + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        };
+        bits = (bits << 6) | value as u16;
         pending += 6;
         if pending >= 8 {
             pending -= 8;
@@ -93,7 +107,7 @@ pub(super) fn decode(payload: &str) -> Option<Vec<u8>> {
     if bits & ((1 << pending) - 1) != 0 {
         return None;
     }
-    Some(data)
+    Some(())
 }
 
 /// Host-facing operations for the bounded OSC 5522 profile.
@@ -215,6 +229,10 @@ impl KittyClipboard {
     }
 
     fn response(&self, status: &str, mime: &str, data: &[u8], out: &mut Vec<u8>) {
+        self.respond(status, mime, data, &[], out);
+    }
+
+    fn respond(&self, status: &str, mime: &str, data: &[u8], grant: &[u8], out: &mut Vec<u8>) {
         let op = if matches!(self.operation, KittyOperation::Read(_)) {
             "read"
         } else {
@@ -231,6 +249,10 @@ impl KittyClipboard {
         if !mime.is_empty() {
             out.extend_from_slice(b":mime=");
             encode(mime.as_bytes(), out);
+        }
+        if !grant.is_empty() {
+            out.extend_from_slice(b":pw=");
+            encode(grant, out);
         }
         if !data.is_empty() {
             out.push(b';');
@@ -297,10 +319,15 @@ impl KittyClipboard {
 
     /// Supply only the contents the host permits this program to read.
     pub fn read_contents(&self, available: &[Content]) -> Option<Vec<u8>> {
+        self.read_with(available, &[])
+    }
+
+    fn read_with(&self, available: &[Content], grant: &[u8]) -> Option<Vec<u8>> {
         let KittyOperation::Read(types) = &self.operation else {
             return None;
         };
-        let mut out = self.status("OK");
+        let mut out = Vec::new();
+        self.respond("OK", "", &[], grant, &mut out);
         if types.iter().any(|t| t == ".") {
             let mut listing = Vec::new();
             for item in available.iter().take(16) {
@@ -315,16 +342,16 @@ impl KittyClipboard {
             if !listing.is_empty() {
                 listing.push(b'\n');
             }
-            self.response("DATA", ".", &listing, &mut out);
+            self.respond("DATA", ".", &listing, grant, &mut out);
         }
         for mime in types.iter().filter(|s| *s != "." && s.len() <= 256).take(4) {
             if let Some(item) = available.iter().find(|c| c.mime == *mime) {
                 for part in item.bytes.chunks(4096) {
-                    self.response("DATA", mime, part, &mut out);
+                    self.respond("DATA", mime, part, grant, &mut out);
                 }
             }
         }
-        self.response("DONE", "", &[], &mut out);
+        self.respond("DONE", "", &[], grant, &mut out);
         Some(out)
     }
 }
@@ -437,16 +464,61 @@ impl Write {
         self.partial.push_str(chunk);
         let n = self.partial.len() / 4 * 4;
         for block in self.partial.as_bytes()[..n].chunks_exact(4) {
-            let part = decode(std::str::from_utf8(block).unwrap()).ok_or("EINVAL")?;
-            self.used += part.len();
+            let dest = &mut self.entries[self.active.unwrap()].1;
+            let before = dest.len();
+            decode_into(std::str::from_utf8(block).unwrap(), dest).ok_or("EINVAL")?;
+            self.used += dest.len() - before;
             if self.used > limit {
                 return Err("EFBIG");
             }
-            self.entries[self.active.unwrap()]
-                .1
-                .extend_from_slice(&part);
         }
         self.partial.drain(..n);
         Ok(())
+    }
+}
+
+impl KittyClipboard {
+    fn metadata(&self, key: &str, max: usize) -> Option<Vec<u8>> {
+        let text = std::str::from_utf8(&self.packet).ok()?;
+        let value = text.split(';').next()?.split(':').rev().find_map(|field| {
+            let (k, v) = field.split_once('=')?;
+            (k == key).then_some(v)
+        })?;
+        let data = decode(value)?;
+        (!data.is_empty() && data.len() <= max).then_some(data)
+    }
+
+    /// Untrusted label for a host prompt. It does not establish identity.
+    pub fn requester(&self) -> Option<String> {
+        let s = String::from_utf8(self.metadata("name", 256)?).ok()?;
+        (!s.chars().any(char::is_control)).then_some(s)
+    }
+
+    /// The host must validate the grant, its scope, and its lifetime.
+    pub fn grant(&self) -> Option<Vec<u8>> {
+        self.metadata("pw", 128)
+    }
+}
+
+impl super::Terminal {
+    /// Announce approved targets for a user paste in private mode 5522.
+    /// The host creates and consumes the one-time grant.
+    pub fn clipboard_paste(
+        &self,
+        primary: bool,
+        available: &[Content],
+        grant: &[u8],
+    ) -> Option<Vec<u8>> {
+        if self.mode_enabled(true, 5522) != Some(true) || !(1..=128).contains(&grant.len()) {
+            return None;
+        }
+        KittyClipboard {
+            operation: KittyOperation::Read(vec![".".into()]),
+            primary,
+            id: String::new(),
+            end: Terminator::St,
+            packet: Vec::new(),
+        }
+        .read_with(available, grant)
     }
 }

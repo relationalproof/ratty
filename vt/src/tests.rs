@@ -2256,3 +2256,23 @@ fn decode_rgba_png() {
     );
     assert!(graphics::Bitmap::from_raw(1, 1, 1, &[], 4).is_none());
 }
+
+#[test]
+fn user_paste_lists_formats_without_transmitting_contents() {
+    let mut t = Terminal::new(10, 4, 0).unwrap();
+    let formats = [clipboard::Content {
+        mime: "a".into(),
+        bytes: std::sync::Arc::new(vec![1]),
+    }];
+    assert!(t.clipboard_paste(false, &formats, b"tag").is_none());
+    t.set_clipboard_host(true);
+    t.feed(b"\x1b[?5522h");
+    assert!(t.clipboard_paste(false, &formats, &[]).is_none());
+    assert_eq!(t.clipboard_paste(true,&formats,b"tag").unwrap(),b"\x1b]5522;type=read:status=OK:loc=primary:pw=dGFn\x1b\\\x1b]5522;type=read:status=DATA:mime=Lg==:pw=dGFn;YQo=\x1b\\\x1b]5522;type=read:status=DONE:pw=dGFn\x1b\\");
+    let q = KittyClipboard::parse(b"type=read:pw=dGFn:name=YXBw;YQ==", Terminator::St).unwrap();
+    assert_eq!(q.grant().unwrap(), b"tag");
+    assert_eq!(q.requester().unwrap(), "app");
+    let q = KittyClipboard::parse(b"type=read:name=Cg==;YQ==", Terminator::St).unwrap();
+    assert_eq!(q.grant(), None);
+    assert_eq!(q.requester(), None);
+}
