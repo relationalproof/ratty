@@ -184,3 +184,34 @@ fn viewport_reflow_and_history() {
     assert_eq!(history_limit(1, 32), 32);
     assert_eq!(history_limit(2000, 32), 2000);
 }
+
+/// A missing crop extent uses the entire remaining axis.
+#[total]
+pub fn source_span(requested: u32, available: u32) -> u32
+    requires nonempty { 0 < available }
+    ensures positive { 0 < result }
+    ensures bounded { result ≤ available }
+    ensures exact { result ≡ cond (eqb requested 0) available (min requested available) }
+{
+    if requested == 0 { available } else if requested < available { requested } else { available }
+}
+
+/// Only a cursor on the last row pulls scrollback into a taller viewport.
+#[total]
+pub fn height_pull(history: u64, growth: u64, bottom: bool) -> u64
+    ensures fits_history { result ≤ history }
+    ensures fits_growth { result ≤ growth }
+    ensures exact { result ≡ cond bottom (min history growth) 0 }
+{
+    if !bottom { 0 } else if history < growth { history } else { growth }
+}
+
+#[test]
+fn raster_and_height_bounds() {
+    assert_eq!(source_span(0, 5), 5);
+    assert_eq!(source_span(1, 5), 1);
+    assert_eq!(source_span(9, 5), 5);
+    assert_eq!(height_pull(1, 2, false), 0);
+    assert_eq!(height_pull(1, 2, true), 1);
+    assert_eq!(height_pull(3, 2, true), 2);
+}

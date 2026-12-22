@@ -117,15 +117,9 @@ fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Option<Draw> {
     if x >= img.width || y >= img.height {
         return None;
     }
-    let span = |value: u32, available| {
-        if value == 0 {
-            available
-        } else {
-            value.min(available)
-        }
-    };
-    let w = span(c.get(b'w'), img.width - x);
-    let h = span(c.get(b'h'), img.height - y);
+    assert!(x < img.width && y < img.height);
+    let w = wrap::source_span(c.get(b'w'), img.width - x);
+    let h = wrap::source_span(c.get(b'h'), img.height - y);
     let ox = c.get(b'X').min(cw - 1);
     let oy = c.get(b'Y').min(ch - 1);
     let mut width = c.get(b'c').checked_mul(cw)?.saturating_sub(ox);

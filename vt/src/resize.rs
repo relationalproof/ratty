@@ -105,11 +105,11 @@ fn change_height(
             }
         }
     } else {
-        let pull = if cursor.y as usize + 1 == old_rows {
-            first.min(rows - old_rows)
-        } else {
-            0
-        };
+        let pull = wrap::height_pull(
+            first as u64,
+            (rows - old_rows) as u64,
+            cursor.y as usize + 1 == old_rows,
+        ) as usize;
         if pull != 0 {
             first -= pull;
             grid.rows.extend(history.drain(first..));
