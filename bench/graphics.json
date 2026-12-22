@@ -2,9 +2,9 @@
   "reference": "libghostty-vt 1.0.0",
   "generator": "graphics-1",
   "seed": 7501,
-  "sessions": 153,
-  "checkpoints": 903,
-  "pixels": 7171040,
+  "sessions": 166,
+  "checkpoints": 977,
+  "pixels": 7549920,
   "groups": {
     "alpha_and_clipping": {
       "sessions": 8,
@@ -25,6 +25,11 @@
       "sessions": 10,
       "checkpoints": 21,
       "pixels": 107520
+    },
+    "parent_chains": {
+      "sessions": 13,
+      "checkpoints": 74,
+      "pixels": 378880
     },
     "placements": {
       "sessions": 12,

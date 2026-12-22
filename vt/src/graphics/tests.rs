@@ -246,7 +246,7 @@ fn delete_selectors_storage_eviction_and_bad_transfers() {
     }
     assert!(t.image(1).is_none());
     send(&mut t, "a=d,d=A");
-    assert!(t.image(2).is_none());
+    assert!(t.image(2).is_some());
     t.take_events();
     for invalid in [
         "a=q,i=1",
@@ -521,4 +521,56 @@ fn sixel_palette_checkpoint_and_pixel_aspect() {
         img.pixels(),
         [204, 33, 33, 255, 204, 33, 33, 255, 0, 0, 0, 255]
     );
+}
+
+#[test]
+fn relative_chains_are_stable_acyclic_and_bounded() {
+    let mut t = term(128);
+    send(&mut t, "a=T,i=1,p=3,C=1,s=1,v=1;YWJjZA==");
+    t.feed(b"\x1b[2;2H");
+    send(&mut t, "a=p,i=1,p=2,C=1");
+    send(&mut t, "a=T,i=2,p=1,P=1,H=1,s=1,v=1;YWJjZA==");
+    send(&mut t, "a=p,i=1,p=1,C=1");
+    t.feed(b"\x1b[3;3H");
+    send(&mut t, "a=p,i=1,p=2,C=1");
+    restore(&mut t);
+    let d = t.placements().into_iter().find(|d| d.image == 2).unwrap();
+    assert_eq!((d.col, d.row), (3, 2));
+    t.take_events();
+    for (fields, code) in [
+        ("P=1,Q=2", "EINVAL"),
+        ("P=2,Q=1", "ECYCLE"),
+        ("P=1,Q=9", "ENOPARENT"),
+        ("P=99", "ENOPARENT"),
+    ] {
+        send(&mut t, &format!("a=p,i=1,p=2,{fields}"));
+        let crate::Event::PtyWrite(bytes) = t.take_events().pop().unwrap() else {
+            panic!()
+        };
+        assert!(String::from_utf8(bytes).unwrap().contains(code));
+    }
+    for i in 3..=10 {
+        send(
+            &mut t,
+            &format!("a=T,i={i},p=1,P={},V=1,s=1,v=1;YWJjZA==", i - 1),
+        );
+    }
+    let crate::Event::PtyWrite(bytes) = t.take_events().pop().unwrap() else {
+        panic!()
+    };
+    assert!(String::from_utf8(bytes).unwrap().contains("ETOODEEP"));
+    assert!(t.placements().iter().any(|d| d.image == 3 && d.row == 3));
+    send(&mut t, "a=d,d=I,i=1,p=2");
+    assert!(t.image(1).is_some() && t.image(9).is_none());
+    send(&mut t, "a=T,i=1,U=1,p=1,c=2,r=1,s=1,v=1;YWJjZA==");
+    send(&mut t, "a=T,i=2,p=4,P=1,Q=1,H=1,s=1,v=1;YWJjZA==");
+    assert!(!t.placements()[1].visible);
+    t.feed("\x1b[38;5;1m\u{10eeee}".as_bytes());
+    let d = t.placements().pop().unwrap();
+    assert_eq!((d.col, d.row, d.visible), (3, 2, true));
+    send(&mut t, "a=d,d=A");
+    assert_eq!(t.placements().len(), 2);
+    send(&mut t, "a=t,i=1,s=1,v=1;YWJjZA==");
+    assert!(t.placements().is_empty());
+    assert!(t.image(2).is_none());
 }

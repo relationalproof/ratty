@@ -43,8 +43,17 @@ impl Terminal {
     /// Expand virtual placements into clipped, single-cell draws in viewport order.
     pub fn image_tiles(&self) -> Vec<Draw> {
         let mut result = self.placements();
+        let tiles = self.virtual_tiles(&result);
+        result.retain(|d| !d.virtual_image);
+        result.extend(tiles);
+        result.sort_by_key(|d| d.z);
+        result
+    }
+
+    pub(super) fn virtual_tiles(&self, draws: &[Draw]) -> Vec<Draw> {
+        let mut result = Vec::new();
         let mut by_id = std::collections::BTreeMap::new();
-        for d in &result {
+        for d in draws {
             if d.virtual_image {
                 by_id.insert((d.image, d.placement), d.clone());
                 by_id.insert((d.image, 0), d.clone());
@@ -53,7 +62,6 @@ impl Terminal {
         if by_id.is_empty() {
             return result;
         }
-        result.retain(|d| !d.virtual_image);
         for (y, row) in self.viewport().iter().enumerate() {
             let mut prev = None;
             let mut col = 0;
@@ -99,7 +107,6 @@ impl Terminal {
                 }
             });
         }
-        result.sort_by_key(|d| d.z);
         result
     }
 }

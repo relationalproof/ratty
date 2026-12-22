@@ -203,32 +203,67 @@ impl Bank {
                 .and_then(|i| layout(t, i.bitmap(), c))
                 .unwrap_or_default();
             d.image = p.image;
-            let location = if c.get(b'P') != 0 {
-                draws
-                    .iter()
-                    .find(|d| {
-                        d.image == c.get(b'P')
-                            && (c.get(b'Q') == 0 || d.placement == c.get(b'Q'))
-                            && d.visible
-                    })
-                    .map(|d| {
-                        (
-                            d.col.saturating_add(c.get(b'H') as i32),
-                            d.row.saturating_add(c.get(b'V') as i32),
-                        )
-                    })
-            } else {
-                pins.get(&p.pin).copied()
-            };
+            draws.push(d);
+        }
+        // Resolve from roots on each read. Replacing a named parent can put it
+        // after its children in insertion order and outside the viewport.
+        let mut origins = std::collections::BTreeMap::new();
+        if self.placements.iter().any(|p| p.cmd.get(b'P') != 0)
+            && draws.iter().any(|d| d.virtual_image)
+        {
+            for tile in t.virtual_tiles(&draws) {
+                if let Some((x, y)) = tile.clip {
+                    let origin = origins
+                        .entry((tile.image, tile.placement))
+                        .or_insert((x as i32, y as i32));
+                    origin.0 = origin.0.min(x as i32);
+                    origin.1 = origin.1.min(y as i32);
+                }
+            }
+        }
+        for (p, d) in self.placements.iter().zip(&draws) {
+            if let Some(&pos) = pins.get(&p.pin) {
+                origins.entry((p.image, d.placement)).or_insert(pos);
+            }
+        }
+        let parents: std::collections::BTreeMap<_, _> = self
+            .placements
+            .iter()
+            .map(|p| ((p.image, p.cmd.get(b'p')), &p.cmd))
+            .collect();
+        for (p, d) in self.placements.iter().zip(&mut draws) {
+            let mut location = pins.get(&p.pin).copied();
+            let mut cmd = &p.cmd;
+            let (mut dx, mut dy) = (0i64, 0i64);
+            for _ in 0..8 {
+                let key = (cmd.get(b'P'), cmd.get(b'Q'));
+                if key.0 == 0 {
+                    break;
+                }
+                dx += cmd.get(b'H') as i32 as i64;
+                dy += cmd.get(b'V') as i32 as i64;
+                if let Some(&(x, y)) = origins.get(&key) {
+                    location = Some((
+                        (x as i64 + dx).clamp(i32::MIN as i64, i32::MAX as i64) as i32,
+                        (y as i64 + dy).clamp(i32::MIN as i64, i32::MAX as i64) as i32,
+                    ));
+                    break;
+                }
+                let Some(parent) = parents.get(&key) else {
+                    break;
+                };
+                cmd = parent;
+            }
             if let Some((x, y)) = location {
                 d.col = x;
                 d.row = y;
-                d.visible = x < t.cols as i32
+                d.visible = d.width > 0
+                    && d.height > 0
+                    && x < t.cols as i32
                     && y < t.rows as i32
                     && x.saturating_add_unsigned(d.columns) > 0
                     && y.saturating_add_unsigned(d.rows) > 0;
             }
-            draws.push(d);
         }
         draws
     }

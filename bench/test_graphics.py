@@ -123,6 +123,20 @@ class Graphics(unittest.TestCase):
                      b"\x1b[4;1H\n", packet("a=d,d=Z,z=-2")]
             self.compare(steps, key=(7, 8))
 
+    def test_parent_chains(self):
+        parent = packet("a=T,i=7,p=1,C=1,s=1,v=1", b"ABC\xff")
+        child = packet("a=T,i=8,p=2,P=7,Q=1,H=1,V=1,s=1,v=1", b"DEF\xff")
+        unplaced = packet("a=t,i=9,s=1,v=1", b"XYZ\xff")
+        for op in ["a=d,d=i,i=7", "a=d,d=I,i=7", "a=d,d=a", "a=d,d=A",
+                   "a=p,i=7,p=1,P=8,Q=2", "a=p,i=7,p=1,P=7", "a=p,i=7,p=1,P=5",
+                   "a=p,i=8,p=2,P=7,Q=5", "a=d,d=I,i=9,p=6", "a=p,i=7,p=1,C=1"]:
+            self.compare([parent, child, unplaced, b"\x1b[2;4H", packet(op)], key=(7, 8, 9))
+        self.compare([parent, child, packet("a=t,i=7,s=1,v=1", b"new\xff")], key=(7, 8))
+        self.compare([parent, child, packet("a=p,i=8,p=3,P=8,Q=2,V=1"),
+                      b"\x1b[4;1H\n", packet("a=d,d=I,i=7")], key=(7, 8))
+        self.compare([packet("a=T,i=7,f=24,s=2,v=1,m=1", b"ABC"), packet("a=d,d=a"),
+                      packet("a=T,i=7,f=24,s=1,v=1", b"DEF")])
+
     def test_animation(self):
         self.compare([packet("a=t,i=7,s=1,v=1", b"abcd"), packet("a=f,i=7,s=1,v=1,z=10", b"xyz\xff"),
                       packet("a=a,i=7,c=2"), packet("a=c,i=7,r=2,c=1"), packet("a=a,i=7,c=1"),

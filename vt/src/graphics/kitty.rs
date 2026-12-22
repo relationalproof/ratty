@@ -181,7 +181,11 @@ impl Bank {
             }
             id = self.next;
         }
-        self.images.retain(|img| img.id != id);
+        if self.image(id).is_some() {
+            self.placements.retain(|p| p.image != id);
+            self.remove_orphans(true);
+            self.images.retain(|img| img.id != id);
+        }
         let mut total = self.images.iter().map(|img| img.cost()).sum::<usize>() + bitmap.rgba.len();
         while total > limit || self.images.len() >= 1024 {
             let index = self
@@ -192,6 +196,9 @@ impl Bank {
             let old = self.images.remove(index);
             self.placements.retain(|p| p.image != old.id);
             total -= old.cost();
+        }
+        if self.placements.iter().any(|p| p.cmd.get(b'P') != 0) {
+            self.remove_orphans(false);
         }
         self.images.push(Image {
             id,
@@ -205,7 +212,75 @@ impl Bank {
         id
     }
 
-    fn place(&mut self, t: &mut Terminal, id: u32, c: Command) -> Result<()> {
+    // Resolve an omitted Q once, before the child is installed. Named placements
+    // take priority, with the lowest ID winning. Zero denotes an anonymous parent.
+    fn bind_parent(&self, id: u32, c: &mut Command) -> Result<()> {
+        let parent = c.get(b'P');
+        if self.image(parent).is_none() {
+            return Err("ENOPARENT: parent image not found");
+        }
+        let requested = c.get(b'Q');
+        let mut ancestor = self
+            .placements
+            .iter()
+            .filter(|p| p.image == parent && (requested == 0 || p.cmd.get(b'p') == requested))
+            .min_by_key(|p| {
+                let n = p.cmd.get(b'p');
+                (n == 0, n)
+            })
+            .ok_or("ENOPARENT: parent placement not found")?;
+        c.set(b'Q', ancestor.cmd.get(b'p') as i64);
+        let pid = c.get(b'p');
+        for depth in 1..=8 {
+            if pid != 0 && ancestor.image == id && ancestor.cmd.get(b'p') == pid {
+                return Err(if depth == 1 {
+                    "EINVAL: placement cannot be its own parent"
+                } else {
+                    "ECYCLE: parent chain creates a cycle"
+                });
+            }
+            let next = ancestor.cmd.get(b'P');
+            if next == 0 {
+                return Ok(());
+            }
+            let q = ancestor.cmd.get(b'Q');
+            ancestor = self
+                .placements
+                .iter()
+                .find(|p| p.image == next && p.cmd.get(b'p') == q)
+                .ok_or("ENOENT: parent chain ancestor not found")?;
+        }
+        Err("ETOODEEP: parent chain too deep")
+    }
+
+    fn remove_orphans(&mut self, release: bool) {
+        while self.placements.iter().any(|p| p.cmd.get(b'P') != 0) {
+            let keys: std::collections::BTreeSet<_> = self
+                .placements
+                .iter()
+                .map(|p| (p.image, p.cmd.get(b'p')))
+                .collect();
+            let mut removed = std::collections::BTreeSet::new();
+            self.placements.retain(|p| {
+                let parent = p.cmd.get(b'P');
+                if parent == 0 || keys.contains(&(parent, p.cmd.get(b'Q'))) {
+                    return true;
+                }
+                removed.insert(p.image);
+                false
+            });
+            if removed.is_empty() {
+                break;
+            }
+            if release {
+                self.images.retain(|i| {
+                    !removed.contains(&i.id) || self.placements.iter().any(|p| p.image == i.id)
+                });
+            }
+        }
+    }
+
+    fn place(&mut self, t: &mut Terminal, id: u32, mut c: Command) -> Result<()> {
         let image = self.image(id).ok_or(MISSING)?;
         let draw = super::layout(t, image.bitmap(), &c).ok_or(INVALID)?;
         let virtual_image = c.get(b'U') == 1;
@@ -213,12 +288,8 @@ impl Bank {
         if relative && virtual_image {
             return Err("EINVAL: virtual placement cannot refer to a parent");
         }
-        if relative
-            && !self.placements.iter().any(|p| {
-                p.image == c.get(b'P') && (c.get(b'Q') == 0 || c.get(b'Q') == p.cmd.get(b'p'))
-            })
-        {
-            return Err("ENOENT: parent placement not found");
+        if relative {
+            self.bind_parent(id, &mut c)?;
         }
         let pid = c.get(b'p');
         if pid != 0 {
@@ -265,10 +336,10 @@ impl Bank {
         let mut remove = Vec::new();
         for (index, draw) in self.draws(t).iter().enumerate() {
             let hit = match mode {
-                b'a' => true,
+                b'a' => draw.visible && self.placements[index].pin != 0,
                 b'i' | b'n' => draw.image == id && (pid == 0 || pid == draw.placement),
                 b'r' => (c.get(b'x')..=c.get(b'y')).contains(&draw.image),
-                b'z' => draw.z == c.get(b'z') as i32,
+                b'z' => !draw.virtual_image && draw.z == c.get(b'z') as i32,
                 b'c' => draw.contains(t.cursor.x as i32, t.cursor.y as i32),
                 b'x' | b'y' | b'p' | b'q' => {
                     let x = if mode == b'y' {
@@ -296,14 +367,14 @@ impl Bank {
         if key.is_ascii_uppercase() {
             self.images.retain(|img| {
                 let targeted = match mode {
-                    b'a' => true,
-                    b'i' | b'n' => id == img.id,
+                    b'i' | b'n' => id == img.id && (pid == 0 || ids.contains(&img.id)),
                     b'r' => (c.get(b'x')..=c.get(b'y')).contains(&img.id),
                     _ => ids.contains(&img.id),
                 };
                 !targeted || self.placements.iter().any(|p| p.image == img.id)
             });
         }
+        self.remove_orphans(key.is_ascii_uppercase());
     }
 
     fn execute(
@@ -314,6 +385,9 @@ impl Bank {
         limit: usize,
     ) -> Result<bool> {
         let action = c.byte(b'a', b't');
+        if action == b'd' {
+            self.pending = None;
+        }
         if c.get(b'i') != 0 && c.get(b'I') != 0 {
             return Err("EINVAL: image ID and number are mutually exclusive");
         }
@@ -343,6 +417,7 @@ impl Bank {
                     if img.frames.len() == 1 && c.get(b'd') == 70 {
                         self.placements.retain(|p| p.image != id);
                         self.images.retain(|i| i.id != id);
+                        self.remove_orphans(true);
                     } else {
                         img.delete_frame(c.get(b'r') as usize);
                     }
@@ -484,6 +559,7 @@ impl Bank {
             }
         }
         self.placements.retain(|p| p.pin == 0 || wanted[&p.pin]);
+        self.remove_orphans(false);
     }
 }
 
