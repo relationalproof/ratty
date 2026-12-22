@@ -6,7 +6,7 @@ from pathlib import Path
 
 from probes import ROOT
 
-BASELINE = ROOT / "bench/results/v0.4.0"
+BASELINE = ROOT / "bench/results/v0.5.0"
 
 
 def select_baseline(after, directory=BASELINE):
