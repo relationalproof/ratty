@@ -70,7 +70,7 @@ The 169 geometry cases include 69 scripted sequences and 100 seeded round trips.
 
 ### Host input
 
-[The input driver](input_check.py) compares [138,120 encoded events](input_counts.json) independently of the fixed frame cases. In an interactive session with `host_input=True`, the driver sets the high bit of the message length for an input request. The payload contains 1 to 4,096 bytes. Each probe returns a length followed by the encoded bytes. The [matrix](../COMPATIBILITY.md) lists the covered modes and host responsibilities.
+[The input driver](input_check.py) compares [138,120 encoded events](input_counts.json) independently of the fixed frame cases. In an interactive session with `host_input=True`, the driver sets the high bit of the message length for an input request. The payload contains 1 to 4,096 bytes. Each probe returns two zeroed 64-bit timing fields, a little-endian 32-bit length, and the encoded bytes. The [matrix](../COMPATIBILITY.md) lists the covered modes and host responsibilities.
 
 ### Bidirectional PTY negotiation
 

@@ -30,7 +30,7 @@ Run `python3 -B experiments/replay.py` after building the probes to inspect nine
 
 ## Host input comparisons
 
-The `--strict` check runs [the input suite](bench/input_check.py) against the public libghostty-vt key, mouse, paste, and focus encoders. Both probes receive the same mode changes and host events. The suite compares every returned byte, checks the group sizes, and fails on the first difference. The [feature matrix](COMPATIBILITY.md) breaks down the 138,120 events by group.
+The `--strict` check runs [the input suite](bench/input_check.py) against the public libghostty-vt key, mouse, paste, and focus encoders. Both probes receive the same mode changes and host events. The suite compares every returned byte and logs up to 12 differences per group. Any mismatch or change in group size fails the run. The [feature matrix](COMPATIBILITY.md) breaks down the 138,120 events by group.
 
 ```sh
 python3 -B bench/input_check.py --json build/input.json
