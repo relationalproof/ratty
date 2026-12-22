@@ -10,6 +10,7 @@ Start in the Ratty root after the [quick start](../README.md#quick-start) on x86
 export RUSTUP_TOOLCHAIN=1.99.1
 ./bench/build.sh
 python3 -B bench/test_bench.py
+python3 -B bench/test_migration.py
 python3 -B bench/inventory.py
 python3 -B bench/test_annotations.py
 python3 -B bench/test_graphics.py
@@ -27,7 +28,7 @@ python3 -B bench/measure.py --runs 21 --cpu 4 --history 1000 --chunk 64 --json b
 
 Omit `--cpu 4` to use the first CPU allowed by the current process. Ratty uses Rattle 5584ef617 with whole-program O3 and fallback disabled. Ghostty uses Zig ReleaseFast, SIMD enabled, and the baseline x86-64 Linux GNU CPU target. Both probes use the same Rust driver. The C adapter sets the same host profile as Ratty, including mode 2027, VT220 attributes with ANSI color and firmware 10, and pixel size reports after the first resize. It reads the viewport through the render state, the rightmost column directly from the grid to catch stale cached spacers, and history through grid references.
 
-## Compatibility in v0.8.0
+## Compatibility in v0.9.0
 
 Run `./check.sh --reference --strict --fuzz` to reproduce the [CI workflow](../.github/workflows/compatibility.yml). The [generator](../TESTING.md#deterministic-differential-fuzzing) exercises 8,192 VT sessions and 1,024 interactive sessions per push. The baseline contains 36 new public cases in place of the former private fixtures.
 
@@ -101,6 +102,23 @@ The [annotation suite](test_annotations.py) also compares 60 OSC 5522 transactio
 The reference removes complete pages. The Ratty probe uses `Terminal::with_ghostty_history` to model standard libghostty-vt 1.0.0 pages on x86-64 Linux. The [budget calculation](../vt/src/history.rs) fits the largest number of rows whose headers and cells occupy at most 46,450 eight-byte units. The header region rounds up to a multiple of 16 units. Resizing recomputes the page size from the original line budget. A nonzero budget holds at least one page.
 
 At 96 columns, adding the 1,001st scrollback row removes 478 rows and leaves 523. Five numbered streams check the actual retained cells before and after two evictions. The width sweep crosses a page boundary at each sampled width with a one-line budget. Twenty additional sequences resize populated history at a 1,000-line budget and keep scrolling after resizing back. Other builds, unsampled widths, and pages split by resource pressure require separate validation. The default `Terminal::new` keeps an exact line limit.
+
+## Performance in v0.9.0
+
+The [first](results/v0.9.0/run-1/), [second](results/v0.9.0/run-2/), and [third](results/v0.9.0/run-3/) runs used logical CPU 4 on an AMD Ryzen AI Max+ 395. Each set includes 21 ingestion trials, 31 resize trials, six interactive trials, and 31 CPU image trials. All three used the same pair of optimized native executables. These measurements exclude the language bindings and GPU uploads.
+
+Taking the median of the three paired Ratty-to-libghostty-vt throughput ratios per workload gives **1.40× to 4.83×** across 24 combinations. No ingestion trial set raised a review flag against the [v0.8.0 baseline](results/v0.8.0/run-1/). The second set flagged static image P95 for full and incremental rendering. Neither flag repeated in the other two sets. The raw [image report](results/v0.9.0/run-2/graphics-regression.json) retains both observations.
+
+The table gives the median of three run-level statistics in microseconds. The interactive measurements include the common offscreen renderer. The log workload has a slightly higher total P95 in Ratty.
+
+| Operation | Ratty | libghostty-vt 1.0.0 |
+| --- | ---: | ---: |
+| Height resize, median | 0.230 | 0.291 |
+| Wrapped resize, median | 13.555 | 60.764 |
+| Cluster resize, median | 34.014 | 164.409 |
+| Neovim total P50 | 147.48 | 192.84 |
+| Neovim total P95 | 187.95 | 225.07 |
+| Log total P95 | 1783.45 | 1773.33 |
 
 ## Performance in v0.8.0
 
@@ -262,5 +280,5 @@ The [nightly workflow](../.github/workflows/compatibility.yml) repeats all four 
 A ratio below 1 or a relative decline greater than 15% flags a workload for review. Shared-runner timing is advisory. To enforce the same thresholds on a controlled machine, add `--fail`. To select another baseline directory, use `--baseline`. Absolute latency and memory require separate measurements. The [local v0.7.0 report](results/v0.7.0/regression.json) raised no review flags across 24 comparisons.
 
 ```sh
-python3 -B bench/regression.py bench/results/v0.8.0/run-1/throughput-*.json --json build/regression.json
+python3 -B bench/regression.py bench/results/v0.9.0/run-1/throughput-*.json --json build/regression.json
 ```
