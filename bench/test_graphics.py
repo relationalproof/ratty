@@ -1,12 +1,19 @@
 """Compare Kitty replies, cells, stored pixels, and resolved placement rectangles."""
 from base64 import b64encode
+import json
 import os
+from pathlib import Path
 from random import Random
 from struct import pack, unpack_from
 import unittest
 import zlib
 
 from probes import session
+
+SEED = int(os.environ.get("RATTY_GRAPHICS_SEED", "7501"))
+CASES = int(os.environ.get("RATTY_GRAPHICS_CASES", "64"))
+if CASES < 1:
+    raise ValueError("Use a positive graphics session count")
 
 
 def packet(command, data=None):
@@ -35,6 +42,8 @@ def image(probe, key):
 
 
 class Graphics(unittest.TestCase):
+    groups = {}
+
     def compare(self, steps, key=7, chunk=1):
         with session("ratty", 1000, chunk=chunk) as a, session("ghostty", 1000, chunk=chunk) as b:
             image(a, 0)
@@ -44,9 +53,13 @@ class Graphics(unittest.TestCase):
                 a(b"V", host_input=True)
                 self.assertEqual(image(a, key), image(b, key), (i, data))
 
+        group = self.groups.setdefault(self._testMethodName.removeprefix("test_"),
+                                       dict(sessions=0, checkpoints=0))
+        group["sessions"] += 1
+        group["checkpoints"] += len(steps) + 1
+
     def test_seeded_sessions(self):
-        seed = int(os.environ.get("RATTY_GRAPHICS_SEED", "7501"))
-        cases = int(os.environ.get("RATTY_GRAPHICS_CASES", "64"))
+        seed, cases = SEED, CASES
         for index in range(cases):
             rng = Random(f"graphics-1-{seed}-{index}")
             w, h = rng.randint(2, 12), rng.randint(2, 20)
@@ -119,4 +132,13 @@ class Graphics(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    result = unittest.main(exit=False).result
+    if not result.wasSuccessful() or not Graphics.groups:
+        raise SystemExit(1)
+    report = dict(reference="libghostty-vt 1.0.0", generator="graphics-1", seed=SEED,
+                  sessions=sum(g["sessions"] for g in Graphics.groups.values()),
+                  checkpoints=sum(g["checkpoints"] for g in Graphics.groups.values()),
+                  groups=Graphics.groups)
+    print(f"{report['sessions']} graphics sessions matched at {report['checkpoints']} checkpoints (seed {SEED})")
+    if path := os.environ.get("RATTY_GRAPHICS_REPORT"):
+        Path(path).write_text(json.dumps(report, indent=2) + "\n")

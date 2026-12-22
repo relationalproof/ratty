@@ -46,7 +46,7 @@ jobs:
         run: |
           seed=$(date -u +%Y%m%d)
           echo "Interactive seed $seed"
-          RATTY_GRAPHICS_SEED="$seed" RATTY_GRAPHICS_CASES=1000 python3 -B bench/test_graphics.py Graphics.test_seeded_sessions
+          RATTY_GRAPHICS_REPORT=build/graphics-nightly.json RATTY_GRAPHICS_SEED="$seed" RATTY_GRAPHICS_CASES=1000 python3 -B bench/test_graphics.py Graphics.test_seeded_sessions
           python3 -B tests/checkpoints.py --seed "$seed" --cases 5000
           python3 -B bench/fuzz.py --seed 7501 --cases 100000
           python3 -B bench/fuzz.py --interactive --seed "$seed" --cases 10000
@@ -70,6 +70,7 @@ jobs:
             ratty/build/regression.json
             ratty/build/verify.json
             ratty/build/input.json
+            ratty/build/graphics*.json
             ratty/build/inventory.json
             ratty/build/fuzz/*.json
           if-no-files-found: warn

@@ -1,0 +1,37 @@
+{
+  "reference": "libghostty-vt 1.0.0",
+  "generator": "graphics-1",
+  "seed": 7501,
+  "sessions": 145,
+  "checkpoints": 855,
+  "groups": {
+    "animation": {
+      "sessions": 4,
+      "checkpoints": 14
+    },
+    "lifetime": {
+      "sessions": 6,
+      "checkpoints": 24
+    },
+    "multipart_and_error_replies": {
+      "sessions": 10,
+      "checkpoints": 21
+    },
+    "placements": {
+      "sessions": 12,
+      "checkpoints": 36
+    },
+    "scroll_and_resize": {
+      "sessions": 1,
+      "checkpoints": 8
+    },
+    "seeded_sessions": {
+      "sessions": 64,
+      "checkpoints": 512
+    },
+    "transmissions": {
+      "sessions": 48,
+      "checkpoints": 240
+    }
+  }
+}

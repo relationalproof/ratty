@@ -15,7 +15,7 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
 - Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.6.0 is experimental.** The API may change. Ratty matched libghostty-vt 1.0.0 in [3,371 fixed cases](bench/compatibility.json), [138,120 input events](bench/input_counts.json), [145 graphics sessions](bench/test_graphics.py), 8,192 generated VT sessions, and 1,024 interactive sessions in routine CI. The [feature matrix](COMPATIBILITY.md) lists the tested behavior, host responsibilities, and known gaps.
+**v0.6.0 is experimental.** The API may change. Ratty matched libghostty-vt 1.0.0 in [3,371 fixed cases](bench/compatibility.json), [138,120 input events](bench/input_counts.json), [145 graphics sessions](bench/graphics.json), 8,192 generated VT sessions, and 1,024 interactive sessions in routine CI. The [feature matrix](COMPATIBILITY.md) lists the tested behavior, host responsibilities, and known gaps.
 
 ## Quick start
 

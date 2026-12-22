@@ -38,7 +38,7 @@ Run `python3 -B experiments/replay.py` after building the probes to inspect nine
 
 ## Graphics and clipboard comparisons
 
-The [graphics suite](bench/test_graphics.py) runs 81 fixed cases and 64 indexed cases with seed 7501. The probes compare PTY replies, complete text frames, stored RGBA8 pixels, and placement rectangles after each operation. Ratty resumes from its image before querying the pixels. The reference uses a libpng callback. The native path uses the pinned Rattle zlib library and Ratty's PNG decoder. Sixel, virtual tile rendering, and the CPU compositor have separate native tests.
+The [graphics suite](bench/test_graphics.py) runs 81 fixed cases and 64 indexed cases with seed 7501. The strict check verifies [145 sessions and 855 checkpoints](bench/graphics.json) by group. The probes compare PTY replies, complete text frames, stored RGBA8 pixels, and placement rectangles after each operation. Ratty resumes from its image before querying the pixels. The reference uses a libpng callback. The native path uses the pinned Rattle zlib library and Ratty's PNG decoder. Sixel, virtual tile rendering, and the CPU compositor have separate native tests.
 
 Run the following command after building both probes to reproduce a nightly graphics run. Replace the seed with the UTC date recorded in the workflow. Each case has an independent random stream keyed by its seed and index. The workflow runs these additional 1,000 sessions alongside the VT and interactive workloads.
 
