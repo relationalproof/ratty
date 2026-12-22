@@ -1,8 +1,53 @@
-# Ratty v0.3.0 compatibility matrix
+# Ratty v0.4.0 compatibility matrix
 
 The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty implements a Rattle API. The [C adapter](bench/ghost/adapter.c) calls the public reference API with the host settings described in the [benchmark guide](bench/README.md). The comparisons cover terminal behavior and input bytes. They do not imply binary compatibility or exhaustive coverage.
 
 **Matched** means the listed checks agree for the tested examples. **Partial** indicates known gaps or a limited comparison. **Host** marks responsibilities outside the headless library. **Open** marks missing features.
+
+## Measuring coverage
+
+The [inventory script](bench/inventory.py) reads the installed public headers from the pinned reference build. Its [machine-readable inventory](bench/inventory.json) includes each external function name, every mode name and number, and the observed DECRQM states. The strict job checks the inventory for drift.
+
+- **Mode reports** matched for 43 of 43 mode declarations at 250 checkpoints. Each of four ANSI modes has initial, set, reset, and RIS checkpoints. Each of 39 DEC modes also has save and restore checkpoints. The test compares complete frames and reply bytes after each operation. Code 1 means set and code 2 means reset. Mode 3 stays reset without permission from mode 40. The clipboard test host enables reporting for 5522.
+- **Public API use** covers 61 of 214 distinct `GHOSTTY_API` functions (28.5%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. For example, the selection comparison uses the formatter with a `GhosttySelection` value and does not need the gesture API.
+- **Behavioral results** use separate denominators for fixed streams, host events, generated sessions, and feature-specific checks. A matching mode report alone cannot establish implementation of all associated behavior.
+
+<details>
+<summary>Reference adapter use by public header</summary>
+
+| Header under ghostty/vt | Functions referenced | Public functions |
+| --- | ---: | ---: |
+| allocator.h | 0 | 2 |
+| build_info.h | 0 | 2 |
+| color.h | 0 | 11 |
+| color_scheme.h | 0 | 1 |
+| focus.h | 1 | 1 |
+| formatter.h | 4 | 7 |
+| grid_ref.h | 5 | 5 |
+| grid_ref_tracked.h | 0 | 5 |
+| key/encoder.h | 4 | 5 |
+| key/event.h | 9 | 16 |
+| kitty_graphics.h | 0 | 17 |
+| modes.h | 0 | 1 |
+| mouse/encoder.h | 5 | 6 |
+| mouse/event.h | 6 | 11 |
+| osc.h | 0 | 8 |
+| paste.h | 1 | 3 |
+| render.h | 12 | 27 |
+| screen.h | 2 | 4 |
+| search.h | 5 | 10 |
+| selection.h | 0 | 19 |
+| sgr.h | 0 | 9 |
+| size_report.h | 0 | 1 |
+| snapshot.h | 0 | 12 |
+| style.h | 0 | 2 |
+| sys.h | 0 | 2 |
+| terminal.h | 7 | 18 |
+| types.h | 0 | 2 |
+| unicode.h | 0 | 2 |
+| wasm.h | 0 | 5 |
+
+</details>
 
 ## Host input
 
@@ -16,7 +61,7 @@ The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty implements a Rat
 | Mouse wire format | Matched | X10, UTF-8 (1005), SGR (1006), URXVT (1015), and SGR pixels (1016). Input uses integer pixels relative to the terminal. The host removes padding. |
 | Alternate scroll | Partial | Mode 1007 tells the host when it can translate wheel input to cursor keys. The host chooses the scroll distance. |
 | Paste and focus | Matched | Mode 2004 frames paste data. Mode 1004 gates focus reports. The tests compare control replacement, multiline text, embedded terminators, Unicode, and empty input. |
-| Clipboard policy | Host | The host reads the clipboard, checks consent, and sends approved bytes. No OSC 52 clipboard integration or Kitty clipboard protocol is provided. |
+| Clipboard policy | Host | The host reads the clipboard, checks consent, and sends approved bytes. The host approves or rejects each OSC 52 request. Kitty clipboard transactions remain open. |
 
 The [input comparison](bench/input_check.py) sends identical state changes to both terminals before encoding events. It checks the complete byte sequence, including empty results. The [release counts](bench/input_counts.json) cover **138,120 events**.
 
@@ -40,10 +85,15 @@ The [input comparison](bench/input_check.py) sends identical state changes to bo
 | Resize and history | Matched | [Geometry tests](bench/geometry.py) cover reflow, clipping, pixel metrics, partial writes, saved cursors, and sampled x86-64 page boundaries up to 512 columns. |
 | Unicode | Partial | Unicode 17.0 segmentation passes 766 boundary vectors. Width uses assigned W and F ranges from Unicode 17.0. The terminal applies its own display policy, including mode 2027 and a 128-byte per-cell limit. |
 | Device and mode reports | Partial | DA, DSR, DECRQM, DECRQSS, window sizes, synchronized output, and a subset of XTGETTCAP. Tracking a mode for queries does not guarantee its complete rendering behavior. |
-| Control strings | Partial | The suite checks title, working directory, progress, and OSC 7501. Semantic prompt markers are exposed but omitted from the strict event comparison. APC, SOS, and PM payloads remain opaque. |
-| Live PTY | Matched | [Raw slave and editor](bench/test_pty.py) and [interactive TUI tests](bench/test_tui.py) exercise Neovim, less, and less inside tmux. The pager comparison excludes the tmux status line. |
+| ANSI and DEC transitions | Partial | Insert and newline modes, custom tabs, reverse wrap, visibility reports, and DEC private save and restore. Rendering side effects such as reverse video, horizontal margins, and switching to 132 columns remain incomplete. |
+| OSC 8 and OSC 133 | Matched | [Grid reference checks](bench/test_annotations.py) compare URI bytes, cell roles, and cursor prompt state after editing and screen output. Shell-specific options and hyperlink activation belong to the host. |
+| OSC 52 | Matched | 60 combinations of selectors, read and write payloads, and BEL or ST. Tests use in-memory callbacks and compare decoded data and replies. Requests are limited to a 4,096-byte OSC payload. |
+| Text extraction and selection | Partial | 12 plain-text formatter comparisons cover linear ranges, rectangles, reverse selections, soft wraps, and wide cells. Tracked selection anchors and gesture interpretation remain open. |
+| Search | Partial | Nine counts from the public search API cover history, overlapping hits, ASCII case, non-ASCII text, soft wraps, and hard line breaks. Ratty exposes synchronous oldest-first results. Incremental search and scroll-to-match are open. |
+| Control strings | Partial | The suite checks title, working directory, progress, and OSC 7501. The strict event stream omits raw prompt marker payloads. APC, SOS, and PM payloads remain opaque. |
+| Live PTY | Matched | [Raw slave and editor](bench/test_pty.py) and [interactive TUI tests](bench/test_tui.py) exercise Bash Readline, fzf, Neovim, less, and less inside tmux. The pager comparison excludes the tmux status line. |
 | Display, fonts, and processes | Host | [Offscreen tests](bench/test_latency.py) use the same simplified CPU renderer for both engines. |
-| Versioned snapshot restore, selection, hyperlinks, and graphics | Open | No portable session format, selection API, OSC 8 hyperlink storage, Kitty graphics, or Sixel renderer. |
+| Versioned snapshot restore and graphics | Open | No portable session format, Kitty graphics, or Sixel renderer. |
 
 ## Reproduce and diagnose
 
@@ -52,8 +102,9 @@ Follow the [prerequisites](TESTING.md#reference-comparisons), then run the same 
 ```sh
 ./check.sh --reference --strict --fuzz
 python3 -B bench/fuzz.py --seed 7501 --cases 100000
+python3 -B bench/fuzz.py --interactive --seed 20261222 --cases 10000
 ```
 
-The fixed suite contains 3,065 cases. The two routine fuzz runs cover 8,192 generated sessions. The nightly command covers indices 0 through 99,999 for seed 7501, including the first 4,096 cases from that seed in routine CI. Event counts, fixed cases, and sessions measure different things. Keep their totals separate.
+The fixed suite contains 3,157 cases. Routine fuzzing covers 8,192 VT sessions and 1,024 interactive sessions. The nightly command covers indices 0 through 99,999 for seed 7501, including the first 4,096 cases from that seed in routine CI. A second nightly command uses the UTC date as its seed for 10,000 interactive sessions. The example pins a specific date. Event counts, fixed cases, and sessions measure different things. Keep their totals separate.
 
 For input differences, the log shows the group, mode setup, hex event, actual bytes, and expected bytes. Rerun `python3 -B bench/input_check.py` to repeat the same sequence, including prior pointer positions. Generated VT failures have [automatic reduction and replay](TESTING.md#deterministic-differential-fuzzing).
