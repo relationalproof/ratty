@@ -65,3 +65,113 @@ impl Terminal {
         self.is_alternate() && self.input.tracking == 0 && self.modes.contains(&1007)
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MouseAction {
+    Press,
+    Release,
+    Motion,
+}
+
+/// Button numbers follow the host API. Buttons 4 through 7 are wheel events.
+#[derive(Clone, Copy, Debug)]
+pub struct MouseEvent {
+    pub action: MouseAction,
+    pub button: Option<u8>,
+    pub mods: u8,
+    /// Signed terminal-relative pixel coordinates, excluding window padding.
+    pub x: i32,
+    pub y: i32,
+    pub any_button_pressed: bool,
+}
+
+/// Keep one encoder per pointer. Reset it when the host changes surfaces.
+#[derive(Default)]
+pub struct MouseEncoder {
+    last: Option<(u16, u16)>,
+}
+
+impl MouseEncoder {
+    pub fn reset(&mut self) {
+        self.last = None;
+    }
+
+    /// Use the latest resize metrics. One pixel represents one cell if the
+    /// host has supplied no metrics. Pixel mode passes through signed values.
+    pub fn encode(&mut self, terminal: &Terminal, event: MouseEvent) -> Vec<u8> {
+        use MouseAction::*;
+        let MouseEvent {
+            action,
+            button,
+            mods,
+            x,
+            y,
+            any_button_pressed,
+        } = event;
+        let mode = &terminal.input;
+        let enabled = match mode.tracking {
+            9 => action == Press && matches!(button, Some(1..=3)),
+            1000 => action != Motion,
+            1002 => button.is_some(),
+            1003 => true,
+            _ => false,
+        };
+        if !enabled {
+            return Vec::new();
+        }
+        let (w, h) = terminal.metrics.unwrap_or((1, 1));
+        let axis = |position: i32, pixels: u32, count: u16| {
+            assert!(count > 0);
+            let size = pixels.max(1);
+            let outside = position < 0 || position as u32 > size.saturating_mul(count as u32);
+            let index = (position.max(0) as u32 / size).min(u16::MAX as u32);
+            (wrap::report_cell(index as u16, count), outside)
+        };
+        let (col, out_x) = axis(x, w, terminal.cols);
+        let (row, out_y) = axis(y, h, terminal.rows);
+        if (out_x || out_y) && action != Release && !(mode.tracking >= 1002 && any_button_pressed) {
+            return Vec::new();
+        }
+        if action == Motion && mode.format != 1016 && self.last == Some((col, row)) {
+            return Vec::new();
+        }
+        self.last = Some((col, row));
+        let sgr = matches!(mode.format, 1006 | 1016);
+        let mut code = match button {
+            _ if action == Release && !sgr => 3,
+            None => 3,
+            Some(1) => 0,
+            Some(2) => 2,
+            Some(3) => 1,
+            Some(n @ 4..=7) => n + 60,
+            Some(n @ 8..=9) => n + 120,
+            _ => return Vec::new(),
+        };
+        if mode.tracking != 9 {
+            code |= (mods & SHIFT) << 2 | (mods & ALT) << 1 | (mods & CTRL) << 3;
+        }
+        if action == Motion {
+            code |= 32;
+        }
+        let end = if action == Release { 'm' } else { 'M' };
+        match mode.format {
+            1006 => format!("\x1b[<{code};{col};{row}{end}").into_bytes(),
+            1016 => format!("\x1b[<{code};{x};{y}{end}").into_bytes(),
+            1015 => format!("\x1b[{};{col};{row}M", code + 32).into_bytes(),
+            1005 => {
+                let mut s = String::from("\x1b[M");
+                for v in [code as u16, col, row] {
+                    let Some(c) = char::from_u32(v as u32 + 32) else {
+                        return Vec::new();
+                    };
+                    s.push(c);
+                }
+                s.into_bytes()
+            }
+            _ if col <= 223 && row <= 223 => {
+                vec![27, 91, 77, 32 + code, 32 + col as u8, 32 + row as u8]
+            }
+            _ => Vec::new(),
+        }
+    }
+}

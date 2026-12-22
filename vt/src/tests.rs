@@ -1196,3 +1196,57 @@ fn host_input_modes_and_reset() {
     assert_eq!(t.encode_paste(b""), b"");
     assert!(!t.input.modify_other);
 }
+
+#[test]
+fn pointer_formats_and_tracking() {
+    use input::*;
+    let mut t = Terminal::new(320, 12, 0).unwrap();
+    t.resize_with_pixels(320, 12, 10, 20);
+    let mut mouse = MouseEncoder::default();
+    let mut e = MouseEvent {
+        action: MouseAction::Press,
+        button: Some(1),
+        mods: SHIFT | CTRL | ALT,
+        x: 15,
+        y: 20,
+        any_button_pressed: true,
+    };
+    assert!(mouse.encode(&t, e).is_empty());
+    t.feed(b"\x1b[?9h");
+    assert_eq!(mouse.encode(&t, e), b"\x1b[M \"\"");
+    e.x = 3000;
+    assert!(mouse.encode(&t, e).is_empty());
+    t.feed(b"\x1b[?1000;1005h");
+    assert_eq!(mouse.encode(&t, e), "\x1b[M<ō\"".as_bytes());
+    e.action = MouseAction::Release;
+    e.x = -10;
+    t.feed(b"\x1b[?1015h");
+    assert_eq!(mouse.encode(&t, e), b"\x1b[63;1;2M");
+    t.feed(b"\x1b[?1002;1006h");
+    assert_eq!(mouse.encode(&t, e), b"\x1b[<28;1;2m");
+    e.action = MouseAction::Motion;
+    assert!(mouse.encode(&t, e).is_empty());
+    mouse.reset();
+    assert_eq!(mouse.encode(&t, e), b"\x1b[<60;1;2M");
+    e.any_button_pressed = false;
+    assert!(mouse.encode(&t, e).is_empty());
+    e.x = 15;
+    t.feed(b"\x1b[?1003;1016h");
+    for (button, code) in [
+        (0, 63),
+        (2, 62),
+        (3, 61),
+        (4, 124),
+        (7, 127),
+        (8, 188),
+        (9, 189),
+    ] {
+        e.button = (button != 0).then_some(button);
+        assert_eq!(
+            mouse.encode(&t, e),
+            format!("\x1b[<{code};15;20M").as_bytes()
+        );
+    }
+    e.button = Some(10);
+    assert!(mouse.encode(&t, e).is_empty());
+}
