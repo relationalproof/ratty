@@ -13,7 +13,7 @@ Download the [release](https://github.com/relationalproof/ratty/releases/tag/v0.
 
 ## Native bindings
 
-Start in a fresh Ratty checkout with Bash, Git, Rust 1.99.1, Cargo, Python 3.11+, Go 1.22+, a C/C++ toolchain, and zlib development files. Use the following commands on Linux or macOS.
+Start in a fresh Ratty checkout with Bash, Git, Rust 1.99.1, Cargo, Python 3.11+, Go 1.22+, a C/C++ toolchain, and zlib development files. CI uses Go 1.27.3 on all three hosts. Use the following commands on Linux or macOS.
 
 ```sh
 export RUSTUP_TOOLCHAIN=1.99.1
