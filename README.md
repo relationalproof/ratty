@@ -15,14 +15,14 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
 - Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.7.0 is experimental.** The API may change. Ratty matched libghostty-vt 1.0.0 in [3,371 fixed cases](bench/compatibility.json), [138,120 input events](bench/input_counts.json), [182 graphics sessions](bench/graphics.json), 8,192 generated VT sessions, and 1,024 interactive sessions in routine CI. The [feature matrix](COMPATIBILITY.md) lists the tested behavior, host responsibilities, and known gaps.
+**v0.8.0 introduces [C ABI 1](ABI.md) for x86-64 Linux.** The native API has a [documented core](ABI.md#compatibility-contract). Ratty matched libghostty-vt 1.0.0 in [3,371 fixed cases](bench/compatibility.json), [138,120 input events](bench/input_counts.json), [182 graphics sessions](bench/graphics.json), 8,192 generated VT sessions, and 1,024 interactive sessions in routine CI. The [feature matrix](COMPATIBILITY.md) lists the tested behavior, host responsibilities, and known gaps.
 
 ## Quick start
 
 Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
-git clone --branch v0.7.0 https://github.com/relationalproof/ratty.git
+git clone --branch v0.8.0 https://github.com/relationalproof/ratty.git
 cd ratty
 ./tools/bootstrap.sh
 ./check.sh
@@ -48,7 +48,7 @@ The replay command takes optional positional arguments in order, with defaults o
 A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
 
 ```starlark
-bazel_dep(name = "ratty", version = "0.7.0")
+bazel_dep(name = "ratty", version = "0.8.0")
 bazel_dep(name = "rattle")
 bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "ratty", path = "../ratty")
@@ -130,7 +130,13 @@ The host updates the kernel PTY size and writes each reply to the master once. T
 
 Terminal display also depends on mode 2027, cell width, and available storage. For example, the Unicode Prepend rule joins U+0600 and ASCII A in the boundary API. The terminal stores Latin-1 characters in separate cells after Prepend to match libghostty-vt. See [Unicode verification](TESTING.md#unicode-conformance) for the boundary tests and display limits.
 
-## Changes for v0.6.0 callers
+## Changes for v0.7.0 callers
+
+Existing native callers can keep their terminal construction and feed loops. Use [snapshot negotiation](SNAPSHOT.md#migrating-between-releases) before sending a session to an older reader. New selection methods report drag direction, normalize endpoints, and test membership. `Cells::is_plain_blank()` allows renderers to reuse empty rows. Shrinking a viewport can now retire background-only rows below the cursor, including rows whose last text disappears when the alternate screen narrows.
+
+The [C and C++ example](abi/example.c) links against `libratty.so.1`. The [test guide](TESTING.md#million-session-endurance-run) covers one million differential sessions and long-running PTY and image checks.
+
+### Changes for v0.6.0 callers
 
 Use [`ImageSurface`](GRAPHICS.md#incremental-repainting) to retain an image layer across frames. The existing `paint_images` method remains available for full composition. Kitty retransmission begins replacing the old resource at the first chunk. Relative placement deletion follows the parent chain. Sixel color changes persist across packets and can produce [version 3 snapshots](SNAPSHOT.md).
 

@@ -1,6 +1,6 @@
-# Ratty v0.7.0 compatibility matrix
+# Ratty v0.8.0 compatibility matrix
 
-The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty implements a Rattle API. The [C adapter](bench/ghost/adapter.c) calls the public reference API with the host settings described in the [benchmark guide](bench/README.md). The comparisons cover terminal behavior and input bytes. They do not imply binary compatibility or exhaustive coverage.
+The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty exposes a native Rattle API and [C ABI 1](ABI.md). The [C adapter](bench/ghost/adapter.c) calls the public reference API with the host settings described in the [benchmark guide](bench/README.md). The comparisons cover terminal behavior and input bytes. They do not imply binary compatibility or exhaustive coverage.
 
 **Matched** means the listed checks agree for the tested examples. **Partial** indicates known gaps or a limited comparison. **Host** marks responsibilities outside the headless library. **Open** marks missing features.
 
@@ -50,6 +50,8 @@ The [inventory script](bench/inventory.py) reads the installed public headers fr
 </details>
 
 ## Host input
+
+Both the native Rattle probe and [C ABI 1](bench/abi_input.py) run the following corpus against the public Ghostty encoders. Each comparison must match the same group counts.
 
 | Feature | Status | Evidence and limits |
 | --- | --- | --- |
