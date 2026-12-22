@@ -125,6 +125,7 @@ def input_modes():
         mode = f"\x1b[?{n}".encode()
         query = mode + b"$p"
         yield str(n), query + mode + b"h" + query + mode + b"l" + query
+    yield "synchronized-reset", b"\x1b[?2026l\x1b[?2026h\x1b[?2026h\x1bc"
     yield "keypad", b"\x1b=\x1b[?66$p\x1b>\x1b[?66$p"
     yield "save", b"start\x1b[?1048htext\x1b[?1048l!"
     for n in (47, 1047, 1049):

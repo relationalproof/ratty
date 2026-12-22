@@ -53,7 +53,7 @@ impl Terminal {
                     if id == 2048 && on {
                         self.size_report(48);
                     }
-                    if id == 2026 {
+                    if id == 2026 && self.modes.contains(&2026) != on {
                         self.events.push(Event::SynchronizedOutput(on));
                     }
                     self.set_private(id, on);

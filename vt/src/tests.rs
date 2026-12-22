@@ -437,7 +437,8 @@ fn keyboard_flags_are_scoped_to_the_screen() {
 fn drain_before_multi_event_command() {
     let mut t = Terminal::new(8, 1, 0).unwrap();
     assert_eq!(t.feed(&[7; 255]), 255);
-    let data = b"\x1b[?2026;2026h";
+    assert!(t.resize_with_pixels(8, 1, 8, 16));
+    let data = b"\x1b[?2026;2048h";
     assert_eq!(t.feed(data), data.len() - 1);
     assert_eq!(t.take_events().len(), 255);
     assert_eq!(t.feed(b"h"), 1);
@@ -1457,4 +1458,20 @@ fn editing_a_prefix_preserves_untouched_padding() {
     let mut row = Row::new(8, Color::Default);
     assert!(row.cells.wide(0, 'ᄀ', Style::plain()));
     assert!(!row.cells.wide(2, '가', Style::plain()));
+}
+
+#[test]
+fn reset_releases_a_single_hold_with_backpressure() {
+    let mut t = Terminal::new(8, 1, 0).unwrap();
+    t.feed(b"\x1b[?2026l\x1b[?2026h\x1b[?2026h");
+    t.feed(&[7; 254]);
+    assert_eq!(t.feed(b"\x1bc"), 1);
+    let events = t.take_events();
+    assert_eq!(events.len(), 255);
+    assert_eq!(events[0], Event::SynchronizedOutput(true));
+    assert_eq!(t.feed(b"c"), 1);
+    assert_eq!(
+        t.take_events(),
+        vec![Event::SynchronizedOutput(false), Event::Reset]
+    );
 }

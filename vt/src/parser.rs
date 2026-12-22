@@ -134,8 +134,12 @@ impl Terminal {
         let mut i = 0;
         while i < bytes.len() {
             let b = bytes[i];
-            // A mode list may produce up to 32 synchronized output events.
+            // A mode list can produce up to 32 reports. RIS can release a hold before reset.
             if self.events.len() >= 256
+                || (self.events.len() == 255
+                    && self.parser.state == State::Esc
+                    && b == b'c'
+                    && self.modes.contains(&2026))
                 || (!self.events.is_empty()
                     && b == 27
                     && self.parser.state == State::Dcs
@@ -367,6 +371,9 @@ impl Terminal {
                 self.line_feed();
             }
             b'c' => {
+                if self.modes.contains(&2026) {
+                    self.events.push(Event::SynchronizedOutput(false));
+                }
                 let events = self.take_events();
                 let padded = self.padded_queries;
                 let metrics = self.metrics;
