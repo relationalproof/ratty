@@ -11,7 +11,7 @@ from unittest.mock import patch
 from input_check import key, mouse
 from negotiation import host
 from nvim_capture import editor
-from probes import ENGINES, differences, read_exact, replies
+from probes import ENGINES, read_exact, replies, session
 
 
 @contextmanager
@@ -97,9 +97,21 @@ class TestNegotiation(unittest.TestCase):
 
     def test_neovim_round_trip(self):
         command = "call setline(1, map(range(1, 120), 'printf(\"Row %03d\", v:val)'))"
-        checkpoints = {}
         for engine in ENGINES:
-            with editor(command) as master, host(engine, master) as t:
+            peer = "ghostty" if engine == "ratty" else "ratty"
+            with editor(command) as master, host(engine, master) as t, session(peer) as shadow:
+                # Independent Neovim launches can interleave synchronized
+                # redraws and queries differently. Compare the exact bytes of
+                # every frame from one stream and send each reply only once.
+                send = t.exchange
+
+                def checked(block):
+                    result = send(block)
+                    self.assertTrue(result[2] == shadow(block)[2],
+                                    (engine, block if isinstance(block, tuple) else block[:100]))
+                    return result
+
+                t.exchange = checked
                 frames = [t.pump(), t.pump(b"12G0iRatty \x1b"), t.pump(b"90Gzz"),
                           t.pump(resize=(78, 20)), t.pump(resize=(103, 32))]
                 self.assertIn(b"\x1b[?62;22c", frames[0].replies)
@@ -109,10 +121,6 @@ class TestNegotiation(unittest.TestCase):
                 for item, target in zip(frames, ["Row 001", "Ratty Row 012"] + ["Row 090"] * 3):
                     self.assertTrue(item.output)
                     self.assertIn(target, "".join(cell[0] for cell in item.frame["cells"]))
-                checkpoints[engine] = frames
-        for i, (a, b) in enumerate(zip(checkpoints["ratty"], checkpoints["ghostty"], strict=True)):
-            self.assertEqual(a.replies, b.replies, i)
-            self.assertEqual(differences(a.frame, b.frame, [96, 96, 96, 78, 103][i]), {}, i)
 
 
 if __name__ == "__main__":
