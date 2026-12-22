@@ -3,7 +3,7 @@ mod driver;
 use driver::{COLS, ROWS, field};
 use osc7501::{Capabilities, Message};
 use ratty_vt::input::*;
-use ratty_vt::{CellKind, Color, Event, Terminal};
+use ratty_vt::{CellKind, Clipboard, Color, Event, Selection, Terminal, TextPoint};
 
 fn color(c: Color) -> u32 {
     match c {
@@ -44,6 +44,15 @@ impl Engine {
     fn events(&mut self, trace: &mut Vec<u8>) {
         for event in self.0.take_events() {
             match event {
+                Event::Clipboard(Clipboard::Read(query)) => {
+                    trace.push(b'P');
+                    field(trace, &query.reply(b"ratty"));
+                }
+                Event::Clipboard(Clipboard::Write { targets, data }) => {
+                    trace.push(b'W');
+                    field(trace, targets.as_bytes());
+                    field(trace, &data);
+                }
                 Event::PtyWrite(data) => {
                     trace.push(b'P');
                     field(trace, &data);
@@ -97,6 +106,26 @@ impl Engine {
 
     fn input(&mut self, data: &[u8], out: &mut Vec<u8>) {
         match data[0] {
+            b'S' => {
+                let needle = std::str::from_utf8(&data[1..]).unwrap();
+                let count = self.0.search(needle, usize::MAX).len();
+                out.extend_from_slice(count.to_string().as_bytes());
+            }
+            b'T' => {
+                let point = |i: usize| TextPoint {
+                    column: data[i] as u16,
+                    row: self.0.history().len() + data[i + 1] as usize,
+                };
+                let text = self
+                    .0
+                    .extract(Selection {
+                        start: point(1),
+                        end: point(3),
+                        rectangular: data[5] != 0,
+                    })
+                    .unwrap();
+                out.extend_from_slice(text.as_bytes());
+            }
             b'L' => {
                 let a = &self.0.viewport()[data[2] as usize].cells[data[1] as usize].annotation;
                 out.push(a.semantic as u8);

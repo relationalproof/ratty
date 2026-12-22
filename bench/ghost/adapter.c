@@ -119,6 +119,36 @@ static bool size_report(GhosttyTerminal t, void *data,
   return out->columns != 0;
 }
 
+// A fixed in-memory host policy keeps tests independent of the OS clipboard.
+static void clipboard_write(GhosttyTerminal t, void *data,
+                            const GhosttyClipboardWrite *w) {
+  (void)t;
+  Probe *p = data;
+  byte(p, 'W');
+  string(p, w->location == GHOSTTY_CLIPBOARD_LOCATION_STANDARD ? "c" :
+            w->location == GHOSTTY_CLIPBOARD_LOCATION_PRIMARY ? "p" : "s");
+  if (w->contents_len)
+    field(p, w->contents[0].data);
+  else
+    string(p, "");
+  GhosttyClipboardWriteReply reply = {
+      .size = sizeof reply, .result = GHOSTTY_CLIPBOARD_WRITE_RESULT_SUCCESS};
+  w->reply(w, &reply);
+}
+
+static void clipboard_read(GhosttyTerminal t, void *data,
+                           const GhosttyClipboardRead *r) {
+  (void)t;
+  (void)data;
+  GhosttyClipboardContent content = {
+      .mime = {(const uint8_t *)"text/plain", 10},
+      .data = {(const uint8_t *)"ratty", 5}};
+  GhosttyClipboardReadReply reply = {
+      .size = sizeof reply, .result = GHOSTTY_CLIPBOARD_READ_RESULT_SUCCESS,
+      .contents = &content, .contents_len = 1};
+  r->reply(r, &reply);
+}
+
 Probe *probe_new(uint16_t cols, uint16_t rows, size_t history) {
   Probe *p = calloc(1, sizeof *p);
   if (!p)
@@ -137,6 +167,8 @@ Probe *probe_new(uint16_t cols, uint16_t rows, size_t history) {
   SET(SIZE, size_report);
   SET(WRITE_PTY, write_pty);
   SET(BELL, bell);
+  SET(CLIPBOARD_WRITE, clipboard_write);
+  SET(CLIPBOARD_READ, clipboard_read);
   SET(RENDER_HOLD, hold);
   SET(TITLE_CHANGED, title);
   SET(PWD_CHANGED, pwd);
@@ -344,6 +376,37 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
   uint8_t buf[32768];
   size_t n = 0;
   switch (data[0]) {
+  case 'S': {
+    GhosttySearch search;
+    GhosttyString needle = {data + 1, len - 1};
+    CHECK(ghostty_search_new(NULL, &search, p->t));
+    CHECK(ghostty_search_set(search, GHOSTTY_SEARCH_OPT_NEEDLE, &needle));
+    CHECK(ghostty_search_run(search));
+    size_t count;
+    CHECK(ghostty_search_get(search, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES, &count));
+    ghostty_search_free(search);
+    n = (size_t)snprintf((char *)buf, sizeof buf, "%zu", count);
+    break;
+  }
+  case 'T': {
+    if (len != 6)
+      abort();
+    GhosttySelection sel = {.rectangle = data[5] != 0};
+    GhosttyPoint a = {.tag = GHOSTTY_POINT_TAG_VIEWPORT,
+                      .value.coordinate = {data[1], data[2]}};
+    GhosttyPoint b = {.tag = GHOSTTY_POINT_TAG_VIEWPORT,
+                      .value.coordinate = {data[3], data[4]}};
+    CHECK(ghostty_terminal_grid_ref(p->t, a, &sel.start));
+    CHECK(ghostty_terminal_grid_ref(p->t, b, &sel.end));
+    GhosttyFormatter formatter;
+    bool unwrap = !sel.rectangle;
+    CHECK(ghostty_formatter_terminal_new(NULL, &formatter, p->t));
+    CHECK(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_UNWRAP, &unwrap));
+    CHECK(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_SELECTION, &sel));
+    CHECK(ghostty_formatter_format_buf(formatter, buf, sizeof buf, &n));
+    ghostty_formatter_free(formatter);
+    break;
+  }
   case 'L': {
     if (len != 3)
       abort();

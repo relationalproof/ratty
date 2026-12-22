@@ -1,4 +1,4 @@
-"""Check public grid references after OSC 8 and OSC 133 sequences."""
+"""Compare clipboard callbacks, cell annotations, selections, and search."""
 import unittest
 
 from probes import session
@@ -15,6 +15,32 @@ class Annotations(unittest.TestCase):
                             request = bytes([76, x, y])
                             self.assertEqual(a(request, host_input=True)[2], b(request, host_input=True)[2],
                                              (command, x, y, chunk))
+
+    def test_clipboard(self):
+        for end in [b"\x07", b"\x1b\\"]:
+            with session("ratty", chunk=1) as a, session("ghostty", chunk=1) as b:
+                for selector in [b"", b"c", b"p", b"s", b"0", b"cp"]:
+                    for data in [b"?", b"", b"aGk=", b"aGk", b"5Lit5paH"]:
+                        command = b"\x1b]52;" + selector + b";" + data + end
+                        self.assertTrue(a(command)[2] == b(command)[2], command)
+
+    def test_selection(self):
+        with session("ratty") as a, session("ghostty") as b:
+            for op in [(8, 5), "Abc界defg\r\nhello\r\nxyz".encode()]:
+                self.assertTrue(a(op)[2] == b(op)[2])
+            for x, y, x2, y2 in [(0, 0, 4, 0), (4, 0, 5, 0), (0, 0, 0, 1),
+                                  (0, 2, 2, 3), (2, 3, 0, 2), (1, 2, 7, 3)]:
+                for rect in [0, 1]:
+                    request = bytes([84, x, y, x2, y2, rect])
+                    self.assertEqual(a(request, host_input=True)[2], b(request, host_input=True)[2], request)
+
+    def test_search(self):
+        with session("ratty", 1000) as a, session("ghostty", 1000) as b:
+            for op in [(8, 3), "Abc界defg\r\nhello\r\nxyz\r\naaaa".encode()]:
+                self.assertTrue(a(op)[2] == b(op)[2])
+            for query in ["abc", "界", "界d", "fg", "aa", "xyz\na", "hello", "no", "A"]:
+                request = b"S" + query.encode()
+                self.assertEqual(a(request, host_input=True)[2], b(request, host_input=True)[2], query)
 
     def test_links(self):
         self.compare(["\x1b]8;id=k;https://example.org/a;b\x1b\\界ab\x1b]8;;\x07!".encode(),

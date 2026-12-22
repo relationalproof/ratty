@@ -147,7 +147,7 @@ def differences(actual, reference, cols=COLS):
 def events(trace):
     """Parse ordered events with length-prefixed fields."""
     fields = {b"H": 0, b"R": 0, b"D": 1, b"G": 1, b"B": 0,
-              b"P": 1, b"T": 1, b"C": 1, b"S": 6}
+              b"P": 1, b"W": 2, b"T": 1, b"C": 1, b"S": 6}
     pos = 0
     while pos < len(trace):
         tag = trace[pos:pos + 1]
