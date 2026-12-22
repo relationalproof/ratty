@@ -112,8 +112,9 @@ fn change_height(
         ) as usize;
         if pull != 0 {
             first -= pull;
-            grid.rows.extend(history.drain(first..));
-            grid.rows.rotate_right(pull);
+            // The exact-size drain lets splice move the retained rows only once.
+            grid.rows.reserve(rows - old_rows);
+            grid.rows.splice(..0, history.drain(first..));
         }
         grid.rows
             .resize_with(rows, || Row::new(size.cols, Color::Default));
@@ -142,7 +143,8 @@ fn rebuild(
     let mut last = old_rows - 1;
     // Discard only unused space below the cursor. Explicit spaces and
     // background-colored blanks are content.
-    while last > cursor.y as usize
+    while (old_cols != cols || rows < old_rows)
+        && last > cursor.y as usize
         && !grid.rows[last].wrapped
         && grid.rows[last].cells.content_len() == 0
     {
@@ -321,7 +323,11 @@ impl Terminal {
     pub fn resize_with_pixels(&mut self, cols: u16, rows: u16, width: u32, height: u32) -> bool {
         let sync = self.modes.contains(&2026);
         let report = self.modes.contains(&2048);
-        let budget = self.budget.resized(cols);
+        let budget = if cols == self.cols {
+            self.budget
+        } else {
+            self.budget.resized(cols)
+        };
         if !budget.fits(cols, rows) || self.events.len() + sync as usize + report as usize > 256 {
             return false;
         }
