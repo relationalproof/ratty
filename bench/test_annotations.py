@@ -56,6 +56,22 @@ class Annotations(unittest.TestCase):
                     request = bytes([84, x, y, x2, y2, rect])
                     self.assertEqual(a(request, host_input=True)[2], b(request, host_input=True)[2], request)
 
+    def test_selection_geometry(self):
+        with session("ratty", 1000) as a, session("ghostty", 1000) as b:
+            for op in [(8, 4), b"old\r\n" * 6 + b"tail"]:
+                self.assertTrue(a(op)[2] == b(op)[2])
+            # Every drag direction, equal endpoints, and both output orders.
+            points = [(x, y) for x in (1, 6) for y in (0, 3)]
+            for start in points:
+                for end in points:
+                    for rect in (0, 1):
+                        for reverse in (0, 1):
+                            for y in range(4):
+                                for x in range(8):
+                                    request = bytes([79, *start, *end, rect, x, y, reverse])
+                                    self.assertEqual(a(request, host_input=True)[2],
+                                                     b(request, host_input=True)[2], request)
+
     def test_search(self):
         with session("ratty", 1000) as a, session("ghostty", 1000) as b:
             for op in [(8, 3), "Abc界defg\r\nhello\r\nxyz\r\naaaa".encode()]:

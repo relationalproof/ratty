@@ -16,6 +16,56 @@ pub struct Selection {
     pub rectangular: bool,
 }
 
+/// Direction of a linear or rectangular drag in retained row coordinates.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SelectionOrder {
+    Forward,
+    Reverse,
+    MirroredForward,
+    MirroredReverse,
+}
+
+impl Selection {
+    pub fn order(self) -> SelectionOrder {
+        let (a, b) = (self.start, self.end);
+        if self.rectangular && a.row < b.row && a.column > b.column {
+            SelectionOrder::MirroredForward
+        } else if self.rectangular && a.row > b.row && a.column < b.column {
+            SelectionOrder::MirroredReverse
+        } else if a > b {
+            SelectionOrder::Reverse
+        } else {
+            SelectionOrder::Forward
+        }
+    }
+
+    /// Normalize the endpoints, including opposite corners of a rectangle.
+    pub fn ordered(self, reverse: bool) -> Self {
+        let mut start = self.start.min(self.end);
+        let mut end = self.start.max(self.end);
+        if self.rectangular && start.column > end.column {
+            std::mem::swap(&mut start.column, &mut end.column);
+        }
+        if reverse {
+            std::mem::swap(&mut start, &mut end);
+        }
+        Self {
+            start,
+            end,
+            rectangular: self.rectangular,
+        }
+    }
+
+    /// Test an inclusive point in the same coordinate system as the selection.
+    pub fn contains(self, point: TextPoint) -> bool {
+        let bounds = self.ordered(false);
+        bounds.start <= point
+            && point <= bounds.end
+            && (!self.rectangular
+                || (bounds.start.column..=bounds.end.column).contains(&point.column))
+    }
+}
+
 impl Row {
     // Keep compact rows compact. A range touching either half includes
     // the entire glyph. Spaces at a hard line end are omitted.

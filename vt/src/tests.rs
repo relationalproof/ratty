@@ -2353,3 +2353,26 @@ fn blank_row_shortcut_preserves_spaces_styles_and_annotations() {
     row.cells[3].annotation.pin = 0;
     assert!(row.cells.is_plain_blank());
 }
+
+#[test]
+fn selection_direction_bounds_and_membership() {
+    let a = TextPoint { row: 1, column: 7 };
+    let b = TextPoint { row: 3, column: 2 };
+    let mut s = Selection {
+        start: a,
+        end: b,
+        rectangular: false,
+    };
+    let middle = TextPoint { row: 2, column: 0 };
+    assert!(s.contains(middle));
+    assert_eq!(s.order(), SelectionOrder::Forward);
+    assert_eq!(s.ordered(true).order(), SelectionOrder::Reverse);
+    s.rectangular = true;
+    assert_eq!(s.order(), SelectionOrder::MirroredForward);
+    assert!(!s.contains(middle));
+    assert!(s.contains(a) && s.contains(b));
+    assert_eq!(s.ordered(true).start.column, 7);
+    std::mem::swap(&mut s.start, &mut s.end);
+    assert_eq!(s.order(), SelectionOrder::MirroredReverse);
+    assert_eq!(s.ordered(false).start.column, 2);
+}

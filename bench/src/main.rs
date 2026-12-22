@@ -240,20 +240,28 @@ impl Engine {
                 let count = self.0.search(needle, usize::MAX).len();
                 out.extend_from_slice(count.to_string().as_bytes());
             }
-            b'T' => {
+            b'T' | b'O' => {
                 let point = |i: usize| TextPoint {
                     column: data[i] as u16,
                     row: self.0.history().len() + data[i + 1] as usize,
                 };
-                let text = self
-                    .0
-                    .extract(Selection {
-                        start: point(1),
-                        end: point(3),
-                        rectangular: data[5] != 0,
-                    })
-                    .unwrap();
-                out.extend_from_slice(text.as_bytes());
+                let sel = Selection {
+                    start: point(1),
+                    end: point(3),
+                    rectangular: data[5] != 0,
+                };
+                if data[0] == b'T' {
+                    out.extend_from_slice(self.0.extract(sel).unwrap().as_bytes());
+                } else {
+                    out.push(sel.order() as u8);
+                    out.push(sel.contains(point(6)) as u8);
+                    let bounds = sel.ordered(data[8] != 0);
+                    out.push((bounds == sel) as u8);
+                    for p in [bounds.start, bounds.end] {
+                        out.push(p.column as u8);
+                        out.push((p.row - self.0.history().len()) as u8);
+                    }
+                }
             }
             b'L' => {
                 let a = &self.0.viewport()[data[2] as usize].cells[data[1] as usize].annotation;

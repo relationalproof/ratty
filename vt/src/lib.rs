@@ -29,7 +29,7 @@ mod style;
 mod tables;
 mod text;
 pub use style::{Color, Style};
-pub use text::{Search, Selection, TextPoint};
+pub use text::{Search, Selection, SelectionOrder, TextPoint};
 
 /// Events are owned and ordered. Only the live PTY owner should send replies.
 #[derive(Debug, PartialEq, Eq)]

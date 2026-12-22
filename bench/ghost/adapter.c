@@ -331,16 +331,16 @@ void probe_dump(Probe *p, void *out) {
   bool visible, pending;
   GhosttyTerminalScreen screen;
   size_t history;
-#define GET(key, value)                                                        \
-  CHECK(ghostty_terminal_get(p->t, GHOSTTY_TERMINAL_DATA_##key, &value))
-  GET(CURSOR_X, x);
-  GET(CURSOR_Y, y);
-  GET(CURSOR_VISIBLE, visible);
-  GET(CURSOR_PENDING_WRAP, pending);
-  GET(ACTIVE_SCREEN, screen);
-  GET(SCROLLBACK_ROWS, history);
-  GET(COLS, cols);
-#undef GET
+  const GhosttyTerminalData keys[] = {
+      GHOSTTY_TERMINAL_DATA_CURSOR_X, GHOSTTY_TERMINAL_DATA_CURSOR_Y,
+      GHOSTTY_TERMINAL_DATA_CURSOR_VISIBLE, GHOSTTY_TERMINAL_DATA_CURSOR_PENDING_WRAP,
+      GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, GHOSTTY_TERMINAL_DATA_SCROLLBACK_ROWS,
+      GHOSTTY_TERMINAL_DATA_COLS};
+  void *values[] = {&x, &y, &visible, &pending, &screen, &history, &cols};
+  size_t count = sizeof keys / sizeof *keys, written;
+  CHECK(ghostty_terminal_get_multi(p->t, count, keys, values, &written));
+  if (written != count)
+    abort();
   word(p, (uint32_t)x | ((uint32_t)y << 16));
   byte(p, visible);
   byte(p, pending);
@@ -486,8 +486,9 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     n = (size_t)snprintf((char *)buf, sizeof buf, "%zu", count);
     break;
   }
+  case 'O':
   case 'T': {
-    if (len != 6)
+    if (len != (data[0] == 'T' ? 6 : 9))
       abort();
     GhosttySelection sel = {.rectangle = data[5] != 0};
     GhosttyPoint a = {.tag = GHOSTTY_POINT_TAG_VIEWPORT,
@@ -496,6 +497,30 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
                       .value.coordinate = {data[3], data[4]}};
     CHECK(ghostty_terminal_grid_ref(p->t, a, &sel.start));
     CHECK(ghostty_terminal_grid_ref(p->t, b, &sel.end));
+    if (data[0] == 'O') {
+      GhosttyPoint point = {.tag = GHOSTTY_POINT_TAG_VIEWPORT,
+                            .value.coordinate = {data[6], data[7]}};
+      GhosttySelection bounds;
+      GhosttySelectionOrder order;
+      bool contains, equal;
+      CHECK(ghostty_terminal_selection_order(p->t, &sel, &order));
+      CHECK(ghostty_terminal_selection_contains(p->t, &sel, point, &contains));
+      CHECK(ghostty_terminal_selection_ordered(p->t, &sel,
+            data[8] ? GHOSTTY_SELECTION_ORDER_REVERSE : GHOSTTY_SELECTION_ORDER_FORWARD,
+            &bounds));
+      CHECK(ghostty_terminal_selection_equal(p->t, &sel, &bounds, &equal));
+      buf[n++] = order;
+      buf[n++] = contains;
+      buf[n++] = equal;
+      for (int i = 0; i < 2; ++i) {
+        GhosttyPointCoordinate pt;
+        CHECK(ghostty_terminal_point_from_grid_ref(p->t,
+              i ? &bounds.end : &bounds.start, GHOSTTY_POINT_TAG_VIEWPORT, &pt));
+        buf[n++] = pt.x;
+        buf[n++] = pt.y;
+      }
+      break;
+    }
     GhosttyFormatter formatter;
     bool unwrap = !sel.rectangle;
     CHECK(ghostty_formatter_terminal_new(NULL, &formatter, p->t));
