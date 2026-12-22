@@ -33,6 +33,10 @@ jobs:
           persist-credentials: false
       - name: Prepare public toolchains and fixtures
         run: |
+          if ! command -v tmux || ! command -v less; then
+            sudo apt-get update
+            sudo apt-get install -y tmux less
+          fi
           ./tools/bootstrap.sh
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
       - name: Compare native Ratty with libghostty-vt 1.0.0

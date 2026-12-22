@@ -24,6 +24,10 @@ class PtyHost:
         self.exchange = exchange
         self.cols, self.rows = COLS, ROWS
 
+    def encode(self, *events):
+        """Encode each host event using the modes from the latest checkpoint."""
+        return b"".join(self.exchange(event, host_input=True)[2] for event in events)
+
     def pump(self, keys=b"", *, resize=None, quiet=0.25, timeout=5, limit=1 << 20):
         """Return one checkpoint after all writes drain and output settles."""
         deadline = time.monotonic() + timeout

@@ -30,6 +30,7 @@ if "$strict"; then
     python3 -B bench/test_bench.py
     python3 -B bench/input_check.py --json build/input.json
     python3 -B bench/test_pty.py
+    python3 -B bench/test_tui.py
     python3 -B bench/verify.py --strict --editor --json build/verify.json
 fi
 if "$frames"; then python3 -B bench/test_latency.py; fi
