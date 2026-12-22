@@ -1,0 +1,83 @@
+"""Compare Kitty replies, cells, stored pixels, and resolved placement rectangles."""
+from base64 import b64encode
+from random import Random
+from struct import pack, unpack_from
+import unittest
+import zlib
+
+from probes import session
+
+
+def packet(command, data=None):
+    body = b"" if data is None else b";" + b64encode(data)
+    return b"\x1b_G" + command.encode() + body + b"\x1b\\"
+
+
+def png(w, h, pixels):
+    def chunk(tag, body):
+        return pack(">I", len(body)) + tag + body + pack(">I", zlib.crc32(tag + body))
+
+    scanlines = b"".join(b"\x00" + pixels[i:i+4*w] for i in range(0, len(pixels), 4*w))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) +
+            chunk(b"IDAT", zlib.compress(scanlines)) + chunk(b"IEND", b""))
+
+
+def image(probe, key):
+    body = probe(b"G" + pack("<I", key), host_input=True)[2]
+    if not body:
+        return None
+    w, h = unpack_from("<II", body)
+    start = 8 + 4 * w * h
+    if len(body) < start or (len(body) - start) % 52:
+        raise ValueError("Invalid graphics frame")
+    return w, h, body[8:start], sorted(unpack_from("<13i", body, i) for i in range(start, len(body), 52))
+
+
+class Graphics(unittest.TestCase):
+    def compare(self, steps, key=7, chunk=1):
+        with session("ratty", 1000, chunk=chunk) as a, session("ghostty", 1000, chunk=chunk) as b:
+            image(a, 0)
+            for i, data in enumerate([(10, 4, 8, 16), *steps]):
+                left, right = a(data)[2], b(data)[2]
+                self.assertEqual(left, right, (i, data))
+                a(b"V", host_input=True)
+                self.assertEqual(image(a, key), image(b, key), (i, data))
+
+    def test_transmissions(self):
+        rng = Random(7501)
+        for i in range(48):
+            w, h = rng.randint(1, 12), rng.randint(1, 20)
+            channels = (3, 4)[i % 2]
+            raw = rng.randbytes(w * h * channels)
+            cmd = f"a=t,i=7,s={w},v={h},f={channels * 8}"
+            if i % 4 == 3:
+                cmd, raw = "a=t,i=7,f=100", png(w, h, raw)
+            elif i % 4 == 2:
+                cmd, raw = cmd + ",o=z", zlib.compress(raw)
+            with self.subTest(case=i):
+                self.compare([packet(cmd, raw), packet("a=p,i=7,p=4,C=1"),
+                              packet("a=d,d=i,i=7"), packet("a=d,d=I,i=7")],
+                             chunk=(1, 7, 16384)[i % 3])
+
+    def test_placements(self):
+        for opts in ["C=1", "c=2,r=2", "r=1", "c=3", "U=1", "c=4,r=2,X=4,Y=5",
+                     "c=3,X=1", "q=1", "q=2", "z=-3", "x=1,y=1,w=1,h=1", "c=1,r=3"]:
+            with self.subTest(opts=opts):
+                self.compare([b"\x1b[2;3H", packet("a=T,i=7,p=4,s=2,v=2,f=24," + opts, bytes(range(12)))])
+
+    def test_scroll_and_resize(self):
+        self.compare([b"abc", packet("a=T,i=7,p=1,s=1,v=1,f=24,c=2,r=2,C=1", b"ABC"),
+                      (12, 5, 10, 20), b"\x1b[5;1H\n", b"\n", b"\x1b[?47h", b"\x1b[?47l"])
+
+    def test_multipart_and_error_replies(self):
+        self.compare([packet("a=T,i=7,f=24,s=2,v=1,m=1", b"ABC"), packet("m=0", b"DEF")])
+        for cmd in ["a=q,i=7", "a=p,i=7", "a=t,i=7,f=24,s=2,v=1", "a=q,i=7,t=f",
+                    "a=t,i=7,f=33", "a=t,i=7,I=2", "a=t,i=7,f=24,s=1,v=1,o=z",
+                    "a=q,i=7,s=1,v=1,f=24"]:
+            with self.subTest(cmd=cmd):
+                self.compare([packet(cmd, b"ABC")])
+        self.compare([packet("a=t,I=7,s=1,v=1,f=24", b"ABC")], key=1)
+
+
+if __name__ == "__main__":
+    unittest.main()

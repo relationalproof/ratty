@@ -12,4 +12,4 @@ dir=build/public
 cc -std=c11 -O3 -Wall -Wextra -Werror -I"$dir/install/include" \
     -c bench/ghost/adapter.c -o "$dir/adapter.o"
 rustc --edition=2024 -O bench/ghost/src/main.rs -C link-arg="$dir/adapter.o" \
-    -C link-arg="$dir/install/lib/libghostty-vt.a" -o "$dir/ghost_probe"
+    -C link-arg="$dir/install/lib/libghostty-vt.a" -l png -o "$dir/ghost_probe"

@@ -29,6 +29,7 @@ if "$coverage"; then tests/coverage.sh; fi
 if "$strict"; then
     python3 -B bench/test_bench.py
     python3 -B bench/test_annotations.py
+    python3 -B bench/test_graphics.py
     python3 -B bench/inventory.py
     python3 -B bench/input_check.py --json build/input.json
     python3 -B bench/test_pty.py

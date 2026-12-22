@@ -1,5 +1,6 @@
 // Map libghostty-vt's public API to the little-endian probe protocol.
 #include <ghostty/vt.h>
+#include <png.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -149,7 +150,31 @@ static void clipboard_read(GhosttyTerminal t, void *data,
   r->reply(r, &reply);
 }
 
+// libghostty-vt delegates PNG decoding to a host callback.
+static bool decode_png(void *user, const GhosttyAllocator *alloc,
+                       const uint8_t *bytes, size_t len, GhosttySysImage *out) {
+  (void)user;
+  png_image image = {.version = PNG_IMAGE_VERSION};
+  if (!png_image_begin_read_from_memory(&image, bytes, len))
+    return false;
+  image.format = PNG_FORMAT_RGBA;
+  bool ok = false;
+  if (image.width <= 16384 && image.height <= 16384) {
+    size_t size = PNG_IMAGE_SIZE(image);
+    uint8_t *pixels = ghostty_alloc(alloc, size);
+    if (pixels && png_image_finish_read(&image, NULL, pixels, 0, NULL)) {
+      *out = (GhosttySysImage){image.width, image.height, pixels, size};
+      ok = true;
+    } else if (pixels) {
+      ghostty_free(alloc, pixels, size);
+    }
+  }
+  png_image_free(&image);
+  return ok;
+}
+
 Probe *probe_new(uint16_t cols, uint16_t rows, size_t history) {
+  CHECK(ghostty_sys_set(GHOSTTY_SYS_OPT_DECODE_PNG, decode_png));
   Probe *p = calloc(1, sizeof *p);
   if (!p)
     abort();

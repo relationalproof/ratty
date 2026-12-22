@@ -105,6 +105,38 @@ impl Engine {
 
     fn input(&mut self, data: &[u8], out: &mut Vec<u8>) {
         match data[0] {
+            b'G' => {
+                let id = u32::from_le_bytes(data[1..5].try_into().unwrap());
+                if id == 0 {
+                    self.0.set_image_limit(10_000_000);
+                    return;
+                }
+                let Some(bitmap) = self.0.image(id) else {
+                    return;
+                };
+                out.extend_from_slice(&bitmap.width().to_le_bytes());
+                out.extend_from_slice(&bitmap.height().to_le_bytes());
+                out.extend_from_slice(bitmap.pixels());
+                for d in self.0.placements().iter().filter(|d| d.image == id) {
+                    for value in [
+                        d.placement,
+                        d.z as u32,
+                        d.columns,
+                        d.rows,
+                        d.visible as u32,
+                        if d.visible { d.col as u32 } else { 0 },
+                        if d.visible { d.row as u32 } else { 0 },
+                        d.width,
+                        d.height,
+                        d.source_x,
+                        d.source_y,
+                        d.source_width,
+                        d.source_height,
+                    ] {
+                        out.extend_from_slice(&value.to_le_bytes());
+                    }
+                }
+            }
             b'V' => {
                 let image = self.0.snapshot().unwrap();
                 self.0 = Terminal::restore(&image).unwrap();
