@@ -125,6 +125,24 @@ The table shows microseconds. Each new entry is the median of three run-level st
 
 Ratty's median full and incremental image times were 183.13 and 20.25 µs for movement, and 881.77 and 51.62 µs for overlap. All three trials measured a 4,556 KiB private memory increase with 4 MiB of decoded images. The [graphics comparison](#image-compositor-and-memory) checks the same scenes and pixel hashes as v0.7.0.
 
+### Direct release comparison
+
+Measure the two Ratty builds on the same core to reduce the effect of comparing different days. Build the v0.7.0 probe in a sibling checkout with its pinned dependencies. From the v0.8.0 checkout, after building the probes and installing the frame dependencies, run the following command.
+
+```sh
+python3 -B bench/version_pair.py ../ratty-v0.7.0/bazel-bin/bench/ratty_probe --cpu 4
+```
+
+[The harness](version_pair.py) alternates which release starts each of four trials. Each trial includes 93 height changes and six live Neovim runs per version. It checks the raw frames and the Neovim input and pixel signatures before accepting timings. The [raw results](results/v0.8.0/version-pair.json) identify the two builds by the same SHA-256 values recorded in the release benchmarks. Median trial statistics follow in microseconds.
+
+| Metric | v0.7.0 | v0.8.0 |
+| --- | ---: | ---: |
+| Height-only resize median | 0.226 | 0.200 |
+| Neovim frame extraction P95 | 16.486 | 12.769 |
+| Neovim end-to-end P95 | 197.150 | 192.397 |
+
+Partial erases can now stay compact. The probe batches repeated cells and identical empty rows within a frame. Extraction includes this serialization work. Total latency includes PTY scheduling and the shared renderer. The smaller end-to-end difference in this run should be interpreted cautiously.
+
 ## Image compositor and memory
 
 The detailed image, resize, interactive, and ingestion tables below are the v0.7.0 baselines. See [v0.8.0](#performance-in-v080) for the new measurements.

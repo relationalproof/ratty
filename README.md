@@ -132,7 +132,7 @@ Terminal display also depends on mode 2027, cell width, and available storage. F
 
 ## Changes for v0.7.0 callers
 
-Existing native callers can keep their terminal construction and feed loops. Use [snapshot negotiation](SNAPSHOT.md#migrating-between-releases) before sending a session to an older reader. New selection methods report drag direction, normalize endpoints, and test membership. `Cells::is_plain_blank()` allows renderers to reuse empty rows. Shrinking a viewport can now retire background-only rows below the cursor, including rows whose last text disappears when the alternate screen narrows.
+Existing native callers can keep their terminal construction and feed loops. Use [snapshot negotiation](SNAPSHOT.md#migrating-between-releases) before sending a session to an older reader. New selection methods report drag direction, normalize endpoints, and test membership. `Cells::is_plain_blank()` allows renderers to reuse empty rows. `Cells::visit_runs()` passes a repeat count with each borrowed cell so a renderer can batch repeated glyphs without expanding a compact row. Shrinking a viewport can now retire background-only rows below the cursor, including rows whose last text disappears when the alternate screen narrows.
 
 The [C and C++ example](abi/example.c) links against `libratty.so.1`. The [test guide](TESTING.md#million-session-endurance-run) covers one million differential sessions and long-running PTY and image checks.
 
