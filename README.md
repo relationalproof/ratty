@@ -2,6 +2,7 @@
 
 [![Native Rattle](https://github.com/relationalproof/ratty/actions/workflows/native.yml/badge.svg?branch=main)](https://github.com/relationalproof/ratty/actions/workflows/native.yml)
 [![libghostty-vt compatibility](https://github.com/relationalproof/ratty/actions/workflows/compatibility.yml/badge.svg?branch=main)](https://github.com/relationalproof/ratty/actions/workflows/compatibility.yml)
+[![Portable builds](https://github.com/relationalproof/ratty/actions/workflows/ports.yml/badge.svg?branch=main)](https://github.com/relationalproof/ratty/actions/workflows/ports.yml)
 [![Shared source coverage](https://github.com/relationalproof/ratty/actions/workflows/coverage.yml/badge.svg?branch=main)](https://github.com/relationalproof/ratty/actions/workflows/coverage.yml)
 [![GitHub release](https://img.shields.io/github/v/release/relationalproof/ratty)](https://github.com/relationalproof/ratty/releases/latest)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
@@ -15,14 +16,16 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
 - Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.8.0 introduces [C ABI 1](ABI.md) for x86-64 Linux.** The native API has a [documented core](ABI.md#compatibility-contract). Ratty matched libghostty-vt 1.0.0 in [3,371 fixed cases](bench/compatibility.json), [138,120 input events](bench/input_counts.json), [182 graphics sessions](bench/graphics.json), 8,192 generated VT sessions, and 1,024 interactive sessions in routine CI. The [feature matrix](COMPATIBILITY.md) lists the tested behavior, host responsibilities, and known gaps.
+**v0.9.0 adds [Rust, Python, Go, and JavaScript bindings](BINDINGS.md).** Download [C ABI 1](ABI.md) for Linux x86-64, Linux ARM64, or Apple Silicon macOS. Try the [WebAssembly terminal](BINDINGS.md#webassembly-and-webgl-2) in a browser or run a shell with the [Python PTY viewer](examples/terminal.py).
+
+The native API has a [documented core](ABI.md#compatibility-contract). Ratty matched libghostty-vt 1.0.0 in [3,371 fixed cases](bench/compatibility.json), [138,120 input events](bench/input_counts.json), [182 graphics sessions](bench/graphics.json), 8,192 generated VT sessions, and 1,024 interactive sessions in routine CI. The [feature matrix](COMPATIBILITY.md) lists the tested behavior, host responsibilities, and known gaps.
 
 ## Quick start
 
 Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
-git clone --branch v0.8.0 https://github.com/relationalproof/ratty.git
+git clone --branch v0.9.0 https://github.com/relationalproof/ratty.git
 cd ratty
 ./tools/bootstrap.sh
 ./check.sh
@@ -48,7 +51,7 @@ The replay command takes optional positional arguments in order, with defaults o
 A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
 
 ```starlark
-bazel_dep(name = "ratty", version = "0.8.0")
+bazel_dep(name = "ratty", version = "0.9.0")
 bazel_dep(name = "rattle")
 bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "ratty", path = "../ratty")
@@ -129,6 +132,10 @@ The host updates the kernel PTY size and writes each reply to the master once. T
 `GraphemeState::new()` starts a Unicode 17.0 default extended grapheme stream. Pass each decoded scalar to `push(ch)`. A true result marks a break before that scalar. Retain the state across input chunks. The end of the stream always closes the last cluster. The segmenter uses constant space.
 
 Terminal display also depends on mode 2027, cell width, and available storage. For example, the Unicode Prepend rule joins U+0600 and ASCII A in the boundary API. The terminal stores Latin-1 characters in separate cells after Prepend to match libghostty-vt. See [Unicode verification](TESTING.md#unicode-conformance) for the boundary tests and display limits.
+
+## Changes for v0.8.0 callers
+
+ABI 1 and the snapshot reader remain compatible. Use [incremental texture updates](ABI.md#incremental-texture-updates) to reuse a surface and upload changed regions. The [engine migration experiment](COMPATIBILITY.md#switching-engines-at-the-probe-boundary) compares both engines after restoring their own snapshots.
 
 ## Changes for v0.7.0 callers
 
