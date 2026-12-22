@@ -1,0 +1,42 @@
+# Saving and resuming Ratty sessions
+
+A snapshot captures one Ratty terminal between API calls. A host can pause at any consumed byte boundary, including inside UTF-8, CSI, OSC, or DCS. Save the unread suffix separately if `feed` returned a short count. Use a single writer while recording the image and input offset.
+
+```rust
+use ratty_vt::Terminal;
+
+let mut term = Terminal::new(8, 2, 20).unwrap();
+assert_eq!(term.feed(b"abc\xe7"), 4);
+let image = term.snapshot().unwrap();
+let mut resumed = Terminal::restore(&image).unwrap();
+assert_eq!(resumed.feed(b"\x95\x8c!"), 3);
+assert_eq!(resumed.plain_text(), "abc界!\n");
+```
+
+`restore` returns a new terminal. Keep the current instance until restoration succeeds. Use `snapshot_with_limit(bytes)` and `restore_with_limit(image, bytes)` for a smaller encoded size budget. Both methods enforce a 128 MiB ceiling. This bound applies to image length. Working storage and expanded cells can require additional memory.
+
+## State and host responsibilities
+
+- The image includes the active and retained screens, history and page policy, wrap flags, cells and styles, links and prompt annotations, tracked endpoints, cursors and saved attributes, keyboard stacks, modes and saved modes, margins, tabs, damage, host metrics, opt-in settings, partial parser input, and queued events in order.
+- Repaint the full surface once after attaching a new renderer. The image preserves previously recorded damage. Allocation caches and discarded rows are omitted.
+- Restoration performs no I/O. Draining the queue returns pending requests and replies. Only the active PTY owner should transmit replies. Reapply host permissions before processing requests. Replaying an image twice can repeat an external effect.
+- The host persists the PTY stream offset, process and connection state, pointer encoder, clipboard transactions, graphics resources, notification store, and other application state independently. Restart incremental searches after restoration. Restoring a terminal cannot restart the shell that produced its bytes.
+- Treat snapshots as sensitive, trusted local data. They can contain command lines, scrollback, partial control strings, and clipboard contents. Keep access restricted and use host-provided protection for storage and transfer.
+
+## Replay CLI
+
+```sh
+replay=bazel-bin/replay/ratty_replay
+printf 'abc\347' | "$replay" --snapshot 8 2 1 20 > build/session.bin
+{ cat build/session.bin; printf '\225\214!'; } | "$replay" --restore
+```
+
+The first visible row reads `abc界!`. The replay header contains the image size as a little-endian u32, the OSC 7501 status as a u8, and the reply byte count as a little-endian u64. The terminal image follows. The CLI consumes its own events while replaying. The header carries its counters across processes.
+
+`--restore` reads this envelope from stdin and feeds all trailing bytes as new output. It takes no positional arguments. Add `--snapshot` to produce another checkpoint or `--dump` to inspect the replay result. These two output options are mutually exclusive.
+
+## Image version 1
+
+The library format starts with the eight bytes `RATTYVT\0` and a little-endian u16 version. The [codec](vt/src/snapshot.rs) defines the wire layout. Integer fields use little-endian order. Byte strings have u32 lengths. A screen can mix compact rows with local style palettes and expanded rows with annotated graphemes. Consecutive equal link values can reuse the preceding link definition. The last eight bytes contain an FNV-1a checksum over all preceding image bytes. It detects accidental corruption and provides no authentication. The CLI counters are outside this checksum.
+
+`SnapshotError::UnsupportedVersion` identifies an unknown format. `Invalid` covers malformed data and checksum failures. `TooLarge` indicates an encoded size limit. Version 1 is specific to Ratty. It does not read Ghostty snapshot data. A [fixed replay fixture](tests/fixtures/replay-v1.hex) tests both encoding and decoding. Future incompatible changes require a new version and an explicit migration decision.
