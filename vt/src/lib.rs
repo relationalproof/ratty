@@ -411,7 +411,7 @@ impl Terminal {
         self.dirty[top as usize..=self.bottom as usize].fill(true);
     }
 
-    fn print_single(&mut self, ch: char) {
+    fn print_scalar(&mut self, ch: char, wide: bool) {
         let c = self.cursor;
         assert!(c.x < self.cols && (!c.pending || c.x + 1 == self.cols));
         let (next, pending, advance) = wrap::print_one(self.cols, c.x, c.pending && self.autowrap);
@@ -422,6 +422,22 @@ impl Terminal {
         }
         let y = self.cursor.y as usize;
         let x = if advance { 0 } else { c.x as usize };
+        // Overwriting either half of a wrapped pair invalidates the spacer
+        // on the preceding row. An intact wide replacement keeps the pair.
+        if x < 2 && y > 0 && self.grid[y - 1].cells.has_padding() {
+            let cells = &self.grid[y].cells;
+            let split = match cells[x].kind {
+                CellKind::Tail => true,
+                CellKind::Wide => !wide,
+                _ => wide && x == 0 && cells[1].kind == CellKind::Wide,
+            };
+            if split {
+                let spacer = &mut self.grid[y - 1].cells[self.cols as usize - 1];
+                spacer.kind = CellKind::Blank;
+                spacer.text.push(' ');
+                self.dirty[y - 1] = true;
+            }
+        }
         if !self.grid[y].cells.single(x, ch, self.style) {
             self.grid[y].unlink(x, self.style.bg);
             self.grid[y].cells[x] = Cell {

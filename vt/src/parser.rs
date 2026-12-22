@@ -87,9 +87,11 @@ impl Terminal {
         let x = self.cursor.x as usize;
         let y = self.cursor.y as usize;
         let n = ascii_len(&bytes[..bytes.len().min(self.cols as usize - x)]);
-        if !self.grid[y].cells.ascii(x, &bytes[..n], self.style) {
+        if (x < 2 && y > 0 && self.grid[y - 1].cells.has_padding())
+            || !self.grid[y].cells.ascii(x, &bytes[..n], self.style)
+        {
             for &b in &bytes[..n] {
-                self.print_single(b as char);
+                self.print_scalar(b as char, false);
             }
         } else {
             self.dirty[y] = true;

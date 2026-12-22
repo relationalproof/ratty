@@ -30,6 +30,13 @@ impl Cells {
         cells
     }
 
+    // Padding is only created in the expanded representation.
+    pub(super) fn has_padding(&self) -> bool {
+        self.expanded
+            .get()
+            .is_some_and(|cells| cells.last().unwrap().kind == CellKind::Padding)
+    }
+
     pub(super) fn width(&self) -> usize {
         self.codes.len()
     }

@@ -148,7 +148,7 @@ impl Terminal {
         let wide = !ch.is_ascii() && (regional(ch) || contains(tables::WIDE, ch));
         let c = self.cursor;
         if wide && self.cols == 1 {
-            self.print_single('�');
+            self.print_scalar('�', false);
             return;
         }
         if wide && (!c.pending || !self.autowrap) && c.x + 1 == self.cols {
@@ -165,7 +165,7 @@ impl Terminal {
             };
             self.cursor.pending = true;
         }
-        self.print_single(ch);
+        self.print_scalar(ch, wide);
         if wide {
             let y = self.cursor.y as usize;
             let x = self.cursor.x as usize;

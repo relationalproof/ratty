@@ -1135,3 +1135,22 @@ fn emoji_modifiers_need_a_display_base() {
     }
     assert_eq!(t.cursor().x, 10);
 }
+
+#[test]
+fn overwriting_wrapped_pairs_updates_previous_padding() {
+    for text in ["\rX", "\rabc", "\x1b[2;2H!", "\x1b[2;2H語"] {
+        let mut t = Terminal::new(5, 3, 0).unwrap();
+        t.feed("\x1b[1mabcd界\x1b[0m".as_bytes());
+        t.take_dirty_rows();
+        t.feed(text.as_bytes());
+        let spacer = &t.viewport()[0].cells[4];
+        assert_eq!(spacer.kind, CellKind::Blank);
+        assert_eq!(spacer.style.flags, 1);
+        assert_eq!(t.take_dirty_rows(), vec![0, 1]);
+    }
+    let mut t = Terminal::new(5, 3, 0).unwrap();
+    t.feed("abcde1界\x1b[1;5H文".as_bytes());
+    assert_eq!(t.viewport()[0].cells[4].kind, CellKind::Blank);
+    t.feed("\x1b[1;5H語".as_bytes());
+    assert_eq!(t.viewport()[0].cells[4].kind, CellKind::Padding);
+}
