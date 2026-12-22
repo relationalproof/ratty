@@ -16,6 +16,8 @@
 
 typedef struct {
   GhosttyTerminal t;
+  GhosttyMouseEncoder mouse;
+  bool refresh_mouse;
   GhosttyRenderState frame;
   GhosttyRenderStateRowIterator rows;
   GhosttyRenderStateRowCells cells;
@@ -145,6 +147,8 @@ Probe *probe_new(uint16_t cols, uint16_t rows, size_t history) {
 }
 
 void probe_free(Probe *p) {
+  if (p->mouse)
+    ghostty_mouse_encoder_free(p->mouse);
   if (p->frame) {
     ghostty_render_state_row_cells_free(p->cells);
     ghostty_render_state_row_iterator_free(p->rows);
@@ -157,10 +161,12 @@ void probe_free(Probe *p) {
 void probe_write(Probe *p, const uint8_t *data, size_t len, void *out) {
   p->out = out;
   ghostty_terminal_vt_write(p->t, data, len);
+  p->refresh_mouse = true;
   p->out = NULL;
 }
 void probe_resize(Probe *p, const uint16_t *dims, void *out) {
   p->out = out;
+  p->refresh_mouse = true;
   p->size = (GhosttySizeReportSize){dims[1], dims[0], dims[2], dims[3]};
   CHECK(ghostty_terminal_resize(p->t, dims[0], dims[1], dims[2], dims[3]));
   p->out = NULL;
@@ -325,4 +331,101 @@ void probe_dump(Probe *p, void *out) {
     }
   }
   p->out = NULL;
+}
+
+// Encode host events using only values negotiated on this terminal.
+static bool mode(Probe *p, GhosttyMode id) {
+  GhosttyTerminalModeConfig setting = {id, false};
+  CHECK(ghostty_terminal_get(p->t, GHOSTTY_TERMINAL_DATA_MODE, &setting));
+  return setting.value;
+}
+
+void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
+  uint8_t buf[32768];
+  size_t n = 0;
+  switch (data[0]) {
+  case 'P': {
+    char text[4096];
+    memcpy(text, data + 1, len - 1);
+    CHECK(ghostty_paste_encode(text, len - 1,
+                               mode(p, GHOSTTY_MODE_BRACKETED_PASTE), buf,
+                               sizeof buf, &n));
+    break;
+  }
+  case 'F':
+    if (len != 2)
+      abort();
+    if (mode(p, GHOSTTY_MODE_FOCUS_EVENT))
+      CHECK(ghostty_focus_encode(data[1] ? GHOSTTY_FOCUS_GAINED
+                                         : GHOSTTY_FOCUS_LOST,
+                                 buf, sizeof buf, &n));
+    break;
+  case 'K': {
+    if (len < 10)
+      abort();
+    GhosttyKeyEncoder encoder;
+    GhosttyKeyEvent event;
+    CHECK(ghostty_key_encoder_new(NULL, &encoder));
+    CHECK(ghostty_key_encoder_set_from_terminal(encoder, p->t));
+    CHECK(ghostty_key_event_new(NULL, &event));
+    CHECK(ghostty_key_event_set_key(event, data[1]));
+    CHECK(ghostty_key_event_set_action(event, data[2]));
+    CHECK(ghostty_key_event_set_mods(event, data[3]));
+    CHECK(ghostty_key_event_set_consumed_mods(event, data[4]));
+    CHECK(ghostty_key_event_set_composing(event, data[5]));
+    uint32_t cp;
+    memcpy(&cp, data + 6, 4);
+    CHECK(ghostty_key_event_set_unshifted_codepoint(event, cp));
+    CHECK(ghostty_key_event_set_utf8(event,
+                                     (GhosttyString){data + 10, len - 10}));
+    CHECK(ghostty_key_encoder_encode(encoder, event, buf, sizeof buf, &n));
+    ghostty_key_event_free(event);
+    ghostty_key_encoder_free(encoder);
+    break;
+  }
+  case 'M': {
+    if (len != 13)
+      abort();
+    const bool held = data[4];
+    // Both set_from_terminal and setting size reset the last reported cell.
+    // Refresh once per output checkpoint so consecutive moves can coalesce.
+    if (!p->mouse || p->refresh_mouse) {
+      if (!p->mouse)
+        CHECK(ghostty_mouse_encoder_new(NULL, &p->mouse));
+      CHECK(ghostty_mouse_encoder_set_from_terminal(p->mouse, p->t));
+      const bool track = true;
+      GhosttyMouseEncoderSize size = {
+          .size = sizeof size,
+          .cell_width = p->size.cell_width,
+          .cell_height = p->size.cell_height,
+          .screen_width = p->size.columns * p->size.cell_width,
+          .screen_height = p->size.rows * p->size.cell_height,
+      };
+      CHECK(ghostty_mouse_encoder_set(p->mouse, GHOSTTY_MOUSE_ENCODER_OPT_SIZE,
+                                      &size));
+      CHECK(ghostty_mouse_encoder_set(
+          p->mouse, GHOSTTY_MOUSE_ENCODER_OPT_TRACK_LAST_CELL, &track));
+      p->refresh_mouse = false;
+    }
+    CHECK(ghostty_mouse_encoder_set(
+        p->mouse, GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED, &held));
+    GhosttyMouseEvent event;
+    CHECK(ghostty_mouse_event_new(NULL, &event));
+    CHECK(ghostty_mouse_event_set_action(event, data[1]));
+    if (data[2])
+      CHECK(ghostty_mouse_event_set_button(event, data[2]));
+    CHECK(ghostty_mouse_event_set_mods(event, data[3]));
+    int32_t x, y;
+    memcpy(&x, data + 5, 4);
+    memcpy(&y, data + 9, 4);
+    CHECK(
+        ghostty_mouse_event_set_position(event, (GhosttyMousePosition){x, y}));
+    CHECK(ghostty_mouse_encoder_encode(p->mouse, event, buf, sizeof buf, &n));
+    ghostty_mouse_event_free(event);
+    break;
+  }
+  default:
+    abort();
+  }
+  append_bytes(out, buf, n);
 }

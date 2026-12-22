@@ -53,8 +53,12 @@ def session(name, history=0, *, chunk=65536):
         raise ValueError("Invalid probe chunk size")
     command = [ENGINES[name], "--frames", str(history), str(chunk)]
     with subprocess.Popen(command, stdin=-1, stdout=-1) as proc:
-        def exchange(data):
-            if isinstance(data, tuple):
+        def exchange(data, *, host_input=False):
+            if host_input:
+                if not isinstance(data, bytes) or not 1 <= len(data) <= 4096:
+                    raise ValueError("Invalid host input")
+                proc.stdin.write(struct.pack("<I", 0x80000000 | len(data)) + data)
+            elif isinstance(data, tuple):
                 if len(data) == 2:
                     data = (*data, 10, 21)
                 validate_geometry(data, history)

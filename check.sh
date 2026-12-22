@@ -28,6 +28,7 @@ if "$reference"; then python3 -B tests/reference.py; fi
 if "$coverage"; then tests/coverage.sh; fi
 if "$strict"; then
     python3 -B bench/test_bench.py
+    python3 -B bench/input_check.py --json build/input.json
     python3 -B bench/test_pty.py
     python3 -B bench/verify.py --strict --editor --json build/verify.json
 fi

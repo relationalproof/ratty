@@ -2,6 +2,7 @@
 mod driver;
 use driver::{COLS, ROWS, field};
 use osc7501::{Capabilities, Message};
+use ratty_vt::input::*;
 use ratty_vt::{CellKind, Color, Event, Terminal};
 
 fn color(c: Color) -> u32 {
@@ -12,14 +13,18 @@ fn color(c: Color) -> u32 {
     }
 }
 
-struct Engine(Terminal);
+struct Engine(Terminal, MouseEncoder);
 
 impl Engine {
     fn new(history: usize) -> Self {
-        Self(Terminal::with_ghostty_history(COLS, ROWS, history).unwrap())
+        Self(
+            Terminal::with_ghostty_history(COLS, ROWS, history).unwrap(),
+            MouseEncoder::default(),
+        )
     }
 
     fn resize(&mut self, dims: [u16; 4], trace: &mut Vec<u8>) {
+        self.1.reset();
         assert!(
             self.0
                 .resize_with_pixels(dims[0], dims[1], dims[2] as u32, dims[3] as u32)
@@ -28,6 +33,7 @@ impl Engine {
     }
 
     fn feed(&mut self, mut bytes: &[u8], trace: &mut Vec<u8>) {
+        self.1.reset();
         while !bytes.is_empty() {
             let n = self.0.feed(bytes);
             bytes = &bytes[n..];
@@ -41,6 +47,13 @@ impl Engine {
                 Event::PtyWrite(data) => {
                     trace.push(b'P');
                     field(trace, &data);
+                }
+                // RIS clears both host indicators through a single Ratty event.
+                Event::Reset => {
+                    trace.push(b'G');
+                    field(trace, b"0");
+                    trace.push(b'C');
+                    field(trace, b"");
                 }
                 Event::Bell => trace.push(b'B'),
                 Event::Progress(value) => {
@@ -79,6 +92,44 @@ impl Engine {
                 },
                 _ => {}
             }
+        }
+    }
+
+    fn input(&mut self, data: &[u8], out: &mut Vec<u8>) {
+        match data[0] {
+            b'P' => out.extend(self.0.encode_paste(&data[1..])),
+            b'F' => out.extend_from_slice(self.0.encode_focus(data[1] != 0)),
+            b'K' => {
+                let cp = u32::from_le_bytes(data[6..10].try_into().unwrap());
+                out.extend(self.0.encode_key(KeyEvent {
+                    key: Key(data[1]),
+                    action: [KeyAction::Release, KeyAction::Press, KeyAction::Repeat]
+                        [data[2] as usize],
+                    mods: data[3],
+                    consumed: data[4],
+                    composing: data[5] != 0,
+                    unshifted: if cp == 0 { None } else { char::from_u32(cp) },
+                    text: std::str::from_utf8(&data[10..]).unwrap(),
+                }));
+            }
+            b'M' => {
+                out.extend(self.1.encode(
+                    &self.0,
+                    MouseEvent {
+                        action: [
+                            MouseAction::Press,
+                            MouseAction::Release,
+                            MouseAction::Motion,
+                        ][data[1] as usize],
+                        button: (data[2] != 0).then_some(data[2]),
+                        mods: data[3],
+                        any_button_pressed: data[4] != 0,
+                        x: i32::from_le_bytes(data[5..9].try_into().unwrap()),
+                        y: i32::from_le_bytes(data[9..13].try_into().unwrap()),
+                    },
+                ));
+            }
+            _ => panic!("Invalid host event"),
         }
     }
 

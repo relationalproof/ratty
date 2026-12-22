@@ -5,6 +5,7 @@ use std::ffi::c_void;
 
 unsafe extern "C" {
     fn probe_new(cols: u16, rows: u16, history: usize) -> *mut c_void;
+    fn probe_input(p: *mut c_void, data: *const u8, len: usize, out: *mut c_void);
     fn probe_free(p: *mut c_void);
     fn probe_write(p: *mut c_void, data: *const u8, len: usize, out: *mut c_void);
     fn probe_resize(p: *mut c_void, dims: *const u16, out: *mut c_void);
@@ -46,6 +47,17 @@ impl Engine {
                 bytes.as_ptr(),
                 bytes.len(),
                 std::ptr::from_mut(trace).cast(),
+            )
+        }
+    }
+
+    fn input(&mut self, data: &[u8], out: &mut Vec<u8>) {
+        unsafe {
+            probe_input(
+                self.0,
+                data.as_ptr(),
+                data.len(),
+                std::ptr::from_mut(out).cast(),
             )
         }
     }

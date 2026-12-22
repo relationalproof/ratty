@@ -42,6 +42,17 @@ fn interactive() {
         if n == 0 {
             break;
         }
+        // Bit 31 marks a host event. The payload in the response is the
+        // resulting PTY byte sequence, with both timing fields set to zero.
+        if (0x80000001..=0x80001000).contains(&n) {
+            input.resize(n & 0xffff, 0);
+            reader.read_exact(&mut input).unwrap();
+            frame.clear();
+            engine.input(&input, &mut frame);
+            writer.write_all(&[0; 16]).unwrap();
+            field_to_writer(&mut writer, &frame);
+            continue;
+        }
         let resize = n == u32::MAX as usize;
         assert!(resize || n <= 65536);
         input.resize(if resize { 8 } else { n }, 0);
@@ -67,12 +78,16 @@ fn interactive() {
         let extract = start.elapsed().as_nanos() as u64;
         writer.write_all(&feed.to_le_bytes()).unwrap();
         writer.write_all(&extract.to_le_bytes()).unwrap();
-        writer
-            .write_all(&(frame.len() as u32).to_le_bytes())
-            .unwrap();
-        writer.write_all(&frame).unwrap();
-        writer.flush().unwrap();
+        field_to_writer(&mut writer, &frame);
     }
+}
+
+fn field_to_writer(writer: &mut impl Write, frame: &[u8]) {
+    writer
+        .write_all(&(frame.len() as u32).to_le_bytes())
+        .unwrap();
+    writer.write_all(frame).unwrap();
+    writer.flush().unwrap();
 }
 
 pub fn run() {

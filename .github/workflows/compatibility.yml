@@ -47,6 +47,7 @@ jobs:
           name: compatibility
           path: |
             ratty/build/verify.json
+            ratty/build/input.json
             ratty/build/fuzz/*.json
           if-no-files-found: warn
           retention-days: 14
