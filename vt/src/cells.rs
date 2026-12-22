@@ -30,6 +30,23 @@ impl Cells {
         cells
     }
 
+    pub(super) fn width(&self) -> usize {
+        self.codes.len()
+    }
+
+    // Printed spaces and erased cells with a background still occupy columns.
+    // In compact rows the only blank with a default background is code zero.
+    pub(super) fn content_len(&self) -> usize {
+        let last = if let Some(cells) = self.expanded.get() {
+            cells
+                .iter()
+                .rposition(|c| c.kind != CellKind::Blank || c.style.bg != Color::Default)
+        } else {
+            self.codes.iter().rposition(|&code| code != 0)
+        };
+        last.map_or(0, |i| i + 1)
+    }
+
     pub(super) fn reset(&mut self, bg: Color) {
         if self.expanded.get_mut().is_some() {
             self.expanded.take();

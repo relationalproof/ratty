@@ -66,6 +66,55 @@ fn adjust(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
     }
 }
 
+// A height change only moves the boundary between history and the viewport.
+// Keep the existing row allocations and visit only the rows that move.
+fn change_height(
+    grid: &mut Grid,
+    history: &mut VecDeque<Row>,
+    cursor: &mut Cursor,
+    saved: &mut Cursor,
+    size: Size,
+    last: usize,
+) {
+    let rows = size.rows as usize;
+    let old_rows = grid.rows.len();
+    let mut first = history.len();
+    let active = first + cursor.y as usize;
+    let saved_row = first + saved.y as usize;
+    if rows < old_rows {
+        let moved = (last + 1).saturating_sub(rows);
+        first += moved;
+        grid.rows.truncate(rows + moved);
+        if moved != 0 {
+            if size.limit == 0 {
+                grid.continued = grid.rows[moved - 1].wrapped;
+                grid.rows.drain(..moved);
+            } else {
+                history.extend(grid.rows.drain(..moved));
+                while history.len() > size.limit {
+                    grid.continued = history[size.page - 1].wrapped;
+                    history.drain(..size.page);
+                }
+            }
+        }
+    } else {
+        let pull = if cursor.y as usize + 1 == old_rows {
+            first.min(rows - old_rows)
+        } else {
+            0
+        };
+        if pull != 0 {
+            first -= pull;
+            grid.rows.extend(history.drain(first..));
+            grid.rows.rotate_right(pull);
+        }
+        grid.rows
+            .resize_with(rows, || Row::new(size.cols, Color::Default));
+    }
+    adjust(cursor, active, first, size);
+    adjust(saved, saved_row, first, size);
+}
+
 fn rebuild(
     grid: &mut Grid,
     history: &mut VecDeque<Row>,
@@ -75,7 +124,7 @@ fn rebuild(
     reflow: bool,
 ) {
     let old_rows = grid.rows.len();
-    let old_cols = grid.rows[0].cells.len();
+    let old_cols = grid.rows[0].cells.width();
     let cols = size.cols as usize;
     let rows = size.rows as usize;
     let (cx, sx) = (cursor.x as usize, saved.x as usize);
@@ -87,18 +136,18 @@ fn rebuild(
     // background-colored blanks are content.
     while last > cursor.y as usize
         && !grid.rows[last].wrapped
-        && grid.rows[last]
-            .cells
-            .iter()
-            .all(|c| c.kind == CellKind::Blank && c.style.bg == Color::Default)
+        && grid.rows[last].cells.content_len() == 0
     {
         last -= 1;
+    }
+    if old_cols == cols {
+        return change_height(grid, history, cursor, saved, size, last);
     }
     let mut out = Layout {
         size,
         lines: VecDeque::new(),
         count: 0,
-        continued: grid.continued && (!reflow || old_cols == cols),
+        continued: grid.continued && !reflow,
         x: 0,
         current: Row::new(size.cols, Color::Default),
     };
@@ -116,26 +165,18 @@ fn rebuild(
         .count()
         + (old_top == 0 && grid.continued) as usize;
     for (y, row) in history.iter().chain(grid.rows[..=last].iter()).enumerate() {
-        if !reflow || old_cols == cols {
-            if old_cols == cols {
-                out.current = row.clone();
-            } else {
-                let n = cols.min(old_cols);
-                out.current.cells[..n].clone_from_slice(&row.cells[..n]);
-                out.current.repair(Color::Default);
-            }
+        if !reflow {
+            let n = cols.min(old_cols);
+            out.current.cells[..n].clone_from_slice(&row.cells[..n]);
+            out.current.repair(Color::Default);
             out.push(row.wrapped && cols <= old_cols);
             continue;
         }
-        let mut end = old_cols;
-        if !row.wrapped {
-            while end > 0
-                && row.cells[end - 1].kind == CellKind::Blank
-                && row.cells[end - 1].style.bg == Color::Default
-            {
-                end -= 1;
-            }
-        }
+        let mut end = if row.wrapped {
+            old_cols
+        } else {
+            row.cells.content_len()
+        };
         // A cursor in empty space is a real position, including the first
         // blank just past the last printed character.
         if y == active {
@@ -168,7 +209,7 @@ fn rebuild(
     }
 
     let mut minimum = rows;
-    if reflow && old_cols != cols {
+    if reflow {
         let top = out.count.saturating_sub(height);
         let start = out.count - out.lines.len();
         let after = out

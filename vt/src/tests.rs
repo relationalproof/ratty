@@ -1015,3 +1015,18 @@ fn ghostty_history_tracks_width_without_inflating_the_requested_limit() {
     assert!(!capped.resize(1200, 4));
     assert_eq!(capped.budget.page_rows, 573);
 }
+
+#[test]
+fn height_only_resize_moves_compact_rows_and_keeps_cursor_anchors() {
+    let mut t = Terminal::with_history_pages(6, 5, 3, 2).unwrap();
+    t.feed(b"a\r\nb\r\nc\r\nd\r\ne\x1b7\r\nf\r\ng");
+    assert!(t.resize(6, 2));
+    assert_eq!(t.history().len(), 3);
+    assert!(t.history[2].cells.single(1, '!', Style::plain()));
+    assert!(t.resize(6, 6));
+    assert_eq!(t.plain_text(), "c\nd\ne!\nf\ng\n");
+    t.feed(b"\x1b8");
+    assert_eq!((t.cursor().x, t.cursor().y), (1, 4));
+    assert!(t.resize(6, 7));
+    assert_eq!(t.cursor().y, 4);
+}
