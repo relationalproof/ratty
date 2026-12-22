@@ -163,7 +163,8 @@ GROUPS = {
 
 def compare(group, steps):
     _, limit, bulk = GROUPS[group]
-    return compare_steps(steps, history=limit, bulk=bulk)
+    return compare_steps(steps, history=limit, bulk=bulk,
+                         restore=group in ("horizontal_margins", "column_modes"))
 
 
 if __name__ == "__main__":

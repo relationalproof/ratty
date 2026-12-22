@@ -274,7 +274,7 @@ impl<'a> Reader<'a> {
             _ => return None,
         };
         let anchor = self.byte()?;
-        if anchor > 7 {
+        if anchor > 7 || anchor == 4 {
             return None;
         }
         let link = match self.byte()? {
@@ -361,6 +361,9 @@ impl<'a> Reader<'a> {
             annotation: self.annotation()?,
             clear_eol: self.flag()?,
         };
+        if pen.annotation.anchor != 0 {
+            return None;
+        }
         let keys = self.bytes(8)?.to_vec();
         if keys.is_empty() || keys.iter().any(|&n| n > 31) {
             return None;
@@ -642,6 +645,9 @@ impl Reader<'_> {
         let graphics_host = self.flag()?;
         let padded_queries = self.flag()?;
         let ansi = self.number()?;
+        if ansi & !((1 << 2) | (1 << 4) | (1 << 12) | (1 << 20)) != 0 {
+            return None;
+        }
         let mut modes = Vec::new();
         for _ in 0..self.byte()? {
             let id = self.word()?;
@@ -649,6 +655,9 @@ impl Reader<'_> {
                 return None;
             }
             modes.push(id);
+        }
+        if !modes.contains(&69) && (left_margin != 0 || right_margin + 1 != cols) {
+            return None;
         }
         let mut saved_modes = Vec::new();
         for _ in 0..self.byte()? {
@@ -694,6 +703,11 @@ impl Reader<'_> {
         ]
         .get(self.byte()? as usize)?;
         let payload = self.bytes(4097)?.to_vec();
+        if (state == State::KittyEsc && !payload.starts_with(b"G"))
+            || (state == State::SixelEsc && !parser::sixel(&payload))
+        {
+            return None;
+        }
         let utf = self.bytes(3)?.to_vec();
         if !utf.is_empty()
             && (state != State::Ground

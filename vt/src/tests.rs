@@ -2152,3 +2152,18 @@ fn bulk_scrolling_matches_streaming_across_controls_and_expanded_rows() {
         }
     }
 }
+
+#[test]
+fn snapshot_checks_mode_and_parser_consistency() {
+    let mut t = Terminal::new(8, 1, 0).unwrap();
+    t.left_margin = 1;
+    assert!(Terminal::restore(&t.snapshot().unwrap()).is_err());
+    t.left_margin = 0;
+    t.pen.annotation.anchor = 1;
+    assert!(Terminal::restore(&t.snapshot().unwrap()).is_err());
+    t.pen.annotation.anchor = 0;
+    for state in [parser::State::KittyEsc, parser::State::SixelEsc] {
+        t.parser.state = state;
+        assert!(Terminal::restore(&t.snapshot().unwrap()).is_err());
+    }
+}
