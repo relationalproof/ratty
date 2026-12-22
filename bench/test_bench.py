@@ -8,6 +8,31 @@ from verify import compare, trace_info
 
 
 class TestProbes(unittest.TestCase):
+    def test_graphics_review(self):
+        import graphics_regression as tracking
+        import json
+        from copy import deepcopy
+
+        before = json.loads(tracking.BASELINE.read_text())
+        after = deepcopy(before)
+        after["median_delta_kib"] *= 2
+        after["scenes"]["move"]["summary_ns"]["incremental"]["p95"] *= 2
+        report = tracking.compare(before, after)
+        self.assertEqual(sum(row["review"] for row in report["comparisons"]), 2)
+        after["cpu"] = "different"
+        report = tracking.compare(before, after)
+        self.assertTrue(all(row["change_pct"] is None for row in report["comparisons"]))
+        for field in ("sha256", "damaged_pixels", "usage"):
+            changed = deepcopy(after)
+            changed["scenes"]["move"][field] = None
+            with self.assertRaises(ValueError):
+                tracking.compare(before, changed)
+        for changed in (dict(after, runs=0), dict(after, scenes={}), dict(after, median_delta_kib=0)):
+            with self.assertRaises(ValueError):
+                tracking.compare(before, changed)
+        with self.assertRaises(ValueError):
+            tracking.compare(before, after, 100)
+
     def test_regression_review(self):
         import regression
 
