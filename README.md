@@ -9,18 +9,19 @@
 Ratty is a headless terminal emulation engine for [Rattle](https://github.com/relationalproof/rattle). Feed it bytes from a shell or recording and read styled cells, cursor state, scrollback, dirty rows, and ordered events. The host owns the PTY, process, and display.
 
 - Embed `//vt:ratty_vt` or pipe a recording into `//replay:ratty_replay`.
+- [Save and restore a session](SNAPSHOT.md) at any consumed byte boundary with the library or replay CLI.
 - Resize a terminal while preserving soft wraps, styled text, and cursor positions. Stream Unicode 17 grapheme boundaries across reads.
-- Extract text, select rectangles, search scrollback, and inspect OSC 8 links and OSC 133 shell regions.
+- Extract text, track selections during reflow, search scrollback in batches, and inspect OSC 8 links and OSC 133 shell regions.
 - Inspect [AnTT proofs for grid, pointer, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.4.0 is experimental.** The API may change. Ratty matched libghostty-vt 1.0.0 in [3,157 fixed cases](bench/compatibility.json), [138,120 input events](bench/input_counts.json), 8,192 generated VT sessions, and 1,024 interactive sessions in routine CI. The [feature matrix](COMPATIBILITY.md) lists the tested behavior, host responsibilities, and known gaps.
+**v0.5.0 is experimental.** The API may change. Ratty matched libghostty-vt 1.0.0 in [3,371 fixed cases](bench/compatibility.json), [138,120 input events](bench/input_counts.json), 8,192 generated VT sessions, and 1,024 interactive sessions in routine CI. The [feature matrix](COMPATIBILITY.md) lists the tested behavior, host responsibilities, and known gaps.
 
 ## Quick start
 
 Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
-git clone --branch v0.4.0 https://github.com/relationalproof/ratty.git
+git clone --branch v0.5.0 https://github.com/relationalproof/ratty.git
 cd ratty
 ./tools/bootstrap.sh
 ./check.sh
@@ -39,14 +40,14 @@ The [bootstrap script](tools/bootstrap.sh) checks out [Rattle](https://github.co
 
 For development, clone the default branch. Set `BAZEL` to use another Bazel executable or `BAZEL_JOBS` to limit concurrent build actions. A checkout with the sibling dependencies and tools already in place can run `./check.sh` directly.
 
-The replay command takes optional positional arguments in order, with defaults of 80 columns, 24 rows, 16,384 bytes per read, and 1,000 history lines. Read sizes range from 1 to 65,536. It prints the final viewport, strips trailing spaces on each row, and includes a final newline. Input ending inside a sequence leaves that sequence incomplete. Exit codes are 0 for success, 1 for I/O failure, and 2 for invalid arguments. Use `--dump` only with a binary consumer such as [the replay tests](tests/replay.py).
+The replay command takes optional positional arguments in order, with defaults of 80 columns, 24 rows, 16,384 bytes per read, and 1,000 history lines. Read sizes range from 1 to 65,536. It prints the final viewport, strips trailing spaces on each row, and includes a final newline. Input ending inside a sequence leaves that sequence incomplete. Exit codes are 0 for success, 1 for I/O failure, and 2 for invalid arguments or invalid snapshot data. See [replay checkpoints](SNAPSHOT.md#replay-cli) for `--snapshot` and `--restore`. Use `--dump` only with a binary consumer such as [the replay tests](tests/replay.py).
 
 ## Embed the library
 
 A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
 
 ```starlark
-bazel_dep(name = "ratty", version = "0.4.0")
+bazel_dep(name = "ratty", version = "0.5.0")
 bazel_dep(name = "rattle")
 bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "ratty", path = "../ratty")
@@ -96,7 +97,7 @@ let block = Selection {
 assert_eq!(term.extract(block).unwrap(), "he\nWo");
 ```
 
-Selections use inclusive, zero-based cell positions in the active history followed by the viewport. A selection is a value. Recompute positions after edits, scrolling, screen changes, or resize. Search returns overlapping matches in reading order and folds ASCII case. A partial grapheme match selects the whole glyph. [Host integration](HOST.md#annotations-and-clipboard) covers link targets, prompt markers, and clipboard approval.
+Selections use inclusive, zero-based cell positions in the active history followed by the viewport. Use `set_selection(Some(hit))` to track endpoints on the active screen. Resolve them with `selection()` after scrolling or resizing. Losing either endpoint invalidates the selection. Use `set_selection(None)` to clear it. For large histories, `start_search(needle, limit)` creates a reader that borrows the terminal. Call `advance(rows)` to collect each batch until `finished()` returns true. Search returns overlapping matches in reading order and folds ASCII case. A partial grapheme match selects the whole glyph. [Host integration](HOST.md#annotations-and-clipboard) covers link targets, prompt markers, and clipboard approval.
 
 ### Encoding host input
 
@@ -128,7 +129,11 @@ The host updates the kernel PTY size and writes each reply to the master once. T
 
 Terminal display also depends on mode 2027, cell width, and available storage. For example, the Unicode Prepend rule joins U+0600 and ASCII A in the boundary API. The terminal stores Latin-1 characters in separate cells after Prepend to match libghostty-vt. See [Unicode verification](TESTING.md#unicode-conformance) for the boundary tests and display limits.
 
-## Changes for v0.3.0 callers
+## Changes for v0.4.0 callers
+
+Update exhaustive matches for `Event::KittyClipboard` and `Event::Graphics`. Each requires a [host opt-in](HOST.md#annotations-and-clipboard). Create annotations with `Annotation::default()` and assign `link` and `semantic` afterward. Tracked endpoint metadata is private. Check `dimensions()` after processing DECCOLM when mode 40 is active. A pending wrap can occur at a horizontal margin inside the grid.
+
+### Changes for v0.3.0 callers
 
 `Cell` now has an `annotation` field. Use `Annotation::default()` for unmarked cell literals. Update exhaustive event matches for `Event::Clipboard`. The existing `Cells::visit` callback keeps its original arguments. Use indexing to inspect annotations. Host approval is required before acting on clipboard events.
 
@@ -136,14 +141,14 @@ Terminal display also depends on mode 2027, cell width, and available storage. F
 
 | Area | Current behavior |
 | --- | --- |
-| Parser | Incremental UTF-8 and seven-bit escapes. CSI accepts up to 128 payload bytes and 32 parameters. OSC and DCS accept up to 4,096 payload bytes. APC, SOS, and PM are opaque. |
-| Reports | Device attributes and status, DEC mode queries, cell and viewport size reports (CSI 14/16/18 t and mode 2048), and per-screen Kitty keyboard flags. DCS supports DECRQSS for SGR, vertical margins, and cursor shape plus a subset of XTGETTCAP with up to 256 requested names. Some mode switches only track negotiation state. |
-| Screen | CR, LF, BS, HT, cursor positioning, save and restore, delayed wrap, erase, character and line insertion and deletion, reverse index, explicit scrolling, origin mode, scrolling margins, custom tabs, insert and newline modes, reverse wrap, and DEC modes 47, 1047, 1048, and 1049. |
+| Parser | Incremental UTF-8 and seven-bit escapes. CSI accepts up to 128 payload bytes and 32 parameters. OSC and DCS accept up to 4,096 payload bytes. Kitty APC packets have the same bound when enabled. SOS and PM are opaque. |
+| Reports | Device attributes and status, DEC mode queries, cell and viewport size reports (CSI 14/16/18 t and mode 2048), and per-screen Kitty keyboard flags. DCS supports DECRQSS for SGR, vertical and horizontal margins, and cursor shape plus a subset of XTGETTCAP with up to 256 requested names. Some mode switches only track negotiation state. |
+| Screen | CR, LF, BS, HT, cursor positioning, save and restore, delayed wrap, erase, character and line insertion and deletion, reverse index, explicit scrolling, origin mode, vertical and horizontal margins, 80/132-column switching, custom tabs, insert and newline modes, reverse wrap, and DEC modes 47, 1047, 1048, and 1049. |
 | Storage | Nonzero u16 dimensions. The primary viewport and configured history together may cover up to 1,048,576 cells. The alternate viewport is separate and has no history. The limit counts cells, not heap bytes. |
 | Style | ANSI and bright colors, 256-color and RGB SGR, text attributes, overline, underline variants, and underline color. |
 | Text | Unicode 17.0 extended grapheme boundaries, Unicode 17.0 width tables, wide-cell pairs, margin padding, and emoji presentation selectors. A cluster stores at most 128 UTF-8 bytes. Excess marks are ignored. A two-column glyph on a one-column screen becomes U+FFFD. |
 
-Versioned restore, graphics, and selection gestures remain future work. The project does not provide Ghostty's C ABI. [Rattle is a research preview](https://github.com/relationalproof/rattle#security-considerations). Use trusted local inputs for these experiments.
+Image decoding, rendering, clipboard authorization, and selection gestures belong to the host. The project does not provide Ghostty's C ABI. [Rattle is a research preview](https://github.com/relationalproof/rattle#security-considerations). Use trusted local inputs for these experiments.
 
 ## Tests and verification
 

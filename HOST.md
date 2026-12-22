@@ -27,14 +27,26 @@ OSC 133 marks cells with `Semantic::Prompt`, `Input`, or `Output`. Use `semantic
 
 OSC 52 delivers `Event::Clipboard`. For `Clipboard::Write { targets, data }`, check permission for the destination and validate the decoded bytes before changing the clipboard. Empty data requests clearing it. For `Clipboard::Read(query)`, inspect `query.targets()` and obtain approval before reading anything. Send `query.reply(&bytes)` once through the originating PTY. Deny a request by dropping it. Never use the probe's automatic test policy in a real host.
 
-A single p or s selects primary or selection storage. An empty selector or another single byte routes to c. Multiple selectors and invalid Base64 are ignored. The 4,096-byte OSC limit includes the command and encoded payload. `set_clipboard_host(true)` opts into DEC 5522 mode reporting and survives reset. It grants no clipboard permissions. Kitty clipboard transactions are outside this API.
+A single p or s selects primary or selection storage. An empty selector or another single byte routes to c. Multiple selectors and invalid Base64 are ignored. The 4,096-byte OSC limit includes the command and encoded payload. `set_clipboard_host(true)` opts into DEC 5522 mode reporting and survives reset. It grants no clipboard permissions. The same setting enables `Event::KittyClipboard`. The host retains ownership of the transaction.
+
+### Kitty clipboard and graphics
+
+OSC 5522 support is experimental. Validate the target and get consent for every operation. Ignore untrusted identity claims. The API does not implement password grants.
+
+- `KittyOperation::Read` carries a list of MIME types. After approval use `read_reply(mime, data)` for one requested type. The reply echoes the filtered ID, primary selection, and terminator. Supply listing data explicitly for a targets request.
+- `Write` starts a fresh transaction. Keep the original request, stage `Data` fragments by MIME type, and decode each Base64 stream with strict validation and a host size limit. A fragment may end within a Base64 group. On `Commit`, finish validation and obtain consent before replacing any contents. Use `write_reply(accepted)` on the original request. Discard staged data on `Abort`, reset, replacement, cancellation, or disconnect. MIME aliases are unsupported. The per-packet OSC limit applies.
+- `set_graphics_host(true)` enables `Event::Graphics` and survives reset. `Graphics::Kitty` includes the leading G of the APC body. `Graphics::Sixel` includes the numeric DCS parameters and q. Each body excludes ST and is limited to 4,096 bytes. `Overflow` signals that the host should discard pending fragments. Apply host resource and access limits before decoding. Ratty provides packet delivery only. The host handles image storage, placement, rendering, and replies.
+
+### Display modes
+
+Mode 5 invalidates the viewport on transitions. Use `mode_enabled(true, 5)` when choosing display colors. Mode 40 permits mode 3 to switch the grid between 80 and 132 columns within the cell budget. Recheck `dimensions()` after feeding output. Size reports continue to describe the last host resize.
 
 ## Extracting text
 
-`logical_text()` joins soft wraps across retained history and the viewport and trims spaces at hard line ends. `plain_text()` only covers physical viewport rows. `extract(selection)` accepts reversed endpoints, expands a partial wide glyph, skips margin padding, and returns `None` for invalid coordinates. Rectangles keep physical line breaks. `search(needle, limit)` returns no results for an empty query or zero limit. It scans retained text and builds a temporary position index. The limit bounds the result count. Search reads compact cells without expanding the rows.
+`logical_text()` joins soft wraps across retained history and the viewport and trims spaces at hard line ends. `plain_text()` only covers physical viewport rows. `extract(selection)` accepts reversed endpoints, expands a partial wide glyph, skips margin padding, and returns `None` for invalid coordinates. Rectangles keep physical line breaks. `search(needle, limit)` returns no results for an empty query or zero limit. It scans retained text with a rolling window of source coordinates. Use `start_search` for batches and `set_selection` to track a result. The limit bounds the result count. Search reads compact cells without expanding the rows.
 
 ## Additional checks before production use
 
 - Validate resize and reflow with your own sessions. Bound history in both lines and bytes. Measure memory with the intended number of background panes.
-- If your application needs persistent sessions, define a versioned snapshot format. Include modes, tab stops, both buffers, cursor, history, and partial parser state. Compare resumed output and events against uninterrupted execution at every byte boundary. The replay dump omits state required for restoration.
+- Use [versioned snapshots](SNAPSHOT.md) for persistent sessions. Compare resumed output and events against uninterrupted execution at every byte boundary. The replay dump omits state required for restoration.
 - Test platform key mapping, pointer coordinates, and clipboard permissions with the host. Test selection and hyperlink behavior separately. The public comparison covers the fields listed in the [protocol](bench/README.md).
