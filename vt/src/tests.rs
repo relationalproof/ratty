@@ -1358,3 +1358,56 @@ fn physical_key_space_and_control_bytes() {
         }
     }
 }
+
+#[test]
+fn screen_modes_keep_separate_keyboard_stacks_and_cursors() {
+    let mut t = Terminal::new(12, 4, 0).unwrap();
+    t.feed(b"abc\x1b[>3u\x1b[?1048h\x1b[?47h\x1b[>8uZ\x1b[?47l!");
+    assert_eq!(t.keyboard_flags(), 3);
+    assert!(t.plain_text().starts_with("abc !"));
+    assert!(t.resize(8, 3));
+    t.feed(b"\x1b[?47h");
+    assert_eq!(t.keyboard_flags(), 8);
+    assert!(t.plain_text().starts_with("   Z"));
+    t.feed(b"\x1b[?47l\x1b[?1048lX");
+    assert!(t.plain_text().starts_with("abcX!"));
+    t.feed(b"\x1b[?1047h\x1b[?1047l\x1b[?1047h");
+    assert!(t.plain_text().trim().is_empty());
+    t.feed(b"\x1b[?1047l\x1b[?1049htext\x1b[?1049h");
+    assert!(t.plain_text().trim().is_empty());
+    for _ in 0..10 {
+        t.feed(b"\x1b[>1u");
+    }
+    t.feed(b"\x1b[<8u");
+    assert_eq!(t.keyboard_flags(), 0);
+}
+
+#[test]
+fn input_boundaries_and_mode_fallbacks() {
+    use input::*;
+    let mut t = Terminal::new(8, 6, 0).unwrap();
+    let mut e = KeyEvent::press(Key::A, "A");
+    e.mods = CTRL;
+    assert_eq!(t.encode_key(e), b"\x01");
+    e.mods |= SHIFT;
+    e.text = "文";
+    assert_eq!(t.encode_key(e), b"\x1b[25991;5u");
+    t.feed(b"\x1b[>4;2m");
+    e.mods = SHIFT;
+    e.text = "!";
+    assert_eq!(t.encode_key(e), b"!");
+    t.feed(b"\x1b[2;3r\x1b[4;1H\x1b[5B");
+    assert_eq!(t.cursor().y, 5);
+    let mut t = Terminal::new(56000, 1, 0).unwrap();
+    t.feed(b"\x1b[?1000;1005h");
+    // A UTF-8 mouse coordinate cannot be a surrogate.
+    let pointer = MouseEvent {
+        action: MouseAction::Press,
+        button: Some(1),
+        mods: 0,
+        x: 0xd800 - 33,
+        y: 0,
+        any_button_pressed: false,
+    };
+    assert!(MouseEncoder::default().encode(&t, pointer).is_empty());
+}

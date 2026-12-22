@@ -149,22 +149,22 @@ impl std::ops::IndexMut<usize> for Grid {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-struct Primary {
+struct Screen {
+    saved_valid: bool,
     keys: Vec<u8>,
     grid: Grid,
     history: VecDeque<Row>,
     cursor: Cursor,
     saved: Cursor,
-    style: Style,
     saved_style: Style,
-    origin: bool,
     saved_origin: bool,
     autowrap: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Terminal {
-    primary: Option<Primary>,
+    primary: Option<Screen>,
+    inactive_alt: Option<Box<Screen>>,
     metrics: Option<(u32, u32)>,
     origin: bool,
     saved_origin: bool,
@@ -221,6 +221,7 @@ impl Terminal {
         }
         Some(Self {
             primary: None,
+            inactive_alt: None,
             metrics: None,
             origin: false,
             saved_valid: false,
@@ -306,52 +307,76 @@ impl Terminal {
         self.primary.is_some()
     }
 
-    fn alternate(&mut self, on: bool) {
-        if on == self.is_alternate() {
-            if !on {
+    // The current cursor and pen cross the screen boundary. Saved
+    // cursors, keyboard stacks, grids, and history belong to each screen.
+    fn switch_screen(&mut self, next: Screen) -> Screen {
+        let old = Screen {
+            keys: std::mem::replace(&mut self.keys, next.keys),
+            grid: std::mem::replace(&mut self.grid, next.grid),
+            history: std::mem::replace(&mut self.history, next.history),
+            cursor: self.cursor,
+            saved: std::mem::replace(&mut self.saved, next.saved),
+            saved_valid: std::mem::replace(&mut self.saved_valid, next.saved_valid),
+            saved_style: std::mem::replace(&mut self.saved_style, next.saved_style),
+            saved_origin: std::mem::replace(&mut self.saved_origin, next.saved_origin),
+            autowrap: self.autowrap,
+        };
+        self.cursor.pending = false;
+        self.dirty.fill(true);
+        old
+    }
+
+    fn alternate(&mut self, mode: u16, on: bool) {
+        if mode == 1049 && on {
+            self.escape(b'7');
+        }
+        if (!on && mode == 1047 || on && mode == 1049) && self.is_alternate() {
+            for row in &mut self.grid.rows {
+                row.wrapped = false;
+                row.cells.reset(Color::Default);
+            }
+            self.dirty.fill(true);
+        }
+        if on && !self.is_alternate() {
+            self.grid.align();
+            let mut alt = self
+                .inactive_alt
+                .take()
+                .map(|alt| *alt)
+                .unwrap_or_else(|| Screen {
+                    keys: vec![0],
+                    grid: Grid::new(self.cols, self.rows),
+                    history: VecDeque::new(),
+                    cursor: self.cursor,
+                    saved: Cursor {
+                        x: 0,
+                        y: 0,
+                        pending: false,
+                        visible: true,
+                    },
+                    saved_valid: false,
+                    saved_style: Style::plain(),
+                    saved_origin: false,
+                    autowrap: true,
+                });
+            if mode == 1049 {
+                for row in &mut alt.grid.rows {
+                    row.cells.reset(Color::Default);
+                    row.wrapped = false;
+                }
+            }
+            self.primary = Some(self.switch_screen(alt));
+        } else if !on {
+            if let Some(old) = self.primary.take() {
+                if mode == 1049 {
+                    self.autowrap = old.autowrap;
+                }
+                self.inactive_alt = Some(Box::new(self.switch_screen(old)));
+            }
+            if mode == 1049 {
                 self.escape(b'8');
             }
-            return;
         }
-        if on {
-            self.grid.align();
-            let blank = Grid::new(self.cols, self.rows);
-            self.primary = Some(Primary {
-                keys: std::mem::replace(&mut self.keys, vec![0]),
-                grid: std::mem::replace(&mut self.grid, blank),
-                history: std::mem::take(&mut self.history),
-                cursor: self.cursor,
-                saved: self.cursor,
-                style: self.style,
-                saved_style: self.style,
-                origin: self.origin,
-                saved_origin: self.origin,
-                autowrap: self.autowrap,
-            });
-            self.saved_valid = false;
-            self.saved_origin = false;
-            self.cursor.pending = false;
-            self.saved = Cursor {
-                x: 0,
-                y: 0,
-                pending: false,
-                visible: true,
-            };
-            self.saved_style = Style::plain();
-        } else if let Some(old) = self.primary.take() {
-            self.keys = old.keys;
-            self.grid = old.grid;
-            self.history = old.history;
-            self.cursor = old.cursor;
-            self.saved_valid = true;
-            self.saved = old.saved;
-            self.style = old.style;
-            self.saved_style = old.saved_style;
-            self.origin = old.origin;
-            self.saved_origin = old.saved_origin;
-            self.autowrap = old.autowrap;
-        }
-        self.dirty.fill(true);
     }
 
     fn line_feed(&mut self) {

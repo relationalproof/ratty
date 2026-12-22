@@ -327,6 +327,16 @@ impl Terminal {
                 page: budget.page_rows,
             };
             let alt = self.is_alternate();
+            if let Some(hidden) = &mut self.inactive_alt {
+                rebuild(
+                    &mut hidden.grid,
+                    &mut hidden.history,
+                    &mut hidden.cursor,
+                    &mut hidden.saved,
+                    Size { limit: 0, ..size },
+                    false,
+                );
+            }
             if let Some(primary) = &mut self.primary {
                 let mut tracked = primary.cursor;
                 rebuild(
@@ -341,7 +351,9 @@ impl Terminal {
                 // to the new viewport, even though primary text reflows.
                 let y = primary.cursor.y as usize;
                 adjust(&mut primary.cursor, y, 0, size);
-                primary.saved = primary.cursor;
+                if self.modes.contains(&1049) {
+                    primary.saved = primary.cursor;
+                }
             }
             let active = if alt { Size { limit: 0, ..size } } else { size };
             rebuild(

@@ -5,11 +5,10 @@ fn number(bytes: &[u8]) -> Option<u16> {
     std::str::from_utf8(bytes).ok()?.parse().ok()
 }
 
-// These switches can be negotiated by the host. Input encoding and rendering
-// effects remain outside the VT stream parser.
+// Report each negotiated DEC mode independently of the selected input format.
 const PRIVATE: &[u16] = &[
-    1, 3, 4, 5, 8, 9, 12, 45, 66, 67, 69, 1000, 1002, 1003, 1004, 1005, 1006, 1007, 1015, 1016,
-    1035, 1036, 2004, 2026, 2027, 2031, 2048,
+    1, 3, 4, 5, 8, 9, 12, 40, 45, 47, 66, 67, 69, 1000, 1002, 1003, 1004, 1005, 1006, 1007, 1015,
+    1016, 1035, 1036, 1039, 1047, 1048, 1049, 2004, 2026, 2027, 2031, 2048,
 ];
 
 impl Terminal {
@@ -42,7 +41,14 @@ impl Terminal {
                 }
                 (true, 7) => self.autowrap = on,
                 (true, 25) => self.cursor.visible = on,
-                (true, 1049) => self.alternate(on),
+                (true, id @ (47 | 1047 | 1049)) => {
+                    self.set_private(id, on);
+                    self.alternate(id, on);
+                }
+                (true, 1048) => {
+                    self.set_private(1048, on);
+                    self.escape(if on { b'7' } else { b'8' });
+                }
                 (true, id) if PRIVATE.contains(&id) => {
                     if id == 2048 && on {
                         self.size_report(48);
@@ -71,11 +77,10 @@ impl Terminal {
             (true, 6) => self.origin,
             (true, 7) => self.autowrap,
             (true, 25) => self.cursor.visible,
-            (true, 1049) => self.is_alternate(),
             _ => self.modes.contains(&id),
         };
         let state = match (private, id) {
-            (true, 6 | 7 | 25 | 1049) => 2 - enabled as u8,
+            (true, 6 | 7 | 25) => 2 - enabled as u8,
             (true, _) if PRIVATE.contains(&id) => 2 - enabled as u8,
             (false, 1 | 5 | 7) => 4,
             (false, 2 | 4 | 20) => 2,
@@ -111,7 +116,7 @@ impl Terminal {
                 .events
                 .push(Event::PtyWrite(format!("\x1b[?{flags}u").into_bytes())),
             b'>' if n <= 31 => {
-                if self.keys.len() == 16 {
+                if self.keys.len() == 8 {
                     self.keys.remove(0);
                 }
                 self.keys.push(if arg.is_empty() { 0 } else { n as u8 });

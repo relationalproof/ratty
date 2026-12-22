@@ -70,6 +70,11 @@ def sessions():
     for seq in [b"\x1b[>8u\x1b[=3;2u", b"\x1b[>31u\x1b[=8;3u", b"\x1b[>3u\x1b[>8u\x1b[<u",
                 b"\x1b[>3u\x1b[?1049h", b"\x1b[>8u\x1b[?1049h\x1b[>1u\x1b[?1049l"]:
         yield "kitty_stack", seq, layout_keys()
+    for mode in (47, 1047, 1049):
+        enter, leave = (f"\x1b[?{mode}{suffix}".encode() for suffix in "hl")
+        yield "kitty_stack", enter + b"\x1b[>8u" + leave + enter, layout_keys()
+    for depth in (7, 8, 9, 16):
+        yield "kitty_stack", b"\x1b[>1u" * depth + b"\x1b[<8u", physical_keys()
     for tracking in (None, 9, 1000, 1002, 1003):
         for fmt in (None, 1005, 1006, 1015, 1016):
             mode = b"".join(f"\x1b[?{n}h".encode() for n in (tracking, fmt) if n)
