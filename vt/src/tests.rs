@@ -2133,3 +2133,22 @@ fn column_switching_requires_permission_and_reverse_video_repaints() {
     assert_eq!(limited.dimensions(), (2, 1));
     assert_eq!(limited.mode_enabled(true, 3), Some(false));
 }
+
+#[test]
+fn bulk_scrolling_matches_streaming_across_controls_and_expanded_rows() {
+    for cols in [1, 2, 5, 8, 96] {
+        for rows in [1, 2, 4] {
+            let mut t = Terminal::new(cols, rows, 0).unwrap();
+            t.feed("界e\u{301}\x1b[41m!\x1b[0m".as_bytes());
+            t.take_dirty_rows();
+            let mut split = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+            let input =
+                b"abcdefg\r\nhijklmn\r\nopqrs\r\n0123456789\x1b[6n\r\n\r\nabcd\r\n".repeat(12);
+            t.feed(&input);
+            for b in input {
+                split.feed(&[b]);
+            }
+            assert_eq!(t.snapshot().unwrap(), split.snapshot().unwrap());
+        }
+    }
+}

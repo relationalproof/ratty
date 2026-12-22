@@ -105,7 +105,58 @@ impl Terminal {
             self.cursor.pending = x + n == self.cols as usize;
             self.cursor.x = ((x + n) as u16).min(self.cols - 1);
         }
+        if self.budget.lines == 0
+            && self.cursor.y + 1 == self.rows
+            && self.top == 0
+            && self.bottom == self.cursor.y
+            && self.style == super::Style::plain()
+            && !self.pen.clear_eol
+        {
+            return n + self.scroll_ascii(&bytes[n..]);
+        }
         n
+    }
+
+    // With no scrollback, each full-screen scroll recycles the top row.
+    // Fill its printable prefix once and erase only the remaining columns.
+    fn scroll_ascii(&mut self, bytes: &[u8]) -> usize {
+        let cols = self.cols as usize;
+        let y = self.bottom as usize;
+        let mut i = 0;
+        while i < bytes.len() {
+            let crlf = bytes[i..].starts_with(b"\r\n");
+            if !crlf && !self.cursor.pending {
+                break;
+            }
+            let start = if crlf { i + 2 } else { i };
+            let n = ascii_len(&bytes[start..][..cols.min(bytes.len() - start)]);
+            if n == 0 {
+                break;
+            }
+            if !crlf {
+                self.grid[y].wrapped = true;
+            }
+            self.grid.scroll();
+            self.grid.continued = self.grid[y].wrapped;
+            let row = &mut self.grid[y];
+            row.wrapped = false;
+            let cells = &mut row.cells;
+            if cells.expanded.get_mut().is_some() {
+                cells.expanded.take();
+            }
+            cells.palette.clear();
+            for (cell, &b) in cells.codes[..n].iter_mut().zip(&bytes[start..start + n]) {
+                *cell = b as u32;
+            }
+            cells.codes[n..].fill(0);
+            self.cursor.x = n.min(cols - 1) as u16;
+            self.cursor.pending = n == cols;
+            i = start + n;
+        }
+        if i != 0 {
+            self.dirty.fill(true);
+        }
+        i
     }
 
     // A partial or invalid sequence must go through the incremental decoder.
