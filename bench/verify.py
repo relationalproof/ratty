@@ -99,6 +99,11 @@ def fixtures():
             "orphan": "\u0301a", "narrow": "☕︎", "disabled": "\x1b[?2027l👨‍💻",
         }.items()
     }
+    yield "prepend", {
+        f"{i}-{len(prefix)}": (prefix + base + "\x1b[6n").encode()
+        for prefix in ["\u0600", "\u0600\u06dd"]
+        for i, base in enumerate([" ", "A", "é", "ÿ", "Ā", "界", "🙂", "A\u0301", "\x1b[?7lA"])
+    }
     yield "scrollback", {
         str(rows): b"".join(f"row {i:04d}\r\n".encode() for i in range(rows))
         for rows in [1025, 1026, 1503, 1504, 2048]

@@ -64,22 +64,6 @@ impl Cells {
         Some((self.palette.len() as u32) << 24)
     }
 
-    pub(super) fn ends_prepend(&self, x: usize) -> bool {
-        let cp = if let Some(cells) = self.expanded.get() {
-            let base = if cells[x].kind == CellKind::Tail {
-                x - 1
-            } else {
-                x
-            };
-            cells[base].text.chars().last().unwrap_or(' ') as u32
-        } else {
-            self.codes[x] & 0x1fffff
-        };
-        cp >= 0x600
-            && super::grapheme::properties(char::from_u32(cp).unwrap()) & 15
-                == super::properties::PREPEND
-    }
-
     pub(super) fn ascii(&mut self, x: usize, bytes: &[u8], style: Style) -> bool {
         let Some(tag) = self.tag(style) else {
             return false;

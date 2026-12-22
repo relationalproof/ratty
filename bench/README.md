@@ -23,7 +23,7 @@ Omit `--cpu 6` to use the first CPU allowed by the current process. A first Carg
 
 [verify.py](verify.py) replays each input with 1-byte, 7-byte, and 16 KiB writes on each engine. A change caused by splitting the same stream fails immediately. Across engines it compares the full cursor position even when hidden, visibility, pending wrap, active screen, history length, soft wraps, grapheme bytes, cell widths, foreground, background, underline color and type, and individual style flags. It compares ordered bell, title, working directory, progress, synchronized output, OSC 7501 status, and PTY reply events including the reply bytes. The Ratty adapter plays the host role for capability queries. It encodes one response with default capabilities and the original terminator.
 
-Run `./check.sh --coverage --reference --strict` to include both reference checks, the optimized probe tests, live negotiation, and a fresh Neovim recording. The [strict report](compatibility.json) records 1,176/1,176 matches. Verification rejects missing groups, changed case counts, and **any** discrepancy. Standalone verification without `--editor` checks the 1,173 non-editor cases.
+Run `./check.sh --coverage --reference --strict` to include both reference checks, the optimized probe tests, live negotiation, and a fresh Neovim recording. The [strict report](compatibility.json) records 1,194/1,194 matches. Verification rejects missing groups, changed case counts, and **any** discrepancy. Standalone verification without `--editor` checks the 1,191 non-editor cases.
 
 | Input group | Matched |
 | --- | ---: |
@@ -39,6 +39,7 @@ Run `./check.sh --coverage --reference --strict` to include both reference check
 | Origin mode, cursor saves, and reports | 10/10 |
 | Wide runs across wrap and style boundaries | 21/21 |
 | Grapheme display and presentation | 20/20 |
+| Prepend display with Latin-1 and other bases | 18/18 |
 | Resizes, cursor restoration, and reflow | 166/166 |
 | Unicode resize round trips with history | 300/300 |
 | Same Unicode inputs without history | 300/300 |
@@ -48,7 +49,7 @@ Run `./check.sh --coverage --reference --strict` to include both reference check
 
 [The capture](nvim_capture.py) starts Neovim with a temporary home and a generated buffer. It replays cumulative output at three checkpoints. Each checkpoint includes the same startup queries. Both engines returned 16 replies totaling 293 bytes in this recording. The recording leaves replies unsent so both probes see identical input.
 
-The probes distinguish a printed space from an untouched blank. They compare every retained history cell and wrap flag in chronological order, using grid references on the Ghostty side. They omit clipboard and semantic prompt events. These results cover the listed streams. Unicode segmentation has a [separate conformance suite](../TESTING.md#unicode-conformance). U+0600 followed by ASCII A is a known display difference outside the matched cases.
+The probes distinguish a printed space from an untouched blank. They compare every retained history cell and wrap flag in chronological order, using grid references on the Ghostty side. They omit clipboard and semantic prompt events. These results cover the listed streams. Unicode segmentation has a [separate conformance suite](../TESTING.md#unicode-conformance). The display tests cover the boundary between Prepend and Latin-1, including a split across writes.
 
 ### Resize and reflow
 
@@ -60,7 +61,7 @@ The 166 geometry cases include 66 scripted sequences and 100 seeded round trips.
 
 [The host](negotiation.py) sends only validated PTY reply records back to a local master. It queues partial writes, updates the kernel window size, and collects output until the pending writes drain and the PTY goes quiet. The default checkpoint allows five seconds and 1 MiB of combined input, output, and replies. The host restores the master's original blocking mode on exit.
 
-[Four tests](test_pty.py) run separately from the 1,176 cases. The raw slave verifies the bytes it receives, including mode 2048 resize reports, device and cursor status, keyboard flags, OSC 7501, and DCS queries. The editor test runs a separate Neovim process for each engine. It checks actual edits and redraws, ordered events, replies, and final cells after startup, editing, scrolling, shrinking to 78 × 20, and growing to 103 × 32. It permits different PTY read boundaries. Neovim's follow-up `Ms` query tests terminfo reporting without accessing a clipboard.
+[Four tests](test_pty.py) run separately from the 1,194 cases. The raw slave verifies the bytes it receives, including mode 2048 resize reports, device and cursor status, keyboard flags, OSC 7501, and DCS queries. The editor test runs a separate Neovim process for each engine. It checks actual edits and redraws, ordered events, replies, and final cells after startup, editing, scrolling, shrinking to 78 × 20, and growing to 103 × 32. It permits different PTY read boundaries. Neovim's follow-up `Ms` query tests terminfo reporting without accessing a clipboard.
 
 ### Matching scrollback eviction
 

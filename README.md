@@ -81,7 +81,7 @@ The host updates the kernel PTY size and writes each reply to the master once. T
 
 `GraphemeState::new()` starts a Unicode 17.0 default extended grapheme stream. Pass each decoded scalar to `push(ch)`. A true result marks a break before that scalar. Retain the state across input chunks. The end of the stream always closes the last cluster. The segmenter uses constant space.
 
-Terminal display also depends on mode 2027, cell width, and available storage. For example, the Unicode Prepend rule joins U+0600 and ASCII A in Ratty. The tested libghostty-vt build stores them separately. See [Unicode verification](TESTING.md#unicode-conformance) for the boundary tests and display limits.
+Terminal display also depends on mode 2027, cell width, and available storage. For example, the Unicode Prepend rule joins U+0600 and ASCII A in the boundary API. The terminal stores Latin-1 characters in separate cells after Prepend to match libghostty-vt. See [Unicode verification](TESTING.md#unicode-conformance) for the boundary tests and display limits.
 
 ## Scope and limits
 

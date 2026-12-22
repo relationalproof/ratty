@@ -773,8 +773,8 @@ fn grapheme_presentation_obeys_context_and_variation_selectors() {
         "👩🏾‍💻",
         "🇹🇼",
         "กำ",
-        "\u{600}A",
-        "\u{600}\u{600}A",
+        "\u{600}界",
+        "\u{600}\u{600}Ā",
         "🏴\u{e0067}\u{e007f}",
     ] {
         let mut t = Terminal::new(8, 2, 0).unwrap();
@@ -918,13 +918,19 @@ fn resize_keeps_bottom_distance_and_resets_scrolled_anchors() {
 }
 
 #[test]
-fn unicode_prepend_applies_before_ascii_across_feeds() {
-    let mut t = Terminal::new(8, 2, 0).unwrap();
-    t.feed("\u{600}".as_bytes());
-    t.feed(b"AB");
-    assert_eq!(t.viewport()[0].cells[0].text, "\u{600}A");
-    assert_eq!(t.viewport()[0].cells[1].kind, CellKind::Tail);
-    assert_eq!(t.viewport()[0].cells[2].text, "B");
+fn unicode_prepend_and_terminal_latin1_display_are_distinct() {
+    for ch in ['A', 'é', 'ÿ'] {
+        let mut state = GraphemeState::new();
+        assert!(state.push('\u{600}'));
+        assert!(!state.push(ch));
+        let mut t = Terminal::new(8, 2, 0).unwrap();
+        t.feed("\u{600}\u{600}".as_bytes());
+        assert_eq!(t.cursor().x, 1);
+        t.feed(ch.to_string().as_bytes());
+        assert_eq!(t.viewport()[0].cells[0].text, "\u{600}\u{600}");
+        assert_eq!(t.viewport()[0].cells[1].text, ch.to_string());
+        assert_eq!(t.cursor().x, 2);
+    }
 }
 
 #[test]

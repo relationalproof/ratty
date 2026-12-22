@@ -59,6 +59,11 @@
     "matched": 20,
     "differences": {}
   },
+  "prepend": {
+    "total": 18,
+    "matched": 18,
+    "differences": {}
+  },
   "scrollback": {
     "total": 5,
     "matched": 5,

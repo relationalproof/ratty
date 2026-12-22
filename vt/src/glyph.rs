@@ -49,6 +49,11 @@ impl Row {
 impl Terminal {
     /// A combining mark may arrive in a later feed, including at the right margin.
     pub(super) fn join(&mut self, ch: char) -> bool {
+        // libghostty prints Latin-1 scalars independently, including after
+        // Prepend. The public boundary iterator still applies Unicode GB9b.
+        if ch <= '\u{ff}' {
+            return false;
+        }
         let class = properties(ch) & 15;
         if class == CONTROL {
             return true;
@@ -92,7 +97,7 @@ impl Terminal {
         if base.text.len() + ch.len_utf8() > 128 {
             return true;
         }
-        let grow = base.kind == CellKind::Single && (!zero || ch == '\u{fe0f}');
+        let grow = base.kind == CellKind::Single && class != PREPEND && (!zero || ch == '\u{fe0f}');
         let shrink = base.kind == CellKind::Wide && ch == '\u{fe0e}';
         let style = base.style;
         row.cells[x].text.push(ch);
