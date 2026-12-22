@@ -211,7 +211,7 @@ fn placements_follow_reflow_history_and_screen_coordinates() {
     send(&mut t, "a=p,i=1,p=6,U=1,P=1");
     send(&mut t, "a=p,i=1,p=6,P=9");
     send(&mut t, "a=p,i=1,p=5,X=0,r=2,c=2");
-    assert_eq!(t.placements().len(), 4);
+    assert_eq!(t.placements().len(), 3);
     send(&mut t, "a=p,i=1,p=8,c=8");
     assert_eq!(t.cursor.x, 0);
 }
@@ -396,4 +396,31 @@ fn virtual_placement_inherits_columns_and_high_id() {
     assert_eq!(tiles.len(), 4);
     assert_eq!(tiles[3].image, 16777223);
     assert_eq!(tiles[3].clip, Some((1, 1)));
+}
+
+#[test]
+fn resetting_banks_releases_hidden_pins_and_discards_oversized_packets() {
+    let mut t = term(64);
+    send(&mut t, "a=T,i=7,s=1,v=1,C=1;YWJjZA==");
+    t.feed(b"\x1b[2K");
+    assert!(t.placements()[0].visible);
+    t.feed(b"\x1b[?47h");
+    t.set_image_limit(32);
+    t.feed(b"\x1b[?47l\x1b[4;1H");
+    send(&mut t, "a=T,i=7,s=1,v=1,C=1;YWJjZA==");
+    assert_eq!(t.placements()[0].row, 3);
+    t.feed(b"\n\n\n\n\x1b[3J");
+    assert!(t.placements().is_empty());
+    t.feed(b"\x1b[2J");
+    assert!(t.image(7).is_none());
+    t.feed(b"\x1b_G");
+    t.feed(&vec![b'a'; 5000]);
+    t.take_events();
+    t.set_graphics_host(true);
+    restore(&mut t);
+    t.feed(b"\x1b\\");
+    assert_eq!(
+        t.take_events(),
+        vec![crate::Event::Graphics(crate::Graphics::Overflow)]
+    );
 }

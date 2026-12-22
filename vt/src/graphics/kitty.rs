@@ -417,9 +417,57 @@ impl Bank {
     }
 }
 
+impl Bank {
+    // A pin can be shared by multiple placements at the same position.
+    fn reconcile<'a>(&mut self, rows: impl Iterator<Item = &'a mut crate::Row>) {
+        let mut wanted = std::collections::BTreeMap::new();
+        for p in &self.placements {
+            wanted.insert(p.pin, false);
+        }
+        for row in rows {
+            if let Some(cells) = row.cells.expanded.get_mut() {
+                for cell in cells {
+                    let pin = &mut cell.annotation.pin;
+                    if *pin != 0 {
+                        if let Some(found) = wanted.get_mut(pin) {
+                            *found = true;
+                        } else {
+                            *pin = 0;
+                        }
+                    }
+                }
+            }
+        }
+        self.placements.retain(|p| p.pin == 0 || wanted[&p.pin]);
+    }
+}
+
 impl Terminal {
+    pub(crate) fn prune_images(&mut self, clear: bool) {
+        let alt = self.is_alternate() as usize;
+        if let Some(engine) = &mut self.rasters {
+            let bank = &mut engine.banks[alt];
+            if clear {
+                *bank = Bank::default();
+            }
+            bank.reconcile(self.history.iter_mut().chain(&mut self.grid.rows));
+        }
+    }
+
     /// Enable built-in packet execution. Zero disables graphics. Reconfiguration clears resources.
     pub fn set_image_limit(&mut self, limit: usize) {
+        if self.rasters.is_some() {
+            self.prune_images(true);
+            for s in self
+                .primary
+                .iter_mut()
+                .chain(self.inactive_alt.as_deref_mut())
+            {
+                Bank::default().reconcile(s.history.iter_mut().chain(&mut s.grid.rows));
+            }
+            // Preserve the overflow sentinel when changing packet limits mid-command.
+            self.parser.payload.truncate(4097);
+        }
         self.graphics_host = limit != 0;
         self.rasters = (limit != 0).then(|| Box::new(Engine::new(limit)));
         self.dirty.fill(true);
@@ -440,6 +488,7 @@ impl Terminal {
         };
         let limit = engine.limit;
         let bank = &mut engine.banks[self.is_alternate() as usize];
+        let previous = bank.placements.len();
         match packet {
             Graphics::Overflow => bank.pending = None,
             Graphics::Kitty(data) => {
@@ -453,6 +502,9 @@ impl Terminal {
                     let _ = bank.place(self, id, Command::default());
                 }
             }
+        }
+        if previous > 0 && bank.placements.len() <= previous && bank.pending.is_none() {
+            bank.reconcile(self.history.iter_mut().chain(&mut self.grid.rows));
         }
         self.dirty.fill(true);
         self.rasters = Some(engine);

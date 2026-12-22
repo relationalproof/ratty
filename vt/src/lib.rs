@@ -376,6 +376,11 @@ impl Terminal {
         if mode == 1049 && on {
             self.escape(b'7');
         }
+        if (on && mode == 1049) || (!on && mode == 1047 && self.is_alternate()) {
+            if let Some(engine) = &mut self.rasters {
+                engine.banks[1] = Default::default();
+            }
+        }
         if (!on && mode == 1047 || on && mode == 1049) && self.is_alternate() {
             for row in &mut self.grid.rows {
                 row.wrapped = false;

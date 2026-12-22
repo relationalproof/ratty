@@ -76,6 +76,14 @@ class Graphics(unittest.TestCase):
         self.compare([b"abc", packet("a=T,i=7,p=1,s=1,v=1,f=24,c=2,r=2,C=1", b"ABC"),
                       (12, 5, 10, 20), b"\x1b[5;1H\n", b"\n", b"\x1b[?47h", b"\x1b[?47l"])
 
+    def test_lifetime(self):
+        transmit = packet("a=T,i=7,p=1,s=1,v=1,f=24,C=1", b"ABC")
+        for erase in [b"\x1b[2J", b"\x1b[2K", b"\x1b[4;1H\n\n\n\n\x1b[3J"]:
+            self.compare([transmit, erase])
+        for enter, leave in [(47, 47), (47, 1047), (1049, 1049)]:
+            start = f"\x1b[?{enter}h".encode()
+            self.compare([start, transmit, f"\x1b[?{leave}l".encode(), start])
+
     def test_multipart_and_error_replies(self):
         self.compare([packet("a=T,i=7,f=24,s=2,v=1,m=1", b"ABC"), packet("m=0", b"DEF")])
         for cmd in ["a=q,i=7", "a=p,i=7", "a=t,i=7,f=24,s=2,v=1", "a=q,i=7,t=f",

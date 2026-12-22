@@ -194,8 +194,10 @@ impl Terminal {
 
     /// Opt into bounded graphics packets. The host owns decoding and rendering.
     pub fn set_graphics_host(&mut self, enabled: bool) {
+        if self.rasters.is_some() {
+            self.set_image_limit(0);
+        }
         self.graphics_host = enabled;
-        self.rasters = None;
     }
 
     /// Return the number of bytes consumed. Drain events and retry the suffix
@@ -856,7 +858,14 @@ impl Terminal {
                         self.cols
                     };
                     let row = &mut self.grid[y as usize];
-                    if start == 0 && end == self.cols {
+                    if self.rasters.is_some() && row.cells.expanded.get().is_some() {
+                        for cell in &mut row.cells[start as usize..end as usize] {
+                            let pin = cell.annotation.pin;
+                            *cell = super::Cell::blank(self.style.bg);
+                            cell.annotation.pin = pin;
+                        }
+                        row.repair(self.style.bg);
+                    } else if start == 0 && end == self.cols {
                         row.cells.reset(self.style.bg);
                     } else {
                         row.cells[start as usize..end as usize]
@@ -887,5 +896,8 @@ impl Terminal {
             _ => return,
         }
         c.pending = wrap::after_csi(c.pending, op).unwrap_or(false);
+        if op == b'J' && (args[0] == 2 || args[0] == 3) {
+            self.prune_images(args[0] == 2);
+        }
     }
 }
