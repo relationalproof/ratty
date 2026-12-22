@@ -68,3 +68,22 @@ fn maximum_width() {
     assert!(after_csi(false, b'm') == Some(false));
     assert!(after_csi(true, b'Z').is_none());
 }
+
+/// Map a zero-based pointer cell to a bounded one-based VT coordinate.
+#[total]
+pub fn report_cell(index: u16, count: u16) -> u16
+    requires nonempty { 0 < count }
+    ensures coordinate { result ≡ min index (count - 1) + 1 }
+    ensures positive { 0 < result }
+    ensures bounded { result ≤ count }
+{
+    if index < count { index + 1 } else { count }
+}
+
+#[test]
+fn pointer_coordinates() {
+    assert_eq!(report_cell(0, 1), 1);
+    assert_eq!(report_cell(2, 8), 3);
+    assert_eq!(report_cell(8, 8), 8);
+    assert_eq!(report_cell(65535, 65535), 65535);
+}
