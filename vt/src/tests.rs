@@ -2069,3 +2069,35 @@ fn kitty_clipboard_packets_require_a_host_and_survive_checkpoints() {
     t.feed(b"\x1b]5522;type=unknown\x07\x1b]5522;type=read;!\x07");
     assert!(t.take_events().is_empty());
 }
+
+#[test]
+fn graphics_packets_are_bounded_opaque_and_opt_in() {
+    let bytes = b"\x1b_Ga=T,f=24;AQID\x1b\\\x1bP0;1;2q#0~\x1b\\!";
+    let mut t = Terminal::new(4, 1, 0).unwrap();
+    t.feed(bytes);
+    assert!(t.take_events().is_empty());
+    t.set_graphics_host(true);
+    t.feed(b"\x1bc");
+    t.take_events();
+    for b in bytes {
+        t.feed(&[*b]);
+        t = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    }
+    assert_eq!(
+        t.take_events(),
+        vec![
+            Event::Graphics(Graphics::Kitty(b"Ga=T,f=24;AQID".to_vec())),
+            Event::Graphics(Graphics::Sixel(b"0;1;2q#0~".to_vec()))
+        ]
+    );
+    assert_eq!(t.plain_text(), "!");
+    t.feed(b"\x1b_G");
+    t.feed(&[b'X'; 4096]);
+    t.feed(b"\x1b\\\x1b_ignored\x1b\\\x1b_G\x1b]2;hidden\x07\x1b\\\x1bPq\x1b\x1b\\\x1b_G\x18");
+    let mut t = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    assert_eq!(t.take_events(), vec![Event::Graphics(Graphics::Overflow)]);
+    t.feed(b"\x1b_Ga=q\x1b");
+    t.set_graphics_host(false);
+    t.feed(b"\\");
+    assert!(t.take_events().is_empty());
+}

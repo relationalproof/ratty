@@ -1,4 +1,4 @@
-//! OSC 52 and OSC 5522 only negotiates clipboard access. The host decides whether to
+//! OSC 52 and OSC 5522 negotiate clipboard access. The host decides whether to
 //! honor each event. No OS clipboard is read or modified by this module.
 use super::Terminator;
 

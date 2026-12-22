@@ -173,6 +173,15 @@ impl Writer {
                 self.byte(8);
                 self.bytes(&osc7501::encode(message, *end).map_err(|_| SnapshotError::Invalid)?);
             }
+            Event::Graphics(Graphics::Kitty(data)) => {
+                self.byte(12);
+                self.bytes(data);
+            }
+            Event::Graphics(Graphics::Sixel(data)) => {
+                self.byte(13);
+                self.bytes(data);
+            }
+            Event::Graphics(Graphics::Overflow) => self.byte(14),
             Event::KittyClipboard(packet) => {
                 self.byte(11);
                 self.bytes(&packet.packet);
@@ -422,6 +431,9 @@ impl<'a> Reader<'a> {
                     Terminator::Bel
                 },
             })),
+            12 => Event::Graphics(Graphics::Kitty(self.bytes(4096)?.to_vec())),
+            13 => Event::Graphics(Graphics::Sixel(self.bytes(4096)?.to_vec())),
+            14 => Event::Graphics(Graphics::Overflow),
             11 => {
                 let packet = self.bytes(4092)?;
                 let end = if self.flag()? {
@@ -518,6 +530,7 @@ impl Terminal {
             w.number(y);
         }
         w.flag(self.clipboard_host);
+        w.flag(self.graphics_host);
         w.flag(self.padded_queries);
         w.number(self.ansi);
         w.byte(self.modes.len() as u8);
@@ -621,6 +634,7 @@ impl Reader<'_> {
             None
         };
         let clipboard_host = self.flag()?;
+        let graphics_host = self.flag()?;
         let padded_queries = self.flag()?;
         let ansi = self.number()?;
         let mut modes = Vec::new();
@@ -669,6 +683,9 @@ impl Reader<'_> {
             State::Dcs,
             State::Opaque,
             State::OpaqueEsc,
+            State::Apc,
+            State::KittyEsc,
+            State::SixelEsc,
         ]
         .get(self.byte()? as usize)?;
         let payload = self.bytes(4097)?.to_vec();
@@ -732,6 +749,7 @@ impl Reader<'_> {
             style,
             metrics,
             clipboard_host,
+            graphics_host,
             padded_queries,
             ansi,
             modes,

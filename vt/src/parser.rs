@@ -15,6 +15,13 @@ pub(super) enum State {
     Dcs,
     Opaque,
     OpaqueEsc,
+    Apc,
+    KittyEsc,
+    SixelEsc,
+}
+
+pub(super) fn sixel(data: &[u8]) -> bool {
+    data.iter().find(|&&b| !b.is_ascii_digit() && b != b';') == Some(&b'q')
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -134,6 +141,11 @@ impl Terminal {
         3
     }
 
+    /// Opt into bounded graphics packets. The host owns decoding and rendering.
+    pub fn set_graphics_host(&mut self, enabled: bool) {
+        self.graphics_host = enabled;
+    }
+
     /// Return the number of bytes consumed. Drain events and retry the suffix
     /// on short writes, including a zero return when the queue is full.
     pub fn feed(&mut self, bytes: &[u8]) -> usize {
@@ -245,11 +257,44 @@ impl Terminal {
                     {
                         self.parser.state = Esc;
                         self.finish_dcs();
+                    } else if self.graphics_host && sixel(data) {
+                        self.parser.state = SixelEsc;
                     } else {
                         self.parser.state = OpaqueEsc;
                     }
                 } else {
                     self.parser.collect(b, OSC_LIMIT);
+                }
+                return;
+            }
+            Apc => {
+                if b == 27 {
+                    self.parser.state = if self.parser.payload.starts_with(b"G") {
+                        KittyEsc
+                    } else {
+                        OpaqueEsc
+                    };
+                } else {
+                    self.parser.collect(b, OSC_LIMIT);
+                }
+                return;
+            }
+            KittyEsc | SixelEsc => {
+                if b == b'\\' {
+                    if self.graphics_host {
+                        let data = std::mem::take(&mut self.parser.payload);
+                        let packet = if data.len() > OSC_LIMIT {
+                            super::Graphics::Overflow
+                        } else if self.parser.state == KittyEsc {
+                            super::Graphics::Kitty(data)
+                        } else {
+                            super::Graphics::Sixel(data)
+                        };
+                        self.events.push(Event::Graphics(packet));
+                    }
+                    self.parser.state = Ground;
+                } else {
+                    self.parser.state = if b == 27 { OpaqueEsc } else { Opaque };
                 }
                 return;
             }
@@ -314,6 +359,7 @@ impl Terminal {
                     b'[' => Csi,
                     b']' => Osc,
                     b'P' => Dcs,
+                    b'_' if self.graphics_host => Apc,
                     b'X' | b'^' | b'_' => Opaque,
                     32..=47 => Intermediate,
                     _ => {
@@ -445,10 +491,12 @@ impl Terminal {
                 }
                 let events = self.take_events();
                 let clipboard_host = self.clipboard_host;
+                let graphics_host = self.graphics_host;
                 let padded = self.padded_queries;
                 let metrics = self.metrics;
                 *self = Self::with_budget(self.cols, self.rows, self.budget).unwrap();
                 self.clipboard_host = clipboard_host;
+                self.graphics_host = graphics_host;
                 self.padded_queries = padded;
                 self.metrics = metrics;
                 self.events = events;

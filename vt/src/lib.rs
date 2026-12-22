@@ -36,6 +36,8 @@ pub enum Event {
     Bell,
     Clipboard(Clipboard),
     KittyClipboard(KittyClipboard),
+    /// Complete APC G or Sixel DCS body, including its command prefix.
+    Graphics(Graphics),
     Title(String),
     WorkingDirectory(String),
     Prompt(String),
@@ -45,6 +47,14 @@ pub enum Event {
     SynchronizedOutput(bool),
     PtyWrite(Vec<u8>),
     Reset,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Graphics {
+    Kitty(Vec<u8>),
+    Sixel(Vec<u8>),
+    /// Drop any pending multipart transfer after an oversized packet.
+    Overflow,
 }
 
 const MAX_CELLS: usize = 1_048_576;
@@ -194,6 +204,7 @@ pub struct Terminal {
     tabs: Vec<bool>,
     input: input::InputModes,
     clipboard_host: bool,
+    graphics_host: bool,
     padded_queries: bool,
     parser: parser::Parser,
     events: Vec<Event>,
@@ -260,6 +271,7 @@ impl Terminal {
             input: input::InputModes::default(),
             keys: vec![0],
             clipboard_host: false,
+            graphics_host: false,
             padded_queries: false,
             parser: parser::Parser::new(),
             events: Vec::new(),
