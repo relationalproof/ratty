@@ -3,6 +3,7 @@ mod animation;
 mod placeholder;
 mod png;
 mod sixel;
+pub use sixel::SixelDecoder;
 
 /// External Kitty media. Hosts retain ownership of these resources.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

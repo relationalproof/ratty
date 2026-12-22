@@ -49,17 +49,54 @@ fn color(mode: u32, a: u32, b: u32, c: u32) -> Option<[u8; 4]> {
     }
 }
 
-fn scan(mut data: &[u8], mut output: Option<&mut Bitmap>) -> Option<(u32, u32)> {
-    let (mut x, mut y, mut width, mut height, mut steps) = (0u32, 0u32, 0u32, 0u32, 0usize);
-    let mut palette = [[0, 0, 0, 255]; 256];
-    for (i, p) in palette.iter_mut().enumerate().take(16) {
-        let v = if i < 8 { 192 } else { 255 };
-        for j in 0..3 {
-            if i & (1 << j) != 0 {
-                p[j] = v;
-            }
+/// Color registers retained across successful Sixel transfers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SixelDecoder(pub(crate) [[u8; 4]; 256]);
+
+impl Default for SixelDecoder {
+    fn default() -> Self {
+        // DEC colors followed by the cube and gray ramp used by libsixel.
+        let initial = [
+            [0, 0, 0],
+            [51, 51, 204],
+            [204, 33, 33],
+            [51, 204, 51],
+            [204, 51, 204],
+            [51, 204, 204],
+            [204, 204, 51],
+            [135, 135, 135],
+            [66, 66, 66],
+            [84, 84, 153],
+            [153, 66, 66],
+            [84, 153, 84],
+            [153, 84, 153],
+            [84, 153, 153],
+            [153, 153, 84],
+            [204, 204, 204],
+        ];
+        let mut colors = [[0, 0, 0, 255]; 256];
+        for (i, pixel) in colors.iter_mut().enumerate() {
+            let rgb = if i < 16 {
+                initial[i]
+            } else if i < 232 {
+                let k = (i - 16) as u8;
+                [k / 36 * 42, k / 6 % 6 * 42, k % 6 * 42]
+            } else {
+                [(i - 232) as u8 * 11; 3]
+            };
+            pixel[..3].copy_from_slice(&rgb);
         }
+        Self(colors)
     }
+}
+
+fn scan(
+    mut data: &[u8],
+    mut output: Option<&mut Bitmap>,
+    palette: &mut [[u8; 4]; 256],
+    ratio: &mut (u32, u32),
+) -> Option<(u32, u32)> {
+    let (mut x, mut y, mut width, mut height, mut steps) = (0u32, 0u32, 0u32, 0u32, 0usize);
     let mut ink = 15;
     while let Some((&op, rest)) = data.split_first() {
         data = rest;
@@ -79,7 +116,10 @@ fn scan(mut data: &[u8], mut output: Option<&mut Bitmap>) -> Option<(u32, u32)> 
                 continue;
             }
             b'"' => {
-                let [_, _, w, h, _] = params(&mut data)?;
+                let [pan, pad, w, h, _] = params(&mut data)?;
+                if pan > 0 && pad > 0 {
+                    *ratio = (pan, pad);
+                }
                 width = width.max(w);
                 height = height.max(h);
                 continue;
@@ -130,14 +170,37 @@ fn scan(mut data: &[u8], mut output: Option<&mut Bitmap>) -> Option<(u32, u32)> 
 
 impl Bitmap {
     /// Decode a numeric DCS header followed by q and the Sixel data, excluding ST.
-    pub fn from_sixel(mut data: &[u8], limit: usize) -> Option<Self> {
-        let transparent = params(&mut data)?[1] == 1;
+    pub fn from_sixel(data: &[u8], limit: usize) -> Option<Self> {
+        SixelDecoder::default().decode(data, limit, false)
+    }
+}
+
+impl SixelDecoder {
+    /// Decode using persistent registers. Optionally honor vertical pixel aspect.
+    pub fn decode(&mut self, mut data: &[u8], limit: usize, aspect: bool) -> Option<Bitmap> {
+        let header = params(&mut data)?;
+        let mut ratio = (
+            match header[0] {
+                2 => 5,
+                3 | 4 => 3,
+                7..=9 => 1,
+                _ => 2,
+            },
+            1,
+        );
         let body = data.strip_prefix(b"q")?;
-        let (width, height) = scan(body, None)?;
+        let mut colors = self.0;
+        let (width, height) = scan(body, None, &mut colors, &mut ratio)?;
+        let out_h = if aspect {
+            (height as u64 * ratio.0 as u64).div_ceil(ratio.1 as u64) as u32
+        } else {
+            height
+        };
+        let bytes = size(width, out_h, limit)?;
         let mut rgba = vec![0; size(width, height, limit)?];
-        if !transparent {
-            for p in rgba.chunks_exact_mut(4) {
-                p[3] = 255;
+        if header[1] != 1 {
+            for pixel in rgba.chunks_exact_mut(4) {
+                pixel.copy_from_slice(&colors[0]);
             }
         }
         let mut bitmap = Bitmap {
@@ -145,7 +208,19 @@ impl Bitmap {
             height,
             rgba,
         };
-        scan(body, Some(&mut bitmap))?;
+        colors = self.0;
+        scan(body, Some(&mut bitmap), &mut colors, &mut ratio)?;
+        self.0 = colors;
+        if out_h != height {
+            let stride = width as usize * 4;
+            let mut scaled = Vec::with_capacity(bytes);
+            for y in 0..out_h {
+                let start = (y * ratio.1 / ratio.0) as usize * stride;
+                scaled.extend_from_slice(&bitmap.rgba[start..start + stride]);
+            }
+            bitmap.height = out_h;
+            bitmap.rgba = scaled;
+        }
         Some(bitmap)
     }
 }

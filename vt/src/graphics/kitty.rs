@@ -142,6 +142,7 @@ pub(crate) struct Bank {
 pub(crate) struct Engine {
     pub limit: usize,
     pub banks: [Bank; 2],
+    pub sixel: super::SixelDecoder,
 }
 
 impl Engine {
@@ -149,6 +150,7 @@ impl Engine {
         Self {
             limit: limit.min(MAX_BYTES),
             banks: Default::default(),
+            sixel: Default::default(),
         }
     }
 }
@@ -540,7 +542,7 @@ impl Terminal {
                 }
             }
             Graphics::Sixel(data) => {
-                if let Some(bitmap) = Bitmap::from_sixel(&data, limit) {
+                if let Some(bitmap) = engine.sixel.decode(&data, limit, false) {
                     let id = bank.insert(0, 0, bitmap, limit);
                     let _ = bank.place(self, id, Command::default());
                 }

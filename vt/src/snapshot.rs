@@ -6,7 +6,7 @@ use parser::State;
 use std::sync::Arc;
 
 use graphics::kitty::{Command, Engine, Image, Placement};
-pub const SNAPSHOT_VERSION: u16 = 2;
+pub const SNAPSHOT_VERSION: u16 = 3;
 const MAGIC: &[u8] = b"RATTYVT\0";
 const LIMIT: usize = 128 << 20;
 
@@ -522,7 +522,18 @@ impl Terminal {
             ..Writer::default()
         };
         w.data.extend_from_slice(MAGIC);
-        w.word(if w.raster { SNAPSHOT_VERSION } else { 1 });
+        let palette = self
+            .rasters
+            .as_ref()
+            .map(|e| &e.sixel)
+            .filter(|d| **d != graphics::SixelDecoder::default());
+        w.word(if palette.is_some() {
+            SNAPSHOT_VERSION
+        } else if w.raster {
+            2
+        } else {
+            1
+        });
         w.word(self.cols);
         w.word(self.rows);
         w.number(self.budget.lines as u32);
@@ -576,6 +587,11 @@ impl Terminal {
         }
         if let Some(e) = &self.rasters {
             w.engine(e)?;
+            if let Some(colors) = palette {
+                for color in &colors.0 {
+                    w.data.extend_from_slice(&color[..3]);
+                }
+            }
         }
         let sum = checksum(&w.data);
         w.data.extend_from_slice(&sum.to_le_bytes());
@@ -600,7 +616,7 @@ impl Terminal {
             return Err(SnapshotError::Invalid);
         }
         let version = u16::from_le_bytes([image[8], image[9]]);
-        if !matches!(version, 1 | SNAPSHOT_VERSION) {
+        if !(1..=SNAPSHOT_VERSION).contains(&version) {
             return Err(SnapshotError::UnsupportedVersion);
         }
         let (frame, sum) = image.split_at(image.len() - 8);
@@ -609,15 +625,15 @@ impl Terminal {
         }
         let mut reader = Reader {
             data: &frame[10..],
-            raster: version == SNAPSHOT_VERSION,
+            raster: version >= 2,
             last: None,
         };
-        reader.terminal().ok_or(SnapshotError::Invalid)
+        reader.terminal(version).ok_or(SnapshotError::Invalid)
     }
 }
 
 impl Reader<'_> {
-    fn terminal(&mut self) -> Option<Terminal> {
+    fn terminal(&mut self, version: u16) -> Option<Terminal> {
         let cols = self.word()?;
         let rows = self.word()?;
         let lines = self.number()? as usize;
@@ -770,7 +786,13 @@ impl Reader<'_> {
             return None;
         }
         let rasters = if self.raster {
-            Some(Box::new(self.engine()?))
+            let mut engine = self.engine()?;
+            if version >= 3 {
+                for color in &mut engine.sixel.0 {
+                    color[..3].copy_from_slice(self.take(3)?);
+                }
+            }
+            Some(Box::new(engine))
         } else {
             None
         };

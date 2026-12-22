@@ -495,3 +495,30 @@ fn enforce_image_and_placement_caps_before_copying() {
         )]
     );
 }
+
+#[test]
+fn sixel_palette_checkpoint_and_pixel_aspect() {
+    let mut t = term(128);
+    assert_eq!(t.snapshot().unwrap()[8], 2);
+    t.feed(b"\x1bP0;1q#4;2;100;0;0@\x1b\\");
+    assert_eq!(t.snapshot().unwrap()[8], 3);
+    restore(&mut t);
+    t.feed(b"\x1bP0;1q#4;2;0;100;0!300@\x1b\\\x1bP0;1q#4@\x1b\\");
+    assert_eq!(t.image(2).unwrap().pixels(), [255, 0, 0, 255]);
+    t.feed(b"\x1bc");
+    assert_eq!(t.snapshot().unwrap()[8], 2);
+    let mut decoder = SixelDecoder::default();
+    for (macro_id, rows) in [(0, 2), (2, 5), (3, 3), (7, 1)] {
+        let image = decoder
+            .decode(format!("{macro_id}q@").as_bytes(), 32, true)
+            .unwrap();
+        assert_eq!(image.height(), rows);
+    }
+    let data = b"q\"3;2;1;2#2@";
+    assert!(decoder.decode(data, 8, true).is_none());
+    let img = decoder.decode(data, 12, true).unwrap();
+    assert_eq!(
+        img.pixels(),
+        [204, 33, 33, 255, 204, 33, 33, 255, 0, 0, 0, 255]
+    );
+}
