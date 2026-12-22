@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if ! rustc --version >/dev/null 2>&1 && [[ -x "$HOME/.cargo/bin/rustc" ]]; then
+    export PATH="$HOME/.cargo/bin:$PATH"
+fi
 jobs=()
 if [[ -n ${BAZEL_JOBS:-} ]]; then jobs=("--jobs=$BAZEL_JOBS"); fi
 "${BAZEL:-../rattle/rattle/build/bazel}" build "${jobs[@]}" //bench:ratty_probe

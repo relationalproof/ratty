@@ -33,7 +33,7 @@ if "$strict"; then
 fi
 if "$frames"; then python3 -B bench/test_latency.py; fi
 if "$fuzz"; then
-    python3 -B bench/test_fuzz.py
     python3 -B bench/fuzz.py --seed 7501 --cases 4096
     python3 -B bench/fuzz.py --seed 20261221 --cases 4096
+    python3 -B bench/test_fuzz.py
 fi
