@@ -41,6 +41,16 @@ class TestFuzz(unittest.TestCase):
             with self.assertRaises(ValueError):
                 fuzz.decode(dict(version=2, history=0, chunk=1, steps=[{"input": raw.hex()}]))
 
+    def test_every_byte_migration_against_uninterrupted_reference(self):
+        from geometry import compare_steps
+
+        for stream in ["\x1b]8;id=p;https://example.org\x1b\\界é❤️\x1b]8;;\x07",
+                       "\x1b[?1049h\x1b[>15u\x1b[?u\x1b[6n\x1b[?1049l",
+                       "\x1b[1;38;2;1;2;3m🧑🏽‍🚀\x1b[0m\x1bP$qm\x1b\\",
+                       "\x1b]133;A\x07$ \x1b]133;B\x07ls\r\n\x1b]133;C\x07result"]:
+            ops = [(9, 3), stream.encode(), (5, 4), b"\x1b[6n"]
+            self.assertEqual(compare_steps(ops, chunks=(1,), restore=True), {})
+
     def test_replay_limits(self):
         for op in ({"write": ""}, {"write": "xx"}, {"resize": [10, 0]},
                    {"resize": [65536, 4]}, {"resize": [1, 1], "write": "61"}, {}):

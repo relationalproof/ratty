@@ -92,7 +92,8 @@ def interactive(seed, index):
 
 def compare(history, chunk, steps):
     try:
-        return compare_steps(steps, history, (chunk,), bulk=True)
+        return compare_steps(steps, history, (chunk,), bulk=True,
+                             restore=any(isinstance(op, HostInput) for op in steps))
     except (EOFError, BrokenPipeError, TimeoutError, RuntimeError, ValueError) as exc:
         # A probe failure must retain the full input even without a decoded frame.
         return dict(step=len(steps) - 1, differences={type(exc).__name__: str(exc)})

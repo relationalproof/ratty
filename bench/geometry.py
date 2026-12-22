@@ -75,7 +75,7 @@ class HostInput:
     data: bytes
 
 
-def compare_steps(steps, history=1000, chunks=(1, 7, 16384), *, bulk=False):
+def compare_steps(steps, history=1000, chunks=(1, 7, 16384), *, bulk=False, restore=False):
     for chunk in chunks:
         cols, rows = COLS, ROWS
         with (session("ratty", history, chunk=chunk) as ratty,
@@ -96,6 +96,12 @@ def compare_steps(steps, history=1000, chunks=(1, 7, 16384), *, bulk=False):
                     parts = (op[j:j + chunk] for j in range(0, len(op), chunk))
                 for part, block in enumerate(parts):
                     a, b = ratty(block)[2], ghostty(block)[2]
+                    if restore:
+                        # The trace has already been drained. Only the state
+                        # following the trace is present in the restored dump.
+                        resumed = ratty(b"V", host_input=True)[2]
+                        if resumed != a[4 + int.from_bytes(a[:4], "little"):]:
+                            return dict(step=i, chunk=chunk, part=part, differences={"restore": True})
                     if a != b:
                         return dict(step=i, chunk=chunk, part=part, differences=differences(
                             decode(a, cols=cols, rows=rows), decode(b, cols=cols, rows=rows), cols))

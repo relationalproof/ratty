@@ -105,6 +105,12 @@ impl Engine {
 
     fn input(&mut self, data: &[u8], out: &mut Vec<u8>) {
         match data[0] {
+            b'V' => {
+                let image = self.0.snapshot().unwrap();
+                self.0 = Terminal::restore(&image).unwrap();
+                assert_eq!(image, self.0.snapshot().unwrap());
+                self.dump(out);
+            }
             b'S' => {
                 let needle = std::str::from_utf8(&data[1..]).unwrap();
                 let count = self.0.search(needle, usize::MAX).len();
