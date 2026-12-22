@@ -8,6 +8,21 @@ from verify import compare, trace_info
 
 
 class TestProbes(unittest.TestCase):
+    def test_regression_review(self):
+        import regression
+
+        def record(rate, digest="same"):
+            return dict(chunk=64, throughput_history=0, workloads=dict(
+                sample=dict(sha256=digest, median_mib_s=dict(ratty=rate, ghostty=100))))
+
+        self.assertFalse(regression.compare(record(200), record(190), 15)[0]["review"])
+        self.assertTrue(regression.compare(record(200), record(150), 15)[0]["review"])
+        self.assertTrue(regression.compare(record(105), record(99), 15)[0]["review"])
+        for invalid in (record(0), record(200, "changed"), dict(record(200), chunk=7),
+                        dict(record(200), workloads={})):
+            with self.assertRaises(ValueError):
+                regression.compare(record(200), invalid, 15)
+
     def test_color_flags_and_replies(self):
         data = b"\x1b[1;3;4:3;58;2;3;4;5mA\x1b[6n\x07\x1b[5n"
         self.assertEqual(compare(data), {})
