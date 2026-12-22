@@ -1669,3 +1669,25 @@ fn late_width_change_at_the_margin_preserves_the_entire_cluster() {
         }
     }
 }
+
+#[test]
+fn complete_csi_matches_bytewise_controls_and_event_pressure() {
+    let mut data = vec![7; 225];
+    data.extend_from_slice(b"\x1b[?2033h\x1b[?2033$p\x1b[?1;25s");
+    let mut a = Terminal::new(10, 2, 0).unwrap();
+    let mut b = Terminal::new(10, 2, 0).unwrap();
+    let mut full = Terminal::new(10, 2, 0).unwrap();
+    assert_eq!(full.feed(&data), 232);
+    for piece in [
+        &data[..232],
+        &data[232..],
+        b"\x1b[38;2;21;22;23mx\x1b[1\x07;3Hz\x1b[4mA\x1b[0m",
+    ] {
+        assert_eq!(a.feed(piece), piece.len());
+        for byte in piece {
+            b.feed(&[*byte]);
+        }
+        assert_eq!(a.take_events(), b.take_events());
+        assert_eq!(a, b);
+    }
+}

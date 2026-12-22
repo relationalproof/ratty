@@ -164,6 +164,22 @@ impl Terminal {
                     i += self.ascii_run(&bytes[i..]);
                     continue;
                 }
+                // Dispatch a complete CSI in one pass. Split tokens, embedded
+                // controls, and a nearly full queue use the streaming path.
+                if b == 27 && bytes.get(i + 1) == Some(&b'[') && self.events.len() <= 224 {
+                    let rest = &bytes[i + 2..];
+                    let mut end = 0;
+                    while end < rest.len() && end < CSI_LIMIT && (32..64).contains(&rest[end]) {
+                        end += 1;
+                    }
+                    if let Some(&op @ 64..=126) = rest.get(end) {
+                        self.parser.payload.clear();
+                        self.parser.payload.extend_from_slice(&rest[..end]);
+                        self.csi(op);
+                        i += end + 3;
+                        continue;
+                    }
+                }
                 if b == b'\r' && bytes.get(i + 1) == Some(&b'\n') {
                     self.cursor.x = 0;
                     self.line_feed();
