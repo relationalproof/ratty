@@ -19,6 +19,20 @@ Keep input events in order with application output, resizes, and PTY replies. En
 - Check `term.paste_needs_confirmation(bytes)` before a paste. It flags an embedded closing marker and unbracketed line breaks. Apply your clipboard policy and call `term.encode_paste(bytes)` only after approval. Ratty replaces selected control bytes with spaces and converts unbracketed LF to CR.
 - Call `term.encode_focus(focused)` on focus changes. Mode 1004 controls whether it produces a report.
 
+## Annotations and clipboard
+
+OSC 8 sets `cell.annotation.link` to a shared URI and optional explicit ID. An empty URI closes the current link. Both halves of a wide glyph carry the link. Treat targets as untrusted text. Apply the host's URI policy and require user action before opening a link.
+
+OSC 133 marks cells with `Semantic::Prompt`, `Input`, or `Output`. Use `semantic()` for the current pen and `cursor_at_prompt()` for the active prompt context. Alternate screens always report false for the latter. A and N start a fresh prompt, P starts one in place, B and I mark input, C and D mark output, and L requests a fresh line. I clears the input role at line feed. `Event::Prompt` retains the marker and options, including the exit status in D. Ratty does not execute shell actions.
+
+OSC 52 delivers `Event::Clipboard`. For `Clipboard::Write { targets, data }`, check permission for the destination and validate the decoded bytes before changing the clipboard. Empty data requests clearing it. For `Clipboard::Read(query)`, inspect `query.targets()` and obtain approval before reading anything. Send `query.reply(&bytes)` once through the originating PTY. Deny a request by dropping it. Never use the probe's automatic test policy in a real host.
+
+A single p or s selects primary or selection storage. An empty selector or another single byte routes to c. Multiple selectors and invalid Base64 are ignored. The 4,096-byte OSC limit includes the command and encoded payload. `set_clipboard_host(true)` opts into DEC 5522 mode reporting and survives reset. It grants no clipboard permissions. Kitty clipboard transactions are outside this API.
+
+## Extracting text
+
+`logical_text()` joins soft wraps across retained history and the viewport and trims spaces at hard line ends. `plain_text()` only covers physical viewport rows. `extract(selection)` accepts reversed endpoints, expands a partial wide glyph, skips margin padding, and returns `None` for invalid coordinates. Rectangles keep physical line breaks. `search(needle, limit)` returns no results for an empty query or zero limit. It scans retained text and builds a temporary position index. The limit bounds the result count. Search reads compact cells without expanding the rows.
+
 ## Additional checks before production use
 
 - Validate resize and reflow with your own sessions. Bound history in both lines and bytes. Measure memory with the intended number of background panes.
