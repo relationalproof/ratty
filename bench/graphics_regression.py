@@ -6,7 +6,16 @@ from pathlib import Path
 
 from probes import ROOT
 
-BASELINE = ROOT / "bench/results/v0.7.0/graphics-bench.json"
+BASELINE = ROOT / "bench/results/v0.8.0/run-1/graphics-bench.json"
+
+
+def select_baseline(after, path=BASELINE):
+    before = json.loads(path.read_text())
+    if path == BASELINE and before["cpu"] != after["cpu"]:
+        alternate = json.loads((path.parent.parent / "xeon" / path.name).read_text())
+        if alternate["cpu"] == after["cpu"]:
+            return alternate
+    return before
 
 
 def compare(before, after, tolerance=20):
@@ -49,8 +58,8 @@ def main():
     parser.add_argument("--fail", action="store_true")
     parser.add_argument("--json", type=Path, default=ROOT / "build/graphics-regression.json")
     args = parser.parse_args()
-    report = compare(json.loads(args.baseline.read_text()),
-                     json.loads(args.measurement.read_text()), args.tolerance)
+    after = json.loads(args.measurement.read_text())
+    report = compare(select_baseline(after, args.baseline), after, args.tolerance)
     args.json.parent.mkdir(parents=True, exist_ok=True)
     args.json.write_text(json.dumps(report, indent=2) + "\n")
     print("### CPU image compositor and memory\n")
