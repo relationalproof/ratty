@@ -173,6 +173,11 @@ impl Writer {
                 self.byte(8);
                 self.bytes(&osc7501::encode(message, *end).map_err(|_| SnapshotError::Invalid)?);
             }
+            Event::KittyClipboard(packet) => {
+                self.byte(11);
+                self.bytes(&packet.packet);
+                self.flag(packet.end == Terminator::St);
+            }
             Event::Clipboard(Clipboard::Read(q)) => {
                 self.byte(9);
                 self.string(q.targets());
@@ -417,6 +422,15 @@ impl<'a> Reader<'a> {
                     Terminator::Bel
                 },
             })),
+            11 => {
+                let packet = self.bytes(4092)?;
+                let end = if self.flag()? {
+                    Terminator::St
+                } else {
+                    Terminator::Bel
+                };
+                Event::KittyClipboard(KittyClipboard::parse(packet, end)?)
+            }
             10 => Event::Clipboard(Clipboard::Write {
                 targets: self.target()?,
                 data: self.bytes(4096)?.to_vec(),

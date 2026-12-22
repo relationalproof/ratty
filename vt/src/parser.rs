@@ -344,6 +344,17 @@ impl Terminal {
     fn finish_osc(&mut self, st: bool) {
         self.parser.state = State::Ground;
         let data = &self.parser.payload;
+        if self.clipboard_host && data.starts_with(b"5522;") {
+            let end = if st {
+                super::Terminator::St
+            } else {
+                super::Terminator::Bel
+            };
+            if let Some(packet) = super::KittyClipboard::parse(&data[5..], end) {
+                self.events.push(Event::KittyClipboard(packet));
+            }
+            return;
+        }
         if data.len() > OSC_LIMIT {
             return;
         }

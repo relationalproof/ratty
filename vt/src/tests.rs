@@ -2005,3 +2005,67 @@ fn horizontal_margins_wrap_wide_and_joined_glyphs() {
         assert_eq!((t.cursor.x, t.cursor.y), (1, 2));
     }
 }
+
+#[test]
+fn kitty_clipboard_packets_require_a_host_and_survive_checkpoints() {
+    let read = b"\x1b]5522;type=read:loc=primary:id=x*;dGV4dC9wbGFpbg==\x1b\\";
+    let mut t = Terminal::new(5, 1, 0).unwrap();
+    t.feed(read);
+    assert!(t.take_events().is_empty());
+    t.set_clipboard_host(true);
+    for b in read {
+        t.feed(&[*b]);
+        t = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    }
+    let Event::KittyClipboard(q) = t.take_events().pop().unwrap() else {
+        panic!()
+    };
+    assert!(q.primary);
+    assert_eq!(q.id(), "x");
+    assert!(q.read_reply("other", b"").is_none() && q.write_reply(true).is_none());
+    assert_eq!(q.read_reply("text/plain",b"Ghostty").unwrap(),b"\x1b]5522;type=read:status=OK:loc=primary:id=x\x1b\\\x1b]5522;type=read:status=DATA:loc=primary:id=x:mime=dGV4dC9wbGFpbg==;R2hvc3R0eQ==\x1b\\\x1b]5522;type=read:status=DONE:loc=primary:id=x\x1b\\");
+    t.feed(b"\x1b]5522;type=write:id=42:other=a\x07\x1b]5522;type=wdata:mime=dGV4dC9wbGFpbg==;YQ==\x07\x1b]5522;type=wdata\x07");
+    let mut events = Terminal::restore(&t.snapshot().unwrap())
+        .unwrap()
+        .take_events()
+        .into_iter();
+    let Some(Event::KittyClipboard(q)) = events.next() else {
+        panic!()
+    };
+    assert!(q.read_reply("", b"").is_none());
+    assert_eq!(
+        q.write_reply(false).unwrap(),
+        b"\x1b]5522;type=write:status=EPERM:id=42\x07"
+    );
+    assert_eq!(
+        q.write_reply(true).unwrap(),
+        b"\x1b]5522;type=write:status=DONE:id=42\x07"
+    );
+    let Some(Event::KittyClipboard(q)) = events.next() else {
+        panic!()
+    };
+    assert_eq!(
+        q.operation,
+        KittyOperation::Data {
+            mime: "text/plain".into(),
+            base64: "YQ==".into()
+        }
+    );
+    assert!(
+        matches!(events.next(),Some(Event::KittyClipboard(q)) if q.operation==KittyOperation::Commit)
+    );
+    t.take_events();
+    for data in [
+        "type=wdata:mime=a",
+        "type=wdata:mime=YQ==;!",
+        "type=walias",
+        &"x".repeat(4092),
+    ] {
+        t.feed(format!("\x1b]5522;{data}\x07").as_bytes());
+        assert!(
+            matches!(t.take_events().pop(),Some(Event::KittyClipboard(q)) if q.operation==KittyOperation::Abort)
+        );
+    }
+    t.feed(b"\x1b]5522;type=unknown\x07\x1b]5522;type=read;!\x07");
+    assert!(t.take_events().is_empty());
+}

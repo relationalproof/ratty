@@ -7,7 +7,7 @@ pub use annotations::{Annotation, Hyperlink, Semantic};
 mod cells;
 mod clipboard;
 pub use cells::Cells;
-pub use clipboard::{Clipboard, ClipboardQuery};
+pub use clipboard::{Clipboard, ClipboardQuery, KittyClipboard, KittyOperation};
 #[cfg(test)]
 mod breaks;
 mod glyph;
@@ -35,6 +35,7 @@ pub use text::{Search, Selection, TextPoint};
 pub enum Event {
     Bell,
     Clipboard(Clipboard),
+    KittyClipboard(KittyClipboard),
     Title(String),
     WorkingDirectory(String),
     Prompt(String),
