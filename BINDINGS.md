@@ -6,7 +6,7 @@ The [portable workflow](.github/workflows/ports.yml) compiles the same VT source
 | --- | --- | --- |
 | `ratty-abi1-linux-x86_64.tar.gz` | Ubuntu 24.04 x86-64 | C, C++, Rust, Python, Go, PTY |
 | `ratty-abi1-linux-aarch64.tar.gz` | Ubuntu 24.04 ARM64 | Same native binding checks |
-| `ratty-abi1-macos-arm64.tar.gz` | macOS 15 Apple Silicon | Same native binding checks |
+| `ratty-abi1-macos-arm64.tar.gz` | macOS 26 Apple Silicon | Same native binding checks |
 | `ratty-wasm.tar.gz` | WebAssembly, wasm32 | Node, Python exchange, Chrome with WebGL 2 |
 
 Download the [release](https://github.com/relationalproof/ratty/releases/tag/v0.9.0) for prebuilt libraries. The Rust, Python, and Go packages are source directories in the tagged checkout. These bindings cover creation, feed, resize, visible text, event batches, snapshots, and restoration. The JavaScript binding adds image limits and texture updates. Use [ABI 1](ABI.md) directly for individual cells and keyboard or mouse encoding.
