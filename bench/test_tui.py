@@ -1,5 +1,6 @@
 """Drive live terminal applications through the negotiated input encoders."""
 from contextlib import contextmanager
+import fcntl
 import os
 from pathlib import Path
 import pty
@@ -46,7 +47,63 @@ def pager(multiplex):
             os.close(slave)
 
 
+def controlling_terminal():
+    os.setsid()
+    fcntl.ioctl(0, termios.TIOCSCTTY, 0)
+
+
+@contextmanager
+def interactive_shell():
+    """Start Bash with a private home and a controlling terminal for fzf."""
+    with tempfile.TemporaryDirectory() as home:
+        env = dict(PATH=os.environ["PATH"], HOME=home, TERM="xterm-256color", LANG="C.UTF-8",
+                   PS1=r"\[\e]133;A\a\]ratty> \[\e]133;B\a\]", HISTFILE="/dev/null")
+        Path(home, "choices").write_text("Alpha\nBravo\nCharlie\n")
+        master, slave = pty.openpty()
+        try:
+            termios.tcsetwinsize(slave, (ROWS, COLS))
+            with subprocess.Popen(["bash", "--noprofile", "--norc", "-i"], cwd=home, env=env,
+                                  stdin=slave, stdout=slave, stderr=slave,
+                                  preexec_fn=controlling_terminal) as process:
+                try:
+                    yield master
+                finally:
+                    process.kill()
+        finally:
+            os.close(master)
+            os.close(slave)
+
+
 class TestTui(unittest.TestCase):
+    def test_readline(self):
+        screens = []
+        for engine in ENGINES:
+            with interactive_shell() as master, host(engine, master) as t:
+                self.assertIn("ratty>", text(t.pump()))
+                t.pump(t.encode(b"Pecho Raty"))
+                t.pump(t.encode(key(76)))
+                result = t.pump(t.encode(key(39, text="t", base=116), key(58)))
+                self.assertIn("Ratty", text(result)[COLS:])
+                screens.append(text(result))
+        self.assertEqual(*screens)
+
+    def test_fzf(self):
+        results = []
+        for engine in ENGINES:
+            with interactive_shell() as master, host(engine, master) as t:
+                t.pump()
+                command = b"Pfzf --reverse --no-sort --no-mouse < choices"
+                initial = t.pump(t.encode(command, key(58)), quiet=0.5)
+                self.assertIn("Charlie", text(initial))
+                filtered = t.pump(t.encode(key(21, text="b", base=98)))
+                self.assertIn("Bravo", text(filtered))
+                self.assertNotIn("Charlie", text(filtered))
+                result = t.pump(t.encode(key(58)), quiet=0.5)
+                self.assertIn("Bravo", text(result))
+                self.assertIn("ratty>", text(result)[COLS:])
+                results.append(text(result))
+        self.assertEqual(*results)
+
     def test_editor(self):
         results = {}
         for engine in ENGINES:
