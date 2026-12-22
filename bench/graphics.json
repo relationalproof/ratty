@@ -4,6 +4,10 @@
   "seed": 7501,
   "sessions": 166,
   "checkpoints": 977,
+  "renderers": [
+    "full",
+    "incremental"
+  ],
   "pixels": 7549920,
   "groups": {
     "alpha_and_clipping": {

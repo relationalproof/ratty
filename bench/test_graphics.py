@@ -48,20 +48,29 @@ class Graphics(unittest.TestCase):
     def compare(self, steps, key=7, chunk=1):
         keys = key if isinstance(key, tuple) else (key,)
         pixels = 0
-        with session("ratty", 1000, chunk=chunk) as a, session("ghostty", 1000, chunk=chunk) as b:
+        with (session("ratty", 1000, chunk=chunk) as a,
+              session("ghostty", 1000, chunk=chunk) as b,
+              session("ratty", 1000, chunk=chunk) as live):
             image(a, 0)
+            image(live, 0)
             for i, data in enumerate([(10, 4, 8, 16), *steps]):
                 if isinstance(data, tuple):
                     geometry = data
                     width, height = data[0] * data[2], data[1] * data[3]
                 left, right = a(data)[2], b(data)[2]
                 self.assertEqual(left, right, (i, data))
+                self.assertEqual(live(data)[2], right, (i, data))
                 a(b"V", host_input=True)
                 references = [image(b, k) for k in keys]
                 self.assertEqual([image(a, k) for k in keys], references, (i, data))
                 expected = composite(references, geometry)
                 actual = render(a, width, height)[3]
                 equal_pixels(expected, actual, width, (i, data[:90]))
+                _, count, area, cached = render(live, width, height, incremental=True)
+                equal_pixels(expected, cached, width, ("incremental", i, data[:90]))
+                self.assertLessEqual(area, width * height)
+                self.assertLessEqual(count, 64)
+                self.assertEqual(render(live, width, height, incremental=True)[1:], (0, 0, expected))
                 pixels += width * height
 
         group = self.groups.setdefault(self._testMethodName.removeprefix("test_"),
@@ -173,6 +182,7 @@ if __name__ == "__main__":
     report = dict(reference="libghostty-vt 1.0.0", generator="graphics-1", seed=SEED,
                   sessions=sum(g["sessions"] for g in Graphics.groups.values()),
                   checkpoints=sum(g["checkpoints"] for g in Graphics.groups.values()),
+                  renderers=["full", "incremental"],
                   pixels=sum(g["pixels"] for g in Graphics.groups.values()),
                   groups=Graphics.groups)
     print(f"{report['sessions']} graphics sessions matched at {report['checkpoints']} checkpoints (seed {SEED})")

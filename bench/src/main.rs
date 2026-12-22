@@ -14,7 +14,8 @@ fn color(c: Color) -> u32 {
     }
 }
 
-struct Engine(Terminal, MouseEncoder, Transactions);
+use ratty_vt::graphics::ImageSurface;
+struct Engine(Terminal, MouseEncoder, Transactions, Option<ImageSurface>);
 
 impl Engine {
     fn new(history: usize) -> Self {
@@ -24,6 +25,7 @@ impl Engine {
             terminal,
             MouseEncoder::default(),
             Transactions::new(64 << 20),
+            None,
         )
     }
 
@@ -143,19 +145,34 @@ impl Engine {
                     out.extend_from_slice(bitmap.pixels());
                 }
             }
-            b'R' => {
+            b'R' | b'J' => {
                 let w = u16::from_le_bytes(data[1..3].try_into().unwrap()) as u32;
                 let h = u16::from_le_bytes(data[3..5].try_into().unwrap()) as u32;
                 let min = i32::from_le_bytes(data[5..9].try_into().unwrap());
                 let max = i32::from_le_bytes(data[9..13].try_into().unwrap());
                 assert!(w as u64 * h as u64 <= 4 << 20);
                 let start = std::time::Instant::now();
-                let mut pixels = vec![0; (w * h * 4) as usize];
-                assert!(self.0.paint_images(w, h, &mut pixels, min..=max));
+                let mut full = Vec::new();
+                let (count, area, pixels) = if data[0] == b'J' {
+                    if self.3.as_ref().map(ImageSurface::dimensions) != Some((w, h)) {
+                        self.3 = Some(ImageSurface::new(w, h).unwrap());
+                    }
+                    let surface = self.3.as_mut().unwrap();
+                    let dirty = surface.repaint(&self.0, min..=max);
+                    (
+                        dirty.len() as u32,
+                        dirty.iter().map(|r| r.width * r.height).sum::<u32>(),
+                        surface.pixels(),
+                    )
+                } else {
+                    full.resize((w * h * 4) as usize, 0);
+                    assert!(self.0.paint_images(w, h, &mut full, min..=max));
+                    (1, w * h, full.as_slice())
+                };
                 out.extend_from_slice(&(start.elapsed().as_nanos() as u64).to_le_bytes());
-                out.extend_from_slice(&1u32.to_le_bytes());
-                out.extend_from_slice(&(w * h).to_le_bytes());
-                out.extend_from_slice(&pixels);
+                out.extend_from_slice(&count.to_le_bytes());
+                out.extend_from_slice(&area.to_le_bytes());
+                out.extend_from_slice(pixels);
             }
             b'G' => {
                 let id = u32::from_le_bytes(data[1..5].try_into().unwrap());
