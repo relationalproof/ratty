@@ -26,7 +26,7 @@ pub const MAX_BYTES: usize = 64 << 20;
 pub struct Bitmap {
     width: u32,
     height: u32,
-    rgba: Vec<u8>,
+    rgba: std::sync::Arc<Vec<u8>>,
 }
 
 fn size(w: u32, h: u32, limit: usize) -> Option<usize> {
@@ -80,7 +80,7 @@ impl Bitmap {
         Some(Self {
             width,
             height,
-            rgba,
+            rgba: rgba.into(),
         })
     }
 }

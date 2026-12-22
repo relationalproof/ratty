@@ -220,6 +220,6 @@ pub(super) fn decode(data: &[u8], limit: usize) -> Option<Bitmap> {
     Some(Bitmap {
         width,
         height,
-        rgba,
+        rgba: rgba.into(),
     })
 }

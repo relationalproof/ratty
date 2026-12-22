@@ -92,11 +92,12 @@ impl Default for SixelDecoder {
 
 fn scan(
     mut data: &[u8],
-    mut output: Option<&mut Bitmap>,
+    output: Option<&mut Bitmap>,
     palette: &mut [[u8; 4]; 256],
     ratio: &mut (u32, u32),
 ) -> Option<(u32, u32)> {
     let (mut x, mut y, mut width, mut height, mut steps) = (0u32, 0u32, 0u32, 0u32, 0usize);
+    let mut dest = output.map(|b| (b.width, std::sync::Arc::make_mut(&mut b.rgba)));
     let mut ink = 15;
     while let Some((&op, rest)) = data.split_first() {
         data = rest;
@@ -151,15 +152,15 @@ fn scan(
         }
         width = width.max(end);
         height = height.max(y + u32::from(8 - dots.leading_zeros() as u8).max(1));
-        if let Some(bitmap) = output.as_deref_mut() {
+        if let Some((stride, pixels)) = &mut dest {
             for bit in 0..6 {
                 if dots & (1 << bit) == 0 {
                     continue;
                 }
-                let start = (y + bit) * bitmap.width;
+                let start = (y + bit) * *stride;
                 for column in x..end {
                     let i = (start + column) as usize * 4;
-                    bitmap.rgba[i..i + 4].copy_from_slice(&palette[ink]);
+                    pixels[i..i + 4].copy_from_slice(&palette[ink]);
                 }
             }
         }
@@ -206,7 +207,7 @@ impl SixelDecoder {
         let mut bitmap = Bitmap {
             width,
             height,
-            rgba,
+            rgba: rgba.into(),
         };
         colors = self.0;
         scan(body, Some(&mut bitmap), &mut colors, &mut ratio)?;
@@ -219,7 +220,7 @@ impl SixelDecoder {
                 scaled.extend_from_slice(&bitmap.rgba[start..start + stride]);
             }
             bitmap.height = out_h;
-            bitmap.rgba = scaled;
+            bitmap.rgba = scaled.into();
         }
         Some(bitmap)
     }

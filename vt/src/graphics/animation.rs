@@ -11,11 +11,12 @@ fn composite(
     size: (u32, u32),
     replace: bool,
 ) {
+    let pixels = std::sync::Arc::make_mut(&mut dest.rgba);
     for y in 0..size.1 {
         for x in 0..size.0 {
             let i = ((src.1 + y) * source.width + src.0 + x) as usize * 4;
             let j = ((dst.1 + y) * dest.width + dst.0 + x) as usize * 4;
-            let d = &mut dest.rgba[j..j + 4];
+            let d = &mut pixels[j..j + 4];
             let s = &source.rgba[i..i + 4];
             if replace {
                 d.copy_from_slice(s);
@@ -61,7 +62,7 @@ impl Image {
                 Bitmap {
                     width: w,
                     height: h,
-                    rgba: color.repeat(w as usize * h as usize),
+                    rgba: color.repeat(w as usize * h as usize).into(),
                 }
             } else {
                 self.frames
