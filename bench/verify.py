@@ -54,6 +54,27 @@ def fixtures():
         "padded-bel": b"\x1b]7501; ? \x07\x1b]7501;?\x07",
         "nowrap-wide": b"\x1b[?7l" + b"x" * 96 + "界".encode(),
     }
+    yield "late_width", {
+        f"{i}-{offset}": b"a" * offset + cluster.encode() + b"\x1b[6n"
+        for i, cluster in enumerate(["❤️", "✈️", "⌚︎", "👋🏿", "👨‍👩‍👧", "🧑🏽‍🚀", "🇹🇼", "🇨🇦🇺",
+                                     "क्‍ष", "각", "1️⃣", "é", "\u200b", "\u00ad", "\u200d",
+                                     "\ufe0f", "\u20e3", "\u0301", "👩🏻‍💻", "🏳️‍🌈"])
+        for offset in (0, 94, 95, 96)
+    }
+    yield "control_transitions", {
+        "newline": b"abc\x1b[20h\nZ\x1b[20l\nQ",
+        "insert": b"hello\x1b[2G\x1b[4hABC\x1b[4l!",
+        "insert-wide": "hello\x1b[2G\x1b[4h界\x1b[4l!".encode(),
+        "back-tab": b"abc\x1b[2I!\x1b[Z?",
+        "set-tab": b"\x1b[3g\x1b[4G\x1bH\r\t!",
+        "clear-tab": b"\t\x1b[g\r\t!",
+        "reverse": b"x" * 97 + b"\x1b[?45h\x1b[2D!",
+        "extended": b"\x1b[?1045h\x08!",
+        "saved": b"\x1b[?1;25s\x1b[?1h\x1b[?25l\x1b[?1;25r\x1b[?1$p\x1b[?25$p",
+        "visibility": b"\x1b[?2033h\x1b[?2033h\x1b[?2033l",
+        "fresh-prompt": b"old\x1b]133;A\x07$ \x1b]133;B\x07ls\r\n\x1b]133;C\x07out\x1b]133;D;0\x07",
+        "links": b"\x1b]8;id=1;https://example.org\x1b\\click\x1b]8;;\x07!",
+    }
     yield "input_modes", dict(input_modes())
     yield "kitty_transitions", dict(kitty_transitions())
     yield "unicode17", {

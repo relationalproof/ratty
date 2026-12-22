@@ -29,6 +29,16 @@
     "matched": 12,
     "differences": {}
   },
+  "late_width": {
+    "total": 80,
+    "matched": 80,
+    "differences": {}
+  },
+  "control_transitions": {
+    "total": 12,
+    "matched": 12,
+    "differences": {}
+  },
   "input_modes": {
     "total": 28,
     "matched": 28,
