@@ -2,36 +2,49 @@
   "reference": "libghostty-vt 1.0.0",
   "generator": "graphics-1",
   "seed": 7501,
-  "sessions": 145,
-  "checkpoints": 855,
+  "sessions": 153,
+  "checkpoints": 903,
+  "pixels": 7171040,
   "groups": {
+    "alpha_and_clipping": {
+      "sessions": 8,
+      "checkpoints": 48,
+      "pixels": 245760
+    },
     "animation": {
       "sessions": 4,
-      "checkpoints": 14
+      "checkpoints": 14,
+      "pixels": 71680
     },
     "lifetime": {
       "sessions": 6,
-      "checkpoints": 24
+      "checkpoints": 24,
+      "pixels": 122880
     },
     "multipart_and_error_replies": {
       "sessions": 10,
-      "checkpoints": 21
+      "checkpoints": 21,
+      "pixels": 107520
     },
     "placements": {
       "sessions": 12,
-      "checkpoints": 36
+      "checkpoints": 36,
+      "pixels": 184320
     },
     "scroll_and_resize": {
       "sessions": 1,
-      "checkpoints": 8
+      "checkpoints": 8,
+      "pixels": 75360
     },
     "seeded_sessions": {
       "sessions": 64,
-      "checkpoints": 512
+      "checkpoints": 512,
+      "pixels": 5134720
     },
     "transmissions": {
       "sessions": 48,
-      "checkpoints": 240
+      "checkpoints": 240,
+      "pixels": 1228800
     }
   }
 }

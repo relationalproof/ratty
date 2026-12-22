@@ -136,6 +136,27 @@ impl Engine {
 
     fn input(&mut self, data: &[u8], out: &mut Vec<u8>) {
         match data[0] {
+            b'D' => {
+                if let Some(bitmap) = ratty_vt::graphics::Bitmap::from_sixel(&data[1..], 16 << 20) {
+                    out.extend_from_slice(&bitmap.width().to_le_bytes());
+                    out.extend_from_slice(&bitmap.height().to_le_bytes());
+                    out.extend_from_slice(bitmap.pixels());
+                }
+            }
+            b'R' => {
+                let w = u16::from_le_bytes(data[1..3].try_into().unwrap()) as u32;
+                let h = u16::from_le_bytes(data[3..5].try_into().unwrap()) as u32;
+                let min = i32::from_le_bytes(data[5..9].try_into().unwrap());
+                let max = i32::from_le_bytes(data[9..13].try_into().unwrap());
+                assert!(w as u64 * h as u64 <= 4 << 20);
+                let start = std::time::Instant::now();
+                let mut pixels = vec![0; (w * h * 4) as usize];
+                assert!(self.0.paint_images(w, h, &mut pixels, min..=max));
+                out.extend_from_slice(&(start.elapsed().as_nanos() as u64).to_le_bytes());
+                out.extend_from_slice(&1u32.to_le_bytes());
+                out.extend_from_slice(&(w * h).to_le_bytes());
+                out.extend_from_slice(&pixels);
+            }
             b'G' => {
                 let id = u32::from_le_bytes(data[1..5].try_into().unwrap());
                 if id == 0 {
@@ -163,6 +184,8 @@ impl Engine {
                         d.source_y,
                         d.source_width,
                         d.source_height,
+                        d.offset_x,
+                        d.offset_y,
                     ] {
                         out.extend_from_slice(&value.to_le_bytes());
                     }

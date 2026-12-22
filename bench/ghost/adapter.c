@@ -440,7 +440,7 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     CHECK(ghostty_kitty_graphics_placement_iterator_new(NULL, &it));
     CHECK(ghostty_kitty_graphics_get(g, GHOSTTY_KITTY_GRAPHICS_DATA_PLACEMENT_ITERATOR, &it));
     while (ghostty_kitty_graphics_placement_next(it)) {
-      uint32_t image_id, placement;
+      uint32_t image_id, placement, ox, oy;
       int32_t z;
 #define PLACEMENT(key, value) CHECK(ghostty_kitty_graphics_placement_get(it, GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_##key, value))
       PLACEMENT(IMAGE_ID, &image_id);
@@ -448,6 +448,8 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
         continue;
       PLACEMENT(PLACEMENT_ID, &placement);
       PLACEMENT(Z, &z);
+      PLACEMENT(X_OFFSET, &ox);
+      PLACEMENT(Y_OFFSET, &oy);
 #undef PLACEMENT
       GhosttyKittyGraphicsPlacementRenderInfo info =
           GHOSTTY_INIT_SIZED(GhosttyKittyGraphicsPlacementRenderInfo);
@@ -465,6 +467,8 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
       word(p, info.source_y);
       word(p, info.source_width);
       word(p, info.source_height);
+      word(p, ox);
+      word(p, oy);
     }
     ghostty_kitty_graphics_placement_iterator_free(it);
     p->out = NULL;

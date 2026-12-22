@@ -9,6 +9,7 @@ import unittest
 import zlib
 
 from probes import session
+from pixels import composite, equal_pixels, render
 
 SEED = int(os.environ.get("RATTY_GRAPHICS_SEED", "7501"))
 CASES = int(os.environ.get("RATTY_GRAPHICS_CASES", "64"))
@@ -36,25 +37,36 @@ def image(probe, key):
         return None
     w, h = unpack_from("<II", body)
     start = 8 + 4 * w * h
-    if len(body) < start or (len(body) - start) % 52:
+    if len(body) < start or (len(body) - start) % 60:
         raise ValueError("Invalid graphics frame")
-    return w, h, body[8:start], sorted(unpack_from("<13i", body, i) for i in range(start, len(body), 52))
+    return w, h, body[8:start], sorted(unpack_from("<15i", body, i) for i in range(start, len(body), 60))
 
 
 class Graphics(unittest.TestCase):
     groups = {}
 
     def compare(self, steps, key=7, chunk=1):
+        keys = key if isinstance(key, tuple) else (key,)
+        pixels = 0
         with session("ratty", 1000, chunk=chunk) as a, session("ghostty", 1000, chunk=chunk) as b:
             image(a, 0)
             for i, data in enumerate([(10, 4, 8, 16), *steps]):
+                if isinstance(data, tuple):
+                    geometry = data
+                    width, height = data[0] * data[2], data[1] * data[3]
                 left, right = a(data)[2], b(data)[2]
                 self.assertEqual(left, right, (i, data))
                 a(b"V", host_input=True)
-                self.assertEqual(image(a, key), image(b, key), (i, data))
+                references = [image(b, k) for k in keys]
+                self.assertEqual([image(a, k) for k in keys], references, (i, data))
+                expected = composite(references, geometry)
+                actual = render(a, width, height)[3]
+                equal_pixels(expected, actual, width, (i, data[:90]))
+                pixels += width * height
 
         group = self.groups.setdefault(self._testMethodName.removeprefix("test_"),
-                                       dict(sessions=0, checkpoints=0))
+                                       dict(sessions=0, checkpoints=0, pixels=0))
+        group["pixels"] += pixels
         group["sessions"] += 1
         group["checkpoints"] += len(steps) + 1
 
@@ -102,6 +114,15 @@ class Graphics(unittest.TestCase):
             with self.subTest(opts=opts):
                 self.compare([b"\x1b[2;3H", packet("a=T,i=7,p=4,s=2,v=2,f=24," + opts, bytes(range(12)))])
 
+    def test_alpha_and_clipping(self):
+        rng = Random(274)
+        for i in range(8):
+            steps = [packet("a=T,i=7,p=1,z=-2,C=1,f=32,s=9,v=7,c=6,r=3", rng.randbytes(9*7*4)),
+                     b"\x1b[2;4H", packet("a=T,i=8,p=2,z=1,C=1,s=7,v=5,c=8,r=4,X=2,Y=1",
+                                        rng.randbytes(7*5*4)),
+                     b"\x1b[4;1H\n", packet("a=d,d=Z,z=-2")]
+            self.compare(steps, key=(7, 8))
+
     def test_animation(self):
         self.compare([packet("a=t,i=7,s=1,v=1", b"abcd"), packet("a=f,i=7,s=1,v=1,z=10", b"xyz\xff"),
                       packet("a=a,i=7,c=2"), packet("a=c,i=7,r=2,c=1"), packet("a=a,i=7,c=1"),
@@ -138,6 +159,7 @@ if __name__ == "__main__":
     report = dict(reference="libghostty-vt 1.0.0", generator="graphics-1", seed=SEED,
                   sessions=sum(g["sessions"] for g in Graphics.groups.values()),
                   checkpoints=sum(g["checkpoints"] for g in Graphics.groups.values()),
+                  pixels=sum(g["pixels"] for g in Graphics.groups.values()),
                   groups=Graphics.groups)
     print(f"{report['sessions']} graphics sessions matched at {report['checkpoints']} checkpoints (seed {SEED})")
     if path := os.environ.get("RATTY_GRAPHICS_REPORT"):
