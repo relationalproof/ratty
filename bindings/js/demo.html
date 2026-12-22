@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en-US">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ratty | WebGL terminal</title>
+<style>
+  body { background:#10181e; color:#eaf4fb; margin:8vh auto; max-width:42rem; padding:0 1rem; font:16px system-ui }
+  h1 { font-size:1.45rem } small { color:#73dfc7 }
+  section { position:relative; overflow:auto; background:#071014; padding:16px; border-radius:10px }
+  pre, canvas { width:576px; height:288px; margin:0 }
+  pre { font:15px/18px monospace; position:relative }
+  canvas { position:absolute; image-rendering:pixelated }
+  input,button { border-radius:5px; padding:.6rem; border:0; font:inherit }
+  form { display:flex; gap:8px; margin:16px 0 } input { flex:1; min-width:0 }
+  button { background:#73dfc7; color:#071014 }
+</style>
+<h1>Ratty <small>WebAssembly / WebGL 2</small></h1>
+<section><canvas width="576" height="288"></canvas><pre></pre></section>
+<form><input aria-label="Terminal input" placeholder="Enter text, /clear, or /tile" autofocus><button>Send</button></form>
+<small id="status">Loading terminal…</small>
+<script type="module">
+import {loadRatty} from "./ratty.mjs";
+const status = document.querySelector("#status");
+try {
+  const Terminal = await loadRatty(await (await fetch("./ratty.wasm")).arrayBuffer());
+  const t = new Terminal(64, 16, 100);
+  t.resize(64, 16, 9, 18);
+  t.imageLimit(4096);
+  const canvas = document.querySelector("canvas");
+  const gl = canvas.getContext("webgl2", {antialias: false});
+  if (!gl) throw new Error("WebGL 2 is required");
+  const {width, height} = canvas;
+  const texture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, gl.createFramebuffer());
+  gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+
+  function draw(input) {
+    const bytes = new TextEncoder().encode(input);
+    for (let offset = 0; offset < bytes.length;) {
+      offset += t.feed(bytes.subarray(offset));
+      t.events(); // This local echo demo has no PTY peer.
+    }
+    document.querySelector("pre").textContent = t.text();
+    const changes = t.repaint(width, height);
+    for (const r of changes) {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, r.x, r.y, r.width, r.height, gl.RGBA, gl.UNSIGNED_BYTE, r.pixels);
+    }
+    gl.blitFramebuffer(0, 0, width, height, 0, height, width, 0, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    if (gl.getError() !== gl.NO_ERROR) throw new Error("Texture update failed");
+    status.textContent = "Local echo · " + changes.length + " texture regions uploaded";
+    return changes;
+  }
+  const tile = "\x1b_Ga=T,i=7,f=24,s=1,v=1,c=2,r=1,C=1;c9/H\x1b\\";
+  const clear = "\x1b_Ga=d,d=A;\x1b\\\x1b[2J\x1b[H";
+  if (location.search === "?test") {
+    function pixel() {
+      const p = new Uint8Array(4);
+      gl.readPixels(9, 18, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
+      return p.join();
+    }
+    if (draw("")[0].width !== width || draw("abc")[0]) throw new Error("Unexpected damage");
+    const [r] = draw("\x1b[2;2H" + tile);
+    if (r.width !== 18 || r.y !== 18 || pixel() !== "115,223,199,255") throw new Error("Tile mismatch");
+    draw(clear);
+    if (pixel() !== "0,0,0,0") throw new Error("Stale tile");
+    document.body.dataset.tested = "passed";
+  }
+  draw(tile + "   Ratty is ready.\r\n> ");
+  document.querySelector("form").onsubmit = event => {
+    event.preventDefault();
+    const field = document.querySelector("input");
+    const line = field.value;
+    draw((line === "/clear" ? clear : (line === "/tile" ? tile : line) + "\r\n") + "> ");
+    field.value = "";
+  };
+  addEventListener("pagehide", event => { if (!event.persisted) t.close(); });
+} catch (error) {
+  status.textContent = String(error);
+  throw error;
+}
+</script>
+</html>
