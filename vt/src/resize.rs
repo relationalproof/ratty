@@ -363,7 +363,8 @@ impl Terminal {
             self.spare.clear();
             self.top = 0;
             self.bottom = rows - 1;
-            self.dirty = vec![true; rows as usize];
+            self.dirty.clear();
+            self.dirty.resize(rows as usize, true);
         }
         self.metrics = Some((width, height));
         if sync {
