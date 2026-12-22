@@ -3,7 +3,9 @@ mod animation;
 mod placeholder;
 mod png;
 mod sixel;
+mod surface;
 pub use sixel::SixelDecoder;
+pub use surface::{ImageSurface, Rect};
 
 /// External Kitty media. Hosts retain ownership of these resources.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -276,60 +278,20 @@ impl Terminal {
         draws.sort_by_key(|d| d.z);
         draws
     }
-
-    /// Blend one inclusive range of z layers into an existing RGBA8 surface.
-    pub fn paint_images(
-        &self,
-        width: u32,
-        height: u32,
-        output: &mut [u8],
-        layers: std::ops::RangeInclusive<i32>,
-    ) -> bool {
-        if size(width, height, MAX_BYTES) != Some(output.len()) {
-            return false;
-        }
-        let (cw, ch) = metrics(self);
-        for d in self.image_tiles() {
-            if !d.visible || !layers.contains(&d.z) {
-                continue;
-            }
-            let bitmap = self.image(d.image).unwrap();
-            let left = d.col as i64 * cw as i64 + d.offset_x as i64;
-            let top = d.row as i64 * ch as i64 + d.offset_y as i64;
-            let (x1, y1, x2, y2) = if let Some((x, y)) = d.clip {
-                let x = x as i64 * cw as i64;
-                let y = y as i64 * ch as i64;
-                (
-                    x,
-                    y,
-                    (x + cw as i64).min(width as i64),
-                    (y + ch as i64).min(height as i64),
-                )
-            } else {
-                (0, 0, width as i64, height as i64)
-            };
-            for y in top.max(y1)..(top + d.height as i64).min(y2) {
-                let sy = d.source_y as i64 + (y - top) * d.source_height as i64 / d.height as i64;
-                for x in left.max(x1)..(left + d.width as i64).min(x2) {
-                    let sx =
-                        d.source_x as i64 + (x - left) * d.source_width as i64 / d.width as i64;
-                    let from = (sy * bitmap.width as i64 + sx) as usize * 4;
-                    let to = (y * width as i64 + x) as usize * 4;
-                    blend(&mut output[to..to + 4], &bitmap.rgba[from..from + 4]);
-                }
-            }
-        }
-        true
-    }
 }
 
 fn blend(dst: &mut [u8], src: &[u8]) {
     let a = src[3] as u32;
-    let b = dst[3] as u32 * (255 - a);
-    let opacity = a * 255 + b;
-    if opacity == 0 {
+    if a == 0 {
         return;
     }
+    if a == 255 || dst[3] == 0 {
+        dst.copy_from_slice(src);
+        return;
+    }
+    let b = dst[3] as u32 * (255 - a);
+    let opacity = a * 255 + b;
+
     for i in 0..3 {
         dst[i] = ((src[i] as u32 * a * 255 + dst[i] as u32 * b + opacity / 2) / opacity) as u8;
     }

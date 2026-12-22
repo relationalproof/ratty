@@ -574,3 +574,95 @@ fn relative_chains_are_stable_acyclic_and_bounded() {
     assert!(t.placements().is_empty());
     assert!(t.image(2).is_none());
 }
+
+#[test]
+fn incremental_surface_clears_old_damage_and_replays_translucent_layers() {
+    let mut t = term(128);
+    assert!(ImageSurface::new(0, 8).is_none());
+    let mut surface = ImageSurface::new(16, 8).unwrap();
+    assert_eq!(surface.dimensions(), (16, 8));
+    let full = Rect {
+        x: 0,
+        y: 0,
+        width: 16,
+        height: 8,
+    };
+    let mut background = [0; 512];
+    let check = |surface: &mut ImageSurface, t: &Terminal, range: std::ops::RangeInclusive<i32>| {
+        let damage = surface.repaint(t, range.clone()).to_vec();
+        let mut pixels = [0; 512];
+        assert!(t.paint_images(16, 8, &mut pixels, range.clone()));
+        assert_eq!(surface.pixels(), pixels);
+        assert!(surface.repaint(t, range).is_empty());
+        damage
+    };
+    assert_eq!(check(&mut surface, &t, -1..=2), [full]);
+    send(&mut t, "a=T,i=1,p=1,C=1,z=-1,c=8,r=4,s=1,v=1;/wAAgA==");
+    assert_eq!(check(&mut surface, &t, -1..=2), [full]);
+    background.copy_from_slice(surface.pixels());
+    send(&mut t, "a=T,i=2,p=1,C=1,c=2,r=2,s=1,v=1;AP8AgA==");
+    let small = Rect {
+        x: 0,
+        y: 0,
+        width: 4,
+        height: 4,
+    };
+    assert_eq!(check(&mut surface, &t, -1..=2), [small]);
+    send(&mut t, "a=f,i=2,r=1,X=1,s=1,v=1;AAD/gA==");
+    assert_eq!(check(&mut surface, &t, -1..=2), [small]);
+    send(&mut t, "a=f,i=2,s=1,v=1;AP8AgA==");
+    send(&mut t, "a=a,i=2,s=3");
+    assert!(t.tick_images(40));
+    assert_eq!(check(&mut surface, &t, -1..=2), [small]);
+    t.feed(b"\x1b[2;2H");
+    send(&mut t, "a=p,i=2,p=1,C=1,c=2,r=2");
+    assert_eq!(
+        check(&mut surface, &t, -1..=2),
+        [Rect {
+            x: 0,
+            y: 0,
+            width: 6,
+            height: 6
+        }]
+    );
+    t.feed(b"\x1b[4;8H");
+    send(&mut t, "a=p,i=2,p=1,C=1,c=2,r=2");
+    assert_eq!(check(&mut surface, &t, -1..=2).len(), 2);
+    assert_eq!(check(&mut surface, &t, -1..=-1).len(), 1);
+    assert_eq!(surface.pixels(), background);
+    restore(&mut t);
+    assert_eq!(check(&mut surface, &t, -1..=2), [full]);
+    t.feed(b"\x1b[?47h");
+    check(&mut surface, &t, -1..=2);
+    assert_eq!(surface.pixels(), [0; 512]);
+    t.feed(b"\x1b[?47l");
+    check(&mut surface, &t, -1..=2);
+    send(&mut t, "a=d,d=I,i=2");
+    check(&mut surface, &t, -1..=2);
+    assert_eq!(surface.pixels(), background);
+}
+
+#[test]
+fn surface_bounds_fragmentation_and_changes_to_separated_layers() {
+    let mut t = term(4096);
+    t.resize_with_pixels(80, 1, 1, 1);
+    let mut surface = ImageSurface::new(70, 1).unwrap();
+    surface.repaint(&t, 0..=2);
+    for id in 1..=75 {
+        send(&mut t, &format!("a=T,i={id},s=1,v=1;AAAA/w=="));
+    }
+    assert_eq!(
+        surface.repaint(&t, 0..=2),
+        [Rect {
+            x: 0,
+            y: 0,
+            width: 70,
+            height: 1
+        }]
+    );
+    for id in [1, 70] {
+        send(&mut t, &format!("a=f,r=1,i={id},s=1,v=1;/wAA/w=="));
+    }
+    assert_eq!(surface.repaint(&t, 0..=2).len(), 2);
+    assert!(surface.repaint(&t, 0..=2).is_empty());
+}

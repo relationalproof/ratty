@@ -1,0 +1,258 @@
+//! Retained transparent image layers. Damage is independent of text row tracking.
+use super::{Bitmap, Draw, MAX_BYTES, Terminal, blend, metrics, size};
+use std::ops::RangeInclusive;
+use std::sync::{Arc, Weak};
+
+/// An inclusive origin and a positive extent in surface pixels.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rect {
+    pub x: u32,
+    pub y: u32,
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Rect {
+    fn right(self) -> u32 {
+        self.x + self.width
+    }
+    fn bottom(self) -> u32 {
+        self.y + self.height
+    }
+    fn intersection(self, other: Self) -> Option<Self> {
+        let x = self.x.max(other.x);
+        let y = self.y.max(other.y);
+        let right = self.right().min(other.right());
+        let bottom = self.bottom().min(other.bottom());
+        if x >= right || y >= bottom {
+            return None;
+        }
+        Some(Self {
+            x,
+            y,
+            width: right - x,
+            height: bottom - y,
+        })
+    }
+
+    fn union(self, other: Self) -> Self {
+        let x = self.x.min(other.x);
+        let y = self.y.min(other.y);
+        Self {
+            x,
+            y,
+            width: self.right().max(other.right()) - x,
+            height: self.bottom().max(other.bottom()) - y,
+        }
+    }
+}
+
+#[derive(PartialEq, Eq)]
+struct Projection {
+    draw: Draw,
+    left: i64,
+    top: i64,
+    bounds: Rect,
+}
+
+impl Projection {
+    fn new(d: Draw, (cw, ch): (u32, u32), w: u32, h: u32) -> Option<Self> {
+        let left = d.col as i64 * cw as i64 + d.offset_x as i64;
+        let top = d.row as i64 * ch as i64 + d.offset_y as i64;
+        let mut x = left.max(0);
+        let mut y = top.max(0);
+        let mut right = (left + d.width as i64).min(w as i64);
+        let mut bottom = (top + d.height as i64).min(h as i64);
+        if let Some((col, row)) = d.clip {
+            let a = col as i64 * cw as i64;
+            let b = row as i64 * ch as i64;
+            x = x.max(a);
+            y = y.max(b);
+            right = right.min(a + cw as i64);
+            bottom = bottom.min(b + ch as i64);
+        }
+        if right <= x || bottom <= y {
+            return None;
+        }
+        let bounds = Rect {
+            x: x as u32,
+            y: y as u32,
+            width: (right - x) as u32,
+            height: (bottom - y) as u32,
+        };
+        Some(Self {
+            draw: d,
+            left,
+            top,
+            bounds,
+        })
+    }
+
+    fn paint(&self, bitmap: &Bitmap, area: Rect, stride: u32, out: &mut [u8]) {
+        let d = &self.draw;
+        let start = (area.x as i64 - self.left) as u64 * d.source_width as u64;
+        for y in area.y..area.bottom() {
+            let sy = d.source_y as u64
+                + (y as i64 - self.top) as u64 * d.source_height as u64 / d.height as u64;
+            let base = (sy * bitmap.width as u64 + d.source_x as u64) as usize;
+            let to = ((y * stride + area.x) * 4) as usize;
+            let row = &mut out[to..to + area.width as usize * 4];
+            let mut pos = start;
+            for dst in row.chunks_exact_mut(4) {
+                let from = (base + (pos / d.width as u64) as usize) * 4;
+                blend(dst, &bitmap.rgba[from..from + 4]);
+                pos += d.source_width as u64;
+            }
+        }
+    }
+}
+
+fn projections(
+    t: &Terminal,
+    width: u32,
+    height: u32,
+    layers: RangeInclusive<i32>,
+) -> impl Iterator<Item = Projection> {
+    let cell = metrics(t);
+    t.image_tiles()
+        .into_iter()
+        .filter(move |d| d.visible && layers.contains(&d.z))
+        .filter_map(move |d| Projection::new(d, cell, width, height))
+}
+
+impl Terminal {
+    /// Blend one inclusive range of z layers into an existing RGBA8 surface.
+    pub fn paint_images(
+        &self,
+        width: u32,
+        height: u32,
+        output: &mut [u8],
+        layers: RangeInclusive<i32>,
+    ) -> bool {
+        if size(width, height, MAX_BYTES) != Some(output.len()) {
+            return false;
+        }
+        for p in projections(self, width, height, layers) {
+            p.paint(self.image(p.draw.image).unwrap(), p.bounds, width, output);
+        }
+        true
+    }
+}
+
+struct Layer {
+    projection: Projection,
+    // A weak reference detects copy-on-write edits without retaining evicted pixels.
+    pixels: Weak<Vec<u8>>,
+}
+
+impl Layer {
+    fn unchanged(&self, other: &Self) -> bool {
+        self.projection == other.projection && self.pixels.ptr_eq(&other.pixels)
+    }
+}
+
+/// An image-only RGBA8 layer. Allocate a new surface when its pixel size changes.
+pub struct ImageSurface {
+    width: u32,
+    height: u32,
+    pixels: Vec<u8>,
+    previous: Vec<Layer>,
+    damage: Vec<Rect>,
+    initialized: bool,
+}
+
+impl ImageSurface {
+    pub fn new(width: u32, height: u32) -> Option<Self> {
+        let pixels = vec![0; size(width, height, MAX_BYTES)?];
+        Some(Self {
+            width,
+            height,
+            pixels,
+            previous: Vec::new(),
+            damage: Vec::new(),
+            initialized: false,
+        })
+    }
+    pub fn dimensions(&self) -> (u32, u32) {
+        (self.width, self.height)
+    }
+    pub fn pixels(&self) -> &[u8] {
+        &self.pixels
+    }
+
+    /// Update the transparent layer and return disjoint rectangles for upload.
+    /// The first call reports the entire surface, including uncovered pixels.
+    pub fn repaint(&mut self, t: &Terminal, layers: RangeInclusive<i32>) -> &[Rect] {
+        let next: Vec<_> = projections(t, self.width, self.height, layers)
+            .map(|projection| {
+                let pixels = Arc::downgrade(&t.image(projection.draw.image).unwrap().rgba);
+                Layer { projection, pixels }
+            })
+            .collect();
+        let full = Rect {
+            x: 0,
+            y: 0,
+            width: self.width,
+            height: self.height,
+        };
+        self.damage.clear();
+        if !self.initialized {
+            self.initialized = true;
+            self.damage.push(full);
+        } else {
+            let old = &self.previous;
+            let start = old
+                .iter()
+                .zip(&next)
+                .take_while(|(a, b)| a.unchanged(b))
+                .count();
+            let end = old[start..]
+                .iter()
+                .rev()
+                .zip(next[start..].iter().rev())
+                .take_while(|(a, b)| a.unchanged(b))
+                .count();
+            let before = &old[start..old.len() - end];
+            let after = &next[start..next.len() - end];
+            for i in 0..before.len().max(after.len()) {
+                if before.len() == after.len() && before[i].unchanged(&after[i]) {
+                    continue;
+                }
+                for layer in [before.get(i), after.get(i)].into_iter().flatten() {
+                    damage(&mut self.damage, layer.projection.bounds, full);
+                }
+            }
+        }
+        for &area in &self.damage {
+            for y in area.y..area.bottom() {
+                let pos = ((y * self.width + area.x) * 4) as usize;
+                self.pixels[pos..pos + area.width as usize * 4].fill(0);
+            }
+            for layer in &next {
+                let p = &layer.projection;
+                if let Some(clip) = area.intersection(p.bounds) {
+                    p.paint(
+                        t.image(p.draw.image).unwrap(),
+                        clip,
+                        self.width,
+                        &mut self.pixels,
+                    );
+                }
+            }
+        }
+        self.previous = next;
+        &self.damage
+    }
+}
+
+fn damage(regions: &mut Vec<Rect>, mut area: Rect, full: Rect) {
+    // A union can touch an earlier rectangle. Restart to prevent double blending.
+    while let Some(i) = regions.iter().position(|r| r.intersection(area).is_some()) {
+        area = area.union(regions.swap_remove(i));
+    }
+    if regions.len() >= 64 {
+        regions.clear();
+        area = full;
+    }
+    regions.push(area);
+}
