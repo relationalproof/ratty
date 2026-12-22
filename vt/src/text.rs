@@ -95,64 +95,115 @@ impl Terminal {
     /// Find overlapping literals across the retained screen. ASCII letters
     /// ignore case. Non-ASCII bytes match exactly. Results are oldest first.
     pub fn search(&self, needle: &str, limit: usize) -> Vec<Selection> {
-        let mut hits = Vec::new();
-        if needle.is_empty() || limit == 0 {
-            return hits;
-        }
-        let mut text = String::new();
-        let mut points = Vec::new();
-        for (row, r) in self.history.iter().chain(self.viewport()).enumerate() {
-            let start = points.len();
-            r.collect_text(0, self.cols - 1, &mut text, |byte, column| {
-                points.push((byte, TextPoint { row, column }));
-            });
-            if !r.wrapped {
-                // Discard locations for trimmed trailing spaces before adding
-                // the logical separator at the same byte offset.
-                while points.len() > start && points.last().unwrap().0 >= text.len() {
-                    points.pop();
-                }
-                if row + 1 < self.history.len() + self.rows as usize {
-                    points.push((
-                        text.len(),
-                        TextPoint {
-                            row,
-                            column: self.cols - 1,
-                        },
-                    ));
-                    text.push('\n');
-                }
-            }
-        }
-        if needle.len() > text.len() {
-            return hits;
-        }
-        // KMP prefix lengths allow overlaps without rescanning long runs.
+        let mut search = self.start_search(needle, limit);
+        search.advance(usize::MAX)
+    }
+
+    /// Scan a stable view in batches. Drop the search before mutating the terminal.
+    pub fn start_search(&self, needle: &str, limit: usize) -> Search<'_> {
         let key = needle.as_bytes().to_ascii_lowercase();
         let mut prefix = vec![0; key.len()];
-        let advance = |mut n: usize, b: u8, prefix: &[usize]| {
-            while n > 0 && key[n] != b {
-                n = prefix[n - 1];
-            }
-            n + (key[n] == b) as usize
-        };
         for i in 1..key.len() {
-            prefix[i] = advance(prefix[i - 1], key[i], &prefix);
+            prefix[i] = advance_match(&key, &prefix, prefix[i - 1], key[i]);
         }
-        let point = |offset| points[points.partition_point(|&(i, _)| i <= offset) - 1].1;
-        let mut n = 0;
-        for (i, b) in text.bytes().enumerate() {
-            n = advance(n, b.to_ascii_lowercase(), &prefix);
-            if n == key.len() {
-                hits.push(Selection {
-                    start: point(i + 1 - n),
-                    end: point(i),
-                    rectangular: false,
-                });
-                if hits.len() == limit {
-                    break;
+        Search {
+            terminal: self,
+            remaining: limit,
+            key,
+            prefix,
+            matched: 0,
+            positions: std::collections::VecDeque::new(),
+            row: 0,
+        }
+    }
+}
+
+fn advance_match(key: &[u8], prefix: &[usize], mut matched: usize, b: u8) -> usize {
+    while matched > 0 && key[matched] != b {
+        matched = prefix[matched - 1];
+    }
+    matched + (key[matched] == b) as usize
+}
+
+/// KMP search retains one row of scratch space and a window of source
+/// coordinates the length of the needle, even for long wrapped lines.
+pub struct Search<'a> {
+    terminal: &'a Terminal,
+    key: Vec<u8>,
+    prefix: Vec<usize>,
+    matched: usize,
+    positions: std::collections::VecDeque<TextPoint>,
+    remaining: usize,
+    row: usize,
+}
+
+impl Search<'_> {
+    pub fn finished(&self) -> bool {
+        self.remaining == 0
+            || self.key.is_empty()
+            || self.row >= self.terminal.history.len() + self.terminal.rows as usize
+    }
+
+    /// Return just the new matches from at most this many physical rows.
+    pub fn advance(&mut self, rows: usize) -> Vec<Selection> {
+        let t = self.terminal;
+        let mut hits = Vec::new();
+        let mut text = String::new();
+        let mut points = Vec::new();
+        for _ in 0..rows {
+            if self.finished() {
+                break;
+            }
+            let row = self.row;
+            self.row += 1;
+            let r = if row < t.history.len() {
+                &t.history[row]
+            } else {
+                &t.grid[row - t.history.len()]
+            };
+            text.clear();
+            points.clear();
+            r.collect_text(0, t.cols - 1, &mut text, |byte, column| {
+                points.push((byte, column))
+            });
+            if !r.wrapped && self.row < t.history.len() + t.rows as usize {
+                while points.last().is_some_and(|&(i, _)| i >= text.len()) {
+                    points.pop();
                 }
-                n = prefix[n - 1];
+                points.push((text.len(), t.cols - 1));
+                text.push('\n');
+            }
+            let mut cell = 0;
+            for (i, byte) in text.bytes().enumerate() {
+                if cell + 1 < points.len() && points[cell + 1].0 == i {
+                    cell += 1;
+                }
+                let end = TextPoint {
+                    row,
+                    column: points[cell].1,
+                };
+                if self.positions.len() == self.key.len() {
+                    self.positions.pop_front();
+                }
+                self.positions.push_back(end);
+                self.matched = advance_match(
+                    &self.key,
+                    &self.prefix,
+                    self.matched,
+                    byte.to_ascii_lowercase(),
+                );
+                if self.matched == self.key.len() {
+                    hits.push(Selection {
+                        start: self.positions[0],
+                        end,
+                        rectangular: false,
+                    });
+                    self.remaining -= 1;
+                    if self.remaining == 0 {
+                        return hits;
+                    }
+                    self.matched = self.prefix[self.matched - 1];
+                }
             }
         }
         hits

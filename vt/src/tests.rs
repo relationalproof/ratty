@@ -1937,3 +1937,23 @@ fn tracked_endpoints_survive_editing_scrolling_reflow_and_restore() {
     assert!(t.selection().is_none());
     assert!(t.set_selection(None));
 }
+
+#[test]
+fn incremental_search_stays_bounded_across_empty_lines_and_history() {
+    let mut t = Terminal::new(4, 2, 20).unwrap();
+    t.feed("aaa界zzz\r\n\r\n界ZZZ\r\nZ".as_bytes());
+    for needle in ["a界z", "界zzz", "\n\n", "Z\nZ", "aa", "z", ""] {
+        let full = t.search(needle, 20);
+        let mut scan = t.start_search(needle, 20);
+        assert!(scan.advance(0).is_empty());
+        let mut hits = Vec::new();
+        while !scan.finished() {
+            hits.extend(scan.advance(1));
+        }
+        assert_eq!(full, hits);
+        assert!(scan.advance(20).is_empty());
+    }
+    let hit = t.search("a界z", 1)[0];
+    assert!(t.set_selection(Some(hit)));
+    assert_eq!(t.selection(), Some(hit));
+}
