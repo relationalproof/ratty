@@ -47,6 +47,24 @@ impl Cells {
         last.map_or(0, |i| i + 1)
     }
 
+    // Reuse storage when a physical row stays intact. A clipped wide
+    // head and old right-edge padding no longer represent valid cells.
+    pub(super) fn resize(&mut self, cols: usize) {
+        let old = self.codes.len();
+        self.codes.resize(cols, 0);
+        if let Some(cells) = self.expanded.get_mut() {
+            cells.resize_with(cols, || Cell::blank(Color::Default));
+            if cols > old && cells[old - 1].kind == CellKind::Padding {
+                cells[old - 1] = Cell::blank(Color::Default);
+            }
+            if cells[cols - 1].kind == CellKind::Wide {
+                cells[cols - 1] = Cell::blank(Color::Default);
+            }
+        } else if self.codes[cols - 1] & WIDE != 0 {
+            self.codes[cols - 1] = 0;
+        }
+    }
+
     pub(super) fn reset(&mut self, bg: Color) {
         if self.expanded.get_mut().is_some() {
             self.expanded.take();

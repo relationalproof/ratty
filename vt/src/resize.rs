@@ -21,18 +21,22 @@ struct Layout {
 }
 
 impl Layout {
-    fn push(&mut self, wrapped: bool) {
-        self.current.wrapped = wrapped;
+    fn append(&mut self, row: Row) {
         let capacity = self.size.rows as usize + self.size.limit;
         if self.lines.len() == capacity {
             for _ in 0..self.size.page.min(self.size.limit.max(1)) {
                 self.continued = self.lines.pop_front().unwrap().wrapped;
             }
         }
-        let next = Row::new(self.size.cols, Color::Default);
-        self.lines
-            .push_back(std::mem::replace(&mut self.current, next));
+        self.lines.push_back(row);
         self.count += 1;
+    }
+
+    fn push(&mut self, wrapped: bool) {
+        self.current.wrapped = wrapped;
+        let next = Row::new(self.size.cols, Color::Default);
+        let row = std::mem::replace(&mut self.current, next);
+        self.append(row);
         self.x = 0;
     }
 
@@ -164,12 +168,16 @@ fn rebuild(
         .filter(|r| r.wrapped)
         .count()
         + (old_top == 0 && grid.continued) as usize;
-    for (y, row) in history.iter().chain(grid.rows[..=last].iter()).enumerate() {
+    let last_source = history.len() + last;
+    for (y, mut row) in history
+        .drain(..)
+        .chain(grid.rows.drain(..=last))
+        .enumerate()
+    {
         if !reflow {
-            let n = cols.min(old_cols);
-            out.current.cells[..n].clone_from_slice(&row.cells[..n]);
-            out.current.repair(Color::Default);
-            out.push(row.wrapped && cols <= old_cols);
+            row.cells.resize(cols);
+            row.wrapped &= cols <= old_cols;
+            out.append(row);
             continue;
         }
         let mut end = if row.wrapped {
@@ -184,6 +192,18 @@ fn rebuild(
         }
         if y == saved_row {
             end = end.max(saved.x as usize + 1);
+        }
+        // Reuse a complete hard line when neither edge needs wrapping.
+        if out.x == 0 && !row.wrapped && end <= cols {
+            if y == active {
+                anchors[0] = out.count;
+            }
+            if y == saved_row {
+                anchors[1] = out.count;
+            }
+            row.cells.resize(cols);
+            out.append(row);
+            continue;
         }
         for (x, cell) in row.cells[..end].iter().enumerate() {
             if cell.kind == CellKind::Padding || (cols == 1 && cell.kind == CellKind::Tail) {
@@ -203,7 +223,7 @@ fn rebuild(
             }
             out.x += 1;
         }
-        if !row.wrapped || y == history.len() + last {
+        if !row.wrapped || y == last_source {
             out.push(false);
         }
     }
@@ -246,7 +266,6 @@ fn rebuild(
     grid.continued = out.continued;
     grid.rows.clear();
     let old = out.lines.len() - rows;
-    history.clear();
     for _ in 0..old {
         history.push_back(out.lines.pop_front().unwrap());
     }

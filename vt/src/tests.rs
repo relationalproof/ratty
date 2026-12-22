@@ -1030,3 +1030,25 @@ fn height_only_resize_moves_compact_rows_and_keeps_cursor_anchors() {
     assert!(t.resize(6, 7));
     assert_eq!(t.cursor().y, 4);
 }
+
+#[test]
+fn width_change_reuses_hard_lines_and_repairs_clipped_wide_cells() {
+    let mut t = Terminal::new(8, 4, 0).unwrap();
+    t.feed(b"\x1b[31mcolored\r\ntext");
+    assert!(t.resize(12, 3));
+    assert!(t.grid[0].cells.single(7, '!', Style::plain()));
+    assert_eq!(t.viewport()[0].cells[0].style.fg, Color::Indexed(1));
+    assert_eq!(t.plain_text(), "colored!\ntext\n");
+    for text in ["123界", "123界\u{301}"] {
+        let mut alt = Terminal::new(8, 3, 0).unwrap();
+        alt.feed(b"\x1b[?1049h");
+        alt.feed(text.as_bytes());
+        assert!(alt.resize(4, 3));
+        assert_eq!(alt.viewport()[0].cells[3].kind, CellKind::Blank);
+        verify_pairs(&alt.viewport()[0], 4);
+    }
+    let mut alt = Terminal::new(8, 3, 0).unwrap();
+    alt.feed("\x1b[?1049h1234567界".as_bytes());
+    assert!(alt.resize(10, 3));
+    assert_eq!(alt.viewport()[0].cells[7].kind, CellKind::Blank);
+}
