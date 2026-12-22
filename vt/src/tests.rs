@@ -1052,3 +1052,35 @@ fn width_change_reuses_hard_lines_and_repairs_clipped_wide_cells() {
     assert!(alt.resize(10, 3));
     assert_eq!(alt.viewport()[0].cells[7].kind, CellKind::Blank);
 }
+
+#[test]
+fn compact_reflow_matches_materialized_rows_and_tracks_both_cursors() {
+    for text in [
+        "abcdef\x1b7ghijklmnopqrst",
+        "\x1b[32mabcdef界語xyz\x1b7pqrstu",
+        "\x1b[32mabcdefgh\x1b[31mijklmnopqr",
+        "abcd界語界語e\u{301}xyz",
+    ] {
+        for width in [1, 3, 4, 6, 10, 16] {
+            let mut compact = Terminal::new(8, 4, 4).unwrap();
+            let mut expanded = Terminal::new(8, 4, 4).unwrap();
+            for t in [&mut compact, &mut expanded] {
+                t.feed(text.as_bytes());
+            }
+            for row in expanded.viewport() {
+                verify_pairs(row, 8);
+            }
+            for t in [&mut compact, &mut expanded] {
+                assert!(t.resize(width, 5));
+                t.feed(b"\x1b8!\x1b[6n");
+                assert!(t.resize(9, 6));
+            }
+            assert_eq!(compact, expanded);
+        }
+    }
+    let mut t = Terminal::new(8, 3, 0).unwrap();
+    t.feed(b"abcdefghijklmnop");
+    assert!(t.resize(5, 4));
+    assert!(t.grid[1].cells.single(0, '!', Style::plain()));
+    assert_eq!(t.plain_text(), "abcde\n!ghij\nklmno\np");
+}

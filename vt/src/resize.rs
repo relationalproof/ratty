@@ -205,7 +205,31 @@ fn rebuild(
             out.append(row);
             continue;
         }
-        for (x, cell) in row.cells[..end].iter().enumerate() {
+        let mut offset = 0;
+        while offset < end {
+            if out.x == cols {
+                out.push(true);
+            }
+            let n = (end - offset).min(cols - out.x);
+            if !out.current.cells.copy_run(out.x, &row.cells, offset, n) {
+                break;
+            }
+            let range = offset..offset + n;
+            if y == active && range.contains(&cx) {
+                anchors[0] = out.count;
+                cursor.x = (out.x + cx - offset) as u16;
+            }
+            if y == saved_row && range.contains(&sx) {
+                anchors[1] = out.count;
+                saved.x = (out.x + sx - offset) as u16;
+            }
+            offset += n;
+            out.x += n;
+        }
+        // Indexing the source materializes its cells. Avoid it entirely
+        // when the compact loop consumed the row.
+        for x in offset..end {
+            let cell = &row.cells[x];
             if cell.kind == CellKind::Padding || (cols == 1 && cell.kind == CellKind::Tail) {
                 continue;
             }

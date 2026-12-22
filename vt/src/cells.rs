@@ -65,6 +65,25 @@ impl Cells {
         }
     }
 
+    // Copy only intact pairs and compatible style indices. A fresh row
+    // can inherit the source palette. Otherwise fall back to styled cells.
+    pub(super) fn copy_run(&mut self, x: usize, src: &Self, offset: usize, count: usize) -> bool {
+        if src.expanded.get().is_some() || self.expanded.get().is_some() {
+            return false;
+        }
+        let codes = &src.codes[offset..offset + count];
+        if codes[count - 1] & WIDE != 0 {
+            return false;
+        }
+        if x == 0 {
+            self.palette.clone_from(&src.palette);
+        } else if !src.palette.is_empty() && self.palette != src.palette {
+            return false;
+        }
+        self.codes[x..x + count].copy_from_slice(codes);
+        true
+    }
+
     pub(super) fn reset(&mut self, bg: Color) {
         if self.expanded.get_mut().is_some() {
             self.expanded.take();
