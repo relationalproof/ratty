@@ -71,6 +71,22 @@ int32_t ratty_v1_image_limit(Ratty *t, size_t bytes);
 int32_t ratty_v1_tick(Ratty *t, uint32_t elapsed_ms, uint8_t *changed);
 int32_t ratty_v1_paint(Ratty *t, uint32_t width, uint32_t height, RattyBytes *out);
 
+/* The pixels and damage list share the normal per-handle borrow lifetime. */
+typedef struct {
+    uint32_t x, y, width, height;
+} RattyRect;
+
+typedef struct {
+    RattyBytes pixels;
+    const RattyRect *damage;
+    size_t count;
+    uint32_t stride;
+} RattyFrame;
+
+int32_t ratty_v1_repaint(Ratty *t, uint32_t width, uint32_t height,
+                         int32_t min_z, int32_t max_z, RattyFrame *out);
+int32_t ratty_v1_drop_surface(Ratty *t);
+
 #ifdef __cplusplus
 }
 #endif

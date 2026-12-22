@@ -1,5 +1,6 @@
 //! C ABI v1. Callers serialize access and provide live, non-overlapping buffers.
 //! The handle owns all returned byte storage. No Rust enum crosses the ABI.
+use ratty_vt::graphics::ImageSurface;
 use ratty_vt::{CellKind, Color, SNAPSHOT_VERSION, SnapshotError, Terminal, input::*};
 use std::mem::MaybeUninit;
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -16,6 +17,8 @@ pub struct Ratty {
     term: Terminal,
     mouse: MouseEncoder,
     bytes: Vec<u8>,
+    surface: Option<ImageSurface>,
+    damage: Vec<Rect>,
     poisoned: bool,
 }
 
@@ -95,6 +98,8 @@ fn create(out: Out<*mut Ratty>, f: impl FnOnce() -> Result<Terminal, i32>) -> i3
                 term,
                 mouse: MouseEncoder::default(),
                 bytes: Vec::new(),
+                surface: None,
+                damage: Vec::new(),
                 poisoned: false,
             })));
             0
@@ -436,5 +441,67 @@ pub extern "C" fn ratty_v1_paint(t: Handle, w: u32, h: u32, out: Out<Bytes>) -> 
             return Err(INVALID);
         }
         Ok(layer)
+    })
+}
+
+#[repr(C)]
+pub struct Rect {
+    x: u32,
+    y: u32,
+    width: u32,
+    height: u32,
+}
+
+#[repr(C)]
+pub struct Frame {
+    pixels: Bytes,
+    damage: *const Rect,
+    count: usize,
+    stride: u32,
+}
+
+/// Reuse a single transparent layer. A size change starts with full damage.
+#[unsafe(no_mangle)]
+pub extern "C" fn ratty_v1_repaint(
+    t: Handle,
+    w: u32,
+    h: u32,
+    min_z: i32,
+    max_z: i32,
+    out: Out<Frame>,
+) -> i32 {
+    call(t, out, |host| {
+        if w == 0 || h == 0 || min_z > max_z {
+            return Err(INVALID);
+        }
+        if host.surface.as_ref().map(ImageSurface::dimensions) != Some((w, h)) {
+            host.surface = Some(ImageSurface::new(w, h).ok_or(LIMIT)?);
+        }
+        let layer = host.surface.as_mut().unwrap();
+        host.damage.clear();
+        for area in layer.repaint(&host.term, min_z..=max_z) {
+            host.damage.push(Rect {
+                x: area.x,
+                y: area.y,
+                width: area.width,
+                height: area.height,
+            });
+        }
+        Ok(Frame {
+            pixels: layer.pixels().into(),
+            damage: host.damage.as_ptr(),
+            count: host.damage.len(),
+            stride: w * 4,
+        })
+    })
+}
+
+/// Release the host cache without touching transmitted images or placements.
+#[unsafe(no_mangle)]
+pub extern "C" fn ratty_v1_drop_surface(t: Handle) -> i32 {
+    call(t, Some(&mut MaybeUninit::uninit()), |host| {
+        host.surface = None;
+        host.damage = Vec::new();
+        Ok(())
     })
 }

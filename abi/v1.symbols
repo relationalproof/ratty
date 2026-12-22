@@ -1,6 +1,7 @@
 ratty_abi_version
 ratty_v1_cell
 ratty_v1_dirty_rows
+ratty_v1_drop_surface
 ratty_v1_events
 ratty_v1_feed
 ratty_v1_focus
@@ -13,6 +14,7 @@ ratty_v1_paint
 ratty_v1_paste
 ratty_v1_paste_check
 ratty_v1_reader_version
+ratty_v1_repaint
 ratty_v1_resize
 ratty_v1_restore
 ratty_v1_snapshot
