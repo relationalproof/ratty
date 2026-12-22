@@ -96,7 +96,7 @@ The [input comparison](bench/input_check.py) sends identical state changes to bo
 | Session persistence | Partial | [Versions 1 through 3](SNAPSHOT.md) store Ratty state, including built-in graphics and persistent Sixel colors. Differential tests resume Ratty alongside uninterrupted libghostty-vt. Ghostty snapshot interchange is unsupported. |
 | OSC 5522 | Partial | [60 transaction comparisons](bench/test_annotations.py) cover two terminators and three input chunk sizes. [Native tests](vt/src/tests.rs) cover MIME lists, aliases, paste grants, and atomic writes. Consent, grant lifetime, and OS access belong to the host. |
 | Kitty graphics | Partial | [118 fixed and 64 generated sessions](bench/test_graphics.py) compare replies, pixels, and placement rectangles, including relative chains. Ratty full and incremental surfaces match an independent CPU composition of reference data at [1,023 checkpoints](bench/graphics.json). Host GPU behavior is outside the comparison. |
-| Sixel | Partial | [99 images](bench/sixel.json) match libsixel on 23,304 pixels. Native tests cover palette persistence and vertical scaling. The Sixel reference is independent of libghostty-vt. [Device-specific limits](GRAPHICS.md#protocol-support) apply. |
+| Sixel | Partial | [99 images](bench/sixel.json) match libsixel 1.10.5 on 23,304 pixels. Native tests cover palette persistence and vertical scaling. The Sixel reference is independent of libghostty-vt. [Device-specific limits](GRAPHICS.md#protocol-support) apply. |
 
 ## Reproduce and diagnose
 

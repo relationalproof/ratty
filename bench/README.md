@@ -4,7 +4,7 @@ Use the same preloaded input and compare the observable state before interpretin
 
 ## Reproduce the comparison
 
-Start in the Ratty root after the [quick start](../README.md#quick-start) on x86-64 Linux. Install xz, tmux, less, fzf, and the libpng and libsixel development files. Use rustup to install Rust 1.99.1. No private repositories, package registries, or host Neovim installation are required for the reference probe. The [build script](../tools/compat.sh) verifies the SHA-256 digest of each download before unpacking it. The build uses the official [libghostty-vt 1.0.0 source](https://release.files.ghostty.org/libghostty-vt/1.0.0/libghostty-vt-1.0.0.tar.gz) and [dependency bundle](https://release.files.ghostty.org/libghostty-vt/1.0.0/libghostty-vt-1.0.0-deps.tar.gz), Zig 0.17.1, and Neovim 0.12.6. Remove the generated `build/public` directory to repeat the download and build from scratch.
+Start in the Ratty root after the [quick start](../README.md#quick-start) on x86-64 Linux. Install xz, tmux, less, fzf, and libpng development files. Use rustup to install Rust 1.99.1. No private repositories, package registries, or host Neovim installation are required for the reference probe. The [build script](../tools/compat.sh) verifies the SHA-256 digest of each download before unpacking it. The build uses the official [libghostty-vt 1.0.0 source](https://release.files.ghostty.org/libghostty-vt/1.0.0/libghostty-vt-1.0.0.tar.gz) and [dependency bundle](https://release.files.ghostty.org/libghostty-vt/1.0.0/libghostty-vt-1.0.0-deps.tar.gz), Zig 0.17.1, Neovim 0.12.6, and libsixel 1.10.5. Remove the generated `build/public` directory to repeat the download and build from scratch.
 
 ```sh
 export RUSTUP_TOOLCHAIN=1.99.1
@@ -84,7 +84,7 @@ The 169 geometry cases include 69 scripted sequences and 100 seeded round trips.
 
 ### Graphics and clipboard transactions
 
-The [graphics comparison](test_graphics.py) sends 118 fixed and 64 seeded sessions. Both probes expose an image by ID with its dimensions, straight-alpha RGBA8 pixels, and sorted placement records. The reference adapter registers a libpng callback. Ratty decodes PNG through its own filters and Rattle zlib. Every step includes both the terminal frame and a Ratty checkpoint round trip. The [independent CPU compositor](pixels.py) uses libghostty-vt RGBA and geometry to check each pixel of both Ratty renderers. [Sixel fixtures](test_sixel.py) compare with libsixel. Text benchmarks keep image storage disabled.
+The [graphics comparison](test_graphics.py) sends 118 fixed and 64 seeded sessions. Both probes expose an image by ID with its dimensions, straight-alpha RGBA8 pixels, and sorted placement records. The reference adapter registers a libpng callback. Ratty decodes PNG through its own filters and Rattle zlib. Every step includes both the terminal frame and a Ratty checkpoint round trip. The [independent CPU compositor](pixels.py) uses libghostty-vt RGBA and geometry to check each pixel of both Ratty renderers. [Sixel fixtures](test_sixel.py) compare with libsixel 1.10.5. Text benchmarks keep image storage disabled.
 
 The [annotation suite](test_annotations.py) also compares 60 OSC 5522 transactions using synthetic host data. See [the verification guide](../TESTING.md#graphics-and-clipboard-comparisons) for reproduction details.
 

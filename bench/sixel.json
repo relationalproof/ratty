@@ -1,5 +1,5 @@
 {
-  "reference": "libsixel.so.1",
+  "reference": "libsixel 1.10.5",
   "generator": "sixel-1",
   "seed": 7501,
   "sessions": 99,

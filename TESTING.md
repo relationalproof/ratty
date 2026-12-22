@@ -22,7 +22,7 @@ For interactive sessions and the two new margin and column groups, the Ratty pro
 
 ## Reference comparisons
 
-After the [quick start](README.md#quick-start), use the Rust 1.99.1 toolchain and install xz, tmux, less, fzf, and the libpng and libsixel development files (`libpng-dev libsixel-dev` on Ubuntu). The [public build](tools/compat.sh) downloads and verifies four release archives. All generated tools stay under `build/public`. The native checks work independently of the reference build.
+After the [quick start](README.md#quick-start), use the Rust 1.99.1 toolchain and install xz, tmux, less, fzf, and libpng development files (`libpng-dev` on Ubuntu). The [public build](tools/compat.sh) downloads and verifies five release archives. All generated tools stay under `build/public`. The native checks work independently of the reference build.
 
 ```sh
 rustup toolchain install 1.99.1 --profile minimal
@@ -40,7 +40,7 @@ Run `python3 -B experiments/replay.py` after building the probes to inspect nine
 
 The [graphics suite](bench/test_graphics.py) runs 118 fixed cases and 64 indexed cases with seed 7501. The strict check verifies [182 sessions and 1,023 checkpoints](bench/graphics.json) by group. The probes compare PTY replies, complete text frames, stored RGBA8 pixels, and placement rectangles after each operation. Ratty resumes from its image before querying the pixels. The reference uses a libpng callback. The native path uses the pinned Rattle zlib library and Ratty's PNG decoder. A [separate compositor](bench/pixels.py) derives expected RGBA pixels from libghostty-vt data. It compares 7,785,440 pixels per renderer across the routine suite. The full renderer resumes after each step. The incremental renderer continues uninterrupted and must report no damage on a second identical repaint. The comparison uses a transparent background and nearest-neighbor sampling.
 
-[99 Sixel fixtures](bench/test_sixel.py) exercise default registers, HLS, RGB, repeats, overprinting, and transparent bands through the public libsixel decoder. The tests reserve palette index 255 for untouched pixels. [Native checks](vt/src/graphics/tests.rs) also cover aspect scaling, virtual tiles, and animation timing. Strict CI checks the [graphics benchmark](bench/README.md#image-compositor-and-memory) for output and resource drift. Timing deltas on matching models are advisory.
+[99 Sixel fixtures](bench/test_sixel.py) exercise default registers, HLS, RGB, repeats, overprinting, and transparent bands through the public [libsixel 1.10.5 decoder](https://github.com/libsixel/libsixel/tree/v1.10.5). The build verifies the source archive and compiles the decoder into the local build directory. The default color cube varies across releases. For example, register 17 has blue value 51 in Ubuntu 24.04's 1.10.3 and 42 in 1.10.5. The tests reserve palette index 255 for untouched pixels. [Native checks](vt/src/graphics/tests.rs) also cover aspect scaling, virtual tiles, and animation timing. Strict CI checks the [graphics benchmark](bench/README.md#image-compositor-and-memory) for output and resource drift. Timing deltas on matching models are advisory.
 
 Run the following command after building both probes to reproduce a nightly graphics run. Replace the seed with the UTC date recorded in the workflow. Each case has an independent random stream keyed by its seed and index. The workflow runs these additional 1,000 sessions alongside the VT and interactive workloads.
 

@@ -7,7 +7,7 @@ from struct import unpack_from
 from pixels import equal_pixels
 from probes import ROOT, session
 
-LIB = c.CDLL("libsixel.so.1")
+LIB = c.CDLL(str(ROOT / "build/public/sixel/libsixel.so"))
 FREE = c.CDLL(None).free
 FREE.argtypes = [c.c_void_p]
 FREE.restype = None
@@ -69,7 +69,7 @@ def main():
             equal_pixels(expected, raw[8:], w, (index, body))
             sessions += 1
             pixels += w * h
-    report = dict(reference="libsixel.so.1", generator="sixel-1", seed=7501,
+    report = dict(reference="libsixel 1.10.5", generator="sixel-1", seed=7501,
                   sessions=sessions, pixels=pixels)
     (ROOT / "build/sixel.json").write_text(json.dumps(report, indent=2) + "\n")
     print(f"{sessions} Sixel images matched at {pixels} pixels")

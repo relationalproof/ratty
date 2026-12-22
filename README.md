@@ -161,7 +161,7 @@ The host owns text rendering, clipboard authorization, and selection gestures. T
 
 ## Tests and verification
 
-The [compatibility workflow](.github/workflows/compatibility.yml) runs the public probes on every push to main and every pull request. From the quick start checkout, install Rust with rustup and run the same checks locally. Install tmux, less, and fzf for the live TUI tests. The reference build requires xz, libpng, and libsixel development packages and verifies the public libghostty-vt source, dependency bundle, Zig, and Neovim archives by SHA-256.
+The [compatibility workflow](.github/workflows/compatibility.yml) runs the public probes on every push to main and every pull request. From the quick start checkout, install Rust with rustup and run the same checks locally. Install tmux, less, and fzf for the live TUI tests. The reference build requires xz and libpng development files and verifies the public libghostty-vt source, dependency bundle, Zig, Neovim, and libsixel archives by SHA-256.
 
 ```sh
 rustup toolchain install 1.99.1 --profile minimal

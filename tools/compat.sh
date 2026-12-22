@@ -32,6 +32,17 @@ unpack https://ziglang.org/download/0.17.1/zig-x86_64-linux-0.17.1.tar.xz \
 unpack https://github.com/neovim/neovim/releases/download/v0.12.6/nvim-linux-x86_64.tar.gz \
     474430d53e6264f6d6dd18db42d6dc9df3a1b56ca9e88a325bbf860e1a811d87 nvim-linux-x86_64
 
+# Extended default palette values differ between libsixel releases. Build
+# the public raw decoder and its allocator and status dependencies together.
+unpack https://github.com/libsixel/libsixel/archive/refs/tags/v1.10.5.tar.gz \
+    b6654928bd423f92e6da39eb1f40f10000ae2cc6247247fc1882dcff6acbdfc8 libsixel-1.10.5
+mkdir -p sixel
+echo '#define _POSIX_C_SOURCE 199309L' >sixel/config.h
+sed 's/@PACKAGE_VERSION@/1.10.5/g;s/@LS_LTVERSION@/1:9:0/g;s/@PACKAGE_DESCRIPTION@/libsixel/g' \
+    libsixel-1.10.5/include/sixel.h.in >sixel/sixel.h
+cc -std=c99 -O2 -Isixel -shared -fPIC -Wl,-z,defs \
+    libsixel-1.10.5/src/{fromsixel,allocator,status}.c -lm -o sixel/libsixel.so
+
 # Keep Ratty's Git tags out of the library's version detection.
 cd "$source_dir"
 export GIT_CEILING_DIRECTORIES="$root" ZIG_GLOBAL_CACHE_DIR="$root/global"
