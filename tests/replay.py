@@ -18,7 +18,7 @@ def run(data, *args):
 def decode(raw, cols, rows):
     header, body = raw.split(b"\n", 1)
     x, y, visible, pending, history, status, replies = map(int, header.split())
-    assert 0 <= x < cols and 0 <= y < rows and (not pending or x == cols - 1)
+    assert 0 <= x < cols and 0 <= y < rows and pending in (0, 1)
     pos = 0
     cells = []
     for _ in range(cols * rows):
@@ -49,6 +49,14 @@ class Replay(unittest.TestCase):
             self.assertEqual(frame[13:21], b"RATTYVT\0")
             self.assertEqual(run(frame + data[i:], "--restore", "--dump"), expected, i)
         self.assertEqual(run(frame, "--restore", "--snapshot"), frame)
+
+    def test_version_one_fixture(self):
+        prefix = "a界b\r\ncd\x1b[6n\x1b[?1049h\x1b[?69h\x1b[2;4s\x1b[?6h\x1b[32mOK".encode() + b"\xe7"
+        image = bytes.fromhex((ROOT / "tests/fixtures/replay-v1.hex").read_text())
+        self.assertEqual(run(prefix, "--snapshot", 5, 2, 1, 3), image)
+        suffix = b"\x95\x8c\x1b[?1049l!"
+        self.assertEqual(run(image + suffix, "--restore", "--dump"),
+                         run(prefix + suffix, "--dump", 5, 2, 1, 3))
 
     def test_bad_images(self):
         frame = run(b"a", "--snapshot", 2, 1)
