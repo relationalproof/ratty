@@ -263,3 +263,34 @@ fn image_transition_bounds() {
     assert_eq!(next_frame(1, 2, true), 0);
     assert_eq!(next_frame(1, 2, false), 1);
 }
+
+/// Convert a contained pixel span to a half-open byte range in a 64 MiB layer.
+#[total]
+pub fn rgba_span(first: u32, count: u32, pixels: u32) -> (u32, u32)
+    requires inside { first + count ≤ pixels }
+    requires budget { pixels ≤ 16777216 }
+    ensures start { result.0 ≡ first * 4 }
+    ensures length { result.1 ≡ result.0 + count * 4 }
+    ensures limit { result.1 ≤ pixels * 4 }
+    ensures fits { result.1 ≤ 67108864 }
+{
+    (first * 4, (first + count) * 4)
+}
+
+/// Limit the number of separate GPU upload rectangles per repaint.
+#[total]
+pub fn can_append_damage(used: u64) -> bool
+    ensures room { result ≡ true → used + 1 ≤ 64 }
+    ensures full { result ≡ false → 64 ≤ used }
+{
+    used < 64
+}
+
+#[test]
+fn texture_upload_bounds() {
+    assert_eq!(rgba_span(0, 0, 0), (0, 0));
+    assert_eq!(rgba_span(2, 3, 8), (8, 20));
+    assert_eq!(rgba_span(16777215, 1, 16777216), (67108860, 67108864));
+    assert!(can_append_damage(63));
+    assert!(!can_append_damage(64));
+}

@@ -13,6 +13,16 @@ pub struct Rect {
 }
 
 impl Rect {
+    // Projection and damage clipping guarantee the whole span lies in the
+    // output. Both the clear and blend paths use the same byte calculation.
+    fn row(self, y: u32, stride: u32, bytes: usize) -> std::ops::Range<usize> {
+        let first = y * stride + self.x;
+        let pixels = (bytes / 4) as u32;
+        assert!(first + self.width <= pixels && pixels <= 16_777_216);
+        let (a, b) = wrap::rgba_span(first, self.width, pixels);
+        a as usize..b as usize
+    }
+
     fn right(self) -> u32 {
         self.x + self.width
     }
@@ -95,8 +105,8 @@ impl Projection {
             let sy = d.source_y as u64
                 + (y as i64 - self.top) as u64 * d.source_height as u64 / d.height as u64;
             let base = (sy * bitmap.width as u64 + d.source_x as u64) as usize;
-            let to = ((y * stride + area.x) * 4) as usize;
-            let row = &mut out[to..to + area.width as usize * 4];
+            let range = area.row(y, stride, out.len());
+            let row = &mut out[range];
             let mut pos = start;
             for dst in row.chunks_exact_mut(4) {
                 let from = (base + (pos / d.width as u64) as usize) * 4;
@@ -225,8 +235,8 @@ impl ImageSurface {
         }
         for &area in &self.damage {
             for y in area.y..area.bottom() {
-                let pos = ((y * self.width + area.x) * 4) as usize;
-                self.pixels[pos..pos + area.width as usize * 4].fill(0);
+                let range = area.row(y, self.width, self.pixels.len());
+                self.pixels[range].fill(0);
             }
             for layer in &next {
                 let p = &layer.projection;
@@ -250,7 +260,7 @@ fn damage(regions: &mut Vec<Rect>, mut area: Rect, full: Rect) {
     while let Some(i) = regions.iter().position(|r| r.intersection(area).is_some()) {
         area = area.union(regions.swap_remove(i));
     }
-    if regions.len() >= 64 {
+    if !wrap::can_append_damage(regions.len() as u64) {
         regions.clear();
         area = full;
     }
