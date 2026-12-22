@@ -376,6 +376,70 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
   uint8_t buf[32768];
   size_t n = 0;
   switch (data[0]) {
+  case 'G': {
+    if (len != 5)
+      abort();
+    uint32_t id;
+    memcpy(&id, data + 1, sizeof id);
+    GhosttyKittyGraphics g;
+    CHECK(ghostty_terminal_get(p->t, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, &g));
+    GhosttyKittyGraphicsImage image = ghostty_kitty_graphics_image(g, id);
+    if (!image)
+      return;
+    p->out = out;
+    GhosttyString pixels;
+    GhosttyKittyImageFormat format;
+    uint32_t width, height;
+#define IMAGE(key, value) CHECK(ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_##key, value))
+    IMAGE(WIDTH, &width);
+    IMAGE(HEIGHT, &height);
+    IMAGE(FORMAT, &format);
+    IMAGE(PIXELS, &pixels);
+#undef IMAGE
+    word(p, width);
+    word(p, height);
+    if (format == GHOSTTY_KITTY_IMAGE_FORMAT_RGB) {
+      for (size_t i = 0; i < pixels.len; i += 3) {
+        append_bytes(out, pixels.ptr + i, 3);
+        byte(p, 255);
+      }
+    } else {
+      append_bytes(out, pixels.ptr, pixels.len);
+    }
+    GhosttyKittyGraphicsPlacementIterator it;
+    CHECK(ghostty_kitty_graphics_placement_iterator_new(NULL, &it));
+    CHECK(ghostty_kitty_graphics_get(g, GHOSTTY_KITTY_GRAPHICS_DATA_PLACEMENT_ITERATOR, &it));
+    while (ghostty_kitty_graphics_placement_next(it)) {
+      uint32_t image_id, placement;
+      int32_t z;
+#define PLACEMENT(key, value) CHECK(ghostty_kitty_graphics_placement_get(it, GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_##key, value))
+      PLACEMENT(IMAGE_ID, &image_id);
+      if (image_id != id)
+        continue;
+      PLACEMENT(PLACEMENT_ID, &placement);
+      PLACEMENT(Z, &z);
+#undef PLACEMENT
+      GhosttyKittyGraphicsPlacementRenderInfo info =
+          GHOSTTY_INIT_SIZED(GhosttyKittyGraphicsPlacementRenderInfo);
+      CHECK(ghostty_kitty_graphics_placement_render_info(it, image, p->t, &info));
+      word(p, placement);
+      word(p, z);
+      word(p, info.grid_cols);
+      word(p, info.grid_rows);
+      word(p, info.viewport_visible);
+      word(p, info.viewport_visible ? info.viewport_col : 0);
+      word(p, info.viewport_visible ? info.viewport_row : 0);
+      word(p, info.pixel_width);
+      word(p, info.pixel_height);
+      word(p, info.source_x);
+      word(p, info.source_y);
+      word(p, info.source_width);
+      word(p, info.source_height);
+    }
+    ghostty_kitty_graphics_placement_iterator_free(it);
+    p->out = NULL;
+    return;
+  }
   case 'S': {
     GhosttySearch search;
     GhosttyString needle = {data + 1, len - 1};
