@@ -73,6 +73,7 @@ def session(name, history=0, *, chunk=65536):
                 raise ValueError("Excessive probe response")
             return feed, extract, read_exact(proc.stdout, n)
 
+        exchange.pid = proc.pid
         try:
             yield exchange
             proc.stdin.write(bytes(4))

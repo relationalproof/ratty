@@ -15,7 +15,13 @@ fn color(c: Color) -> u32 {
 }
 
 use ratty_vt::graphics::ImageSurface;
-struct Engine(Terminal, MouseEncoder, Transactions, Option<ImageSurface>);
+struct Engine(
+    Terminal,
+    MouseEncoder,
+    Transactions,
+    Option<ImageSurface>,
+    Vec<u8>,
+);
 
 impl Engine {
     fn new(history: usize) -> Self {
@@ -26,6 +32,7 @@ impl Engine {
             MouseEncoder::default(),
             Transactions::new(64 << 20),
             None,
+            Vec::new(),
         )
     }
 
@@ -138,6 +145,19 @@ impl Engine {
 
     fn input(&mut self, data: &[u8], out: &mut Vec<u8>) {
         match data[0] {
+            b'U' => {
+                let usage = self.0.image_usage().unwrap();
+                for n in [
+                    usage.limit,
+                    usage.decoded_bytes,
+                    usage.pending_bytes,
+                    usage.images,
+                    usage.frames,
+                    usage.placements,
+                ] {
+                    out.extend_from_slice(&(n as u64).to_le_bytes());
+                }
+            }
             b'D' => {
                 if let Some(bitmap) = ratty_vt::graphics::Bitmap::from_sixel(&data[1..], 16 << 20) {
                     out.extend_from_slice(&bitmap.width().to_le_bytes());
@@ -152,7 +172,7 @@ impl Engine {
                 let max = i32::from_le_bytes(data[9..13].try_into().unwrap());
                 assert!(w as u64 * h as u64 <= 4 << 20);
                 let start = std::time::Instant::now();
-                let mut full = Vec::new();
+                let full = &mut self.4;
                 let (count, area, pixels) = if data[0] == b'J' {
                     if self.3.as_ref().map(ImageSurface::dimensions) != Some((w, h)) {
                         self.3 = Some(ImageSurface::new(w, h).unwrap());
@@ -165,8 +185,9 @@ impl Engine {
                         surface.pixels(),
                     )
                 } else {
+                    full.clear();
                     full.resize((w * h * 4) as usize, 0);
-                    assert!(self.0.paint_images(w, h, &mut full, min..=max));
+                    assert!(self.0.paint_images(w, h, full, min..=max));
                     (1, w * h, full.as_slice())
                 };
                 out.extend_from_slice(&(start.elapsed().as_nanos() as u64).to_le_bytes());
