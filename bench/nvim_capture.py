@@ -8,7 +8,9 @@ import tempfile
 import termios
 import time
 
-from probes import COLS, ROWS
+from probes import COLS, ROWS, ROOT
+
+NVIM = ROOT / "build/public/nvim-linux-x86_64/bin/nvim"
 
 
 def read_frame(fd):
@@ -26,7 +28,7 @@ def read_frame(fd):
 def editor(*commands):
     with tempfile.TemporaryDirectory() as home:
         env = dict(PATH=os.environ["PATH"], HOME=home, TERM="xterm-256color", LANG="C.UTF-8")
-        args = ["nvim", "--clean", "-n", "-i", "NONE"]
+        args = [NVIM, "--clean", "-n", "-i", "NONE"]
         for command in commands:
             args.extend(["-c", command])
         master, slave = pty.openpty()

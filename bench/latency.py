@@ -11,7 +11,7 @@ from statistics import median
 import subprocess
 from time import monotonic, perf_counter_ns
 
-from nvim_capture import editor, read_frame
+from nvim_capture import NVIM, editor, read_frame
 from probes import COLS, ENGINES, ROOT, ROWS, decode, session
 from raster import Canvas, FONT, H, W, Pango, cairo
 
@@ -133,7 +133,7 @@ def main():
                   python=platform.python_version(), cairo=cairo.cairo_version_string(),
                   pango=Pango.version_string(), cell_pixels=[W, H], metrics=METRICS,
                   font=subprocess.check_output(["fc-match", FONT], text=True).strip(),
-                  nvim=subprocess.check_output(["nvim", "--version"], text=True).splitlines()[0],
+                  nvim=subprocess.check_output([NVIM, "--version"], text=True).splitlines()[0],
                   binaries={k: sha256(v.read_bytes()).hexdigest() for k, v in ENGINES.items()},
                   workloads={})
     for name, inputs in [*streams(), ("neovim", KEYS)]:

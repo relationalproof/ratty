@@ -9,7 +9,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 ENGINES = {
     "ratty": ROOT / "bazel-bin/bench/ratty_probe",
-    "ghostty": ROOT / "bench/ghost/target/release/ghost_probe",
+    "ghostty": ROOT / "build/public/ghost_probe",
 }
 COLS, ROWS = 96, 26
 CELL = struct.Struct("<BIIIHBI")

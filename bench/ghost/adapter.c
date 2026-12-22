@@ -1,0 +1,316 @@
+// Map libghostty-vt's public API to the little-endian probe protocol.
+#include <ghostty/vt.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define CHECK(call)                                                            \
+  do {                                                                         \
+    GhosttyResult rc = (call);                                                 \
+    if (rc != GHOSTTY_SUCCESS) {                                               \
+      fprintf(stderr, "%s failed (%d) at line %d\n", #call, (int)rc,           \
+              __LINE__);                                                       \
+      abort();                                                                 \
+    }                                                                          \
+  } while (0)
+
+typedef struct {
+  GhosttyTerminal t;
+  GhosttyRenderState frame;
+  GhosttyRenderStateRowIterator rows;
+  GhosttyRenderStateRowCells cells;
+  void *out;
+  GhosttySizeReportSize size;
+} Probe;
+
+extern void append_bytes(void *out, const uint8_t *data, size_t len);
+
+static void byte(Probe *p, uint8_t b) { append_bytes(p->out, &b, 1); }
+static void word(Probe *p, uint32_t n) {
+  uint8_t b[] = {n, n >> 8, n >> 16, n >> 24};
+  append_bytes(p->out, b, sizeof b);
+}
+static void field(Probe *p, GhosttyString s) {
+  word(p, s.len);
+  append_bytes(p->out, s.ptr, s.len);
+}
+static void string(Probe *p, const char *s) {
+  field(p, (GhosttyString){(const uint8_t *)s, strlen(s)});
+}
+
+static void write_pty(GhosttyTerminal t, void *p, const uint8_t *data,
+                      size_t len) {
+  (void)t;
+  byte(p, 'P');
+  field(p, (GhosttyString){data, len});
+}
+static void bell(GhosttyTerminal t, void *p) {
+  (void)t;
+  byte(p, 'B');
+}
+static void hold(GhosttyTerminal t, void *p, bool held) {
+  (void)t;
+  byte(p, held ? 'H' : 'R');
+}
+static void title(GhosttyTerminal t, void *p) {
+  GhosttyString s;
+  CHECK(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_TITLE, &s));
+  byte(p, 'T');
+  field(p, s);
+}
+static void pwd(GhosttyTerminal t, void *p) {
+  GhosttyString s;
+  CHECK(ghostty_terminal_get(t, GHOSTTY_TERMINAL_DATA_PWD, &s));
+  byte(p, 'D');
+  field(p, s);
+}
+static void progress(GhosttyTerminal t, void *p,
+                     const GhosttyTerminalProgressReport *r) {
+  (void)t;
+  char value[32];
+  if (r->progress < 0)
+    snprintf(value, sizeof value, "%d", r->state);
+  else
+    snprintf(value, sizeof value, "%d;%d", r->state, r->progress);
+  byte(p, 'G');
+  string(p, value);
+}
+static void status(GhosttyTerminal t, void *p,
+                   const GhosttyTerminalProgramStatus *r) {
+  (void)t;
+  static const char *states[] = {"idle", "working", "done", "blocked", "error"};
+  static const char *kinds[] = {"", "permission", "question", "auth"};
+  if (r->state == GHOSTTY_PROGRAM_STATUS_STATE_CLEAR) {
+    byte(p, 'C');
+    field(p, r->id);
+    return;
+  }
+  byte(p, 'S');
+  string(p, states[r->state]);
+  string(p, kinds[r->kind]);
+  byte(p, r->progress);
+  field(p, r->id);
+  field(p, r->app);
+  field(p, r->title);
+  field(p, r->message);
+}
+
+// The host advertises a VT220 with ANSI color and firmware version 10.
+// Pixel metrics become available on the first resize.
+static bool attributes(GhosttyTerminal t, void *data,
+                       GhosttyDeviceAttributes *out) {
+  (void)t;
+  (void)data;
+  *out = (GhosttyDeviceAttributes){
+      .primary = {GHOSTTY_DA_CONFORMANCE_VT220,
+                  {GHOSTTY_DA_FEATURE_ANSI_COLOR},
+                  1},
+      .secondary = {GHOSTTY_DA_DEVICE_TYPE_VT220, 10, 0},
+  };
+  return true;
+}
+
+static bool size_report(GhosttyTerminal t, void *data,
+                        GhosttySizeReportSize *out) {
+  (void)t;
+  *out = ((Probe *)data)->size;
+  return out->columns != 0;
+}
+
+Probe *probe_new(uint16_t cols, uint16_t rows, size_t history) {
+  Probe *p = calloc(1, sizeof *p);
+  if (!p)
+    abort();
+  CHECK(ghostty_terminal_new(NULL, &p->t, cols, rows));
+  size_t bytes = history ? SIZE_MAX : 0;
+#define SET(key, value)                                                        \
+  CHECK(ghostty_terminal_set(p->t, GHOSTTY_TERMINAL_OPT_##key, value))
+  SET(SCROLLBACK_MAX_BYTES, &bytes);
+  SET(SCROLLBACK_MAX_LINES, &history);
+  GhosttyTerminalModeConfig clusters = {GHOSTTY_MODE_GRAPHEME_CLUSTER, true};
+  SET(MODE_DEFAULT, &clusters);
+  SET(MODE, &clusters);
+  SET(USERDATA, p);
+  SET(DEVICE_ATTRIBUTES, attributes);
+  SET(SIZE, size_report);
+  SET(WRITE_PTY, write_pty);
+  SET(BELL, bell);
+  SET(RENDER_HOLD, hold);
+  SET(TITLE_CHANGED, title);
+  SET(PWD_CHANGED, pwd);
+  SET(PROGRESS_REPORT, progress);
+  SET(PROGRAM_STATUS, status);
+#undef SET
+  return p;
+}
+
+void probe_free(Probe *p) {
+  if (p->frame) {
+    ghostty_render_state_row_cells_free(p->cells);
+    ghostty_render_state_row_iterator_free(p->rows);
+    ghostty_render_state_free(p->frame);
+  }
+  ghostty_terminal_free(p->t);
+  free(p);
+}
+
+void probe_write(Probe *p, const uint8_t *data, size_t len, void *out) {
+  p->out = out;
+  ghostty_terminal_vt_write(p->t, data, len);
+  p->out = NULL;
+}
+void probe_resize(Probe *p, const uint16_t *dims, void *out) {
+  p->out = out;
+  p->size = (GhosttySizeReportSize){dims[1], dims[0], dims[2], dims[3]};
+  CHECK(ghostty_terminal_resize(p->t, dims[0], dims[1], dims[2], dims[3]));
+  p->out = NULL;
+}
+
+static uint32_t color(GhosttyStyleColor c) {
+  if (c.tag == GHOSTTY_STYLE_COLOR_PALETTE)
+    return c.value.palette;
+  if (c.tag == GHOSTTY_STYLE_COLOR_RGB) {
+    GhosttyColorRgb rgb = c.value.rgb;
+    return 0x01000000 | rgb.r << 16 | rgb.g << 8 | rgb.b;
+  }
+  return 256;
+}
+
+// The history API returns Unicode scalars while the renderer exports UTF-8.
+static size_t utf8(uint8_t *dst, uint32_t c) {
+  if (c < 128) {
+    dst[0] = c;
+    return 1;
+  }
+  size_t n = c < 2048 ? 2 : c < 65536 ? 3 : 4;
+  for (size_t i = n - 1; i > 0; --i) {
+    dst[i] = 128 | (c & 63);
+    c >>= 6;
+  }
+  dst[0] = (n == 2 ? 192 : n == 3 ? 224 : 240) | c;
+  return n;
+}
+
+#define RENDER(key, value)                                                     \
+  CHECK(ghostty_render_state_row_cells_get(                                    \
+      p->cells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_##key, value))
+static void dump_cell(Probe *p, const GhosttyGridRef *ref) {
+  GhosttyCell c;
+  if (ref)
+    CHECK(ghostty_grid_ref_cell(ref, &c));
+  else
+    RENDER(RAW, &c);
+  GhosttyCellWide width;
+  GhosttyCellContentTag tag;
+  bool styled, text;
+  CHECK(ghostty_cell_get(c, GHOSTTY_CELL_DATA_WIDE, &width));
+  CHECK(ghostty_cell_get(c, GHOSTTY_CELL_DATA_CONTENT_TAG, &tag));
+  CHECK(ghostty_cell_get(c, GHOSTTY_CELL_DATA_HAS_STYLING, &styled));
+  CHECK(ghostty_cell_get(c, GHOSTTY_CELL_DATA_HAS_TEXT, &text));
+  GhosttyStyle s = {0};
+  if (styled) {
+    if (ref)
+      CHECK(ghostty_grid_ref_style(ref, &s));
+    else
+      RENDER(STYLE, &s);
+  }
+  if (tag == GHOSTTY_CELL_CONTENT_BG_COLOR_PALETTE) {
+    s.bg_color.tag = GHOSTTY_STYLE_COLOR_PALETTE;
+    CHECK(ghostty_cell_get(c, GHOSTTY_CELL_DATA_COLOR_PALETTE,
+                           &s.bg_color.value.palette));
+  } else if (tag == GHOSTTY_CELL_CONTENT_BG_COLOR_RGB) {
+    s.bg_color.tag = GHOSTTY_STYLE_COLOR_RGB;
+    CHECK(ghostty_cell_get(c, GHOSTTY_CELL_DATA_COLOR_RGB,
+                           &s.bg_color.value.rgb));
+  }
+  byte(p, width);
+  word(p, color(s.fg_color));
+  word(p, color(s.bg_color));
+  word(p, color(s.underline_color));
+  unsigned f = s.flags, underline = GHOSTTY_STYLE_UNDERLINE(s);
+  // Ratty places faint before italic and reserves bit 3 for underline.
+  unsigned flags = (f & 1) | ((f & 2) << 1) | ((f & 4) >> 1) |
+                   (underline ? 8 : 0) | ((f & 248) << 1);
+  byte(p, flags);
+  byte(p, flags >> 8);
+  byte(p, underline);
+  if (!text || width >= GHOSTTY_CELL_WIDE_SPACER_TAIL) {
+    word(p, 0);
+    return;
+  }
+  uint8_t data[1024];
+  GhosttyBuffer buf = {data, sizeof data, 0};
+  if (ref) {
+    uint32_t scalars[sizeof data / 4];
+    size_t n;
+    CHECK(ghostty_grid_ref_graphemes(ref, scalars, sizeof data / 4, &n));
+    for (size_t i = 0; i < n; ++i)
+      buf.len += utf8(data + buf.len, scalars[i]);
+  } else
+    RENDER(GRAPHEMES_UTF8, &buf);
+  field(p, (GhosttyString){data, buf.len});
+}
+
+static void wrap(Probe *p, GhosttyRow row) {
+  bool wrapped;
+  CHECK(ghostty_row_get(row, GHOSTTY_ROW_DATA_WRAP, &wrapped));
+  byte(p, wrapped);
+}
+
+void probe_dump(Probe *p, void *out) {
+  p->out = out;
+  uint16_t x, y, cols;
+  bool visible, pending;
+  GhosttyTerminalScreen screen;
+  size_t history;
+#define GET(key, value)                                                        \
+  CHECK(ghostty_terminal_get(p->t, GHOSTTY_TERMINAL_DATA_##key, &value))
+  GET(CURSOR_X, x);
+  GET(CURSOR_Y, y);
+  GET(CURSOR_VISIBLE, visible);
+  GET(CURSOR_PENDING_WRAP, pending);
+  GET(ACTIVE_SCREEN, screen);
+  GET(SCROLLBACK_ROWS, history);
+  GET(COLS, cols);
+#undef GET
+  byte(p, x);
+  byte(p, y);
+  byte(p, visible);
+  byte(p, pending);
+  byte(p, screen == GHOSTTY_TERMINAL_SCREEN_ALTERNATE);
+  word(p, history);
+
+  if (!p->frame) {
+    CHECK(ghostty_render_state_new(NULL, &p->frame));
+    CHECK(ghostty_render_state_row_iterator_new(NULL, &p->rows));
+    CHECK(ghostty_render_state_row_cells_new(NULL, &p->cells));
+  }
+  CHECK(ghostty_render_state_update(p->frame, p->t));
+  CHECK(ghostty_render_state_get(
+      p->frame, GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &p->rows));
+  while (ghostty_render_state_row_iterator_next(p->rows)) {
+    GhosttyRow row;
+    CHECK(ghostty_render_state_row_get(
+        p->rows, GHOSTTY_RENDER_STATE_ROW_DATA_RAW, &row));
+    wrap(p, row);
+    CHECK(ghostty_render_state_row_get(
+        p->rows, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, &p->cells));
+    while (ghostty_render_state_row_cells_next(p->cells))
+      dump_cell(p, NULL);
+  }
+  for (size_t j = 0; j < history; ++j) {
+    for (uint16_t i = 0; i < cols; ++i) {
+      GhosttyPoint pt = {.tag = GHOSTTY_POINT_TAG_HISTORY,
+                         .value.coordinate = {i, j}};
+      GhosttyGridRef ref;
+      CHECK(ghostty_terminal_grid_ref(p->t, pt, &ref));
+      if (!i) {
+        GhosttyRow row;
+        CHECK(ghostty_grid_ref_row(&ref, &row));
+        wrap(p, row);
+      }
+      dump_cell(p, &ref);
+    }
+  }
+  p->out = NULL;
+}

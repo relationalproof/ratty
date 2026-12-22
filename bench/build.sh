@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if ! cargo --version >/dev/null 2>&1 && [[ -x "$HOME/.cargo/bin/cargo" ]]; then
-    export PATH="$HOME/.cargo/bin:$PATH"
-fi
-"${BAZEL:-../rattle/rattle/build/bazel}" build //bench:ratty_probe
-cargo build --locked --release --manifest-path bench/ghost/Cargo.toml
+jobs=()
+if [[ -n ${BAZEL_JOBS:-} ]]; then jobs=("--jobs=$BAZEL_JOBS"); fi
+"${BAZEL:-../rattle/rattle/build/bazel}" build "${jobs[@]}" //bench:ratty_probe
+./tools/compat.sh
+dir=build/public
+cc -std=c11 -O3 -Wall -Wextra -Werror -I"$dir/install/include" \
+    -c bench/ghost/adapter.c -o "$dir/adapter.o"
+rustc --edition=2024 -O bench/ghost/src/main.rs -C link-arg="$dir/adapter.o" \
+    -C link-arg="$dir/install/lib/libghostty-vt.a" -o "$dir/ghost_probe"
