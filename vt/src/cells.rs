@@ -53,9 +53,9 @@ impl Cells {
     // In compact rows the only blank with a default background is code zero.
     pub(super) fn content_len(&self) -> usize {
         let last = if let Some(cells) = self.expanded.get() {
-            cells
-                .iter()
-                .rposition(|c| c.kind != CellKind::Blank || c.style.bg != Color::Default)
+            cells.iter().rposition(|c| {
+                c.kind != CellKind::Blank || c.style.bg != Color::Default || c.annotation.pin != 0
+            })
         } else {
             self.codes.iter().rposition(|&code| code != 0)
         };

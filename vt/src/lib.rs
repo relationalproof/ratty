@@ -206,6 +206,7 @@ pub struct Terminal {
     input: input::InputModes,
     clipboard_host: bool,
     graphics_host: bool,
+    rasters: Option<Box<graphics::kitty::Engine>>,
     padded_queries: bool,
     parser: parser::Parser,
     events: Vec<Event>,
@@ -273,6 +274,7 @@ impl Terminal {
             keys: vec![0],
             clipboard_host: false,
             graphics_host: false,
+            rasters: None,
             padded_queries: false,
             parser: parser::Parser::new(),
             events: Vec::new(),
@@ -590,9 +592,11 @@ impl Terminal {
             }
         }
         if self.annotating() || !self.grid[y].cells.single(x, ch, self.style) {
+            let mut annotation = self.pen.annotation.clone();
+            annotation.pin = self.grid[y].cells[x].annotation.pin;
             self.grid[y].unlink(x, self.style.bg);
             self.grid[y].cells[x] = Cell {
-                annotation: self.pen.annotation.clone(),
+                annotation,
                 kind: CellKind::Single,
                 text: ch.to_string(),
                 style: self.style,

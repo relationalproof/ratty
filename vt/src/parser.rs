@@ -195,6 +195,7 @@ impl Terminal {
     /// Opt into bounded graphics packets. The host owns decoding and rendering.
     pub fn set_graphics_host(&mut self, enabled: bool) {
         self.graphics_host = enabled;
+        self.rasters = None;
     }
 
     /// Return the number of bytes consumed. Drain events and retry the suffix
@@ -297,6 +298,11 @@ impl Terminal {
             self.parser.payload.clear();
             return;
         }
+        let image_limit = if self.rasters.is_some() {
+            8 << 20
+        } else {
+            OSC_LIMIT
+        };
         match self.parser.state {
             Dcs => {
                 // Dispatch queries on ESC. Keep unknown and oversized
@@ -314,7 +320,7 @@ impl Terminal {
                         self.parser.state = OpaqueEsc;
                     }
                 } else {
-                    self.parser.collect(b, OSC_LIMIT);
+                    self.parser.collect(b, image_limit);
                 }
                 return;
             }
@@ -326,7 +332,7 @@ impl Terminal {
                         OpaqueEsc
                     };
                 } else {
-                    self.parser.collect(b, OSC_LIMIT);
+                    self.parser.collect(b, image_limit);
                 }
                 return;
             }
@@ -334,14 +340,14 @@ impl Terminal {
                 if b == b'\\' {
                     if self.graphics_host {
                         let data = std::mem::take(&mut self.parser.payload);
-                        let packet = if data.len() > OSC_LIMIT {
+                        let packet = if data.len() > image_limit {
                             super::Graphics::Overflow
                         } else if self.parser.state == KittyEsc {
                             super::Graphics::Kitty(data)
                         } else {
                             super::Graphics::Sixel(data)
                         };
-                        self.events.push(Event::Graphics(packet));
+                        self.raster_packet(packet);
                     }
                     self.parser.state = Ground;
                 } else {
@@ -543,11 +549,15 @@ impl Terminal {
                 let events = self.take_events();
                 let clipboard_host = self.clipboard_host;
                 let graphics_host = self.graphics_host;
+                let limit = self.rasters.as_ref().map(|e| e.limit);
                 let padded = self.padded_queries;
                 let metrics = self.metrics;
                 *self = Self::with_budget(self.cols, self.rows, self.budget).unwrap();
                 self.clipboard_host = clipboard_host;
                 self.graphics_host = graphics_host;
+                if let Some(n) = limit {
+                    self.set_image_limit(n);
+                }
                 self.padded_queries = padded;
                 self.metrics = metrics;
                 self.events = events;

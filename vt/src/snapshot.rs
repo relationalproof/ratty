@@ -5,7 +5,8 @@ use annotations::Pen;
 use parser::State;
 use std::sync::Arc;
 
-pub const SNAPSHOT_VERSION: u16 = 1;
+use graphics::kitty::{Command, Engine, Image, Placement};
+pub const SNAPSHOT_VERSION: u16 = 2;
 const MAGIC: &[u8] = b"RATTYVT\0";
 const LIMIT: usize = 128 << 20;
 
@@ -30,6 +31,7 @@ struct Writer {
     limit: usize,
     data: Vec<u8>,
     last: Option<Arc<Hyperlink>>,
+    raster: bool,
 }
 
 impl Writer {
@@ -78,6 +80,9 @@ impl Writer {
     fn annotation(&mut self, a: &Annotation) {
         self.byte(a.semantic as u8);
         self.byte(a.anchor);
+        if self.raster {
+            self.number(a.pin);
+        }
         match &a.link {
             None => self.byte(0),
             Some(link) if self.last.as_ref() == Some(link) => self.byte(1),
@@ -205,6 +210,7 @@ impl Writer {
 struct Reader<'a> {
     data: &'a [u8],
     last: Option<Arc<Hyperlink>>,
+    raster: bool,
 }
 
 impl<'a> Reader<'a> {
@@ -274,6 +280,7 @@ impl<'a> Reader<'a> {
             _ => return None,
         };
         let anchor = self.byte()?;
+        let pin = if self.raster { self.number()? } else { 0 };
         if anchor > 7 || anchor == 4 {
             return None;
         }
@@ -296,6 +303,7 @@ impl<'a> Reader<'a> {
             semantic,
             link,
             anchor,
+            pin,
         })
     }
 
@@ -510,10 +518,11 @@ impl Terminal {
     pub fn snapshot_with_limit(&self, limit: usize) -> Result<Vec<u8>, SnapshotError> {
         let mut w = Writer {
             limit: limit.min(LIMIT),
+            raster: self.rasters.is_some(),
             ..Writer::default()
         };
         w.data.extend_from_slice(MAGIC);
-        w.word(SNAPSHOT_VERSION);
+        w.word(if w.raster { SNAPSHOT_VERSION } else { 1 });
         w.word(self.cols);
         w.word(self.rows);
         w.number(self.budget.lines as u32);
@@ -565,6 +574,9 @@ impl Terminal {
         if let Some(screen) = self.primary.as_ref().or(self.inactive_alt.as_deref()) {
             w.screen(screen.screen_ref())?;
         }
+        if let Some(e) = &self.rasters {
+            w.engine(e)?;
+        }
         let sum = checksum(&w.data);
         w.data.extend_from_slice(&sum.to_le_bytes());
         if w.data.len() > w.limit {
@@ -587,7 +599,8 @@ impl Terminal {
         if image.len() < 18 || !image.starts_with(MAGIC) {
             return Err(SnapshotError::Invalid);
         }
-        if image[8..10] != SNAPSHOT_VERSION.to_le_bytes() {
+        let version = u16::from_le_bytes([image[8], image[9]]);
+        if !matches!(version, 1 | SNAPSHOT_VERSION) {
             return Err(SnapshotError::UnsupportedVersion);
         }
         let (frame, sum) = image.split_at(image.len() - 8);
@@ -596,6 +609,7 @@ impl Terminal {
         }
         let mut reader = Reader {
             data: &frame[10..],
+            raster: version == SNAPSHOT_VERSION,
             last: None,
         };
         reader.terminal().ok_or(SnapshotError::Invalid)
@@ -702,7 +716,9 @@ impl Reader<'_> {
             State::SixelEsc,
         ]
         .get(self.byte()? as usize)?;
-        let payload = self.bytes(4097)?.to_vec();
+        let payload = self
+            .bytes(if self.raster { (8 << 20) + 1 } else { 4097 })?
+            .to_vec();
         if (state == State::KittyEsc && !payload.starts_with(b"G"))
             || (state == State::SixelEsc && !parser::sixel(&payload))
         {
@@ -753,6 +769,11 @@ impl Reader<'_> {
         } else if alt {
             return None;
         }
+        let rasters = if self.raster {
+            Some(Box::new(self.engine()?))
+        } else {
+            None
+        };
         if !self.data.is_empty() {
             return None;
         }
@@ -769,6 +790,7 @@ impl Reader<'_> {
             metrics,
             clipboard_host,
             graphics_host,
+            rasters,
             padded_queries,
             ansi,
             modes,
@@ -793,5 +815,117 @@ impl Reader<'_> {
             inactive_alt,
             spare: Vec::new(),
         })
+    }
+}
+
+impl Writer {
+    fn command(&mut self, c: &Command) {
+        self.byte(c.0.len() as u8);
+        for &(key, value) in &c.0 {
+            self.byte(key);
+            self.number(value as u32);
+        }
+    }
+
+    fn engine(&mut self, e: &Engine) -> Result<(), SnapshotError> {
+        self.number(e.limit as u32);
+        for b in &e.banks {
+            self.number(b.next);
+            self.number(b.pin);
+            self.flag(b.pending.is_some());
+            if let Some((cmd, bytes)) = &b.pending {
+                self.command(cmd);
+                self.bytes(bytes);
+            }
+            self.word(b.images.len() as u16);
+            for img in &b.images {
+                self.number(img.id);
+                self.number(img.number);
+                self.number(img.bitmap.width());
+                self.number(img.bitmap.height());
+                if self.data.len() + img.bitmap.pixels().len() > self.limit {
+                    return Err(SnapshotError::TooLarge);
+                }
+                self.bytes(img.bitmap.pixels());
+            }
+            self.word(b.placements.len() as u16);
+            for p in &b.placements {
+                self.number(p.image);
+                self.number(p.pin);
+                self.command(&p.cmd);
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Reader<'_> {
+    fn command(&mut self) -> Option<Command> {
+        let mut c = Command::default();
+        for _ in 0..self.byte()? {
+            let k = self.byte()?;
+            let n = self.number()?;
+            if !k.is_ascii_alphabetic() || c.0.iter().any(|(key, _)| *key == k) {
+                return None;
+            }
+            c.set(
+                k,
+                if matches!(k, b'z' | b'H' | b'V') {
+                    n as i32 as i64
+                } else {
+                    n as i64
+                },
+            );
+        }
+        Some(c)
+    }
+    fn engine(&mut self) -> Option<Engine> {
+        let limit = self.number()? as usize;
+        if !(1..=graphics::MAX_BYTES).contains(&limit) {
+            return None;
+        }
+        let mut e = Engine::new(limit);
+        for bank in &mut e.banks {
+            bank.next = self.number()?;
+            bank.pin = self.number()?;
+            if self.flag()? {
+                bank.pending = Some((self.command()?, self.bytes(graphics::MAX_BYTES)?.to_vec()));
+            }
+            let mut remaining = limit;
+            let count = self.word()?;
+            if count > 1024 {
+                return None;
+            }
+            for _ in 0..count {
+                let id = self.number()?;
+                if id == 0 || bank.image(id).is_some() {
+                    return None;
+                }
+                let number = self.number()?;
+                let bitmap = graphics::Bitmap::from_raw(
+                    self.number()?,
+                    self.number()?,
+                    4,
+                    self.bytes(remaining)?,
+                    remaining,
+                )?;
+                remaining -= bitmap.pixels().len();
+                bank.images.push(Image { id, number, bitmap });
+            }
+            let count = self.word()?;
+            if count > 4096 {
+                return None;
+            }
+            for _ in 0..count {
+                let image = self.number()?;
+                bank.image(image)?;
+                bank.placements.push(Placement {
+                    image,
+                    pin: self.number()?,
+                    cmd: self.command()?,
+                });
+            }
+        }
+        Some(e)
     }
 }

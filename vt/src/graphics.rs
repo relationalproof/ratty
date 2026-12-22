@@ -69,3 +69,206 @@ impl Bitmap {
 
 #[cfg(test)]
 mod tests;
+
+pub(crate) mod kitty;
+use crate::Terminal;
+use kitty::{Bank, Command};
+
+/// A resolved viewport rectangle. Negative positions indicate clipped edges.
+#[derive(Default, Clone, Debug, PartialEq, Eq)]
+pub struct Draw {
+    pub image: u32,
+    pub placement: u32,
+    pub z: i32,
+    pub col: i32,
+    pub row: i32,
+    pub columns: u32,
+    pub rows: u32,
+    pub visible: bool,
+    pub offset_x: u32,
+    pub offset_y: u32,
+    pub width: u32,
+    pub height: u32,
+    pub source_x: u32,
+    pub source_y: u32,
+    pub source_width: u32,
+    pub source_height: u32,
+}
+
+impl Draw {
+    fn contains(&self, x: i32, y: i32) -> bool {
+        self.visible
+            && x >= self.col
+            && y >= self.row
+            && x < self.col.saturating_add_unsigned(self.columns)
+            && y < self.row.saturating_add_unsigned(self.rows)
+    }
+}
+
+fn metrics(t: &Terminal) -> (u32, u32) {
+    let (w, h, _) = t.metrics.unwrap_or((1, 1, 0));
+    (w.clamp(1, 65535), h.clamp(1, 65535))
+}
+
+fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Option<Draw> {
+    let (cw, ch) = metrics(t);
+    let (x, y) = (c.get(b'x'), c.get(b'y'));
+    if x >= img.width || y >= img.height {
+        return None;
+    }
+    let span = |value: u32, available| {
+        if value == 0 {
+            available
+        } else {
+            value.min(available)
+        }
+    };
+    let w = span(c.get(b'w'), img.width - x);
+    let h = span(c.get(b'h'), img.height - y);
+    let ox = c.get(b'X').min(cw - 1);
+    let oy = c.get(b'Y').min(ch - 1);
+    let mut width = c.get(b'c').checked_mul(cw)?.saturating_sub(ox);
+    let mut height = c.get(b'r').checked_mul(ch)?.saturating_sub(oy);
+    if width == 0 && height == 0 {
+        width = w;
+        height = h;
+    } else if width == 0 {
+        width = height.checked_mul(w)?.div_ceil(h);
+    } else if height == 0 {
+        height = width.checked_mul(h)?.div_ceil(w);
+    }
+    if width > i32::MAX as u32 || height > i32::MAX as u32 {
+        return None;
+    }
+    Some(Draw {
+        placement: c.get(b'p'),
+        z: c.get(b'z') as i32,
+        columns: (width + ox).div_ceil(cw),
+        rows: (height + oy).div_ceil(ch),
+        offset_x: ox,
+        offset_y: oy,
+        width,
+        height,
+        source_x: x,
+        source_y: y,
+        source_width: w,
+        source_height: h,
+        ..Draw::default()
+    })
+}
+
+impl Bank {
+    fn draws(&self, t: &Terminal) -> Vec<Draw> {
+        let mut draws: Vec<Draw> = Vec::new();
+        let mut pins = std::collections::BTreeMap::new();
+        if !self.placements.is_empty() {
+            for (i, r) in t
+                .history
+                .iter()
+                .chain((0..t.rows as usize).map(|y| &t.grid[y]))
+                .enumerate()
+            {
+                if let Some(cells) = r.cells.expanded.get() {
+                    for (x, cell) in cells.iter().enumerate() {
+                        if cell.annotation.pin != 0 {
+                            pins.insert(
+                                cell.annotation.pin,
+                                (x as i32, i as i32 - t.history.len() as i32),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        for p in &self.placements {
+            let c = &p.cmd;
+            let mut d = self
+                .image(p.image)
+                .and_then(|i| layout(t, &i.bitmap, c))
+                .unwrap_or_default();
+            d.image = p.image;
+            let location = if c.get(b'P') != 0 {
+                draws
+                    .iter()
+                    .find(|d| {
+                        d.image == c.get(b'P')
+                            && (c.get(b'Q') == 0 || d.placement == c.get(b'Q'))
+                            && d.visible
+                    })
+                    .map(|d| {
+                        (
+                            d.col.saturating_add(c.get(b'H') as i32),
+                            d.row.saturating_add(c.get(b'V') as i32),
+                        )
+                    })
+            } else {
+                pins.get(&p.pin).copied()
+            };
+            if let Some((x, y)) = location {
+                d.col = x;
+                d.row = y;
+                d.visible = x < t.cols as i32
+                    && y < t.rows as i32
+                    && x.saturating_add_unsigned(d.columns) > 0
+                    && y.saturating_add_unsigned(d.rows) > 0;
+            }
+            draws.push(d);
+        }
+        draws
+    }
+}
+
+impl Terminal {
+    /// Resolve current placements in paint order, including offscreen entries.
+    pub fn placements(&self) -> Vec<Draw> {
+        let mut draws = self.bank().map_or_else(Vec::new, |b| b.draws(self));
+        draws.sort_by_key(|d| d.z);
+        draws
+    }
+
+    /// Blend one inclusive range of z layers into an existing RGBA8 surface.
+    pub fn paint_images(
+        &self,
+        width: u32,
+        height: u32,
+        output: &mut [u8],
+        layers: std::ops::RangeInclusive<i32>,
+    ) -> bool {
+        if size(width, height, MAX_BYTES) != Some(output.len()) {
+            return false;
+        }
+        let (cw, ch) = metrics(self);
+        for d in self.placements() {
+            if !d.visible || !layers.contains(&d.z) {
+                continue;
+            }
+            let bitmap = self.image(d.image).unwrap();
+            let left = d.col as i64 * cw as i64 + d.offset_x as i64;
+            let top = d.row as i64 * ch as i64 + d.offset_y as i64;
+            for y in top.max(0)..(top + d.height as i64).min(height as i64) {
+                let sy = d.source_y as i64 + (y - top) * d.source_height as i64 / d.height as i64;
+                for x in left.max(0)..(left + d.width as i64).min(width as i64) {
+                    let sx =
+                        d.source_x as i64 + (x - left) * d.source_width as i64 / d.width as i64;
+                    let from = (sy * bitmap.width as i64 + sx) as usize * 4;
+                    let to = (y * width as i64 + x) as usize * 4;
+                    blend(&mut output[to..to + 4], &bitmap.rgba[from..from + 4]);
+                }
+            }
+        }
+        true
+    }
+}
+
+fn blend(dst: &mut [u8], src: &[u8]) {
+    let a = src[3] as u32;
+    let b = dst[3] as u32 * (255 - a);
+    let opacity = a * 255 + b;
+    if opacity == 0 {
+        return;
+    }
+    for i in 0..3 {
+        dst[i] = ((src[i] as u32 * a * 255 + dst[i] as u32 * b + opacity / 2) / opacity) as u8;
+    }
+    dst[3] = ((opacity + 127) / 255) as u8;
+}

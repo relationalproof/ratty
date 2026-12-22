@@ -130,3 +130,192 @@ fn sixel_planes_overprint_repeats_raster_and_limits() {
         assert!(Bitmap::from_sixel(data.as_bytes(), 24).is_none(), "{data}");
     }
 }
+
+fn send(t: &mut Terminal, s: &str) {
+    let data = format!("\x1b_G{s}\x1b\\");
+    assert_eq!(t.feed(data.as_bytes()), data.len());
+}
+fn term(limit: usize) -> Terminal {
+    let mut t = Terminal::new(8, 4, 4).unwrap();
+    t.resize_with_pixels(8, 4, 2, 2);
+    t.set_image_limit(limit);
+    t
+}
+fn restore(t: &mut Terminal) {
+    let bytes = t.snapshot().unwrap();
+    *t = Terminal::restore(&bytes).unwrap();
+    assert_eq!(bytes, t.snapshot().unwrap());
+}
+
+#[test]
+fn kitty_chunks_restore_and_composite() {
+    let mut t = term(1024);
+    send(&mut t, "a=T,i=2,p=7,z=-5,s=2,v=1,f=24,m=1;/wAA");
+    assert!(t.take_events().is_empty());
+    restore(&mut t);
+    send(&mut t, "m=0,q=1;AP8A");
+    assert!(t.take_events().is_empty());
+    assert_eq!(
+        t.image(2).unwrap().pixels(),
+        [255, 0, 0, 255, 0, 255, 0, 255]
+    );
+    t.feed(b"\r");
+    send(&mut t, "a=T,i=3,f=32,s=1,v=1;AAD/gA==");
+    assert_eq!(
+        t.take_events(),
+        vec![crate::Event::PtyWrite(b"\x1b_Gi=3;OK\x1b\\".to_vec())]
+    );
+    restore(&mut t);
+    assert_eq!(t.placements()[0].z, -5);
+    let mut pixels = [0; 8];
+    assert!(!t.paint_images(3, 1, &mut pixels, -5..=0));
+    assert!(t.paint_images(2, 1, &mut pixels, -5..=0));
+    assert_eq!(pixels, [127, 0, 128, 255, 0, 255, 0, 255]);
+    blend(&mut [0; 4], &[0; 4]);
+    t.feed(b"\x1b[?1049h");
+    assert!(t.image(2).is_none());
+    t.feed(b"\x1bP0;1q#1;2;100;0;0@\x1b\\");
+    assert_eq!(t.placements().len(), 1);
+    restore(&mut t);
+    t.feed(b"\x1b[?1049l");
+    assert_eq!(t.placements().len(), 2);
+    let len = t.snapshot().unwrap().len();
+    assert!(t.snapshot_with_limit(len - 90).is_err());
+    t.feed(b"\x1bc");
+    assert!(t.placements().is_empty());
+    send(&mut t, "i=3,s=1,v=1;AQIDBA==");
+    assert!(t.image(3).is_some());
+}
+
+#[test]
+fn placements_follow_reflow_history_and_screen_coordinates() {
+    let mut t = term(64);
+    t.feed(b"abcdefghXYZ");
+    send(&mut t, "a=T,i=1,f=24,s=1,v=1,C=1,c=2,X=1;AQID");
+    assert_eq!(t.placements()[0].col, 3);
+    t.feed(b"Z");
+    t.resize(6, 4);
+    let d = t.placements().remove(0);
+    assert_eq!((d.col, d.row, d.width, d.height), (5, 1, 3, 3));
+    t.feed(b"\x1b[4;1H\n\n");
+    let d = t.placements().remove(0);
+    assert_eq!(d.row, -1);
+    assert!(d.visible);
+    t.feed(b"\n\n\n\n\n");
+    assert!(!t.placements()[0].visible);
+    send(&mut t, "a=p,i=1,p=4,U=1");
+    send(&mut t, "a=p,i=1,p=5,r=1,C=1");
+    send(&mut t, "a=p,i=1,p=6,P=1,Q=5,H=1,V=-1");
+    let d = t.placements().pop().unwrap();
+    assert_eq!((d.col, d.row), (1, 2));
+    send(&mut t, "a=p,i=1,p=6,U=1,P=1");
+    send(&mut t, "a=p,i=1,p=6,P=9");
+    send(&mut t, "a=p,i=1,p=5,X=0,r=2,c=2");
+    assert_eq!(t.placements().len(), 4);
+    send(&mut t, "a=p,i=1,p=8,c=8");
+    assert_eq!(t.cursor.x, 0);
+}
+
+#[test]
+fn delete_selectors_storage_eviction_and_bad_transfers() {
+    let mut t = term(8);
+    for selector in [
+        "x,x=1",
+        "y,y=1",
+        "c",
+        "q,x=1,y=1,z=3",
+        "z,z=3",
+        "r,x=1,y=5",
+        "p,x=1,y=1",
+        "i,i=3,p=4",
+        "a",
+    ] {
+        send(&mut t, "a=T,i=3,s=1,v=1,p=4,C=1,z=3;AQIDBA==");
+        send(&mut t, &format!("a=d,d={selector}"));
+        assert!(t.placements().is_empty(), "{selector}");
+        assert!(t.image(3).is_some());
+    }
+    send(&mut t, "a=d,d=R,x=1,y=4");
+    assert!(t.image(3).is_none());
+    send(&mut t, "I=5,s=1,v=1;AQIDBA==");
+    send(&mut t, "a=p,I=5,C=1");
+    send(&mut t, "a=d,d=N,I=5");
+    assert!(t.image(1).is_none());
+    for i in 1..=3 {
+        send(&mut t, &format!("i={i},s=1,v=1;AQIDBA=="));
+    }
+    assert!(t.image(1).is_none());
+    send(&mut t, "a=d,d=A");
+    assert!(t.image(2).is_none());
+    t.take_events();
+    for invalid in [
+        "a=q,i=1",
+        "a=p,i=1",
+        "a=t,i=1,t=f",
+        "a=t,i=1,f=9",
+        "a=t,i=1,o=z,s=1,v=1;AQID",
+        "i=1,f=100;AQID",
+        "i=1,I=5",
+        "i=1,s=1,v=1;AA==",
+        "i=1,s=1,v=1,o=x",
+        "i=1,s=3,v=1",
+    ] {
+        send(&mut t, invalid);
+        assert!(
+            matches!(t.take_events().as_slice(), [crate::Event::PtyWrite(_)]),
+            "{invalid}"
+        );
+    }
+    send(&mut t, "a=q,i=1,f=24,s=1,v=1;AQID");
+    assert!(t.image(1).is_none());
+    t.take_events();
+    for s in ["bad", "a=x", "1=4", "a=q,i=1,q=2", "t=f", "a=d,d=j", ""] {
+        send(&mut t, s);
+    }
+    t.raster_packet(crate::Graphics::Overflow);
+    assert!(t.take_events().is_empty());
+    t.set_image_limit(0);
+    assert!(t.placements().is_empty());
+}
+
+#[test]
+fn image_limits_and_checked_snapshot_fields() {
+    let mut t = term(4);
+    send(&mut t, "a=T,i=1,f=24,s=1,v=1,C=1;AQID");
+    send(&mut t, "a=T,i=2,f=24,s=1,v=1,C=1;BAUG");
+    assert!(t.image(1).is_none());
+    let mut data = Vec::new();
+    crate::clipboard::encode(&stored(&[1, 2, 3]), &mut data);
+    send(
+        &mut t,
+        &format!(
+            "a=T,i=4,f=24,o=z,s=1,v=1,h=1,w=1,C=1;{}",
+            String::from_utf8(data).unwrap()
+        ),
+    );
+    assert_eq!(t.image(4).unwrap().pixels(), [1, 2, 3, 255]);
+    send(&mut t, "a=d,d=I,i=2");
+    send(&mut t, "a=d,d=I,i=4,p=3");
+    send(&mut t, "a=d,d=Z,z=12");
+    send(&mut t, "a=d,d=j");
+    send(&mut t, "a=q,i=2,t=s");
+    send(&mut t, "a=p,i=4,x=5");
+    send(&mut t, "a=p,i=4,c=1200000000");
+    assert!(t.paint_images(1, 1, &mut [0; 4], 10..=20));
+    let image = t.snapshot().unwrap();
+    for i in image.len() - 130..image.len() - 8 {
+        for v in [0, 255] {
+            let mut damaged = image[..image.len() - 8].to_vec();
+            damaged[i] = v;
+            damaged.extend_from_slice(&crate::snapshot::checksum(&damaged).to_le_bytes());
+            if let Ok(restored) = Terminal::restore(&damaged) {
+                assert_eq!(restored.snapshot().unwrap(), damaged);
+            }
+        }
+    }
+    send(&mut t, "a=d,d=Z,z=0");
+    assert!(t.image(4).is_none());
+    send(&mut t, "a=t,i=1,s=1,v=1;AQIDBA==");
+    send(&mut t, "a=t,I=99,s=1,v=1;AQIDBA==");
+    assert!(t.image(2).is_some());
+}

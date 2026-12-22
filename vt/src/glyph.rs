@@ -145,6 +145,7 @@ impl Terminal {
             target.cells[start + 1] = Cell {
                 annotation: super::Annotation {
                     anchor: 0,
+                    pin: 0,
                     ..head.annotation.clone()
                 },
                 text: String::new(),
@@ -169,6 +170,7 @@ impl Terminal {
             row.cells[x + 1] = Cell {
                 annotation: super::Annotation {
                     anchor: 0,
+                    pin: 0,
                     ..row.cells[x].annotation.clone()
                 },
                 text: String::new(),

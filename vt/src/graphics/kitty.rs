@@ -1,0 +1,419 @@
+//! Kitty direct transmission, query, placement, and deletion.
+use super::{Bitmap, MAX_BYTES, inflate, size};
+use crate::{Event, Graphics, Terminal, clipboard};
+use std::fmt::Write;
+
+const INVALID: &str = "EINVAL: invalid data";
+const MISSING: &str = "ENOENT: image not found";
+const LARGE: &str = "EINVAL: dimensions too large";
+const FORMAT: &str = "EINVAL: unsupported format";
+const MEDIUM: &str = "EINVAL: unsupported medium";
+const ZLIB: &str = "EINVAL: decompression failed";
+type Result<T> = std::result::Result<T, &'static str>;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Command(pub Vec<(u8, i64)>);
+
+impl Command {
+    pub fn parse(raw: &[u8]) -> Option<Self> {
+        let mut cmd = Self::default();
+        if raw.is_empty() {
+            return Some(cmd);
+        }
+        for field in raw.split(|&b| b == b',') {
+            let &[key, b'=', ref value @ ..] = field else {
+                return None;
+            };
+            if !key.is_ascii_alphabetic() {
+                return None;
+            }
+            let n = match key {
+                b'a' | b'o' | b'd' | b't' if value.len() == 1 => value[0] as i64,
+                b'z' | b'H' | b'V' => std::str::from_utf8(value).ok()?.parse::<i32>().ok()? as i64,
+                _ => std::str::from_utf8(value).ok()?.parse::<u32>().ok()? as i64,
+            };
+            cmd.set(key, n);
+        }
+        Some(cmd)
+    }
+    pub fn set(&mut self, key: u8, n: i64) {
+        if let Some(pair) = self.0.iter_mut().find(|(k, _)| *k == key) {
+            pair.1 = n;
+        } else {
+            self.0.push((key, n));
+        }
+    }
+    pub fn get(&self, key: u8) -> u32 {
+        self.0
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map_or(0, |x| x.1 as u32)
+    }
+    pub fn byte(&self, key: u8, default: u8) -> u8 {
+        let n = self.get(key);
+        if n == 0 { default } else { n as u8 }
+    }
+    fn reply(&self, status: &str) -> Option<Event> {
+        let (id, number, p, q) = (
+            self.get(b'i'),
+            self.get(b'I'),
+            self.get(b'p'),
+            self.get(b'q'),
+        );
+        if id == 0 && number == 0 || q >= 2 || q == 1 && status == "OK" {
+            return None;
+        }
+        let mut s = String::from("\x1b_G");
+        for (key, n) in [('i', id), ('I', number), ('p', p)] {
+            if n != 0 {
+                if s.len() > 3 {
+                    s.push(',');
+                }
+                write!(s, "{key}={n}").unwrap();
+            }
+        }
+        Some(Event::PtyWrite(format!("{s};{status}\x1b\\").into_bytes()))
+    }
+    fn bitmap(&self, data: &[u8], limit: usize) -> Result<Bitmap> {
+        let (width, height) = (self.get(b's'), self.get(b'v'));
+        let format = match self.get(b'f') {
+            0 => 32,
+            n => n,
+        };
+        if !matches!(format, 24 | 32 | 100) {
+            return Err(FORMAT);
+        }
+        let raw = if format != 100 {
+            if width == 0 || height == 0 {
+                return Err("EINVAL: dimensions required");
+            }
+            size(width, height, limit).ok_or(LARGE)? / 4 * (format / 8) as usize
+        } else {
+            self.get(b'S') as usize
+        };
+        let inflated;
+        let bytes = match self.get(b'o') {
+            0 => data,
+            122 if raw > 0 && raw <= MAX_BYTES => {
+                inflated = inflate(data, raw).ok_or(ZLIB)?;
+                &inflated
+            }
+            _ => return Err(ZLIB),
+        };
+        if format == 100 {
+            Bitmap::from_png(bytes, limit).ok_or(FORMAT)
+        } else {
+            Bitmap::from_raw(width, height, (format / 8) as u8, bytes, limit).ok_or(INVALID)
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Image {
+    pub id: u32,
+    pub number: u32,
+    pub bitmap: Bitmap,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Placement {
+    pub image: u32,
+    pub pin: u32,
+    pub cmd: Command,
+}
+
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Bank {
+    pub images: Vec<Image>,
+    pub placements: Vec<Placement>,
+    pub pending: Option<(Command, Vec<u8>)>,
+    pub next: u32,
+    pub pin: u32,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Engine {
+    pub limit: usize,
+    pub banks: [Bank; 2],
+}
+
+impl Engine {
+    pub fn new(limit: usize) -> Self {
+        Self {
+            limit: limit.min(MAX_BYTES),
+            banks: Default::default(),
+        }
+    }
+}
+
+impl Bank {
+    pub fn image(&self, id: u32) -> Option<&Image> {
+        self.images.iter().find(|i| i.id == id)
+    }
+    fn lookup(&self, c: &Command) -> u32 {
+        if c.get(b'I') != 0 {
+            self.images
+                .iter()
+                .rev()
+                .find(|i| i.number == c.get(b'I'))
+                .map_or(0, |i| i.id)
+        } else {
+            c.get(b'i')
+        }
+    }
+
+    fn insert(&mut self, mut id: u32, number: u32, bitmap: Bitmap, limit: usize) -> u32 {
+        if id == 0 {
+            loop {
+                self.next = self.next.wrapping_add(1).max(1);
+                if self.image(self.next).is_none() {
+                    break;
+                }
+            }
+            id = self.next;
+        }
+        self.images.retain(|img| img.id != id);
+        let mut total = self
+            .images
+            .iter()
+            .map(|img| img.bitmap.rgba.len())
+            .sum::<usize>()
+            + bitmap.rgba.len();
+        while total > limit || self.images.len() >= 1024 {
+            let index = self
+                .images
+                .iter()
+                .position(|i| !self.placements.iter().any(|p| p.image == i.id))
+                .unwrap_or(0);
+            let old = self.images.remove(index);
+            self.placements.retain(|p| p.image != old.id);
+            total -= old.bitmap.rgba.len();
+        }
+        self.images.push(Image { id, number, bitmap });
+        id
+    }
+
+    fn place(&mut self, t: &mut Terminal, id: u32, c: Command) -> Result<()> {
+        let image = self.image(id).ok_or(MISSING)?;
+        let draw = super::layout(t, &image.bitmap, &c).ok_or(INVALID)?;
+        let virtual_image = c.get(b'U') == 1;
+        let relative = c.get(b'P') != 0;
+        if relative && virtual_image {
+            return Err("EINVAL: virtual placement cannot refer to a parent");
+        }
+        if relative
+            && !self.placements.iter().any(|p| {
+                p.image == c.get(b'P') && (c.get(b'Q') == 0 || c.get(b'Q') == p.cmd.get(b'p'))
+            })
+        {
+            return Err("ENOENT: parent placement not found");
+        }
+        let pid = c.get(b'p');
+        if pid != 0 {
+            self.placements
+                .retain(|p| p.image != id || p.cmd.get(b'p') != pid);
+        }
+        if self.placements.len() >= 4096 {
+            return Err(LARGE);
+        }
+        let mut pin = 0;
+        if !virtual_image && !relative {
+            let (x, y) = (t.cursor.x as usize, t.cursor.y as usize);
+            let a = &mut t.grid[y].cells[x].annotation;
+            if a.pin == 0 {
+                self.pin = self.pin.wrapping_add(1).max(1);
+                a.pin = self.pin;
+            }
+            pin = a.pin;
+            if c.get(b'C') == 0 {
+                let dest = t.cursor.x as u32 + draw.columns;
+                let wraps = dest >= t.cols as u32;
+                let steps = draw.rows.saturating_sub(1) + wraps as u32;
+                for _ in 0..steps.min(t.rows as u32 * 2) {
+                    t.line_feed();
+                }
+                t.cursor.x = if wraps { 0 } else { dest as u16 };
+                t.cursor.pending = false;
+            }
+        }
+        self.placements.push(Placement {
+            image: id,
+            pin,
+            cmd: c,
+        });
+        Ok(())
+    }
+
+    fn delete(&mut self, t: &Terminal, c: &Command) {
+        let key = c.byte(b'd', b'a');
+        let id = self.lookup(c);
+        let pid = c.get(b'p');
+        let mode = key.to_ascii_lowercase();
+        let mut ids = Vec::new();
+        let mut remove = Vec::new();
+        for (index, draw) in self.draws(t).iter().enumerate() {
+            let hit = match mode {
+                b'a' => true,
+                b'i' | b'n' => draw.image == id && (pid == 0 || pid == draw.placement),
+                b'r' => (c.get(b'x')..=c.get(b'y')).contains(&draw.image),
+                b'z' => draw.z == c.get(b'z') as i32,
+                b'c' => draw.contains(t.cursor.x as i32, t.cursor.y as i32),
+                b'x' | b'y' | b'p' | b'q' => {
+                    let x = if mode == b'y' {
+                        draw.col
+                    } else {
+                        (c.get(b'x') as i32).saturating_sub(1)
+                    };
+                    let y = if mode == b'x' {
+                        draw.row
+                    } else {
+                        (c.get(b'y') as i32).saturating_sub(1)
+                    };
+                    draw.contains(x, y) && (mode != b'q' || draw.z == c.get(b'z') as i32)
+                }
+                _ => false,
+            };
+            if hit {
+                remove.push(index);
+                ids.push(draw.image);
+            }
+        }
+        for i in remove.into_iter().rev() {
+            self.placements.remove(i);
+        }
+        if key.is_ascii_uppercase() {
+            self.images.retain(|img| {
+                let targeted = match mode {
+                    b'a' => true,
+                    b'i' | b'n' => id == img.id,
+                    b'r' => (c.get(b'x')..=c.get(b'y')).contains(&img.id),
+                    _ => ids.contains(&img.id),
+                };
+                !targeted || self.placements.iter().any(|p| p.image == img.id)
+            });
+        }
+    }
+
+    fn execute(
+        &mut self,
+        t: &mut Terminal,
+        c: &mut Command,
+        bytes: &[u8],
+        limit: usize,
+    ) -> Result<bool> {
+        let action = c.byte(b'a', b't');
+        if c.get(b'i') != 0 && c.get(b'I') != 0 {
+            return Err("EINVAL: image ID and number are mutually exclusive");
+        }
+        if action == b'd' {
+            self.delete(t, c);
+            return Ok(false);
+        }
+        if action == b'p' {
+            let id = self.lookup(c);
+            c.set(b'i', id as i64);
+            self.place(t, id, c.clone())?;
+            return Ok(true);
+        }
+        if !matches!(action, b't' | b'T' | b'q') {
+            return Ok(false);
+        }
+        if c.byte(b't', b'd') != b'd' {
+            return Err(MEDIUM);
+        }
+        let img = c.bitmap(bytes, limit)?;
+        if action == b'q' {
+            return Ok(true);
+        }
+        let id = self.insert(c.get(b'i'), c.get(b'I'), img, limit);
+        if c.get(b'I') != 0 {
+            c.set(b'i', id as i64);
+        }
+        if action == b'T' {
+            self.place(t, id, c.clone())?;
+        }
+        Ok(true)
+    }
+
+    fn kitty(&mut self, t: &mut Terminal, body: &[u8], limit: usize) -> Option<Event> {
+        let body = body.strip_prefix(b"G")?;
+        let mut fields = body.splitn(2, |&b| b == b';');
+        let Some(mut c) = Command::parse(fields.next()?) else {
+            self.pending = None;
+            return None;
+        };
+        let mut bytes = Vec::new();
+        let more = c.get(b'm') == 1;
+        let transfer = matches!(c.byte(b'a', b't'), b't' | b'T' | b'f');
+        if transfer {
+            if c.byte(b't', b'd') != b'd' {
+                self.pending = None;
+                return c.reply(MEDIUM);
+            }
+            if let Some((mut initial, previous)) = self.pending.take() {
+                if c.get(b'q') != 0 {
+                    initial.set(b'q', c.get(b'q') as i64);
+                }
+                c = initial;
+                bytes = previous;
+            }
+        }
+        let decoded =
+            clipboard::decode(std::str::from_utf8(fields.next().unwrap_or_default()).ok()?)?;
+        if bytes.len() + decoded.len() > MAX_BYTES {
+            return c.reply(LARGE);
+        }
+        bytes.extend_from_slice(&decoded);
+        if transfer && more {
+            self.pending = Some((c, bytes));
+            return None;
+        }
+        match self.execute(t, &mut c, &bytes, limit) {
+            Ok(false) => None,
+            Ok(true) => c.reply("OK"),
+            Err(message) => c.reply(message),
+        }
+    }
+}
+
+impl Terminal {
+    /// Enable built-in packet execution. Zero disables graphics. Reconfiguration clears resources.
+    pub fn set_image_limit(&mut self, limit: usize) {
+        self.graphics_host = limit != 0;
+        self.rasters = (limit != 0).then(|| Box::new(Engine::new(limit)));
+        self.dirty.fill(true);
+    }
+
+    pub(super) fn bank(&self) -> Option<&Bank> {
+        Some(&self.rasters.as_ref()?.banks[self.is_alternate() as usize])
+    }
+
+    pub fn image(&self, id: u32) -> Option<&Bitmap> {
+        Some(&self.bank()?.image(id)?.bitmap)
+    }
+
+    pub(crate) fn raster_packet(&mut self, packet: Graphics) {
+        let Some(mut engine) = self.rasters.take() else {
+            self.events.push(Event::Graphics(packet));
+            return;
+        };
+        let limit = engine.limit;
+        let bank = &mut engine.banks[self.is_alternate() as usize];
+        match packet {
+            Graphics::Overflow => bank.pending = None,
+            Graphics::Kitty(data) => {
+                if let Some(event) = bank.kitty(self, &data, limit) {
+                    self.events.push(event);
+                }
+            }
+            Graphics::Sixel(data) => {
+                if let Some(bitmap) = Bitmap::from_sixel(&data, limit) {
+                    let id = bank.insert(0, 0, bitmap, limit);
+                    let _ = bank.place(self, id, Command::default());
+                }
+            }
+        }
+        self.dirty.fill(true);
+        self.rasters = Some(engine);
+    }
+}
