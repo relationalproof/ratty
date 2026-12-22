@@ -2,13 +2,13 @@
   "reference": "libghostty-vt 1.0.0",
   "generator": "graphics-1",
   "seed": 7501,
-  "sessions": 166,
-  "checkpoints": 977,
+  "sessions": 182,
+  "checkpoints": 1023,
   "renderers": [
     "full",
     "incremental"
   ],
-  "pixels": 7549920,
+  "pixels": 7785440,
   "groups": {
     "alpha_and_clipping": {
       "sessions": 8,
@@ -19,6 +19,11 @@
       "sessions": 4,
       "checkpoints": 14,
       "pixels": 71680
+    },
+    "geometry_limits": {
+      "sessions": 8,
+      "checkpoints": 16,
+      "pixels": 81920
     },
     "lifetime": {
       "sessions": 6,
@@ -39,6 +44,11 @@
       "sessions": 12,
       "checkpoints": 36,
       "pixels": 184320
+    },
+    "replacement": {
+      "sessions": 8,
+      "checkpoints": 30,
+      "pixels": 153600
     },
     "scroll_and_resize": {
       "sessions": 1,

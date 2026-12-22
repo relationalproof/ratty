@@ -71,7 +71,7 @@ impl Projection {
             right = right.min(a + cw as i64);
             bottom = bottom.min(b + ch as i64);
         }
-        if right <= x || bottom <= y {
+        if right <= x || bottom <= y || d.source_width == 0 || d.source_height == 0 {
             return None;
         }
         let bounds = Rect {

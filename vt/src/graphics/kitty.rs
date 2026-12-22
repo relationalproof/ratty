@@ -103,6 +103,11 @@ impl Command {
             }
             _ => return Err(ZLIB),
         };
+        let bytes = if format != 100 && self.get(b'a') == b'f' as u32 {
+            &bytes[..bytes.len().min(raw)]
+        } else {
+            bytes
+        };
         if format == 100 {
             Bitmap::from_png(bytes, limit).ok_or(FORMAT)
         } else {
@@ -171,20 +176,20 @@ impl Bank {
         }
     }
 
-    fn insert(&mut self, mut id: u32, number: u32, bitmap: Bitmap, limit: usize) -> u32 {
-        if id == 0 {
-            loop {
-                self.next = self.next.wrapping_add(1).max(1);
-                if self.image(self.next).is_none() {
-                    break;
-                }
-            }
-            id = self.next;
-        }
+    fn discard_image(&mut self, id: u32) {
         if self.image(id).is_some() {
             self.placements.retain(|p| p.image != id);
             self.remove_orphans(true);
             self.images.retain(|img| img.id != id);
+        }
+    }
+
+    fn insert(&mut self, mut id: u32, number: u32, bitmap: Bitmap, limit: usize) -> u32 {
+        if id == 0 {
+            id = 1;
+            while self.image(id).is_some() {
+                id += 1;
+            }
         }
         let mut total = self.images.iter().map(|img| img.cost()).sum::<usize>() + bitmap.rgba.len();
         while total > limit || self.images.len() >= 1024 {
@@ -282,7 +287,7 @@ impl Bank {
 
     fn place(&mut self, t: &mut Terminal, id: u32, mut c: Command) -> Result<()> {
         let image = self.image(id).ok_or(MISSING)?;
-        let draw = super::layout(t, image.bitmap(), &c).ok_or(INVALID)?;
+        let draw = super::layout(t, image.bitmap(), &c);
         let virtual_image = c.get(b'U') == 1;
         let relative = c.get(b'P') != 0;
         if relative && virtual_image {
@@ -309,7 +314,7 @@ impl Bank {
             }
             pin = a.pin;
             if c.get(b'C') == 0 {
-                let dest = t.cursor.x as u32 + draw.columns;
+                let dest = (t.cursor.x as u32).saturating_add(draw.columns);
                 let wraps = dest >= t.cols as u32;
                 let steps = draw.rows.saturating_sub(1) + wraps as u32;
                 for _ in 0..steps.min(t.rows as u32 * 2) {
@@ -399,6 +404,11 @@ impl Bank {
                 limit as u64,
                 self.images.iter().map(Image::cost).sum::<usize>() as u64,
             ) as usize;
+            // A frame number is returned only once a destination was resolved.
+            let edit = c.get(b'r');
+            if action == b'f' {
+                c.set(b'r', 0);
+            }
             let Some(img) = self.images.iter_mut().find(|i| i.id == id) else {
                 return Err(MISSING);
             };
@@ -410,6 +420,9 @@ impl Bank {
                 }
                 b'f' => {
                     let frame = c.bitmap(bytes, limit)?;
+                    if frame.width <= img.bitmap().width && frame.height <= img.bitmap().height {
+                        c.set(b'r', edit as i64);
+                    }
                     img.frame(c, frame, available)?;
                 }
                 b'c' => img.compose(c)?,
@@ -443,7 +456,17 @@ impl Bank {
         if action == b'q' {
             return Ok(true);
         }
-        let id = self.insert(c.get(b'i'), c.get(b'I'), img, limit);
+        let mut id = c.get(b'i');
+        if id == 0 && c.get(b'I') == 0 {
+            // Anonymous Kitty images use the high ID range. Numbered images
+            // and Sixel images take the lowest free positive ID instead.
+            id = self.next.max(2147483647);
+            while self.image(id).is_some() {
+                id = id.wrapping_add(1).max(1);
+            }
+            self.next = id.wrapping_add(1);
+        }
+        let id = self.insert(id, c.get(b'I'), img, limit);
         if c.get(b'I') != 0 {
             c.set(b'i', id as i64);
         }
@@ -469,6 +492,9 @@ impl Bank {
         let mut bytes = Vec::new();
         let more = c.get(b'm') == 1;
         let transfer = matches!(c.byte(b'a', b't'), b't' | b'T' | b'f');
+        if self.pending.is_none() && matches!(c.byte(b'a', b't'), b't' | b'T') && c.get(b'I') == 0 {
+            self.discard_image(c.get(b'i'));
+        }
         let medium = c.byte(b't', b'd');
         if (transfer || c.get(b'a') == b'q' as u32) && medium != b'd' {
             self.pending = None;

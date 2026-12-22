@@ -39,7 +39,7 @@ def image(probe, key):
     start = 8 + 4 * w * h
     if len(body) < start or (len(body) - start) % 60:
         raise ValueError("Invalid graphics frame")
-    return w, h, body[8:start], sorted(unpack_from("<15i", body, i) for i in range(start, len(body), 60))
+    return w, h, body[8:start], sorted(unpack_from("<IiIIiiiIIIIIIII", body, i) for i in range(start, len(body), 60))
 
 
 class Graphics(unittest.TestCase):
@@ -145,6 +145,20 @@ class Graphics(unittest.TestCase):
                       b"\x1b[4;1H\n", packet("a=d,d=I,i=7")], key=(7, 8))
         self.compare([packet("a=T,i=7,f=24,s=2,v=1,m=1", b"ABC"), packet("a=d,d=a"),
                       packet("a=T,i=7,f=24,s=1,v=1", b"DEF")])
+
+    def test_geometry_limits(self):
+        for opts in ["x=9,c=2,r=1", "x=9,c=2", "x=9,r=3", "x=9,y=9", "c=1", "r=1",
+                     "c=4294967295,r=4294967295", "c=2,r=1,X=99,Y=99"]:
+            self.compare([packet("a=T,i=7,p=1,C=1,f=24,s=7,v=2," + opts, bytes(range(42)))])
+
+    def test_replacement(self):
+        root = packet("a=T,i=7,p=1,s=1,v=1,C=1", b"abcd")
+        for cmd in ["a=t,i=7,s=1,v=1", "a=t,i=7,s=1,v=2,m=1", "a=t,i=7,f=33",
+                    "a=f,i=7,s=1,v=1", "a=f,i=7,s=2,v=1,r=6", "a=f,i=7,r=1,z=25"]:
+            self.compare([root, packet(cmd, b"12345678"), packet("a=a,i=7,c=2")])
+        self.compare([packet("a=t,I=7,s=1,v=1", b"abcd"), packet("a=d,d=I,i=1"),
+                      packet("a=t,I=8,s=1,v=1", b"abcd")], key=1)
+        self.compare([packet("a=T,s=1,v=1,C=1", b"abcd")], key=2147483647)
 
     def test_animation(self):
         self.compare([packet("a=t,i=7,s=1,v=1", b"abcd"), packet("a=f,i=7,s=1,v=1,z=10", b"xyz\xff"),

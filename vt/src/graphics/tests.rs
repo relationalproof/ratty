@@ -301,6 +301,8 @@ fn image_limits_and_checked_snapshot_fields() {
     send(&mut t, "a=q,i=2,t=s");
     send(&mut t, "a=p,i=4,x=5");
     send(&mut t, "a=p,i=4,c=1200000000");
+    send(&mut t, "a=d,d=i,i=4");
+    send(&mut t, "a=p,i=4,C=1");
     assert!(t.paint_images(1, 1, &mut [0; 4], 10..=20));
     let image = t.snapshot().unwrap();
     for i in image.len() - 130..image.len() - 8 {
@@ -665,4 +667,26 @@ fn surface_bounds_fragmentation_and_changes_to_separated_layers() {
     }
     assert_eq!(surface.repaint(&t, 0..=2).len(), 2);
     assert!(surface.repaint(&t, 0..=2).is_empty());
+}
+
+#[test]
+fn implicit_ids_and_empty_crops_survive_checkpoints() {
+    let mut t = term(128);
+    send(&mut t, "i=2147483647,s=1,v=1;YWJjZA==");
+    send(&mut t, "a=T,s=1,v=1,C=1;YWJjZA==");
+    assert_eq!(t.placements()[0].image, 2147483648);
+    send(&mut t, "a=T,i=7,C=1,s=1,v=1,c=1,y=1;YWJjZA==");
+    send(&mut t, "a=p,i=7,C=1,r=1,c=2,x=3");
+    send(&mut t, "a=p,i=7,C=1,r=1,y=1");
+    restore(&mut t);
+    assert_eq!(t.placements()[3].width, 0);
+    let mut pixels = [0; 8];
+    assert!(t.paint_images(2, 1, &mut pixels, 0..=0));
+    assert_eq!(&pixels[..4], b"abcd");
+    send(&mut t, "a=t,i=7,s=2,v=1,m=1;YWJjZA==");
+    assert!(t.image(7).is_none());
+    assert_eq!(t.placements().len(), 1);
+    restore(&mut t);
+    send(&mut t, "m=0;YWJjZA==");
+    assert_eq!(t.image(7).unwrap().pixels(), b"abcdabcd");
 }

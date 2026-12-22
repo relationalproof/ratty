@@ -133,36 +133,55 @@ fn metrics(t: &Terminal) -> (u32, u32) {
     (w.clamp(1, 65535), h.clamp(1, 65535))
 }
 
-fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Option<Draw> {
-    let (cw, ch) = metrics(t);
-    let (x, y) = (c.get(b'x'), c.get(b'y'));
-    if x >= img.width || y >= img.height {
-        return None;
+fn scaled(pixels: u32, numerator: u32, denominator: u32) -> u32 {
+    if denominator == 0 {
+        return 0;
     }
-    assert!(x < img.width && y < img.height);
-    let w = wrap::source_span(c.get(b'w'), img.width - x);
-    let h = wrap::source_span(c.get(b'h'), img.height - y);
+    ((pixels as u64 * numerator as u64 + denominator as u64 / 2) / denominator as u64)
+        .min(u32::MAX as u64) as u32
+}
+
+fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Draw {
+    let (cw, ch) = metrics(t);
+    let (x, y) = (c.get(b'x').min(img.width), c.get(b'y').min(img.height));
+    let w = if x == img.width {
+        0
+    } else {
+        wrap::source_span(c.get(b'w'), img.width - x)
+    };
+    let h = if y == img.height {
+        0
+    } else {
+        wrap::source_span(c.get(b'h'), img.height - y)
+    };
     let ox = c.get(b'X').min(cw - 1);
     let oy = c.get(b'Y').min(ch - 1);
-    let mut width = c.get(b'c').checked_mul(cw)?.saturating_sub(ox);
-    let mut height = c.get(b'r').checked_mul(ch)?.saturating_sub(oy);
-    if width == 0 && height == 0 {
+    let (cols, rows) = (c.get(b'c'), c.get(b'r'));
+    let mut width = cols.saturating_mul(cw).saturating_sub(ox);
+    let mut height = rows.saturating_mul(ch).saturating_sub(oy);
+    if cols == 0 && rows == 0 {
         width = w;
         height = h;
-    } else if width == 0 {
-        width = height.checked_mul(w)?.div_ceil(h);
-    } else if height == 0 {
-        height = width.checked_mul(h)?.div_ceil(w);
+    } else if cols == 0 {
+        width = scaled(height, w, h);
+    } else if rows == 0 {
+        height = scaled(width, h, w);
     }
-    if width > i32::MAX as u32 || height > i32::MAX as u32 {
-        return None;
-    }
-    Some(Draw {
+    let fixed = cols > 0 && rows > 0;
+    Draw {
         virtual_image: c.get(b'U') == 1,
         placement: c.get(b'p'),
         z: c.get(b'z') as i32,
-        columns: (width + ox).div_ceil(cw),
-        rows: (height + oy).div_ceil(ch),
+        columns: if fixed {
+            cols
+        } else {
+            width.saturating_add(ox).div_ceil(cw)
+        },
+        rows: if fixed {
+            rows
+        } else {
+            height.saturating_add(oy).div_ceil(ch)
+        },
         offset_x: ox,
         offset_y: oy,
         width,
@@ -172,7 +191,7 @@ fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Option<Draw> {
         source_width: w,
         source_height: h,
         ..Draw::default()
-    })
+    }
 }
 
 impl Bank {
@@ -202,7 +221,7 @@ impl Bank {
             let c = &p.cmd;
             let mut d = self
                 .image(p.image)
-                .and_then(|i| layout(t, i.bitmap(), c))
+                .map(|i| layout(t, i.bitmap(), c))
                 .unwrap_or_default();
             d.image = p.image;
             draws.push(d);

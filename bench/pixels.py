@@ -21,6 +21,8 @@ def composite(images, geometry, layers=ALL):
              if p[4] and layers[0] <= p[1] <= layers[1]]
     for placement, (stride, _, pixels, _) in sorted(draws, key=lambda item: item[0][1]):
         _, _, _, _, _, x, y, w, h, sx, sy, sw, sh, ox, oy = placement
+        if not sw or not sh:
+            continue
         left, top = x * cw + ox, y * ch + oy
         for dy in range(max(0, top), min(height, top + h)):
             src_row = sy + (dy - top) * sh // h
