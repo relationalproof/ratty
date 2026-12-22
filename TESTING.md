@@ -2,19 +2,19 @@
 
 ## Native Rattle
 
-After the [quick start](README.md#quick-start), run `./check.sh` to check the native library, build the replay consumer, and run the following tests. Ratty uses the Rattle compiler's Rust dialect for the VT and replay sources, with plain Rattle for the cursor model. The native build keeps proof checks enabled.
+After the [quick start](README.md#quick-start), run `./check.sh` to check the native library, build the replay consumer, and run the following tests. Ratty uses the Rattle compiler's Rust dialect for the VT and replay sources, with plain Rattle for the cursor and pointer model. The native build keeps proof checks enabled.
 
 | Suite | Checks |
 | --- | --- |
-| [Cursor model](experiments/wrap/src/lib.rt) | Three tests cover the right margin, width one, and the largest u16 width. |
-| [VT library](vt/src/tests.rs) | Fifty-four tests exercise compact cell visits, wide runs and their split points, cursor origin, line editing, paged eviction, device and mode queries, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. Another test checks wide pairs, cursor bounds, history, and row lengths after 2,000 interleaved resizes and edits. |
+| [Cursor and pointer model](experiments/wrap/src/lib.rt) | Four tests cover the right margin, width one, the largest u16 width, and pointer bounds. |
+| [VT library](vt/src/tests.rs) | Sixty-five tests exercise keyboard and mouse encoding, focus, paste, compact cell visits, wide runs and their split points, cursor origin, line editing, paged eviction, device and mode queries, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. Another test checks wide pairs, cursor bounds, history, and row lengths after 2,000 interleaved resizes and edits. |
 | [Replay integration](tests/replay.py) | Six tests cover the public consumer, invalid arguments, Linux I/O errors, binary output, chunk sizes, and OSC 7501. They replay 139 terminal-facing fixtures from two initial states, including the whitespace query. Six reply-direction fixtures belong to the program side. |
 
-The two total cursor functions have explicit postconditions. Given a valid column and a pending flag only at the right margin, `print_one` specifies the next column, delayed wrap, and whether to wrap before drawing. `after_csi` models CUU, EL, and SGR. During development, changing CUU and EL to preserve pending wrap made AnTT reject the postcondition for final byte 65 with pending wrap enabled. The scalar path checks the preconditions at runtime. Bulk ASCII and wide-pair paths have separate tests, including byte-by-byte comparisons with expanded rows. The proof does not extend to all VT transitions, parser compatibility, Unicode, or I/O.
+Three total functions have explicit postconditions. For a nonzero axis length, `report_cell` converts a zero-based pointer index to a one-based coordinate bounded by the axis length. Given a valid column and a pending flag only at the right margin, `print_one` specifies the next column, delayed wrap, and whether to wrap before drawing. `after_csi` models CUU, EL, and SGR. During development, changing CUU and EL to preserve pending wrap made AnTT reject the postcondition for final byte 65 with pending wrap enabled. The scalar path checks the preconditions at runtime. Bulk ASCII and wide-pair paths have separate tests, including byte-by-byte comparisons with expanded rows. The proof does not extend to all VT transitions, parser compatibility, Unicode, or I/O.
 
 ## Reference comparisons
 
-After the [quick start](README.md#quick-start), use the Rust 1.99.1 toolchain and install xz. The [public build](tools/compat.sh) downloads and verifies four release archives. All generated tools stay under `build/public`. The native checks work independently of the reference build.
+After the [quick start](README.md#quick-start), use the Rust 1.99.1 toolchain and install xz, tmux, and less. The [public build](tools/compat.sh) downloads and verifies four release archives. All generated tools stay under `build/public`. The native checks work independently of the reference build.
 
 ```sh
 rustup toolchain install 1.99.1 --profile minimal
@@ -28,14 +28,26 @@ The probe's internal `--dump` format starts with seven decimal fields separated 
 
 Run `python3 -B experiments/replay.py` after building the probes to inspect nine edge cases with additional write boundaries.
 
+## Host input comparisons
+
+The `--strict` check runs [the input suite](bench/input_check.py) against the public libghostty-vt key, mouse, paste, and focus encoders. Both probes receive the same mode changes and host events. The suite compares every returned byte, checks the group sizes, and fails on the first difference. The [feature matrix](COMPATIBILITY.md) breaks down the 138,120 events by group.
+
+```sh
+python3 -B bench/input_check.py --json build/input.json
+python3 -B bench/test_tui.py
+```
+
+The [three TUI tests](bench/test_tui.py) use a real PTY for Neovim, less, and less inside an isolated tmux server. They send host events through each encoder and check the resulting application state on screen.
+
 ## Deterministic differential fuzzing
 
 [The generator](bench/fuzz.py) addresses each session by generator version, seed, and zero-based case index. Version 1 seeds a fresh Python Random instance with the string `ratty-1-SEED-INDEX`. The [golden test](bench/test_fuzz.py) checks the first eight input sequences. Each case chooses a history budget of 0, 1, or 1,000 rows and a write chunk of 1, 2, 7, 64, or 16,384 bytes. The four profiles cover Unicode reflow, cursor and style edits, split tokens across resize with size reports, and alternate screens with host queries.
 
-Every operation yields a full frame and an ordered event trace. Writes are split inside each probe before that checkpoint. The first unequal frame fails the run. The [compatibility workflow](.github/workflows/compatibility.yml) checks 4,096 sessions each for seeds 7501 and 20261221. These sessions are counted separately from the strict report. The generated workload covers a subset of VT operations.
+Every operation yields a full frame and an ordered event trace. Writes are split inside each probe before that checkpoint. The first unequal frame fails the run. The [compatibility workflow](.github/workflows/compatibility.yml) checks 4,096 sessions each for seeds 7501 and 20261221. These sessions are counted separately from the strict report. The generated workload covers a subset of VT operations. Scheduled runs at 03:17 UTC and manual dispatches also run 100,000 sessions with seed 7501. This includes the same first 4,096 sessions for that seed.
 
 ```sh
 python3 -B bench/fuzz.py --seed 7501 --cases 4096
+python3 -B bench/fuzz.py --seed 7501 --cases 100000
 python3 -B bench/fuzz.py --seed 7501 --case 2962
 python3 -B bench/fuzz.py --seed 42 --cases 100 --output build/trial
 ```
@@ -49,7 +61,7 @@ python3 -B bench/fuzz.py --replay build/fuzz/original.json
 python3 -B bench/fuzz.py --replay build/fuzz/minimized.json
 ```
 
-Download the **compatibility** artifact from the corresponding Actions run for the strict report and any failure files. Rebuild the probes at the same revision before replaying. Artifacts expire after 14 days.
+Download the **compatibility** artifact from the corresponding Actions run for the strict report, input counts, and any failure files. Rebuild the probes at the same revision before replaying. Artifacts expire after 14 days.
 
 ## Coverage gate
 
@@ -67,11 +79,11 @@ To include native verification, run `./check.sh --coverage` with rustc supportin
 
 | Metric | Required | Measured on December 21, 2026 |
 | --- | ---: | ---: |
-| Lines | 99% | 99.73% |
+| Lines | 99% | 99.83% |
 | Functions | 100% | 100% |
-| Regions | 97% | 99.56% |
+| Regions | 97% | 99.66% |
 
-LLVM instruments the shared VT and replay sources plus a line-preserving copy of the cursor model with proof annotations removed. It excludes the OSC dependency, test code, and toolchain. This measures the Rust compatibility build. Rattle machine code, AnTT proofs, and branch coverage have no LLVM percentage here.
+LLVM instruments the shared VT and replay sources plus a line-preserving copy of the cursor and pointer model with proof annotations removed. It excludes the OSC dependency, test code, and toolchain. This measures the Rust compatibility build. Rattle machine code, AnTT proofs, and branch coverage have no LLVM percentage here.
 
 ## Unicode conformance
 
@@ -89,6 +101,6 @@ To regenerate [the checked-in width table](vt/src/tables.rs), run `python3 tools
 
 ## Detailed compatibility and performance
 
-The [paired probes](bench/README.md) compare pending wrap, individual styles, event contents, and intermediate checkpoints. They also measure in-memory throughput and private memory under matched conditions. Run `./check.sh --coverage --reference --strict` with Neovim and the benchmark prerequisites. The strict gate matched 1,477/1,477 cases at three chunk sizes, including full history contents under the configured page policy. This establishes equality for the observed fields and streams at the tested dimensions. Eleven harness tests cover persistent frame reads, the decoder, exact events, styles, history, resize timing, exclusion of warmups, and memory sampling. Four additional [PTY tests](bench/test_pty.py) cover event framing, deadlines and byte limits, raw slave replies with partial writes, and five interactive Neovim checkpoints. These tests run separately from the strict case count. The LLVM gate above covers the VT library, cursor model, and replay driver. The benchmark adapters and Python harness have separate smoke tests.
+The [paired probes](bench/README.md) compare pending wrap, individual styles, event contents, and intermediate checkpoints. They also measure in-memory throughput and private memory under matched conditions. Run `./check.sh --coverage --reference --strict` with Neovim and the benchmark prerequisites. The strict gate matched 3,065/3,065 cases at three chunk sizes, including full history contents under the configured page policy. This establishes equality for the observed fields and streams at the tested dimensions. Eleven harness tests cover persistent frame reads, the decoder, exact events, styles, history, resize timing, exclusion of warmups, and memory sampling. Five additional [PTY tests](bench/test_pty.py) cover event framing, deadlines and byte limits, raw slave replies with partial writes, encoded host input, and five interactive Neovim checkpoints. These tests run separately from the strict case count. The LLVM gate above covers the VT library, cursor and pointer model, and replay driver. The benchmark adapters and Python harness have separate smoke tests.
 
 Run `./check.sh --coverage --reference --frames` to add three optional tests with Neovim, Pango, and Cairo. They compare incremental painting with a fresh canvas, check color conversion, and exercise repeated input through both engines. The tests verify cached decoding against the uncached decoder, including a truncated frame. Live trials compare PTY bytes, full frames, and pixels and validate cursor progression. The tests impose no timing thresholds. See [the latency protocol](bench/README.md#interactive-and-frame-latency) for dependencies, statistics, and limits.

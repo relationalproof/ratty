@@ -4,13 +4,15 @@ Use the same preloaded input and compare the observable state before interpretin
 
 ## Reproduce the comparison
 
-Start in the Ratty root after the [quick start](../README.md#quick-start) on x86-64 Linux. Install xz and Rust 1.99.1 with rustup. No private repositories, package registries, or host Neovim installation are required for the reference probe. The [build script](../tools/compat.sh) verifies the SHA-256 digest of each download before unpacking it. The build uses the official [libghostty-vt 1.0.0 source](https://release.files.ghostty.org/libghostty-vt/1.0.0/libghostty-vt-1.0.0.tar.gz) and [dependency bundle](https://release.files.ghostty.org/libghostty-vt/1.0.0/libghostty-vt-1.0.0-deps.tar.gz), Zig 0.17.1, and Neovim 0.12.6. Remove the generated `build/public` directory to repeat the download and build from scratch.
+Start in the Ratty root after the [quick start](../README.md#quick-start) on x86-64 Linux. Install xz, tmux, and less. Use rustup to install Rust 1.99.1. No private repositories, package registries, or host Neovim installation are required for the reference probe. The [build script](../tools/compat.sh) verifies the SHA-256 digest of each download before unpacking it. The build uses the official [libghostty-vt 1.0.0 source](https://release.files.ghostty.org/libghostty-vt/1.0.0/libghostty-vt-1.0.0.tar.gz) and [dependency bundle](https://release.files.ghostty.org/libghostty-vt/1.0.0/libghostty-vt-1.0.0-deps.tar.gz), Zig 0.17.1, and Neovim 0.12.6. Remove the generated `build/public` directory to repeat the download and build from scratch.
 
 ```sh
 export RUSTUP_TOOLCHAIN=1.99.1
 ./bench/build.sh
 python3 -B bench/test_bench.py
 python3 -B bench/test_pty.py
+python3 -B bench/input_check.py --json build/input.json
+python3 -B bench/test_tui.py
 python3 -B bench/verify.py --editor --json build/comparison.json
 python3 -B bench/resize_bench.py --cpu 6 --json build/resize.json
 python3 -B bench/measure.py --cpu 6 --json build/large.json
@@ -27,7 +29,7 @@ Run `./check.sh --reference --strict --fuzz` to reproduce the [CI workflow](../.
 
 [verify.py](verify.py) replays each input with 1-byte, 7-byte, and 16 KiB writes on each engine. A change caused by splitting the same stream fails immediately. Across engines it compares the full cursor position even when hidden, visibility, pending wrap, active screen, history length, soft wraps, grapheme bytes, cell widths, foreground, background, underline color and type, and individual style flags. It compares ordered bell, title, working directory, progress, synchronized output, OSC 7501 status, and PTY reply events including the reply bytes. The Ratty adapter plays the host role for capability queries. It encodes one response with default capabilities and the original terminator.
 
-Run `./check.sh --coverage --reference --strict` to include both reference checks, the optimized probe tests, live negotiation, and a fresh Neovim recording. The [strict report](compatibility.json) records 1,477/1,477 matches. Verification rejects missing groups, changed case counts, and **any** discrepancy. Standalone verification without `--editor` checks the 1,474 non-editor cases.
+Run `./check.sh --coverage --reference --strict` to include both reference checks, the optimized probe tests, live negotiation, and a fresh Neovim recording. The [strict report](compatibility.json) records 3,065/3,065 matches. Verification rejects missing groups, changed case counts, and **any** discrepancy. Standalone verification without `--editor` checks the 3,062 non-editor cases.
 
 | Input group | Matched |
 | --- | ---: |
@@ -37,6 +39,9 @@ Run `./check.sh --coverage --reference --strict` to include both reference check
 | Disable and reenable autowrap | 1/1 |
 | Terminal-facing OSC 7501 fixtures | 139/139 |
 | State queries and margin cases | 12/12 |
+| Input modes, keypad, reset, and screen switching | 28/28 |
+| Kitty flag and screen transitions | 1,536/1,536 |
+| Unicode 17 width additions near margins | 24/24 |
 | Deterministic mixed streams, 64 lines each | 16/16 |
 | Line edits, scrolling, and reverse index | 90/90 |
 | Relative cursor movement and margins | 35/35 |
@@ -63,11 +68,17 @@ Run `python3 -B bench/geometry.py` to isolate [the geometry checks](geometry.py)
 
 The 169 geometry cases include 69 scripted sequences and 100 seeded round trips. They cover hard breaks, pending wrap, printed spaces, alternate-screen clipping, margins, partial parser input, saved cursors, style, one-column grids, and synchronized output. Another 300 seeded sequences mix wide glyphs, emoji, combining marks, and spaces. Each runs with 1,000 history rows and again with none. This catches a first visible row that continues a line whose beginning was discarded.
 
+### Host input
+
+[The input driver](input_check.py) compares [138,120 encoded events](input_counts.json) independently of the fixed frame cases. In an interactive session with `host_input=True`, the driver sets the high bit of the message length for an input request. The payload contains 1 to 4,096 bytes. Each probe returns a length followed by the encoded bytes. The [matrix](../COMPATIBILITY.md) lists the covered modes and host responsibilities.
+
 ### Bidirectional PTY negotiation
 
 [The host](negotiation.py) sends only validated PTY reply records back to a local master. It queues partial writes, updates the kernel window size, and collects output until the pending writes drain and the PTY goes quiet. The default checkpoint allows five seconds and 1 MiB of combined input, output, and replies. The host restores the master's original blocking mode on exit.
 
-[Four tests](test_pty.py) run separately from the 1,477 cases. The raw slave verifies the bytes it receives, including mode 2048 resize reports, device and cursor status, keyboard flags, OSC 7501, and DCS queries. The editor test runs a separate Neovim process for each engine. It checks actual edits and redraws, ordered events, replies, and final cells after startup, editing, scrolling, shrinking to 78 × 20, and growing to 103 × 32. It permits different PTY read boundaries. Neovim's follow-up `Ms` query tests terminfo reporting without accessing a clipboard.
+[Five tests](test_pty.py) run separately from the 3,065 cases. The raw slave verifies the bytes it receives, including mode 2048 resize reports, device and cursor status, keyboard flags, OSC 7501, and DCS queries. The editor test runs a separate Neovim process for each engine. It checks actual edits and redraws, ordered events, replies, and final cells after startup, editing, scrolling, shrinking to 78 × 20, and growing to 103 × 32. It permits different PTY read boundaries. Neovim's follow-up `Ms` query tests terminfo reporting without accessing a clipboard.
+
+[Three TUI tests](test_tui.py) also drive Neovim, less, and less inside tmux with the negotiated input encoders. The pager tests check visible file contents before and after navigation.
 
 ### Matching scrollback eviction
 
