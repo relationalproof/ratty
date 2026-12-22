@@ -65,6 +65,13 @@ class Graphics(unittest.TestCase):
             with self.subTest(opts=opts):
                 self.compare([b"\x1b[2;3H", packet("a=T,i=7,p=4,s=2,v=2,f=24," + opts, bytes(range(12)))])
 
+    def test_animation(self):
+        self.compare([packet("a=t,i=7,s=1,v=1", b"abcd"), packet("a=f,i=7,s=1,v=1,z=10", b"xyz\xff"),
+                      packet("a=a,i=7,c=2"), packet("a=c,i=7,r=2,c=1"), packet("a=a,i=7,c=1"),
+                      packet("a=a,i=7,s=1"), packet("a=d,i=7,d=f,r=2")])
+        for op in ["a=c,i=7,r=2,c=1", "a=a,i=7,c=2", "a=f,i=7,s=1,v=1"]:
+            self.compare([packet(op, b"abcd")])
+
     def test_scroll_and_resize(self):
         self.compare([b"abc", packet("a=T,i=7,p=1,s=1,v=1,f=24,c=2,r=2,C=1", b"ABC"),
                       (12, 5, 10, 20), b"\x1b[5;1H\n", b"\n", b"\x1b[?47h", b"\x1b[?47l"])

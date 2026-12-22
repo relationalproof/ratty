@@ -1,4 +1,5 @@
 //! Bounded raster decoders and a CPU compositor for headless hosts.
+mod animation;
 mod png;
 mod sixel;
 
@@ -184,7 +185,7 @@ impl Bank {
             let c = &p.cmd;
             let mut d = self
                 .image(p.image)
-                .and_then(|i| layout(t, &i.bitmap, c))
+                .and_then(|i| layout(t, i.bitmap(), c))
                 .unwrap_or_default();
             d.image = p.image;
             let location = if c.get(b'P') != 0 {

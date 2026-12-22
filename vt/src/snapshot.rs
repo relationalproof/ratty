@@ -841,12 +841,20 @@ impl Writer {
             for img in &b.images {
                 self.number(img.id);
                 self.number(img.number);
-                self.number(img.bitmap.width());
-                self.number(img.bitmap.height());
-                if self.data.len() + img.bitmap.pixels().len() > self.limit {
-                    return Err(SnapshotError::TooLarge);
+                self.number(img.bitmap().width());
+                self.number(img.bitmap().height());
+                self.word(img.frames.len() as u16);
+                self.word(img.current as u16);
+                self.byte(img.state);
+                self.number(img.elapsed);
+                self.number(img.loops);
+                for (bitmap, gap) in &img.frames {
+                    self.number(*gap);
+                    if self.data.len() + bitmap.pixels().len() > self.limit {
+                        return Err(SnapshotError::TooLarge);
+                    }
+                    self.bytes(bitmap.pixels());
                 }
-                self.bytes(img.bitmap.pixels());
             }
             self.word(b.placements.len() as u16);
             for p in &b.placements {
@@ -902,15 +910,32 @@ impl Reader<'_> {
                     return None;
                 }
                 let number = self.number()?;
-                let bitmap = graphics::Bitmap::from_raw(
-                    self.number()?,
-                    self.number()?,
-                    4,
-                    self.bytes(remaining)?,
-                    remaining,
-                )?;
-                remaining -= bitmap.pixels().len();
-                bank.images.push(Image { id, number, bitmap });
+                let (w, h) = (self.number()?, self.number()?);
+                let len = self.word()? as usize;
+                let current = self.word()? as usize;
+                let state = self.byte()?;
+                if current >= len || len > 1024 || !(1..=3).contains(&state) {
+                    return None;
+                }
+                let elapsed = self.number()?;
+                let loops = self.number()?;
+                let mut frames = Vec::new();
+                for _ in 0..len {
+                    let gap = self.number()?;
+                    let bitmap =
+                        graphics::Bitmap::from_raw(w, h, 4, self.bytes(remaining)?, remaining)?;
+                    remaining -= bitmap.pixels().len();
+                    frames.push((bitmap, gap));
+                }
+                bank.images.push(Image {
+                    id,
+                    number,
+                    frames,
+                    current,
+                    elapsed,
+                    state,
+                    loops,
+                });
             }
             let count = self.word()?;
             if count > 4096 {

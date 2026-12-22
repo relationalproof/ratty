@@ -72,6 +72,9 @@ impl Command {
                 write!(s, "{key}={n}").unwrap();
             }
         }
+        if self.byte(b'a', b't') == b'f' && self.get(b'r') > 0 {
+            write!(s, ",r={}", self.get(b'r')).unwrap();
+        }
         Some(Event::PtyWrite(format!("{s};{status}\x1b\\").into_bytes()))
     }
     fn bitmap(&self, data: &[u8], limit: usize) -> Result<Bitmap> {
@@ -112,7 +115,11 @@ impl Command {
 pub(crate) struct Image {
     pub id: u32,
     pub number: u32,
-    pub bitmap: Bitmap,
+    pub frames: Vec<(Bitmap, u32)>,
+    pub current: usize,
+    pub elapsed: u32,
+    pub state: u8,
+    pub loops: u32,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -173,12 +180,7 @@ impl Bank {
             id = self.next;
         }
         self.images.retain(|img| img.id != id);
-        let mut total = self
-            .images
-            .iter()
-            .map(|img| img.bitmap.rgba.len())
-            .sum::<usize>()
-            + bitmap.rgba.len();
+        let mut total = self.images.iter().map(|img| img.cost()).sum::<usize>() + bitmap.rgba.len();
         while total > limit || self.images.len() >= 1024 {
             let index = self
                 .images
@@ -187,15 +189,23 @@ impl Bank {
                 .unwrap_or(0);
             let old = self.images.remove(index);
             self.placements.retain(|p| p.image != old.id);
-            total -= old.bitmap.rgba.len();
+            total -= old.cost();
         }
-        self.images.push(Image { id, number, bitmap });
+        self.images.push(Image {
+            id,
+            number,
+            frames: vec![(bitmap, 40)],
+            current: 0,
+            elapsed: 0,
+            state: 1,
+            loops: 0,
+        });
         id
     }
 
     fn place(&mut self, t: &mut Terminal, id: u32, c: Command) -> Result<()> {
         let image = self.image(id).ok_or(MISSING)?;
-        let draw = super::layout(t, &image.bitmap, &c).ok_or(INVALID)?;
+        let draw = super::layout(t, image.bitmap(), &c).ok_or(INVALID)?;
         let virtual_image = c.get(b'U') == 1;
         let relative = c.get(b'P') != 0;
         if relative && virtual_image {
@@ -305,6 +315,37 @@ impl Bank {
         if c.get(b'i') != 0 && c.get(b'I') != 0 {
             return Err("EINVAL: image ID and number are mutually exclusive");
         }
+        if matches!(action, b'f' | b'a' | b'c')
+            || (action == b'd' && matches!(c.get(b'd'), 70 | 102))
+        {
+            let id = self.lookup(c);
+            let available = limit - self.images.iter().map(Image::cost).sum::<usize>();
+            let Some(img) = self.images.iter_mut().find(|i| i.id == id) else {
+                return Err(MISSING);
+            };
+            c.set(b'i', id as i64);
+            match action {
+                b'a' => {
+                    img.control(c);
+                    return Ok(false);
+                }
+                b'f' => {
+                    let frame = c.bitmap(bytes, limit)?;
+                    img.frame(c, frame, available)?;
+                }
+                b'c' => img.compose(c)?,
+                _ => {
+                    if img.frames.len() == 1 && c.get(b'd') == 70 {
+                        self.placements.retain(|p| p.image != id);
+                        self.images.retain(|i| i.id != id);
+                    } else {
+                        img.delete_frame(c.get(b'r') as usize);
+                    }
+                    return Ok(false);
+                }
+            }
+            return Ok(true);
+        }
         if action == b'd' {
             self.delete(t, c);
             return Ok(false);
@@ -389,7 +430,7 @@ impl Terminal {
     }
 
     pub fn image(&self, id: u32) -> Option<&Bitmap> {
-        Some(&self.bank()?.image(id)?.bitmap)
+        Some(self.bank()?.image(id)?.bitmap())
     }
 
     pub(crate) fn raster_packet(&mut self, packet: Graphics) {

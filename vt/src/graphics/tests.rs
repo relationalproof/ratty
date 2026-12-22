@@ -319,3 +319,57 @@ fn image_limits_and_checked_snapshot_fields() {
     send(&mut t, "a=t,I=99,s=1,v=1;AQIDBA==");
     assert!(t.image(2).is_some());
 }
+
+#[test]
+fn animation_frames_compose_pause_and_resume() {
+    let mut t = term(16);
+    send(&mut t, "a=T,C=1,i=7,s=2,v=1,f=24;/wAAAP8A");
+    assert!(!t.tick_images(10));
+    for invalid in [
+        "a=f,i=7,s=3,v=1,f=24;AQIDBAUGBwgJ",
+        "a=f,i=7,c=5,s=1,v=1,f=24;AQID",
+    ] {
+        send(&mut t, invalid);
+    }
+    send(&mut t, "a=f,i=7,c=1,z=10,s=1,v=1;AAD//w==");
+    send(&mut t, "a=f,i=7,r=2,X=1,x=1,s=1,v=1;//////////8=");
+    send(&mut t, "a=f,i=7,r=2,X=1,x=1,s=1,v=1;/////w==");
+    send(&mut t, "a=f,i=7,s=1,v=1;AAAAAA==");
+    send(&mut t, "a=a,i=7,s=3,v=1");
+    assert!(!t.tick_images(39));
+    restore(&mut t);
+    assert!(t.tick_images(1));
+    assert_eq!(
+        t.image(7).unwrap().pixels(),
+        [0, 0, 255, 255, 255, 255, 255, 255]
+    );
+    assert!(t.tick_images(10));
+    send(&mut t, "a=a,i=7,s=2,c=2");
+    assert!(!t.tick_images(340));
+    send(&mut t, "a=c,i=7,r=2,c=1,w=1,C=1");
+    send(&mut t, "a=a,i=7,c=1,r=1,z=10,v=3,s=3");
+    assert_eq!(&t.image(7).unwrap().pixels()[..4], &[0, 0, 255, 255]);
+    assert!(t.tick_images(u32::MAX));
+    assert!(!t.tick_images(10));
+    for invalid in [
+        "r=4,c=1",
+        "r=1,c=4",
+        "r=2,c=2",
+        "r=1,c=2,X=2",
+        "r=1,c=2,x=2",
+    ] {
+        send(&mut t, &format!("a=c,i=7,{invalid}"));
+    }
+    send(&mut t, "a=a,i=7,s=3,r=1,z=-1,v=1");
+    send(&mut t, "a=a,i=7,r=2,z=-1");
+    assert!(!t.tick_images(20));
+    send(&mut t, "a=d,d=f,i=7,r=1");
+    send(&mut t, "a=d,d=F,i=7");
+    send(&mut t, "a=a,i=7,c=1");
+    assert!(t.image(7).is_none());
+    send(&mut t, "i=2,s=1,v=1;AQIDBA==");
+    send(&mut t, "a=f,i=2,s=1,v=1;AQIDBA==");
+    send(&mut t, "a=d,d=f,i=2");
+    t.set_image_limit(0);
+    assert!(!t.tick_images(10));
+}

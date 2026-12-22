@@ -1,0 +1,205 @@
+//! Frame timing is driven by the caller's elapsed time, without a wall clock.
+use super::{Bitmap, Command, Terminal, blend, kitty::Image};
+
+type Result<T> = std::result::Result<T, &'static str>;
+
+fn composite(
+    dest: &mut Bitmap,
+    source: &Bitmap,
+    src: (u32, u32),
+    dst: (u32, u32),
+    size: (u32, u32),
+    replace: bool,
+) {
+    for y in 0..size.1 {
+        for x in 0..size.0 {
+            let i = ((src.1 + y) * source.width + src.0 + x) as usize * 4;
+            let j = ((dst.1 + y) * dest.width + dst.0 + x) as usize * 4;
+            let d = &mut dest.rgba[j..j + 4];
+            let s = &source.rgba[i..i + 4];
+            if replace {
+                d.copy_from_slice(s);
+            } else {
+                blend(d, s);
+            }
+        }
+    }
+}
+
+impl Image {
+    pub fn bitmap(&self) -> &Bitmap {
+        &self.frames[self.current].0
+    }
+    pub fn cost(&self) -> usize {
+        self.frames.len() * self.bitmap().rgba.len()
+    }
+
+    pub(super) fn frame(
+        &mut self,
+        c: &mut Command,
+        source: Bitmap,
+        available: usize,
+    ) -> Result<()> {
+        let (w, h) = (self.bitmap().width, self.bitmap().height);
+        if source.width > w || source.height > h {
+            return Err("EINVAL: frame dimensions exceed image");
+        }
+        let n = c.get(b'r') as usize;
+        let i = if n == 0 {
+            self.frames.len()
+        } else {
+            (n - 1).min(self.frames.len())
+        };
+        c.set(b'r', (i + 1) as i64);
+        if i == self.frames.len() {
+            if self.frames.len() >= 1024 || self.bitmap().rgba.len() > available {
+                return Err("ENOSPC: animation frame storage full");
+            }
+            let base = c.get(b'c') as usize;
+            let canvas = if base == 0 {
+                let color = c.get(b'Y').to_be_bytes();
+                Bitmap {
+                    width: w,
+                    height: h,
+                    rgba: color.repeat(w as usize * h as usize),
+                }
+            } else {
+                self.frames
+                    .get(base - 1)
+                    .ok_or("EINVAL: base frame not found")?
+                    .0
+                    .clone()
+            };
+            self.frames.push((canvas, 40));
+        }
+        let (dst, gap) = &mut self.frames[i];
+        let (x, y) = (c.get(b'x'), c.get(b'y'));
+        let size = (
+            w.saturating_sub(x).min(source.width),
+            h.saturating_sub(y).min(source.height),
+        );
+        composite(dst, &source, (0, 0), (x, y), size, c.get(b'X') == 1);
+        if c.get(b'z') != 0 {
+            *gap = (c.get(b'z') as i32).max(0) as u32;
+        }
+        Ok(())
+    }
+
+    pub(super) fn compose(&mut self, c: &Command) -> Result<()> {
+        let (r, d) = (c.get(b'r') as usize, c.get(b'c') as usize);
+        if r == 0 || r > self.frames.len() {
+            return Err("ENOENT: source frame not found");
+        }
+        if d == 0 || d > self.frames.len() {
+            return Err("ENOENT: destination frame not found");
+        }
+        let (w, h) = (self.bitmap().width, self.bitmap().height);
+        let (x, y, sx, sy) = (c.get(b'x'), c.get(b'y'), c.get(b'X'), c.get(b'Y'));
+        let width = if c.get(b'w') == 0 { w } else { c.get(b'w') };
+        let height = if c.get(b'h') == 0 { h } else { c.get(b'h') };
+        if width > w.saturating_sub(x) || height > h.saturating_sub(y) {
+            return Err("EINVAL: destination rectangle out of bounds");
+        }
+        if width > w.saturating_sub(sx) || height > h.saturating_sub(sy) {
+            return Err("EINVAL: source rectangle out of bounds");
+        }
+        if r == d && x.abs_diff(sx) < width && y.abs_diff(sy) < height {
+            return Err("EINVAL: source and destination rectangles overlap");
+        }
+        let src = self.frames[r - 1].0.clone();
+        composite(
+            &mut self.frames[d - 1].0,
+            &src,
+            (sx, sy),
+            (x, y),
+            (width, height),
+            c.get(b'C') == 1,
+        );
+        Ok(())
+    }
+
+    pub(super) fn control(&mut self, c: &Command) {
+        let n = c.get(b'r') as usize;
+        if n > 0 && n <= self.frames.len() && c.get(b'z') != 0 {
+            self.frames[n - 1].1 = (c.get(b'z') as i32).max(0) as u32;
+        }
+        let current = c.get(b'c') as usize;
+        if current > 0 && current <= self.frames.len() {
+            self.current = current - 1;
+            self.elapsed = 0;
+        }
+        if (1..=3).contains(&c.get(b's')) {
+            self.state = c.get(b's') as u8;
+        }
+        if c.get(b'v') != 0 {
+            self.loops = c.get(b'v') - 1;
+        }
+    }
+
+    pub(super) fn delete_frame(&mut self, n: usize) {
+        let index = if n == 0 { self.current } else { n - 1 };
+        if index < self.frames.len() && self.frames.len() > 1 {
+            self.frames.remove(index);
+            if self.current > index {
+                self.current -= 1;
+            }
+            self.current = self.current.min(self.frames.len() - 1);
+            self.elapsed = 0;
+        }
+    }
+
+    fn tick(&mut self, ms: u32) -> bool {
+        if self.state == 1 || self.frames.len() < 2 {
+            return false;
+        }
+        let period = self.frames.iter().map(|f| f.1 as u64).sum::<u64>();
+        if period == 0 {
+            return false;
+        }
+        let start = self.current;
+        let mut elapsed = self.elapsed as u64 + ms as u64;
+        while elapsed >= self.frames[self.current].1 as u64 {
+            elapsed -= self.frames[self.current].1 as u64;
+            if self.current + 1 == self.frames.len() {
+                if self.state == 2 || self.loops == 1 {
+                    if self.loops == 1 {
+                        self.state = 1;
+                    }
+                    elapsed = 0;
+                    break;
+                }
+                if self.loops > 1 {
+                    self.loops -= 1;
+                    let skip = (elapsed / period).min(self.loops as u64 - 1);
+                    self.loops -= skip as u32;
+                    elapsed -= skip * period;
+                } else {
+                    elapsed %= period;
+                }
+                self.current = 0;
+            } else {
+                self.current += 1;
+            }
+        }
+        self.elapsed = elapsed as u32;
+        start != self.current
+    }
+}
+
+impl Terminal {
+    /// Advance animation on the active screen. Return true when a frame changed.
+    pub fn tick_images(&mut self, elapsed_ms: u32) -> bool {
+        let active = self.is_alternate() as usize;
+        let Some(engine) = self.rasters.as_mut() else {
+            return false;
+        };
+        let mut changed = false;
+        for image in &mut engine.banks[active].images {
+            changed |= image.tick(elapsed_ms);
+        }
+        if changed {
+            self.dirty.fill(true);
+        }
+        changed
+    }
+}
