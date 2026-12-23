@@ -40,6 +40,7 @@ if "$strict"; then
     python3 -B bench/graphics_regression.py build/graphics-bench.json
     python3 -B bench/inventory.py
     python3 -B bench/input_check.py --json build/input.json
+    python3 -B bench/cross_input.py
     python3 -B bench/abi_input.py
     python3 -B bench/test_pty.py
     python3 -B bench/test_tui.py

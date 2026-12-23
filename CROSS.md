@@ -72,3 +72,16 @@ Use only the synthetic test fixtures from the same run. Real recordings may cont
 The stage-one compiler can emit baseline objects and MIR but cannot run a verdict. The cross-build requests these intermediate files without Bazel proof validation and uses the bootstrap link mode. The independent Linux workflow still checks Ratty's contracts, typing, and verdict. That verdict does not certify the two new backends.
 
 The AArch64 backend in this revision supports dynamic trait tables. Darwin uses the original standard library MIR, including the standard panic hook. Neither target requires a source patch.
+
+## Native input comparison
+
+Both backends also compile the [measurement probe](bench/src/main.rs). Run the following commands after building the [reference](bench/README.md#reproduce-the-comparison) on Linux.
+
+```sh
+python3 -B bench/cross_input.py
+python3 -B bench/cross_input.py --probe bazel-bin/bench/ratty_probe
+```
+
+On the destination, set `--probe` to the path of `ratty-probe.exe` or `ratty-probe-macos-arm64`. Restore execute permission and check the ad hoc signature of the macOS probe first.
+
+The [runner](bench/cross_input.py) batches 138,120 inputs into 99 sessions to avoid platform-specific pipe polling. Each SHA-256 digest covers the exact requests, setup frames, and length-prefixed responses. Only timings are omitted. The [fixtures](bench/input_reference.json) cover physical keys, keyboard layouts, Kitty flags and stack operations, mouse modes, paste, and focus. Strict Linux checks recompute every digest using libghostty-vt 1.0.0 alongside the direct event comparison. Regenerate with `python3 -B bench/cross_input.py --record` after reviewing any reference or corpus change.
