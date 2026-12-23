@@ -427,16 +427,51 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     CHECK(ghostty_terminal_set(p->t, GHOSTTY_TERMINAL_OPT_CONTINUATION_MAX_BYTES, &limit));
     return;
   }
+  case 'U': {
+    // The continuation belongs to the reference engine, not its host.
+    uint8_t *bytes;
+    size_t size;
+    CHECK(ghostty_terminal_continuation_alloc(p->t, NULL, &bytes, &size));
+    if (size > sizeof buf)
+      abort();
+    CHECK(ghostty_terminal_continuation_buf(p->t, buf, sizeof buf, &n));
+    if (n != size || (n && memcmp(buf, bytes, n)))
+      abort();
+    if (n)
+      append_bytes(out, buf, n);
+    ghostty_free(NULL, bytes, size);
+    return;
+  }
+  case 'W':
   case 'V': {
     uint8_t *image;
     size_t size;
     CHECK(ghostty_snapshot_encode_alloc(p->t, NULL, &image, &size));
+    if (data[0] == 'W') {
+      uint8_t *local = malloc(size);
+      if (!local)
+        abort();
+      CHECK(ghostty_snapshot_encode_buf(p->t, local, size, &n));
+      if (n != size || memcmp(local, image, size))
+        abort();
+      free(local);
+    }
     GhosttySnapshotDecoder decoder;
     CHECK(ghostty_snapshot_decoder_new_buf(NULL, &decoder, image, size));
     bool retain = true;
     CHECK(ghostty_snapshot_decoder_set(decoder, GHOSTTY_SNAPSHOT_DECODER_OPT_RETAIN_CONTINUATION, &retain));
     GhosttyTerminal restored;
-    CHECK(ghostty_snapshot_decoder_decode(decoder, &restored));
+    if (data[0] == 'V') {
+      CHECK(ghostty_snapshot_decoder_decode(decoder, &restored));
+    } else {
+      CHECK(ghostty_snapshot_decoder_ready(decoder, &restored));
+      GhosttyResult rc;
+      do {
+        rc = ghostty_snapshot_decoder_next(decoder);
+      } while (rc == GHOSTTY_SUCCESS);
+      if (rc != GHOSTTY_NO_VALUE)
+        abort();
+    }
     ghostty_snapshot_decoder_free(decoder);
     ghostty_free(NULL, image, size);
     release_terminal(p);

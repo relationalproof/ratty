@@ -1,4 +1,4 @@
-# Ratty v0.9.0 compatibility matrix
+# Ratty v0.10.0 compatibility matrix
 
 The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty exposes a native Rattle API and [C ABI 1](ABI.md). The [C adapter](bench/ghost/adapter.c) calls the public reference API with the host settings described in the [benchmark guide](bench/README.md). The comparisons cover terminal behavior and input bytes. They do not imply binary compatibility or exhaustive coverage.
 
@@ -9,7 +9,7 @@ The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty exposes a native
 The [inventory script](bench/inventory.py) reads the installed public headers from the pinned reference build. Its [machine-readable inventory](bench/inventory.json) includes each external function name, every mode name and number, and the observed DECRQM states. The strict job checks the inventory for drift.
 
 - **Mode reports** matched for 43 of 43 mode declarations at 250 checkpoints. Each of four ANSI modes has initial, set, reset, and RIS checkpoints. Each of 39 DEC modes also has save and restore checkpoints. The test compares complete frames and reply bytes after each operation. Code 1 means set and code 2 means reset. Mode 3 stays reset without permission from mode 40. The clipboard test host enables reporting for 5522.
-- **Public API use** covers 83 of 214 distinct `GHOSTTY_API` functions (38.8%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. The selection checks use four selection operations plus coordinate conversion.
+- **Public API use** covers 88 of 214 distinct `GHOSTTY_API` functions (41.1%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. The selection checks use four selection operations plus coordinate conversion.
 - **Behavioral results** use separate denominators for fixed streams, host events, generated sessions, and feature-specific checks. A matching mode report alone cannot establish implementation of all associated behavior.
 
 <details>
@@ -39,10 +39,10 @@ The [inventory script](bench/inventory.py) reads the installed public headers fr
 | selection.h | 4 | 19 |
 | sgr.h | 0 | 9 |
 | size_report.h | 0 | 1 |
-| snapshot.h | 5 | 12 |
+| snapshot.h | 8 | 12 |
 | style.h | 0 | 2 |
 | sys.h | 1 | 2 |
-| terminal.h | 9 | 18 |
+| terminal.h | 11 | 18 |
 | types.h | 0 | 2 |
 | unicode.h | 0 | 2 |
 | wasm.h | 0 | 5 |
@@ -119,3 +119,5 @@ For input differences, the log shows the group, mode setup, hex event, actual by
 The [resume experiment](bench/test_migration.py) runs seven streams through Ratty, libghostty-vt with continuation tracking, and an uninterrupted libghostty-vt control. Both test engines serialize and replace their own terminal twice per stream. Every step compares the raw frame and ordered event bytes against the control. The streams cover split UTF-8, CSI, OSC, the alternate screen, cursor visibility, history, and pending wrap. Each continues with a bell, cursor reports, and resize. All 14 restore points and 42 stream steps match.
 
 This supports replacing the engine behind the tested probe operations. Each adapter still owns the engine-specific handles, event mapping, and snapshot format. Applications cannot load Ghostty snapshots into Ratty or link Ratty in place of the Ghostty C library.
+
+The [ABI substitution test](bench/test_substitution.py) also switches the host between the Python binding and Ghostty's public C adapter at all 83 byte boundaries of six streams. It verifies that allocated and caller-owned continuation buffers agree, compares both snapshot encoders, and drains Ghostty's incremental decoder through the last history page. After restoration it compares 332 terminal steps and 664 keyboard and mouse calls. The host checks visible and historical cell text and style, wraps, cursor, active screen, and PTY writes. Other event tags remain outside this test.
