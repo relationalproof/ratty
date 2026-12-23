@@ -129,6 +129,12 @@ To include native verification, run `./check.sh --coverage` with rustc supportin
 
 LLVM instruments the shared VT and replay sources plus a line-preserving copy of the cursor and pointer model with proof annotations removed. It excludes the OSC dependency, test code, toolchain, and external libraries. Install the zlib development package (`zlib1g-dev` on Ubuntu) for the [host adapter](tools/zip.rs). Native builds test the Rattle zlib implementation directly. This measures the Rust compatibility build. Rattle machine code, AnTT proofs, and branch coverage have no LLVM percentage here.
 
+## Portable input and live terminals
+
+The [input corpus](bench/input_check.py) contains 138,120 events in 99 sessions. The [cross-platform checks](CROSS.md#native-input-comparison) compare native Rattle probes on Windows and macOS with a public Linux libghostty-vt reference, then check the Python binding on every ABI platform. The reference is regenerated in memory on every strict Linux run. The [paste checks](bench/test_substitution.py) additionally compare mode-aware approval and actual PTY callback bytes using synthetic text.
+
+The [live PTY test](tests/live_pty.py) uses a POSIX terminal pair on Linux and macOS and requests the ConPTY backend explicitly on Windows. A Python child checks its terminal handles. The host waits for a visible prompt, resizes both endpoints to 91 × 28, and submits a key, a paste, and Enter. The child echoes the received text and the operating system's reported dimensions. The test checks the rendered screen and child exit status. Mouse and Kitty key sequences are compared separately in the input corpus.
+
 ## Unicode conformance
 
 The native tests run all 766 cases from [GraphemeBreakTest.txt](https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakTest.txt) against the streaming API. Each scalar has an expected boundary flag under [UAX #29 revision 47](https://www.unicode.org/reports/tr29/tr29-47.html). The test resets state between cases. Separate terminal tests check split UTF-8, emoji presentation, Hangul, regional indicators, Indic conjuncts, and the 128-byte cell limit. Control handling, isolated marks, unsupported variation selectors, and display widths follow terminal policy.

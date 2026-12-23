@@ -1,4 +1,4 @@
-# Embedding Ratty v0.10.0
+# Embedding Ratty
 
 The [portable workflow](.github/workflows/ports.yml) compiles the same VT sources with rustc 1.99.1. The [native Rattle build](README.md#quick-start) runs separately on x86-64 Linux and checks the AnTT contracts. The public libghostty-vt comparison also runs on x86-64 Linux.
 
@@ -10,6 +10,22 @@ The [portable workflow](.github/workflows/ports.yml) compiles the same VT source
 | `ratty-wasm.tar.gz` | WebAssembly, wasm32 | Node, Python exchange, Chrome with WebGL 2 |
 
 Download the [release](https://github.com/relationalproof/ratty/releases/tag/v0.10.0) for prebuilt libraries. The Rust, Python, and Go packages are source directories in the tagged checkout. All four bindings cover the 23 functions in ABI 1. The [RattleNative replay packages](CROSS.md) run as separate programs.
+
+## Windows preview on main
+
+The [portable workflow](.github/workflows/ports.yml) publishes a `port-windows-2025` artifact with the tested DLL, import library, and header. The [Windows build guide](ABI.md#windows-x86-64-preview) describes the toolchain and C example. This artifact is separate from the v0.10.0 release. Set `RATTY_LIBRARY` to the absolute DLL path before launching Python.
+
+To repeat the Windows tests, use 64-bit CPython 3.11 or later from the checkout root in PowerShell. The pinned pywinpty wheels are used only by the live ConPTY test.
+
+```powershell
+python -m pip install --only-binary=:all: --require-hashes -r tests/windows-requirements.txt
+$env:PYTHONPATH = (Resolve-Path bindings/python).Path
+python -B bindings/python/test_ratty.py
+python -B tests/live_pty.py
+python -B bench/cross_input.py --abi
+```
+
+The Windows preview covers C and Python. The interactive GTK example and POSIX shell viewer require Unix.
 
 ## Native bindings
 

@@ -19,6 +19,8 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 
 **v0.10.0 adds [native Rattle replay for Windows and Apple Silicon](CROSS.md), an [interactive GTK terminal](BINDINGS.md#interactive-desktop-terminal), and access to all 23 ABI 1 functions from [Rust, Python, Go, and JavaScript](BINDINGS.md).** Download [C ABI 1](ABI.md) for Linux x86-64, Linux ARM64, or Apple Silicon macOS. Try the [WebAssembly terminal](BINDINGS.md#webassembly-and-webgl-2) in a browser or run a shell with the [Python PTY viewer](examples/terminal.py).
 
+On `main`, try the [Windows ABI 1 preview](ABI.md#windows-x86-64-preview) and the [native input probes](CROSS.md#native-input-comparison) for Windows and Apple Silicon. The portable workflow runs live PTY tests and checks the Windows DLL in ConPTY. These additions are available from the workflow artifacts.
+
 The native API has a [documented core](ABI.md#compatibility-contract). Ratty matched libghostty-vt 1.0.0 in [3,371 fixed cases](bench/compatibility.json), [138,120 input events](bench/input_counts.json), [182 graphics sessions](bench/graphics.json), 8,192 generated VT sessions, and 1,024 interactive sessions in routine CI. The [feature matrix](COMPATIBILITY.md) lists the tested behavior, host responsibilities, and known gaps.
 
 ## Quick start
