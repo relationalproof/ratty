@@ -1,11 +1,11 @@
 # Native Rattle cross builds
 
-The [cross-build workflow](.github/workflows/cross.yml) uses [RattleNative at 31df3732e](https://github.com/RattleNative/rattle/tree/31df3732e55aff4d35b4ae2a33853a5ecd2319e2) to compile the real [replay CLI](replay/src/main.rs) on x86-64 Linux. Both executables include Ratty's VT core, Rattle zip, and the pinned OSC dependency. These experimental executables use Rattle throughout. The [ABI 1 libraries](ABI.md) and [JavaScript module](BINDINGS.md) still use rustc.
+The [cross-build workflow](.github/workflows/cross.yml) uses [RattleNative at 31df3732e](https://github.com/RattleNative/rattle/tree/31df3732e55aff4d35b4ae2a33853a5ecd2319e2) to compile the [replay CLI](replay/src/main.rs) and [measurement probe](bench/src/main.rs) on x86-64 Linux. The executables include Ratty's VT core, Rattle zip, and the pinned OSC dependency. These experimental executables use Rattle throughout. The [ABI 1 libraries](ABI.md) and [JavaScript module](BINDINGS.md) still use rustc.
 
 | Host | Output | Code generator |
 | --- | --- | --- |
-| Windows x86-64 | `ratty-replay.exe` | Rattle baseline objects and the Windows PE32+ linker |
-| Apple Silicon | `ratty-replay-macos-arm64` | Rattle MIR and the AArch64 Mach-O backend |
+| Windows x86-64 | `ratty-replay.exe`, `ratty-probe.exe` | Rattle baseline objects and the Windows PE32+ linker |
+| Apple Silicon | `ratty-replay-macos-arm64`, `ratty-probe-macos-arm64` | Rattle MIR and the AArch64 Mach-O backend |
 
 ## Reproduce on Linux
 
@@ -84,4 +84,4 @@ python3 -B bench/cross_input.py --probe bazel-bin/bench/ratty_probe
 
 On the destination, set `--probe` to the path of `ratty-probe.exe` or `ratty-probe-macos-arm64`. Restore execute permission and check the ad hoc signature of the macOS probe first.
 
-The [runner](bench/cross_input.py) batches 138,120 inputs into 99 sessions to avoid platform-specific pipe polling. Each SHA-256 digest covers the exact requests, setup frames, and length-prefixed responses. Only timings are omitted. The [fixtures](bench/input_reference.json) cover physical keys, keyboard layouts, Kitty flags and stack operations, mouse modes, paste, and focus. Strict Linux checks recompute every digest using libghostty-vt 1.0.0 alongside the direct event comparison. Regenerate with `python3 -B bench/cross_input.py --record` after reviewing any reference or corpus change.
+The [runner](bench/cross_input.py) batches 138,120 inputs into 99 sessions to avoid platform-specific pipe polling. Each session digest covers the exact requests, setup frames, and length-prefixed responses. Only timings are omitted. A second SHA-256 digest covers the length-prefixed encoded inputs alone. Set `RATTY_LIBRARY` to the full path of the ABI 1 library and run `python3 -B bench/cross_input.py --abi` to compare those same inputs through the Python binding. The [fixtures](bench/input_reference.json) cover physical keys, keyboard layouts, Kitty flags and stack operations, mouse modes, paste, and focus. Strict Linux checks recompute every digest using libghostty-vt 1.0.0 alongside the direct event comparison. Regenerate with `python3 -B bench/cross_input.py --record` after reviewing any reference or corpus change.

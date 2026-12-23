@@ -110,6 +110,7 @@ jobs:
           export PYTHONPATH="$(cygpath -w "$PWD/bindings/python")"
           python -B bindings/python/test_ratty.py
           python -B tests/live_pty.py
+          python -B bench/cross_input.py --abi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: port-windows-2025
