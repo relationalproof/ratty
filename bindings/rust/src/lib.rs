@@ -1,4 +1,8 @@
 //! An owned, single-threaded session backed by Ratty ABI 1.
+mod display;
+mod input;
+pub use display::{Cell, Frame, Rect, State};
+pub use input::Key;
 use std::ffi::c_void;
 use std::ptr::{NonNull, null_mut};
 use std::slice;
@@ -7,6 +11,22 @@ use std::slice;
 struct Bytes {
     data: *const u8,
     len: usize,
+}
+
+impl Bytes {
+    unsafe fn copy(&self) -> Vec<u8> {
+        if self.len == 0 {
+            return Vec::new();
+        }
+        unsafe { slice::from_raw_parts(self.data, self.len) }.to_vec()
+    }
+}
+
+pub fn abi_version() -> u32 {
+    unsafe { ratty_abi_version() }
+}
+pub fn reader_version() -> u16 {
+    unsafe { ratty_v1_reader_version() }
 }
 
 type Handle = *mut c_void;
@@ -46,7 +66,7 @@ impl Drop for Terminal {
 
 impl Terminal {
     fn create(init: impl FnOnce(*mut Handle) -> i32) -> Result<Self, Error> {
-        if unsafe { ratty_abi_version() } != 1 {
+        if abi_version() != 1 {
             return Err(Error(2));
         }
         let mut ptr = null_mut();
@@ -79,11 +99,8 @@ impl Terminal {
             len: 0,
         };
         check(call(self.0.as_ptr(), &mut out))?;
-        if out.len == 0 {
-            return Ok(Vec::new());
-        }
         // The exclusive borrow keeps the ABI slice live through the copy.
-        Ok(unsafe { slice::from_raw_parts(out.data, out.len) }.to_vec())
+        Ok(unsafe { out.copy() })
     }
 
     pub fn events(&mut self) -> Result<Vec<u8>, Error> {
@@ -96,7 +113,10 @@ impl Terminal {
     }
 
     pub fn snapshot(&mut self, limit: usize) -> Result<Vec<u8>, Error> {
-        self.read(|t, out| unsafe { ratty_v1_snapshot(t, ratty_v1_reader_version(), limit, out) })
+        self.snapshot_for(reader_version(), limit)
+    }
+    pub fn snapshot_for(&mut self, reader: u16, limit: usize) -> Result<Vec<u8>, Error> {
+        self.read(|t, out| unsafe { ratty_v1_snapshot(t, reader, limit, out) })
     }
 }
 
@@ -117,5 +137,42 @@ fn resume() -> Result<(), Error> {
     assert_eq!(t.text()?, "ab界\n\n");
     assert_eq!(t.feed(&[7; 300])?, 256);
     assert_eq!(t.events()?, vec![0; 256]);
+    Ok(())
+}
+
+#[test]
+fn full_abi() -> Result<(), Error> {
+    let mut t = Terminal::new(8, 2, 2)?;
+    assert_eq!(t.dirty_rows()?, [0, 1]);
+    t.feed("A\r\n\x1b[31m界\r\nB".as_bytes())?;
+    assert_eq!(t.state()?.history, 1);
+    assert_eq!(t.cell(0, -1)?.text, "A");
+    let cell = t.cell(0, 0)?;
+    assert_eq!((cell.text.as_str(), cell.kind, cell.fg), ("界", 2, 1));
+    assert_eq!(t.cell(1, 0)?.kind, 3);
+    assert!(t.cell(10, 0).is_err());
+    t.resize(10, 4, 8, 16)?;
+    t.feed(b"\x1b[?1;1004;1000;1006;2004h")?;
+    assert_eq!(t.focus(true)?, b"\x1b[I");
+    assert!(t.paste_check(b"\x1b[201~")?);
+    assert_eq!(t.paste(b"a\nb")?, b"\x1b[200~a\nb\x1b[201~");
+    assert_eq!(
+        t.key(Key {
+            key: 78,
+            action: 1,
+            ..Key::default()
+        })?,
+        b"\x1bOA"
+    );
+    assert_eq!(t.mouse(0, 1, 0, true, 8, 16)?, b"\x1b[<0;2;2M");
+    t.image_limit(4096)?;
+    t.feed(b"\x1b[H\x1b_Ga=T,i=7,f=24,s=1,v=1,c=1,r=1,C=1;/wAA\x1b\\")?;
+    assert!(!t.tick(10)?);
+    let f = t.repaint(80, 64, -1, 1)?;
+    assert_eq!(f.pixels, t.paint(80, 64)?);
+    assert!(t.repaint(80, 64, -1, 1)?.damage.is_empty());
+    t.drop_surface()?;
+    assert_eq!(t.repaint(80, 64, -1, 1)?.damage[0].width, 80);
+    assert_eq!(&f.pixels[..4], &[255, 0, 0, 255]);
     Ok(())
 }
