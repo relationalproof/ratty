@@ -26,6 +26,14 @@ ANTT_BIN=$(realpath "$ANTT_BIN")
 (
     cd "$backend"
     source bootstrap/steps.sh
+    # Select the library root before computing the compiler hash, too.
+    root() {
+        if [[ "$1" == compiler/backend/aarch64/baseline:aarch64_baseline ]]; then
+            echo compiler/backend/aarch64/baseline/src/lib.rt
+        else
+            ls "${1%:*}"/src/{lib,main}.rt "build/${1%:*}/src/lib.rt" 2>/dev/null || true
+        fi
+    }
     mkdir -p build/compiler/{backend/abi/tables/listings,cli/source-hash}/src
     {
         cat compiler/backend/abi/tables/listings/line.rt
@@ -37,14 +45,6 @@ ANTT_BIN=$(realpath "$ANTT_BIN")
     link "$compiler" build/win bootstrap
     cp build/win/bootstrap build/rattle
 
-    # This package has separate library and CLI roots under one src directory.
-    root() {
-        if [[ "$1" == compiler/backend/aarch64/baseline:aarch64_baseline ]]; then
-            echo compiler/backend/aarch64/baseline/src/lib.rt
-        else
-            ls "${1%:*}"/src/{lib,main}.rt "build/${1%:*}/src/lib.rt" 2>/dev/null || true
-        fi
-    }
     compile "$compiler" build/mac compiler/backend/aarch64/baseline:aarch64_baseline
     args=()
     for dep in core std aarch64_baseline; do
@@ -57,16 +57,17 @@ ANTT_BIN=$(realpath "$ANTT_BIN")
 # The stage-one driver only emits baseline objects and MIR. Regenerate every
 # dependency with it so object version checks stay enabled during Windows linking.
 "${BAZEL:-../rattle/rattle/build/bazel}" build --override_module=rattle="$backend" \
-    --jobs="${BAZEL_JOBS:-4}" --run_validations=false //replay:cross
-inputs=bazel-bin/replay/cross
-"$backend/build/rattle" link --target x86_64-windows --unproved --crate-name ratty_replay \
-    --output "$out/ratty-replay.exe" "$inputs"/*.rto
-
-# The AArch64 backend lowers the standard panic hook's dynamic trait table.
-"$backend/build/mac/rattle_arm64" --crate-name ratty_replay "$inputs"/*.rtm \
-    "$out/ratty-replay-macos-arm64"
-chmod +x "$out/ratty-replay-macos-arm64"
-file "$out"/ratty-replay*
+    --jobs="${BAZEL_JOBS:-4}" --run_validations=false //replay:cross //bench:cross
+for pair in replay:replay bench:probe; do
+    inputs=bazel-bin/${pair%:*}/cross
+    name=${pair#*:}
+    "$backend/build/rattle" link --target x86_64-windows --unproved --crate-name "ratty_$name" \
+        --output "$out/ratty-$name.exe" "$inputs"/*.rto
+    "$backend/build/mac/rattle_arm64" --crate-name "ratty_$name" "$inputs"/*.rtm \
+        "$out/ratty-$name-macos-arm64"
+    chmod +x "$out/ratty-$name-macos-arm64"
+    file "$out/ratty-$name.exe" "$out/ratty-$name-macos-arm64"
+done
 cp ../osc7501/tests/fixtures/parse.json "$out/"
 cp "$backend/NOTICE" "$out/RATTLE-NOTICE"
 cp ../osc7501/LICENSE "$out/OSC7501-LICENSE"

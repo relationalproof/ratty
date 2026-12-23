@@ -1,4 +1,4 @@
-"""Expose the replay crate and its actual transitive Rattle dependencies."""
+"""Expose a binary crate and its actual transitive Rattle dependencies."""
 
 load("@rattle//bazel:rules.bzl", "CrateInfo")
 

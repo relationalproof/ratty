@@ -1,4 +1,5 @@
 load("@rattle//bazel:rules.bzl", "rattle_binary")
+load("//replay:cross.bzl", "cross_inputs")
 
 rattle_binary(
     name = "ratty_probe",
@@ -10,4 +11,10 @@ rattle_binary(
         "@rattle//library/std",
         "@rattle_osc7501//osc7501",
     ],
+)
+
+cross_inputs(
+    name = "cross",
+    binary = ":ratty_probe",
+    tags = ["manual"],
 )
