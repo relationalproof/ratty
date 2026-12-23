@@ -1,6 +1,6 @@
 # Embedding Ratty from C and C++
 
-Ratty v0.9.0 supports ABI 1 on x86-64 Linux, ARM64 Linux, and Apple Silicon macOS. See the [bindings and release files](BINDINGS.md). The [header](abi/ratty.h) and [export list](abi/v1.symbols) define a separate Ratty interface. Applications using Ghostty handles must adapt their calls. The native Rattle library remains available as `//vt:ratty_vt`.
+Ratty v0.10.0 supports ABI 1 on x86-64 Linux, ARM64 Linux, and Apple Silicon macOS. See the [bindings and release files](BINDINGS.md). The [header](abi/ratty.h) and [export list](abi/v1.symbols) define a separate Ratty interface. Applications using Ghostty handles must adapt their calls. The native Rattle library remains available as `//vt:ratty_vt`.
 
 ## Build and link
 
@@ -75,7 +75,7 @@ Some host-specific records can arrive through restored sessions. The host decide
 ## Display and input
 
 - `state` reports zero-based cursor coordinates, grid size, screen and key modes, required snapshot reader and image accounting. `text` returns UTF-8 physical viewport rows joined with LF and trimmed on the right. `dirty_rows` drains little-endian u16 indices. Track cursor changes separately.
-- `cell` accepts a column and a signed row. Negative rows count back from the newest history row. A read can expand compact cell storage. Colors are palette indices 0 through 255, 256 for default, or 0x01RRGGBB for RGB. Style flags use [Style](vt/src/style.rs) bits 0 through 8. The underline field uses SGR 4 values 0 through 5. Cell kind values are in the header.
+- `cell` accepts a column and a signed row. Negative rows count back from the newest history row. Cell reads preserve compact rows. A compact scalar uses four bytes of handle-owned scratch storage. Colors are palette indices 0 through 255, 256 for default, or 0x01RRGGBB for RGB. Style flags use [Style](vt/src/style.rs) bits 0 through 8. The underline field uses SGR 4 values 0 through 5. Cell kind values are in the header.
 - Pass 0 or 1 for booleans. Use [physical key numbers](vt/src/keys.rs) 0 through 175. Key actions 0, 1, and 2 are release, press, and repeat. Supply the unshifted Unicode scalar or 0 for none, committed UTF-8 text, and the consumed modifier mask. Modifier bits 0 through 5 denote Shift, Ctrl, Alt, Super, Caps Lock, and Num Lock.
 - Mouse actions 0, 1, and 2 are press, release, and motion. Button 0 means none. Buttons 1 through 11 follow the [input API](vt/src/input.rs). Report signed pixel coordinates and cell metrics through resize. The handle tracks one pointer and resets motion suppression on output or resize.
 - Use `paste_check` to decide whether to request confirmation before `paste`. Focus, paste, keyboard and mouse functions return bytes for the host to send to the PTY. An empty result means no write.

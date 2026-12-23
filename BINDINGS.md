@@ -1,4 +1,4 @@
-# Embedding Ratty v0.9.0
+# Embedding Ratty v0.10.0
 
 The [portable workflow](.github/workflows/ports.yml) compiles the same VT sources with rustc 1.99.1. The [native Rattle build](README.md#quick-start) runs separately on x86-64 Linux and checks the AnTT contracts. The public libghostty-vt comparison also runs on x86-64 Linux.
 
@@ -9,7 +9,7 @@ The [portable workflow](.github/workflows/ports.yml) compiles the same VT source
 | `ratty-abi1-macos-arm64.tar.gz` | macOS 26 Apple Silicon | Same native binding checks |
 | `ratty-wasm.tar.gz` | WebAssembly, wasm32 | Node, Python exchange, Chrome with WebGL 2 |
 
-Download the [release](https://github.com/relationalproof/ratty/releases/tag/v0.9.0) for prebuilt libraries. The Rust, Python, and Go packages are source directories in the tagged checkout. These bindings cover creation, feed, resize, visible text, event batches, snapshots, and restoration. The JavaScript binding adds image limits and texture updates. Use [ABI 1](ABI.md) directly for individual cells and keyboard or mouse encoding.
+Download the [release](https://github.com/relationalproof/ratty/releases/tag/v0.10.0) for prebuilt libraries. The Rust, Python, and Go packages are source directories in the tagged checkout. All four bindings cover the 23 functions in ABI 1. The [RattleNative replay packages](CROSS.md) run as separate programs.
 
 ## Native bindings
 
@@ -73,3 +73,44 @@ try {
 Use a Uint8Array for retryable input. The [bridge](bindings/js/ratty.mjs) reacquires memory views after Wasm calls and copies only damaged rectangles for `repaint(width, height)`. Each result has `x`, `y`, `width`, `height`, and tightly packed straight-alpha RGBA8 `pixels`. Call `dropSurface()` after losing a texture. A Wasm trap requires discarding the instance and all its sessions.
 
 [Node tests](bindings/js/test.mjs) check snapshot versions 1 to 3 and compressed images. The [cross-platform test](wasm/exchange.py) sends an incomplete UTF-8 scalar and queued response from Python to JavaScript, then returns an incomplete CSI to Python. The [browser test](wasm/browser.py) uses SwiftShader and reads pixels after a partial upload and erasure. It checks WebGL behavior without measuring physical GPU speed.
+
+## Binding operations
+
+The [symbol check](bindings/check_api.py) compares source references against the ABI 1 export list. Each binding also runs behavioral tests with real library calls. This measures API availability separately from libghostty-vt compatibility. Use the numeric constants and action conventions in [ABI.md](ABI.md#display-and-input). Coordinates are zero-based. A negative cell row reads scrollback.
+
+| Operation | Rust | Python | Go | JavaScript |
+| --- | --- | --- | --- | --- |
+| Versions | `abi_version`, `reader_version` | `ABI_VERSION`, `READER_VERSION` | `ABIVersion`, `ReaderVersion` | `Terminal.abiVersion`, `Terminal.readerVersion` |
+| Lifecycle | `new`, `restore`, Drop | Constructor, `restore`, `close` | `New`, `Restore`, `Close` | Constructor, `restore`, `close` |
+| Snapshot negotiation | `snapshot_for` | `snapshot(limit, reader)` | `SnapshotFor` | `snapshot(limit, reader)` |
+| Stream | `feed`, `events`, `resize` | Same | `Feed`, `Events`, `Resize` | Same as Rust |
+| Screen | `state`, `cell`, `text`, `dirty_rows` | Same | `State`, `Cell`, `Text`, `DirtyRows` | `state`, `cell`, `text`, `dirtyRows` |
+| Host input | `key`, `mouse`, `focus`, `paste_check`, `paste` | Same | `Key`, `Mouse`, `Focus`, `PasteCheck`, `Paste` | `key`, `mouse`, `focus`, `pasteCheck`, `paste` |
+| Images | `image_limit`, `tick`, `paint`, `repaint`, `drop_surface` | Same | `ImageLimit`, `Tick`, `Paint`, `Repaint`, `DropSurface` | `imageLimit`, `tick`, `paint`, `repaint`, `dropSurface` |
+
+The native wrappers return the complete owned pixel buffer, stride, and damage rectangles for each repaint. JavaScript keeps the v0.9.0 array of changed tiles with packed pixel data. Request an inclusive z range when separating image layers. Check the result of the paste safety call and ask the user for confirmation before sending flagged bytes.
+
+## Interactive desktop terminal
+
+The [GTK 4 example](examples/desktop.py) runs one local command or the user's shell. It requires the native Python binding, PyGObject, GTK 4, Pango, and Cairo. On Ubuntu 24.04, after building the native bindings, use a desktop session and the following commands.
+
+```sh
+sudo apt-get install python3-gi-cairo gir1.2-gtk-4.0 fonts-dejavu-core
+export RATTY_LIBRARY="$PWD/build/abi/libratty.so.1"
+export PYTHONPATH="$PWD/bindings/python"
+/usr/bin/python3 examples/desktop.py
+```
+
+Pass a program and arguments after the script name to launch it directly. Use Shift and the mouse wheel for local scrollback when a TUI captures the mouse. Drag with Shift to select, press Ctrl+Shift+C to copy and Ctrl+Shift+V to paste. The viewer asks before a flagged paste and ignores application clipboard requests. Resize updates both the terminal and the kernel PTY. Closing the window closes the master and sends the child SIGHUP if it is still running.
+
+The viewer uses a fixed 10 by 20 pixel grid, up to 400 columns, 200 rows and 1,500 history rows. It draws the image layer behind styled text, uses local keyboard mappings for common keys, and has no IME preedit UI or multi-window session manager. The [desktop tests](examples/test_desktop.py) run under Xvfb with a private clipboard.
+
+## Hardware texture check
+
+On a Linux host with Vulkan and Chromium, run this after `./wasm/check.sh`.
+
+```sh
+python3 wasm/browser.py build/wasm/site --hardware --report build/hardware.json
+```
+
+This disables Chromium's software rasterizer and checks the reported renderer. It verifies a changed tile, erasure, a fresh full upload after dropping the cache, and the complete 576 by 288 texture against Ratty's CPU pixels. This check measures correctness. The hosted Chrome job uses SwiftShader.
