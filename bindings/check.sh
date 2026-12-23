@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source abi/platform.sh
+python3 -B bindings/check_api.py
 lib=$PWD/build/abi
 export RATTY_LIBRARY="$lib/$library" PYTHONPATH="$PWD/bindings/python"
 export LD_LIBRARY_PATH="$lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
