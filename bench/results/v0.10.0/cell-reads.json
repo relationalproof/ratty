@@ -1,0 +1,180 @@
+{
+  "cpu": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+  "logical_cpu": 4,
+  "hashes": {
+    "current": "e63efb0fe21f438c52dda39765246ebdc668f1deccabb5ec22cc7349a7602d4a",
+    "previous": "47db19d6e4d7065ce659f5879483102ee0f4246ad57dc7f8f3af8bc5ea6862fd"
+  },
+  "medians": {
+    "current": {
+      "p50_ns": 1533,
+      "p95_ns": 1754,
+      "growth_kib": 920
+    },
+    "previous": {
+      "p50_ns": 5069,
+      "p95_ns": 5931,
+      "growth_kib": 13288
+    }
+  },
+  "trials": {
+    "current": [
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 1763,
+        "p95_ns": 1973,
+        "growth_kib": 920
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 1533,
+        "p95_ns": 1813,
+        "growth_kib": 920
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 1593,
+        "p95_ns": 1754,
+        "growth_kib": 932
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 1773,
+        "p95_ns": 1974,
+        "growth_kib": 904
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 1753,
+        "p95_ns": 1953,
+        "growth_kib": 928
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 1513,
+        "p95_ns": 1743,
+        "growth_kib": 936
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 1513,
+        "p95_ns": 1693,
+        "growth_kib": 916
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 1513,
+        "p95_ns": 1693,
+        "growth_kib": 960
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 1533,
+        "p95_ns": 1774,
+        "growth_kib": 940
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 1513,
+        "p95_ns": 1753,
+        "growth_kib": 892
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 1513,
+        "p95_ns": 1653,
+        "growth_kib": 908
+      }
+    ],
+    "previous": [
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 5310,
+        "p95_ns": 6291,
+        "growth_kib": 13288
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 5140,
+        "p95_ns": 5931,
+        "growth_kib": 13340
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 5351,
+        "p95_ns": 6282,
+        "growth_kib": 13288
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 5400,
+        "p95_ns": 6352,
+        "growth_kib": 13252
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 5150,
+        "p95_ns": 6171,
+        "growth_kib": 13280
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 4999,
+        "p95_ns": 5720,
+        "growth_kib": 13284
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 5029,
+        "p95_ns": 5971,
+        "growth_kib": 13340
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 5069,
+        "p95_ns": 5801,
+        "growth_kib": 13344
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 4999,
+        "p95_ns": 5791,
+        "growth_kib": 13252
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 4990,
+        "p95_ns": 5791,
+        "growth_kib": 13292
+      },
+      {
+        "samples": 8192,
+        "checksum": 347346606,
+        "p50_ns": 5000,
+        "p95_ns": 5901,
+        "growth_kib": 13356
+      }
+    ]
+  }
+}

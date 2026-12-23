@@ -1,0 +1,11 @@
+{
+  "renderer": "ANGLE (AMD, Vulkan 1.4.363 (AMD Radeon 8060S Graphics (RADV STRIX_HALO) (0x00001586)), radv)",
+  "browser": "Chromium 159.0.8154.112 Omarchy",
+  "pixels": 165888,
+  "checks": [
+    "partial upload",
+    "erasure",
+    "full refresh",
+    "RGBA comparison"
+  ]
+}

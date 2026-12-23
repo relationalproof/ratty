@@ -11,6 +11,8 @@ export RUSTUP_TOOLCHAIN=1.99.1
 ./bench/build.sh
 python3 -B bench/test_bench.py
 python3 -B bench/test_migration.py
+./abi/check.sh
+python3 -B bench/test_substitution.py
 python3 -B bench/inventory.py
 python3 -B bench/test_annotations.py
 python3 -B bench/test_graphics.py
@@ -28,7 +30,7 @@ python3 -B bench/measure.py --runs 21 --cpu 4 --history 1000 --chunk 64 --json b
 
 Omit `--cpu 4` to use the first CPU allowed by the current process. Ratty uses Rattle 5584ef617 with whole-program O3 and fallback disabled. Ghostty uses Zig ReleaseFast, SIMD enabled, and the baseline x86-64 Linux GNU CPU target. Both probes use the same Rust driver. The C adapter sets the same host profile as Ratty, including mode 2027, VT220 attributes with ANSI color and firmware 10, and pixel size reports after the first resize. It reads the viewport through the render state, the rightmost column directly from the grid to catch stale cached spacers, and history through grid references.
 
-## Compatibility in v0.9.0
+## Compatibility in v0.10.0
 
 Run `./check.sh --reference --strict --fuzz` to reproduce the [CI workflow](../.github/workflows/compatibility.yml). The [generator](../TESTING.md#deterministic-differential-fuzzing) exercises 8,192 VT sessions and 1,024 interactive sessions per push. The baseline contains 36 new public cases in place of the former private fixtures.
 
@@ -102,6 +104,41 @@ The [annotation suite](test_annotations.py) also compares 60 OSC 5522 transactio
 The reference removes complete pages. The Ratty probe uses `Terminal::with_ghostty_history` to model standard libghostty-vt 1.0.0 pages on x86-64 Linux. The [budget calculation](../vt/src/history.rs) fits the largest number of rows whose headers and cells occupy at most 46,450 eight-byte units. The header region rounds up to a multiple of 16 units. Resizing recomputes the page size from the original line budget. A nonzero budget holds at least one page.
 
 At 96 columns, adding the 1,001st scrollback row removes 478 rows and leaves 523. Five numbered streams check the actual retained cells before and after two evictions. The width sweep crosses a page boundary at each sampled width with a one-line budget. Twenty additional sequences resize populated history at a 1,000-line budget and keep scrolling after resizing back. Other builds, unsampled widths, and pages split by resource pressure require separate validation. The default `Terminal::new` keeps an exact line limit.
+
+## Performance in v0.10.0
+
+[Three sets](results/v0.10.0/) on logical CPU 4 of an AMD Ryzen AI Max+ 395 include 21 ingestion trials per workload, 31 resize trials, six interactive trials and 31 image trials. The median Ratty-to-libghostty-vt ingestion ratio for each of 24 workloads ranged from **1.44× to 5.02×**. Other builds were active on the host. These results describe the measured conditions and have substantial scheduling noise.
+
+The [first](results/v0.10.0/run-1/regression.json), [second](results/v0.10.0/run-2/regression.json) and [third](results/v0.10.0/run-3/regression.json) comparisons against the historical v0.9.0 Ryzen run flagged zero, four and one ingestion ratios respectively. In the third set all sixteen graphics timing metrics crossed the 20% threshold. Taking medians across sets still flagged full and incremental P95 for static and overlapping images. Log and CJK total frame P50 also exceeded Ghostty's on this host. We retain all samples.
+
+| Operation, median of three run statistics | Ratty (µs) | libghostty-vt (µs) |
+| --- | ---: | ---: |
+| Wrapped resize | 31.56 | 110.88 |
+| Cluster resize | 162.57 | 249.82 |
+| Neovim total P50 | 327.78 | 357.91 |
+| Neovim total P95 | 1215.94 | 2083.65 |
+| Log total P50 | 2684.53 | 2447.97 |
+| Log total P95 | 3120.74 | 3183.95 |
+| CJK total P50 | 2005.32 | 1336.42 |
+
+### ABI cell reads
+
+The [Linux harness](cell_reads.c) writes a styled log line and reads the entire 128-column bottom row, including a wide pair. It warms up a 32-row viewport with a 1,000-row history and times 8,192 feed-and-read cycles. Both versions must produce the same cell checksum. Private memory growth includes the initial history fill. For each metric the table uses the median of [11 alternating trials](results/v0.10.0/cell-reads.json) per version. The new accessor reads one scalar or borrows the existing grapheme, avoiding a full row expansion during rendering.
+
+| Metric | v0.9.0 | v0.10.0 |
+| --- | ---: | ---: |
+| Per-row P50 | 5.069 µs | 1.533 µs |
+| Per-row P95 | 5.931 µs | 1.754 µs |
+| Private growth | 13,288 KiB | 920 KiB |
+
+Use the same toolchains to build both checkouts. Each needs `./abi/check.sh` and `./bench/build.sh`. Run the following commands from the current checkout. The [paired driver](paired.py) alternates which engine runs first and checks matching output before reporting the median of adjacent elapsed-time ratios. Positive changes indicate higher elapsed time.
+
+```sh
+python3 -B bench/cell_reads.py --cpu 4 --previous ../ratty-v0.9.0/build/abi --runs 11
+python3 -B bench/paired.py ../ratty-v0.9.0/bazel-bin/bench/ratty_probe --cpu 4
+```
+
+The [direct comparison](results/v0.10.0/paired.json) used ten pairs for each of the 24 ingestion workloads and four graphics scenes. All final frame hashes, image hashes, damage counts, and usage records agreed. Ingestion time changes ranged from −5.0% to +3.0%. Full rendering P95 for overlapping images increased 14.1%. Incremental rendering P95 for the same scene decreased 10.0%. No paired increase exceeded 20%.
 
 ## Performance in v0.9.0
 
@@ -275,10 +312,10 @@ The filled run used about 38% less private memory per pane for Ratty. These coun
 
 ## Tracking regressions
 
-The [nightly workflow](../.github/workflows/compatibility.yml) repeats all four ingestion runs on a shared runner. [The comparison](regression.py) validates workload names, input hashes, chunk sizes, and history budgets before comparing each Ratty-to-Ghostty throughput ratio with v0.8.0 on the same CPU model. The release archive includes both [Ryzen samples](results/v0.8.0/run-1/) and [Xeon samples](results/v0.8.0/xeon/) from [the v0.8.0 extended run](https://github.com/relationalproof/ratty/actions/runs/51126364957). When the CPU model is unknown the report still checks for a ratio below one and leaves version deltas empty. A matching model alone cannot control for compiler, thermal, or scheduler differences. The workflow publishes the table in the job summary and retains raw samples and JSON for 14 days. Each JSON row includes the CPU models, the match flag, and absolute Ratty throughput. Matched runs include both the change in throughput and the change in ratio.
+The [nightly workflow](../.github/workflows/compatibility.yml) repeats all four ingestion runs on a shared runner. [The comparison](regression.py) validates workload names, input hashes, chunk sizes, and history budgets before comparing each Ratty-to-Ghostty throughput ratio with v0.9.0 on the same CPU model. The release archive includes both [Ryzen samples](results/v0.9.0/run-1/) and [EPYC samples](results/v0.9.0/epyc/) from [the v0.9.0 extended run](https://github.com/relationalproof/ratty/actions/runs/51145473756). When the CPU model is unknown the report still checks for a ratio below one and leaves version deltas empty. A matching model alone cannot control for compiler, thermal, or scheduler differences. The workflow publishes the table in the job summary and retains raw samples and JSON for 14 days. Each JSON row includes the CPU models, the match flag, and absolute Ratty throughput. Matched runs include both the change in throughput and the change in ratio.
 
 A ratio below 1 or a relative decline greater than 15% flags a workload for review. Shared-runner timing is advisory. To enforce the same thresholds on a controlled machine, add `--fail`. To select another baseline directory, use `--baseline`. Absolute latency and memory require separate measurements. The [local v0.7.0 report](results/v0.7.0/regression.json) raised no review flags across 24 comparisons.
 
 ```sh
-python3 -B bench/regression.py bench/results/v0.9.0/run-1/throughput-*.json --json build/regression.json
+python3 -B bench/regression.py bench/results/v0.10.0/run-1/throughput-*.json --json build/regression.json
 ```
