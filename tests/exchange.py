@@ -1,0 +1,64 @@
+"""Exchange replay snapshots between native builds, including parser and image state."""
+import argparse
+from pathlib import Path
+
+from replay import run
+
+
+def cases():
+    # Move the first checkpoint across every byte of a single stream.
+    stream = ("A界e\u0301👩🏾‍💻\x1b[?1049hALT\x1b[?1049l\x1b[>1u"
+              "\x1b]8;;https://example.com\x1b\\link\x1b]8;;\a\x1bP$qm\x1b\\").encode()
+    for i in range(len(stream) + 1):
+        yield f"text-{i}", 1, stream[:i], stream[i:], b"\x1b[<u\x1b[6n"
+    yield "history", 1, b"012345678\r\n" * 20, b"\x1b[?2048h\x1b[?2026h", b"next\r\n"
+    yield "status", 1, b"\x1b]7501;state=blocked\a\x1b[6n", b"\x1b]7501;state=", b"done\a"
+    yield "kitty", 2, b"\x1b_Ga=T,i=7,f=24,s=2,v=1,m=1;/wAA\x1b\\", b"\x1b_Gm=0;AP8A\x1b", b"\\"
+    yield "zlib", 2, b"\x1b_Ga=T,i=7,f=24,s=2,v=1,o=z;eJz7", b"z8DA8J8BAAf+Af8=\x1b\\", b"Z"
+    yield "sixel", 3, b"\x1bPq#1;2;0;100;0~\x1b\\", b"\x1bPq#1!", b"2~\x1b\\"
+
+
+def same(name, actual, expected):
+    if actual != expected:
+        raise AssertionError(f"{name} differs ({len(actual)} vs. {len(expected)} bytes)")
+
+
+def exchange(action, directory):
+    if action == "send":
+        directory.mkdir(parents=True, exist_ok=True)
+    for count, (name, version, prefix, body, tail) in enumerate(cases(), 1):
+        start = directory / f"{name}.start"
+        reply = directory / f"{name}.reply"
+        flags = [] if version == 1 else ["--image-limit", 65536]
+        first = run(prefix, "--snapshot", *flags, 8, 3, 1, 5)
+        same(name + " version", first[21:23], version.to_bytes(2, "little"))
+        if action == "send":
+            start.write_bytes(first)
+            continue
+
+        size = (12, 4) if version > 1 else (5 + count % 6, 2 + count % 4)
+        args = "--restore", "--resize", *size
+        if action == "reply":
+            received = start.read_bytes()
+            same(name + " outbound snapshot", received, first)
+            reply.write_bytes(run(received + body, *args, "--snapshot"))
+            continue
+
+        received = reply.read_bytes()
+        same(name + " return snapshot", received, run(first + body, *args, "--snapshot"))
+        # The control continues without a second checkpoint, including inside ST.
+        final = run(received + tail, "--restore", "--snapshot")
+        same(name + " final snapshot", final, run(first + body + tail, *args, "--snapshot"))
+        same(name + " dump", run(received + tail, "--restore", "--dump"),
+             run(first + body + tail, *args, "--dump"))
+        if name in ("kitty", "zlib") and bytes.fromhex("ff0000ff00ff00ff") not in final:
+            raise AssertionError(f"{name} lost the decoded red and green pixels")
+    print(f"{action}: {count} replay snapshots across versions 1, 2, and 3")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("send", "reply", "check"))
+    parser.add_argument("directory", type=Path)
+    args = parser.parse_args()
+    exchange(args.action, args.directory)

@@ -44,6 +44,29 @@ python -B tests/replay.py -v
 
 The destination jobs run fourteen replay tests covering exit codes, plain text, styled binary dumps, byte splits, snapshot restoration, partial Kitty and Sixel transfers, reflow and resize reports, malformed input, deterministic chunking, and OSC records. Only the Linux-specific directory and `/dev/full` error test is skipped.
 
+## Exchange snapshots
+
+Use a Linux x86-64 checkout built with `./check.sh` as the sender. The [exchange driver](tests/exchange.py) generates 90 byte splits and five additional cases for retained history, OSC status, multi-packet Kitty, compressed RGB, and a custom Sixel palette. It checks snapshots across versions 1 through 3, including the replay envelope.
+
+```sh
+python3 -B tests/exchange.py send build/exchange
+```
+
+Copy the `.start` files from that directory to `build/exchange` on the destination. Set `RATTY_REPLAY` as above and use the same source revision. Run the following command with `python` on Windows or `python3` on macOS.
+
+```sh
+python3 -B tests/exchange.py reply build/exchange
+```
+
+The receiver requires a byte-for-byte match with its own encoding before restoring the Linux snapshot. It resizes the terminal and continues each session. Copy only the generated `.reply` files back to a separate directory per destination on Linux. Use the Linux replay binary to check the returned snapshots, consume the final bytes, and compare the resulting snapshots and dumps with a control that skips the return checkpoint.
+
+```sh
+python3 -B tests/exchange.py check build/from-windows
+python3 -B tests/exchange.py check build/from-macos
+```
+
+Use only the synthetic test fixtures from the same run. Real recordings may contain private terminal data.
+
 ## Trust and portability limits
 
 The stage-one compiler can emit baseline objects and MIR but cannot run a verdict. The cross-build requests these intermediate files without Bazel proof validation and uses the bootstrap link mode. The independent Linux workflow still checks Ratty's contracts, typing, and verdict. That verdict does not certify the two new backends.

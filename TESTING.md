@@ -16,6 +16,8 @@ Nineteen total functions have explicit postconditions. `line_step` verifies the 
 
 [Cross-process checkpoint tests](tests/checkpoints.py) combine 60 operations on small grids, split at a random byte, and compare the resumed dump with uninterrupted replay. Routine fuzz checks run 512 cases with seed 20261222. Scheduled and manual jobs add 5,000 cases using the UTC date. Reproduce with `python3 -B tests/checkpoints.py --seed 20261222 --cases 5000`.
 
+[Cross-platform exchanges](tests/exchange.py) send 95 replay snapshots per destination from Linux to Windows and macOS. The destination checks its own serialization against the received bytes, resizes the terminal, consumes additional input, and returns a second snapshot. Linux checks all returned bytes and compares both the final snapshot and styled cell dump against replay without the second checkpoint. See [the cross-build guide](CROSS.md#exchange-snapshots) for the commands.
+
 [Native tests](vt/src/tests.rs) restore between bytes of UTF-8, OSC, CSI, DCS, and APC streams. They check queued events, both screens, history, and resize after restoration. Tests also truncate and mutate images, recomputing checksums to exercise the inner decoder. [Replay tests](tests/replay.py) resume in separate processes at every split of a mixed stream and check the [version 1 fixture](tests/fixtures/replay-v1.hex).
 
 For interactive sessions and the two new margin and column groups, the Ratty probe re-encodes the restored image, compares the visible state and history after each write or resize, and continues from the restored state. The libghostty-vt process runs continuously. Events are compared before restore because the probes already drained them. Native tests cover undrained events. See [the image format](SNAPSHOT.md).
@@ -111,11 +113,11 @@ export PATH="$(rustc --print sysroot)/lib/rustlib/$host/bin:$PATH"
 
 To include native verification, run `./check.sh --coverage` with rustc supporting edition 2024 and matching LLVM tools. The local run used rustc 1.99.1 and LLVM 23. Set `LLVM_COV` and `LLVM_PROFDATA` to select specific executables. The [script](tests/coverage.sh) writes the summary and annotated source to `build/coverage/report.txt` and `build/coverage/lines.txt`.
 
-| Metric | Required | Measured on December 22, 2026 |
+| Metric | Required | Measured on December 23, 2026 |
 | --- | ---: | ---: |
-| Lines | 99% | 99.88% |
+| Lines | 99% | 99.89% |
 | Functions | 100% | 100% |
-| Regions | 97% | 99.13% |
+| Regions | 97% | 99.14% |
 
 LLVM instruments the shared VT and replay sources plus a line-preserving copy of the cursor and pointer model with proof annotations removed. It excludes the OSC dependency, test code, toolchain, and external libraries. Install the zlib development package (`zlib1g-dev` on Ubuntu) for the [host adapter](tools/zip.rs). Native builds test the Rattle zlib implementation directly. This measures the Rust compatibility build. Rattle machine code, AnTT proofs, and branch coverage have no LLVM percentage here.
 
