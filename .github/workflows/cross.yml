@@ -132,7 +132,6 @@ jobs:
         env:
           RATTY_REPLAY: build/ratty-replay-linux
         run: |
-          chmod +x "$RATTY_REPLAY" "$RATTY_PROBE"
-            codesign --verify "$RATTY_PROBE"
+          chmod +x "$RATTY_REPLAY"
           python3 -B tests/exchange.py check build/returned-windows-2025
           python3 -B tests/exchange.py check build/returned-macos-26
