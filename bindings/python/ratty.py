@@ -40,7 +40,7 @@ Rect = namedtuple("Rect", "x y width height")
 Frame = namedtuple("Frame", "pixels damage stride")
 
 
-_default = "libratty.1.dylib" if sys.platform == "darwin" else "libratty.so.1"
+_default = {"darwin": "libratty.1.dylib", "win32": "ratty.dll"}.get(sys.platform, "libratty.so.1")
 _lib = c.CDLL(os.environ.get("RATTY_LIBRARY", _default))
 if _lib.ratty_abi_version() != 1:
     raise ImportError("Expected Ratty ABI 1")

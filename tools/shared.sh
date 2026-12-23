@@ -5,7 +5,11 @@ if ! rustc --version >/dev/null 2>&1 && [[ -x "$HOME/.cargo/bin/rustc" ]]; then
 fi
 common=(--edition 2024)
 if [[ ${wasm:-false} == true ]]; then
-    common+=(--target wasm32-unknown-unknown -C panic=abort)
+    portable_target=wasm32-unknown-unknown
+    common+=(--target "$portable_target" -C panic=abort)
+elif [[ ${windows:-false} == true ]]; then
+    portable_target=x86_64-pc-windows-gnu
+    common+=(--target "$portable_target")
 fi
 ../osc7501/tests/compat.sh "$PWD/$out/osc7501"
 if [[ ${wasm:-false} == true ]]; then
@@ -18,10 +22,13 @@ rustc "${common[@]}" --crate-name osc7501 --crate-type rlib \
 sed -E '/^#!\[targets|^#\[total\]|^    (ensures|requires).*\}$/s/.*//; /^    ensures \{$/,/^    \}$/s/.*//' \
     experiments/wrap/src/lib.rt > "$out/wrap.rs"
 rustc "${common[@]}" "${profile[@]}" --crate-name wrap --crate-type rlib "$out/wrap.rs" -o "$out/libwrap.rlib"
-if [[ ${wasm:-false} == true ]]; then
-    cargo build --manifest-path wasm/Cargo.toml --locked --release \
-        --target wasm32-unknown-unknown --target-dir "$out/cargo"
-    deps="$out/cargo/wasm32-unknown-unknown/release"
+if [[ ${wasm:-false} == true || ${windows:-false} == true ]]; then
+    # Both targets use the bounded Rust inflater. Keep unwind support for ABI 1.
+    panic=abort
+    if [[ ${windows:-false} == true ]]; then panic=unwind; fi
+    CARGO_PROFILE_RELEASE_PANIC=$panic cargo build --manifest-path wasm/Cargo.toml --locked --release \
+        --target "$portable_target" --target-dir "$out/cargo"
+    deps="$out/cargo/$portable_target/release"
     cp "$deps/libzip.rlib" "$out/libzip.rlib"
     common+=(-L "$deps/deps")
 else

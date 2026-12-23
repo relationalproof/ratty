@@ -30,6 +30,27 @@ cc -I. example.c -L. -lratty -Wl,-rpath,@loader_path -o example
 ./example
 ```
 
+## Windows x86-64 preview
+
+The [Windows build](abi/windows.sh) cross-compiles the same VT sources on Linux with rustc, MinGW-w64, and the locked Rust inflater used by WebAssembly. It preserves panic unwinding for the ABI error boundary. The [RattleNative executables](CROSS.md) use a separate toolchain. The pinned Rattle linker produces executables and can import foreign functions. It does not emit Ratty's C DLL.
+
+After `./tools/bootstrap.sh --coverage-only`, install `gcc-mingw-w64-x86-64` and `llvm` on Ubuntu. Use the same Rust version as above.
+
+```sh
+rustup target add x86_64-pc-windows-gnu
+./abi/windows.sh
+```
+
+Extract `build/ratty-abi1-windows-x86_64.tar.gz` on Windows. To compile the example with MinGW-w64 and load the DLL beside the executable, run these commands in PowerShell.
+
+```powershell
+gcc -std=c11 -I. example.c -L. -lratty -o example.exe
+.\example.exe
+$env:RATTY_LIBRARY = (Resolve-Path .\ratty.dll).Path
+```
+
+This preview covers C and Python on Windows x86-64. Use the matching header and import library. The DLL uses the same ABI 1 layouts and 23 exported names as the Unix libraries.
+
 ## Compatibility contract
 
 - Check `ratty_abi_version() == RATTY_ABI_VERSION`. ABI 1 preserves existing symbol signatures, struct sizes and field offsets, status values, event tags, and buffer lifetimes. New functions can be added. Incompatible changes require a new ABI and SONAME. The Linux dynamic loader resolves `libratty.so.1`.
