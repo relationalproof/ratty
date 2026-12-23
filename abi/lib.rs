@@ -20,6 +20,7 @@ pub struct Ratty {
     term: Terminal,
     mouse: MouseEncoder,
     bytes: Vec<u8>,
+    scalar: [u8; 4],
     surface: Option<ImageSurface>,
     damage: Vec<Rect>,
     poisoned: bool,
@@ -101,6 +102,7 @@ fn create(out: Out<*mut Ratty>, f: impl FnOnce() -> Result<Terminal, i32>) -> i3
                 term,
                 mouse: MouseEncoder::default(),
                 bytes: Vec::new(),
+                scalar: [0; 4],
                 surface: None,
                 damage: Vec::new(),
                 poisoned: false,
@@ -249,9 +251,6 @@ fn color(c: Color) -> u32 {
 pub extern "C" fn ratty_v1_cell(t: Handle, x: u16, y: i32, out: Out<Cell>) -> i32 {
     call(t, out, |h| {
         let t = &h.term;
-        if x >= t.dimensions().0 {
-            return Err(INVALID);
-        }
         let row = if y >= 0 {
             t.viewport().get(y as usize)
         } else {
@@ -263,9 +262,8 @@ pub extern "C" fn ratty_v1_cell(t: Handle, x: u16, y: i32, out: Out<Cell>) -> i3
             t.history().get(i)
         }
         .ok_or(INVALID)?;
-        let c = &row.cells[x as usize];
-        let s = c.style;
-        let kind = match c.kind {
+        let (kind, text, s) = row.cells.read(x as usize, &mut h.scalar).ok_or(INVALID)?;
+        let kind = match kind {
             CellKind::Blank => 0,
             CellKind::Single => 1,
             CellKind::Wide => 2,
@@ -273,7 +271,7 @@ pub extern "C" fn ratty_v1_cell(t: Handle, x: u16, y: i32, out: Out<Cell>) -> i3
             CellKind::Padding => 4,
         };
         Ok(Cell {
-            text: c.text.as_bytes().into(),
+            text: text.as_bytes().into(),
             fg: color(s.fg),
             bg: color(s.bg),
             underline_color: color(s.underline_color),

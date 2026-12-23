@@ -2483,3 +2483,21 @@ fn reader_budget_rejects_bitmap_payload_without_discarding_it() {
     let restored = Terminal::restore(&image).unwrap();
     assert_eq!(restored.image_usage().unwrap().decoded_bytes, 6144);
 }
+
+#[test]
+fn random_access_preserves_compact_rows() {
+    let mut t = Terminal::new(10, 2, 0).unwrap();
+    t.feed("\x1b[31mA界\r\ne\u{301}".as_bytes());
+    let mut buf = [0; 4];
+    for row in t.viewport() {
+        let cells = &row.cells;
+        let mut x = 0;
+        cells.visit(|kind, text, style| {
+            assert_eq!(cells.read(x, &mut buf), Some((kind, text, style)));
+            x += 1;
+        });
+        assert!(cells.read(10, &mut buf).is_none());
+    }
+    assert!(t.viewport()[0].cells.expanded.get().is_none());
+    assert_eq!(t.plain_text(), "A界\ne\u{301}");
+}

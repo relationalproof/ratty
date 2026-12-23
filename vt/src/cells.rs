@@ -273,30 +273,35 @@ impl Cells {
                 }
             }
             rest = &rest[count..];
-            let id = (code >> 24) as usize;
-            let style = if id == 0 {
-                Style::plain()
-            } else {
-                self.palette[id - 1]
-            };
-            let value = code & 0x1fffff;
-            if code & TAIL != 0 {
-                emit(count, CellKind::Tail, "", style);
-            } else if value == 0 {
-                emit(count, CellKind::Blank, " ", style);
-            } else {
-                let kind = if code & WIDE != 0 {
-                    CellKind::Wide
-                } else {
-                    CellKind::Single
-                };
-                emit(
-                    count,
-                    kind,
-                    char::from_u32(value).unwrap().encode_utf8(&mut buf),
-                    style,
-                );
-            }
+            let (kind, text, style) = self.decode(code, &mut buf);
+            emit(count, kind, text, style);
+        }
+    }
+
+    /// Read one cell without expanding a compact row. A compact scalar borrows
+    /// the caller's UTF-8 scratch space. A grapheme borrows the row itself.
+    pub fn read<'a>(&'a self, x: usize, buf: &'a mut [u8; 4]) -> Option<(CellKind, &'a str, Style)> {
+        if x >= self.codes.len() {
+            return None;
+        }
+        if let Some(cells) = self.expanded.get() {
+            let c = &cells[x];
+            return Some((c.kind, &c.text, c.style));
+        }
+        Some(self.decode(self.codes[x], buf))
+    }
+
+    fn decode<'a>(&self, code: u32, buf: &'a mut [u8; 4]) -> (CellKind, &'a str, Style) {
+        let id = (code >> 24) as usize;
+        let style = if id == 0 { Style::plain() } else { self.palette[id - 1] };
+        let value = code & 0x1fffff;
+        if code & TAIL != 0 {
+            (CellKind::Tail, "", style)
+        } else if value == 0 {
+            (CellKind::Blank, " ", style)
+        } else {
+            let kind = if code & WIDE != 0 { CellKind::Wide } else { CellKind::Single };
+            (kind, char::from_u32(value).unwrap().encode_utf8(buf), style)
         }
     }
 
