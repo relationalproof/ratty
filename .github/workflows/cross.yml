@@ -56,6 +56,7 @@ jobs:
           name: cross-replay
           path: |
             ratty/build/cross/ratty-replay*
+            ratty/build/cross/ratty-probe*
             ratty/build/cross/parse.json
             ratty/build/cross/RATTLE-NOTICE
             ratty/build/cross/OSC7501-LICENSE
@@ -69,8 +70,10 @@ jobs:
         include:
           - os: windows-2025
             binary: ratty-replay.exe
+            probe: ratty-probe.exe
           - os: macos-26
             binary: ratty-replay-macos-arm64
+            probe: ratty-probe-macos-arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -90,16 +93,19 @@ jobs:
         env:
           PYTHONUTF8: "1"
           RATTY_REPLAY: build/cross/${{ matrix.binary }}
+          RATTY_PROBE: build/cross/${{ matrix.probe }}
           RATTY_OSC_FIXTURES: build/cross/parse.json
         run: |
           if [[ "$RUNNER_OS" == macOS ]]; then
-            chmod +x "$RATTY_REPLAY"
+            chmod +x "$RATTY_REPLAY" "$RATTY_PROBE"
+            codesign --verify "$RATTY_PROBE"
             codesign --verify "$RATTY_REPLAY"
             interpreter=python3
           else
             interpreter=python
           fi
           "$interpreter" -B tests/replay.py -v
+          "$interpreter" -B bench/cross_input.py --probe "$RATTY_PROBE"
           "$interpreter" -B tests/exchange.py reply build/exchange
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -126,6 +132,7 @@ jobs:
         env:
           RATTY_REPLAY: build/ratty-replay-linux
         run: |
-          chmod +x "$RATTY_REPLAY"
+          chmod +x "$RATTY_REPLAY" "$RATTY_PROBE"
+            codesign --verify "$RATTY_PROBE"
           python3 -B tests/exchange.py check build/returned-windows-2025
           python3 -B tests/exchange.py check build/returned-macos-26
