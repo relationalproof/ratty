@@ -37,6 +37,30 @@ fn dump(t: &Terminal, status: u8, replies: u64) -> Vec<u8> {
     bytes
 }
 
+fn drain(term: &mut Terminal, status: &mut u8, replies: &mut u64) {
+    for event in term.take_events() {
+        match event {
+            Event::Reset | Event::ProgramStatus(Message::Clear(_), _) => *status = 0,
+            Event::ProgramStatus(Message::Report(report), _) => {
+                *status = match report.state {
+                    State::Idle => 0,
+                    State::Working => 1,
+                    State::Blocked => 2,
+                    State::Done => 3,
+                    State::Error => 4,
+                };
+            }
+            Event::ProgramStatus(Message::Query, end) => {
+                if let Ok(bytes) = osc7501::encode(&Message::Reply(Capabilities::default()), end) {
+                    *replies = (*replies).saturating_add(bytes.len() as u64);
+                }
+            }
+            Event::PtyWrite(bytes) => *replies = (*replies).saturating_add(bytes.len() as u64),
+            _ => {}
+        }
+    }
+}
+
 fn main() -> std::process::ExitCode {
     std::process::ExitCode::from(run())
 }
@@ -47,9 +71,23 @@ fn run() -> u8 {
     let mut save = false;
     let mut resume = false;
     let mut image_limit = None;
+    let mut resize = None;
     let mut dims = [80usize, 24, 16384, 1000];
     let mut i = 0;
     while let Some(arg) = args.next() {
+        if arg == "--resize" {
+            let Some(cols) = args.next().and_then(|v| v.parse::<u16>().ok()) else {
+                return 2;
+            };
+            let Some(rows) = args.next().and_then(|v| v.parse::<u16>().ok()) else {
+                return 2;
+            };
+            if resize.is_some() || cols == 0 || rows == 0 {
+                return 2;
+            }
+            resize = Some((cols, rows));
+            continue;
+        }
         if arg == "--image-limit" {
             let Some(limit) = args.next().and_then(|v| v.parse::<usize>().ok()) else {
                 return 2;
@@ -84,7 +122,10 @@ fn run() -> u8 {
     if dims[0] > 65535 || dims[1] > 65535 || !(1..=65536).contains(&dims[2]) {
         return 2;
     }
-    if (probe && save) || (resume && (i != 0 || image_limit.is_some())) {
+    if (probe && save)
+        || (resize.is_some() && !resume)
+        || (resume && (i != 0 || image_limit.is_some()))
+    {
         return 2;
     }
     let mut buf = vec![0; dims[2]];
@@ -121,6 +162,13 @@ fn run() -> u8 {
         }
         term
     };
+    if let Some((cols, rows)) = resize {
+        if !term.resize(cols, rows) {
+            return 2;
+        }
+        // A resize can emit a mode 2048 report even when stdin ends here.
+        drain(&mut term, &mut status, &mut replies);
+    }
     loop {
         let Ok(n) = input.read(&mut buf) else {
             return 1;
@@ -131,29 +179,7 @@ fn run() -> u8 {
         let mut pos = 0;
         while pos < n {
             pos += term.feed(&buf[pos..n]);
-            for event in term.take_events() {
-                match event {
-                    Event::Reset | Event::ProgramStatus(Message::Clear(_), _) => status = 0,
-                    Event::ProgramStatus(Message::Report(report), _) => {
-                        status = match report.state {
-                            State::Idle => 0,
-                            State::Working => 1,
-                            State::Blocked => 2,
-                            State::Done => 3,
-                            State::Error => 4,
-                        };
-                    }
-                    Event::ProgramStatus(Message::Query, end) => {
-                        if let Ok(bytes) =
-                            osc7501::encode(&Message::Reply(Capabilities::default()), end)
-                        {
-                            replies = replies.saturating_add(bytes.len() as u64);
-                        }
-                    }
-                    Event::PtyWrite(bytes) => replies = replies.saturating_add(bytes.len() as u64),
-                    _ => {}
-                }
-            }
+            drain(&mut term, &mut status, &mut replies);
         }
     }
     let output = if save {

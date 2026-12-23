@@ -35,6 +35,14 @@ The first visible row reads `abc界!`. The replay header contains the image size
 
 `--restore` reads this envelope from stdin and feeds all trailing bytes as new output. It takes no positional arguments. Add `--snapshot` to produce another checkpoint or `--dump` to inspect the replay result. These two output options are mutually exclusive.
 
+Use `--restore --resize COLS ROWS` to reflow a saved terminal before processing the unread suffix. Both dimensions must be positive and fit the saved history budget. The CLI counts resize replies even at EOF. It rejects positional dimensions on restore. To make another size change, save the resized session and restore it again.
+
+```sh
+printf 'abcdEF' | "$replay" --snapshot 4 2 | "$replay" --restore --resize 8 2
+```
+
+The first row now reads `abcdEF`. A partial UTF-8 scalar or control string remains pending across the resize.
+
 Enable Kitty and Sixel decoding for a new session with `--image-limit BYTES`. The default is zero. The maximum is 67,108,864 bytes per screen. Restoring uses the saved image budget and rejects a new limit. The CLI saves decoded pixels and placements in snapshots. Text and `--dump` output still describe terminal cells.
 
 ```sh

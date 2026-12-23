@@ -42,7 +42,7 @@ $env:RATTY_OSC_FIXTURES = "build/cross/parse.json"
 python -B tests/replay.py -v
 ```
 
-The destination jobs run eleven replay tests covering exit codes, plain text, styled binary dumps, byte splits, snapshot restoration, partial Kitty and Sixel transfers, malformed input, deterministic chunking, and OSC records. Only the Linux-specific directory and `/dev/full` error test is skipped.
+The destination jobs run fourteen replay tests covering exit codes, plain text, styled binary dumps, byte splits, snapshot restoration, partial Kitty and Sixel transfers, reflow and resize reports, malformed input, deterministic chunking, and OSC records. Only the Linux-specific directory and `/dev/full` error test is skipped.
 
 ## Trust and portability limits
 

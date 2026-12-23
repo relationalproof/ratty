@@ -90,6 +90,37 @@ class Replay(unittest.TestCase):
         self.assertEqual(run(frame + suffix, "--restore"), b"b\nc\n")
         self.assertEqual(run(prefix + suffix, 1, 2), run(frame + suffix, "--restore"))
 
+    def test_resize_before_resuming_input(self):
+        frame = run(b"abcdEF\xe7", "--snapshot", 4, 2)
+        args = "--restore", "--resize", 8, 2
+        self.assertEqual(run(frame + b"\x95\x8c", *args), "abcdEF界\n\n".encode())
+        resized = run(frame, *args, "--snapshot")
+        self.assertEqual(run(resized + b"\x95\x8c", "--restore", "--dump"),
+                         run(frame + b"\x95\x8c", *args, "--dump"))
+        self.assertEqual(run(resized + b"\x95\x8c", "--restore", "--resize", 4, 2),
+                         "abcd\nEF界\n".encode())
+
+    def test_resize_reports_at_eof(self):
+        frame = run(b"\x1b]7501;state=done\a\x1b[?2048h", "--snapshot", 4, 2)
+        args = "--restore", "--resize", 10, 3
+        expected = len(b"\x1b[48;3;10;0;0t")
+        header, _ = decode(run(frame, *args, "--dump"), 10, 3)
+        self.assertEqual(header[5:], (3, expected))
+        resized = run(frame, *args, "--snapshot")
+        header, _ = decode(run(resized + b"X", "--restore", "--dump"), 10, 3)
+        self.assertEqual(header[5:], (3, expected))
+
+    def test_resize_arguments(self):
+        frame = run(b"X", "--snapshot", 2, 2)
+        for args in [[], [3], [0, 2], [2, 0], [65536, 2], [2, -1], [65535, 65535],
+                     [1, 2, "--resize", 3, 4], [1, 2, 3]]:
+            with self.subTest(args=args), self.assertRaises(subprocess.CalledProcessError) as exc:
+                run(frame, "--restore", "--resize", *args)
+            self.assertEqual(exc.exception.returncode, 2)
+        with self.assertRaises(subprocess.CalledProcessError) as exc:
+            run(b"", "--resize", 8, 2)
+        self.assertEqual(exc.exception.returncode, 2)
+
     def test_bad_images(self):
         frame = run(b"a", "--snapshot", 2, 1)
         for data, args, code in [(b"", [], 1), (frame[:-1], [], 1), (frame, [1], 2),
