@@ -27,10 +27,15 @@ def console():
         pty = PTY(80, 24, backend=Backend.ConPTY)
         if not pty.spawn(args[0], cmdline=" " + subprocess.list2cmdline(args[1:])):
             raise RuntimeError("Cannot launch the ConPTY child")
-        try:
-            yield (lambda: pty.read().encode(), lambda b: pty.write(b.decode()), pty.set_size)
-        finally:
-            pty.cancel_io()
+        yield (lambda: pty.read().encode(), lambda b: pty.write(b.decode()), pty.set_size)
+        # All reads are synchronous. There is no pending I/O to cancel here.
+        deadline = time.monotonic() + 5
+        while pty.isalive():
+            if time.monotonic() > deadline:
+                raise TimeoutError("ConPTY child did not exit")
+            time.sleep(0.01)
+        if pty.get_exitstatus() != 0:
+            raise RuntimeError("ConPTY child failed")
         return
 
     import fcntl
