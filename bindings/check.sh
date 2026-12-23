@@ -9,6 +9,7 @@ export RATTY_LIBRARY="$lib/$library" PYTHONPATH="$PWD/bindings/python"
 export LD_LIBRARY_PATH="$lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export DYLD_LIBRARY_PATH="$lib${DYLD_LIBRARY_PATH:+:$DYLD_LIBRARY_PATH}"
 python3 -B bindings/python/test_ratty.py
+python3 -B tests/live_pty.py
 test "$(python3 -B examples/terminal.py python3 examples/query.py </dev/null)" = "ab OK"
 RUSTFLAGS="-L native=$lib -C link-arg=-Wl,-rpath,$lib" cargo test --locked \
     --manifest-path bindings/rust/Cargo.toml --target-dir build/rust
