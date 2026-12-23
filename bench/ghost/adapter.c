@@ -417,6 +417,12 @@ static bool mode(Probe *p, GhosttyMode id) {
   return setting.value;
 }
 
+static bool read_text(void *ctx, GhosttyString mime, GhosttyWriter writer) {
+  const GhosttyString *text = ctx;
+  return mime.len == 10 && memcmp(mime.ptr, "text/plain", 10) == 0 &&
+         writer.write(writer.userdata, text->ptr, text->len);
+}
+
 void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
   uint8_t buf[32768];
   size_t n = 0;
@@ -621,6 +627,32 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     buf[1] = prompt;
     CHECK(ghostty_grid_ref_hyperlink_uri(&ref, buf + 2, sizeof buf - 2, &n));
     n += 2;
+    break;
+  }
+  case 'Y': {
+    if (len < 2)
+      abort();
+    GhosttyString text = {data + 2, len - 2};
+    GhosttyString mime = {(const uint8_t *)"text/plain", 10};
+    GhosttyPaste paste = {
+        .size = sizeof paste,
+        .source = GHOSTTY_PASTE_SOURCE_TEXT,
+        .mimes = &mime,
+        .mimes_len = 1,
+        .reader = {.read = read_text, .userdata = &text},
+        .allow_unsafe = data[1] != 0,
+    };
+    bool pasted = false;
+    p->out = out;
+    GhosttyResult result = ghostty_terminal_paste(p->t, &paste, &pasted);
+    p->out = NULL;
+    if (result != GHOSTTY_REJECTED)
+      CHECK(result);
+    // Append the outcome after the ordered PTY callbacks.
+    buf[0] = ghostty_paste_is_safe((const char *)text.ptr, text.len);
+    buf[1] = result == GHOSTTY_REJECTED;
+    buf[2] = result == GHOSTTY_SUCCESS && pasted;
+    n = 3;
     break;
   }
   case 'P': {

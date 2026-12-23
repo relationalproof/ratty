@@ -28,6 +28,31 @@ def screen(term):
 
 
 class Substitution(unittest.TestCase):
+    def test_text_paste(self):
+        samples = [b"", b"ok", b"\r", b"\n", b"a\r\nb", b"x\x1b[201~y", b"\x1b[201",
+                   b"\x00\x03\x1b\x7f", bytes(range(128)), "界🙂".encode(), b"a" * 4094]
+        checked = 0
+        with Terminal(96, 26) as plain, Terminal(96, 26) as term, session("ghostty") as peer:
+            for mode in (b"", b"\x1b[?2004h", b"\x1b[?2004l", b"\x1b[?2004h\x1bc"):
+                if mode:
+                    self.assertEqual(term.feed(mode), len(mode))
+                    term.events()
+                    peer(mode)
+                for data in samples:
+                    for approved in (False, True):
+                        with self.subTest(mode=mode, data=data[:16], approved=approved):
+                            raw = peer(b"Y" + bytes([approved]) + data, host_input=True)[2]
+                            rejected = not approved and term.paste_check(data)
+                            sent = bool(data) and not rejected
+                            expected = bytes([not plain.paste_check(data), rejected, sent])
+                            self.assertEqual(raw[-3:], expected)
+                            if sent:
+                                self.assertEqual(b"".join(replies(raw[:-3])), term.paste(data))
+                            else:
+                                self.assertEqual(raw[:-3], b"")
+                            checked += 1
+        print(checked, "text paste transactions matched")
+
     def test_handoff(self):
         streams = [
             ("A界e\u0301".encode(), b"\x1b[6n"),

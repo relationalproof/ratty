@@ -1,4 +1,4 @@
-# Ratty v0.10.0 compatibility matrix
+# Ratty compatibility matrix
 
 The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty exposes a native Rattle API and [C ABI 1](ABI.md). The [C adapter](bench/ghost/adapter.c) calls the public reference API with the host settings described in the [benchmark guide](bench/README.md). The comparisons cover terminal behavior and input bytes. They do not imply binary compatibility or exhaustive coverage.
 
@@ -9,7 +9,7 @@ The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty exposes a native
 The [inventory script](bench/inventory.py) reads the installed public headers from the pinned reference build. Its [machine-readable inventory](bench/inventory.json) includes each external function name, every mode name and number, and the observed DECRQM states. The strict job checks the inventory for drift.
 
 - **Mode reports** matched for 43 of 43 mode declarations at 250 checkpoints. Each of four ANSI modes has initial, set, reset, and RIS checkpoints. Each of 39 DEC modes also has save and restore checkpoints. The test compares complete frames and reply bytes after each operation. Code 1 means set and code 2 means reset. Mode 3 stays reset without permission from mode 40. The clipboard test host enables reporting for 5522.
-- **Public API use** covers 88 of 214 distinct `GHOSTTY_API` functions (41.1%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. The selection checks use four selection operations plus coordinate conversion.
+- **Public API use** covers 90 of 214 distinct `GHOSTTY_API` functions (42.1%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. The selection checks use four selection operations plus coordinate conversion.
 - **Behavioral results** use separate denominators for fixed streams, host events, generated sessions, and feature-specific checks. A matching mode report alone cannot establish implementation of all associated behavior.
 
 <details>
@@ -32,7 +32,7 @@ The [inventory script](bench/inventory.py) reads the installed public headers fr
 | mouse/encoder.h | 5 | 6 |
 | mouse/event.h | 6 | 11 |
 | osc.h | 0 | 8 |
-| paste.h | 1 | 3 |
+| paste.h | 3 | 3 |
 | render.h | 12 | 27 |
 | screen.h | 2 | 4 |
 | search.h | 5 | 10 |
@@ -62,7 +62,7 @@ Both the native Rattle probe and [C ABI 1](bench/abi_input.py) run the following
 | Mouse tracking | Matched | X10 (9), normal (1000), button (1002), and any motion (1003), including same-cell suppression, drags, releases, and wheel buttons. |
 | Mouse wire format | Matched | X10, UTF-8 (1005), SGR (1006), URXVT (1015), and SGR pixels (1016). Input uses integer pixels relative to the terminal. The host removes padding. |
 | Alternate scroll | Partial | Mode 1007 tells the host when it can translate wheel input to cursor keys. The host chooses the scroll distance. |
-| Paste and focus | Matched | Mode 2004 frames paste data. Mode 1004 gates focus reports. The tests compare control replacement, multiline text, embedded terminators, Unicode, and empty input. |
+| Paste and focus | Matched | Mode 2004 frames paste data. Mode 1004 gates focus reports. The tests compare control replacement, multiline text, embedded terminators, Unicode, and empty input. [88 text paste transactions](bench/test_substitution.py) check conservative and mode-aware confirmation, explicit approval, and actual PTY writes. |
 | Clipboard policy | Host | The host reads the clipboard, checks consent, and sends approved bytes. The host approves or rejects each OSC 52 request. Opt-in Kitty packet handling covers read requests, write fragments, commits, and aborts. The host owns grants and transaction storage. |
 
 The [input comparison](bench/input_check.py) sends identical state changes to both terminals before encoding events. It checks the complete byte sequence, including empty results. The [release counts](bench/input_counts.json) cover **138,120 events**.
