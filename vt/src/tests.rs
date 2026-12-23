@@ -2501,3 +2501,16 @@ fn random_access_preserves_compact_rows() {
     assert!(t.viewport()[0].cells.expanded.get().is_none());
     assert_eq!(t.plain_text(), "A界\ne\u{301}");
 }
+
+#[test]
+fn line_feed_below_scroll_region_cancels_delayed_wrap() {
+    let mut t = Terminal::new(3, 3, 4).unwrap();
+    t.feed(b"\x1b[1;2r\x1b[3;3HX");
+    assert!(t.cursor().pending);
+    t.feed(b"\n");
+    assert!(!t.cursor().pending);
+    assert_eq!((t.cursor().x, t.cursor().y), (2, 2));
+    t.feed(b"Y");
+    assert_eq!(t.plain_text(), "\n\n  Y");
+    assert!(t.history().is_empty());
+}
