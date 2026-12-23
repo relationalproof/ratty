@@ -46,9 +46,20 @@ fn run() -> u8 {
     let mut probe = false;
     let mut save = false;
     let mut resume = false;
+    let mut image_limit = None;
     let mut dims = [80usize, 24, 16384, 1000];
     let mut i = 0;
-    for arg in args.by_ref() {
+    while let Some(arg) = args.next() {
+        if arg == "--image-limit" {
+            let Some(limit) = args.next().and_then(|v| v.parse::<usize>().ok()) else {
+                return 2;
+            };
+            if image_limit.is_some() || limit > ratty_vt::graphics::MAX_BYTES {
+                return 2;
+            }
+            image_limit = Some(limit);
+            continue;
+        }
         if arg == "--snapshot" {
             save = true;
             continue;
@@ -73,7 +84,7 @@ fn run() -> u8 {
     if dims[0] > 65535 || dims[1] > 65535 || !(1..=65536).contains(&dims[2]) {
         return 2;
     }
-    if (probe && save) || (resume && i != 0) {
+    if (probe && save) || (resume && (i != 0 || image_limit.is_some())) {
         return 2;
     }
     let mut buf = vec![0; dims[2]];
@@ -105,6 +116,9 @@ fn run() -> u8 {
             return 2;
         };
         term.set_padded_queries(true);
+        if let Some(limit) = image_limit {
+            term.set_image_limit(limit);
+        }
         term
     };
     loop {

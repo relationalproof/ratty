@@ -59,6 +59,30 @@ class Replay(unittest.TestCase):
         self.assertEqual(run(image + suffix, "--restore", "--dump"),
                          run(prefix + suffix, "--dump", 5, 2, 1, 3))
 
+    def test_image_checkpoints(self):
+        kitty = b"\x1b_Ga=T,i=7,f=24,s=2,v=1,c=1,r=1,C=1;/wAAAP8A\x1b\\"
+        sixel = b"\x1bPq#1;2;0;100;0~\x1b\\"
+        args = "--snapshot", 8, 3, 1, 8
+        plain = run(kitty, *args)
+        self.assertEqual(plain, run(kitty, *args, "--image-limit", 0))
+        self.assertEqual(plain[21:23], b"\x01\x00")
+        for stream, version in [(kitty, 2), (kitty + sixel, 3)]:
+            with self.subTest(version=version):
+                image = run(stream, *args, "--image-limit", 4096)
+                self.assertEqual(image[21:23], version.to_bytes(2, "little"))
+                self.assertIn(bytes.fromhex("ff0000ff00ff00ff"), image)
+                self.assertEqual(run(image, "--restore", "--snapshot"), image)
+                cut = len(stream) - 4
+                partial = run(stream[:cut], *args, "--image-limit", 4096)
+                self.assertEqual(run(partial + stream[cut:], "--restore", "--snapshot"), image)
+
+    def test_image_limit_arguments(self):
+        for args in [[], ["bad"], [-1], [67108865], [1, "--image-limit", 1], [0, "--restore"]]:
+            with self.subTest(args=args), self.assertRaises(subprocess.CalledProcessError) as exc:
+                run(b"", "--image-limit", *args)
+            self.assertEqual(exc.exception.returncode, 2)
+        self.assertEqual(run(b"X", "--image-limit", 67108864, 2, 1), b"X\n")
+
     def test_hidden_alternate_screen_after_scroll(self):
         prefix = b"\x1b[?47habc\x1b[?47l"
         suffix = b"\x1b[?47h"

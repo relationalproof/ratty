@@ -35,6 +35,13 @@ The first visible row reads `abc界!`. The replay header contains the image size
 
 `--restore` reads this envelope from stdin and feeds all trailing bytes as new output. It takes no positional arguments. Add `--snapshot` to produce another checkpoint or `--dump` to inspect the replay result. These two output options are mutually exclusive.
 
+Enable Kitty and Sixel decoding for a new session with `--image-limit BYTES`. The default is zero. The maximum is 67,108,864 bytes per screen. Restoring uses the saved image budget and rejects a new limit. The CLI saves decoded pixels and placements in snapshots. Text and `--dump` output still describe terminal cells.
+
+```sh
+printf '\033_Ga=T,i=7,f=24,s=1,v=1;/wAA\033\\' | "$replay" --image-limit 4096 --snapshot 8 3 > build/red.bin
+"$replay" --restore --snapshot < build/red.bin | cmp build/red.bin -
+```
+
 ## Image versions 1 through 3
 
 `SNAPSHOT_VERSION` is the highest supported version. Terminals with the built-in image engine disabled still emit version 1. Version 2 adds cell pins and both image stores, including decoded frames, placement commands, ID counters, animation state, and incomplete transfers. A nondefault Sixel palette selects version 3. It adds 256 RGB triples after the image stores. Restoring version 2 initializes the default registers. Restore accepts all three formats. Retained renderer surfaces belong to the host and can be rebuilt from the terminal. A large terminal can exceed the 128 MiB snapshot ceiling even when each screen is within its own pixel budget. Handle `TooLarge` before discarding the live terminal.
