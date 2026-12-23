@@ -179,17 +179,22 @@ impl Terminal {
                 .events
                 .push(Event::PtyWrite(format!("\x1b[?{flags}u").into_bytes())),
             b'>' if n <= 31 => {
-                if self.keys.len() == 8 {
+                let len = self.keys.len();
+                assert!(len > 0 && len <= 8);
+                let (evict, depth) = wrap::push_stack(len as u16);
+                if evict {
                     self.keys.remove(0);
                 }
                 self.keys.push(if arg.is_empty() { 0 } else { n as u8 });
+                assert_eq!(self.keys.len(), depth as usize);
             }
             b'<' => {
-                let depth = self.keys.len() as u16;
-                assert!(depth <= 8);
-                self.keys.truncate(wrap::pop_depth(depth, n) as usize);
-                if self.keys.is_empty() {
-                    self.keys.push(0);
+                let len = self.keys.len();
+                assert!(len > 0 && len <= 8);
+                let (reset, depth) = wrap::pop_stack(len as u16, n);
+                self.keys.truncate(depth as usize);
+                if reset {
+                    self.keys[0] = 0;
                 }
             }
             b'=' if n <= 31 => {

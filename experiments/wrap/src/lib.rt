@@ -131,6 +131,42 @@ pub fn pop_depth(depth: u16, count: u16) -> u16
     if count < depth { depth - count } else { 0 }
 }
 
+/// Drop the oldest keyboard entry exactly when a push would exceed capacity.
+#[total]
+pub fn push_stack(depth: u16) -> (bool, u16)
+    requires nonempty { 0 < depth }
+    requires capacity { depth ≤ 8 }
+    ensures evict { result.0 ≡ eqb depth 8 }
+    ensures exact { result.1 ≡ min (depth + 1) 8 }
+    ensures bounded { 0 < result.1 × result.1 ≤ 8 }
+{
+    if depth == 8 { (true, 8) } else { (false, depth + 1) }
+}
+
+/// A pop that consumes every entry reinstates one default slot.
+#[total]
+pub fn pop_stack(depth: u16, count: u16) -> (bool, u16)
+    requires nonempty { 0 < depth }
+    requires capacity { depth ≤ 8 }
+    ensures reset { result.0 ≡ leb depth count }
+    ensures exact { result.1 ≡ max 1 (depth - count) }
+    ensures bounded { 0 < result.1 × result.1 ≤ 8 }
+{
+    let kept = pop_depth(depth, count);
+    if kept == 0 { (true, 1) } else { (false, kept) }
+}
+
+#[test]
+fn keyboard_stack_transitions() {
+    assert_eq!(push_stack(1), (false, 2));
+    assert_eq!(push_stack(7), (false, 8));
+    assert_eq!(push_stack(8), (true, 8));
+    assert_eq!(pop_stack(8, 0), (false, 8));
+    assert_eq!(pop_stack(8, 7), (false, 1));
+    assert_eq!(pop_stack(1, 1), (true, 1));
+    assert_eq!(pop_stack(8, 65535), (true, 1));
+}
+
 #[test]
 fn grid_and_stack_bounds() {
     assert_eq!(clamp_cursor(65535, 1), 0);

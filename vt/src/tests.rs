@@ -434,6 +434,21 @@ fn keyboard_flags_are_scoped_to_the_screen() {
 }
 
 #[test]
+fn keyboard_stack_evicts_oldest_and_resets_after_exhaustion() {
+    let mut t = Terminal::new(4, 2, 0).unwrap();
+    for flags in 1..=10 {
+        t.feed(format!("\x1b[>{flags}u").as_bytes());
+    }
+    assert_eq!(t.keys, [3, 4, 5, 6, 7, 8, 9, 10]);
+    t.feed(b"\x1b[<7u");
+    assert_eq!(t.keys, [3]);
+    t.feed(b"\x1b[<65535u");
+    assert_eq!(t.keys, [0]);
+    t.feed(b"\x1b[>31u\x1b[<2u");
+    assert_eq!(t.keys, [0]);
+}
+
+#[test]
 fn drain_before_multi_event_command() {
     let mut t = Terminal::new(8, 1, 0).unwrap();
     assert_eq!(t.feed(&[7; 255]), 255);
