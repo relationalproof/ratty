@@ -55,6 +55,8 @@ try {
   const tile = "\x1b_Ga=T,i=7,f=24,s=1,v=1,c=2,r=1,C=1;c9/H\x1b\\";
   const clear = "\x1b_Ga=d,d=A;\x1b\\\x1b[2J\x1b[H";
   if (location.search === "?test") {
+    const debug = gl.getExtension("WEBGL_debug_renderer_info");
+    document.body.dataset.renderer = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : "unknown";
     function pixel() {
       const p = new Uint8Array(4);
       gl.readPixels(9, 18, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
@@ -65,6 +67,14 @@ try {
     if (r.width !== 18 || r.y !== 18 || pixel() !== "115,223,199,255") throw new Error("Tile mismatch");
     draw(clear);
     if (pixel() !== "0,0,0,0") throw new Error("Stale tile");
+    // Rebuild a lost texture, then compare every byte to the full CPU layer.
+    t.dropSurface();
+    const restored = draw("\x1b[2;2H" + tile);
+    if (restored.length !== 1 || restored[0].width !== width) throw new Error("Incomplete refresh");
+    const actual = new Uint8Array(width * height * 4);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, actual);
+    const expected = t.paint(width, height);
+    if (actual.some((byte, i) => byte !== expected[i])) throw new Error("Full image mismatch");
     document.body.dataset.tested = "passed";
   }
   draw(tile + "   Ratty is ready.\r\n> ");
