@@ -1,6 +1,6 @@
 # Native Rattle cross builds
 
-The [cross-build workflow](.github/workflows/cross.yml) uses [RattleNative at e01c31e3f](https://github.com/RattleNative/rattle/tree/e01c31e3fdd44ddc5c328dc224b1fcaa61c07918) to compile the real [replay CLI](replay/src/main.rs) on x86-64 Linux. Both executables include Ratty's VT core, Rattle zip, and the pinned OSC dependency. These experimental executables use Rattle throughout. The [ABI 1 libraries](ABI.md) and [JavaScript module](BINDINGS.md) still use rustc.
+The [cross-build workflow](.github/workflows/cross.yml) uses [RattleNative at 31df3732e](https://github.com/RattleNative/rattle/tree/31df3732e55aff4d35b4ae2a33853a5ecd2319e2) to compile the real [replay CLI](replay/src/main.rs) on x86-64 Linux. Both executables include Ratty's VT core, Rattle zip, and the pinned OSC dependency. These experimental executables use Rattle throughout. The [ABI 1 libraries](ABI.md) and [JavaScript module](BINDINGS.md) still use rustc.
 
 | Host | Output | Code generator |
 | --- | --- | --- |
@@ -71,4 +71,4 @@ Use only the synthetic test fixtures from the same run. Real recordings may cont
 
 The stage-one compiler can emit baseline objects and MIR but cannot run a verdict. The cross-build requests these intermediate files without Bazel proof validation and uses the bootstrap link mode. The independent Linux workflow still checks Ratty's contracts, typing, and verdict. That verdict does not certify the two new backends.
 
-The pinned AArch64 baseline cannot lower the dynamic trait table used by the standard panic hook. The unmodified runtime fails to compile at `TablePointer(29)` in `std::rt::panic`. For Darwin MIR only, the script replaces one exact report call in a temporary copy of the standard library. It writes the panic text and any available source location directly to stderr and keeps the existing abort. The build stops if the expected hook changes. Custom panic callbacks are unavailable on this path. Replay registers none. This change never enters the Linux or Windows runtime.
+The AArch64 backend in this revision supports dynamic trait tables. Darwin uses the original standard library MIR, including the standard panic hook. Neither target requires a source patch.
