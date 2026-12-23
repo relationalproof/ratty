@@ -6,13 +6,13 @@ from pathlib import Path
 
 from probes import ROOT
 
-BASELINE = ROOT / "bench/results/v0.8.0/run-1/graphics-bench.json"
+BASELINE = ROOT / "bench/results/v0.9.0/run-1/graphics-bench.json"
 
 
 def select_baseline(after, path=BASELINE):
     before = json.loads(path.read_text())
     if path == BASELINE and before["cpu"] != after["cpu"]:
-        alternate = json.loads((path.parent.parent / "xeon" / path.name).read_text())
+        alternate = json.loads((path.parent.parent / "epyc" / path.name).read_text())
         if alternate["cpu"] == after["cpu"]:
             return alternate
     return before

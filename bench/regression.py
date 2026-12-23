@@ -6,7 +6,7 @@ from pathlib import Path
 
 from probes import ROOT
 
-BASELINE = ROOT / "bench/results/v0.8.0/run-1"
+BASELINE = ROOT / "bench/results/v0.9.0/run-1"
 
 
 def select_baseline(after, directory=BASELINE):
@@ -14,7 +14,7 @@ def select_baseline(after, directory=BASELINE):
     # Keep explicit overrides local to the requested directory.
     path = directory / filename
     if directory == BASELINE:
-        for candidate in (path, directory.parent / "xeon" / filename):
+        for candidate in (path, directory.parent / "epyc" / filename):
             data = json.loads(candidate.read_text())
             if data["cpu"] == after["cpu"]:
                 return data
