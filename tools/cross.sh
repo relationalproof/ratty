@@ -2,7 +2,7 @@
 # Experimental baseline executable builds. The separate Linux verdict remains mandatory.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-revision=57b3d0d9848a4e8ead257dd30e74f22bd21cc09a
+revision=e01c31e3fdd44ddc5c328dc224b1fcaa61c07918
 compiler=$PWD/../rattle/rattle/build/rattle
 src=${RATTLE_NATIVE_SOURCE:-../rattle}
 out=$PWD/build/cross
@@ -65,9 +65,24 @@ inputs=bazel-bin/replay/cross
 # Darwin baseline cannot lower the standard panic hook's dyn Any table.
 # Replay installs no hooks. Report directly to stderr and keep end_in_panic.
 cp -rL "$backend/library/std/src" "$tree/runtime"
-rt=$tree/runtime/rt.rt
-grep -Fq 'crate::panic::report(&text, Some(text.as_str()), Location::caller());' "$rt"
-sed -i 's/    crate::panic::report(.*$/    let _ = crate::io::Write::write_all(\&mut crate::io::stderr(), text.as_bytes());/' "$rt"
+python3 - "$tree/runtime/rt.rt" <<'PYTHON'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+source = path.read_text()
+hook = "    crate::panic::report(&text, Some(text.as_str()), Location::caller());"
+if source.count(hook) != 1:
+    raise SystemExit("Unexpected Rattle panic hook")
+path.write_text(source.replace(hook, r'''    let location = Location::caller();
+    let message = if location.file().is_empty() {
+        crate::format!("panicked: {text}\n")
+    } else {
+        crate::format!("panicked at {location}:\n{text}\n")
+    };
+    let mut bytes = message.as_bytes();
+    let _ = crate::io::shared_stream::write_directly(crate::io::STANDARD_ERROR, &mut bytes);'''))
+PYTHON
 deps=()
 for dep in core os access heap global alloc; do
     base=bazel-bin/external/rattle+/library/$dep/$dep
