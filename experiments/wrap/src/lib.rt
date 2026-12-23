@@ -294,3 +294,44 @@ fn texture_upload_bounds() {
     assert!(can_append_damage(63));
     assert!(!can_append_damage(64));
 }
+
+/// Line feed clears delayed wrap. Only an in-margin cursor can scroll.
+#[total]
+pub fn line_step(y: u16, rows: u16, bottom: u16, inside: bool) -> (u16, bool, bool)
+    requires cursor { y < rows }
+    requires margin { bottom < rows }
+    ensures bounded { result.0 < rows }
+    ensures forward { y ≤ result.0 }
+    ensures scroll { result.1 ≡ (eqb y bottom && inside) }
+    ensures position { result.0 ≡ cond result.1 y (min (y + 1) (rows - 1)) }
+    ensures cleared { result.2 ≡ false }
+{
+    if y == bottom && inside {
+        (y, true, false)
+    } else if y == rows - 1 {
+        (y, false, false)
+    } else {
+        (y + 1, false, false)
+    }
+}
+
+/// A full-screen scroll advances the circular viewport exactly one row.
+#[total]
+pub fn advance_origin(first: u64, rows: u64) -> u64
+    requires inside { first < rows }
+    ensures bounded { result < rows }
+    ensures exact { result ≡ cond (eqb (first + 1) rows) 0 (first + 1) }
+{
+    if first + 1 == rows { 0 } else { first + 1 }
+}
+
+#[test]
+fn scroll_transitions() {
+    assert_eq!(line_step(0, 1, 0, true), (0, true, false));
+    assert_eq!(line_step(1, 4, 1, false), (2, false, false));
+    assert_eq!(line_step(1, 4, 1, true), (1, true, false));
+    assert_eq!(line_step(65534, 65535, 2, true), (65534, false, false));
+    assert_eq!(advance_origin(0, 1), 0);
+    assert_eq!(advance_origin(2, 4), 3);
+    assert_eq!(advance_origin(3, 4), 0);
+}

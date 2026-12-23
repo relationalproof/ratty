@@ -146,7 +146,8 @@ impl Grid {
     }
 
     fn scroll(&mut self) {
-        self.first = self.offset(1);
+        assert!(self.first < self.rows.len());
+        self.first = wrap::advance_origin(self.first as u64, self.rows.len() as u64) as usize;
     }
 
     fn align(&mut self) {
@@ -455,14 +456,14 @@ impl Terminal {
             self.pen.clear_eol = false;
             self.pen.annotation.semantic = Semantic::Output;
         }
-        self.cursor.pending = false;
-        if self.cursor.y != self.bottom
-            || !(self.left_margin..=self.right_margin).contains(&self.cursor.x)
-        {
-            self.cursor.y = (self.cursor.y + 1).min(self.rows - 1);
-            return;
+        let inside = (self.left_margin..=self.right_margin).contains(&self.cursor.x);
+        assert!(self.cursor.y < self.rows && self.bottom < self.rows);
+        let (y, scroll, pending) = wrap::line_step(self.cursor.y, self.rows, self.bottom, inside);
+        self.cursor.y = y;
+        self.cursor.pending = pending;
+        if scroll {
+            self.scroll_up();
         }
-        self.scroll_up();
     }
 
     fn scroll_up(&mut self) {
