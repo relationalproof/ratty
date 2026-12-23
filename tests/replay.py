@@ -5,6 +5,7 @@ from pathlib import Path
 import random
 import struct
 import subprocess
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,6 +77,7 @@ class Replay(unittest.TestCase):
             self.assertEqual(result.returncode, code)
             self.assertEqual(result.stdout, b"")
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Linux device and directory errors")
     def test_io_errors(self):
         # Linux rejects reads from a directory and writes to /dev/full.
         fd = os.open(ROOT, os.O_RDONLY)
@@ -105,7 +107,7 @@ class Replay(unittest.TestCase):
         self.assertGreater(header[6], 0)
 
     def test_osc7501_terminal_fixtures(self):
-        path = ROOT.parent / "osc7501/tests/fixtures/parse.json"
+        path = Path(os.environ.get("RATTY_OSC_FIXTURES", ROOT.parent / "osc7501/tests/fixtures/parse.json"))
         states = ["idle", "working", "blocked", "done", "error"]
         count = 0
         for case in json.loads(path.read_text())["cases"]:

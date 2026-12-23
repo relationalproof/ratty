@@ -1,0 +1,72 @@
+name: Native cross builds
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ratty
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          path: ratty
+          persist-credentials: false
+      - name: Build the RattleNative backends and cross-compile replay
+        run: |
+          ./tools/bootstrap.sh
+          rustup toolchain install nightly-2026-08-15 --profile minimal
+          ./tools/cross.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cross-replay
+          path: |
+            ratty/build/cross/ratty-replay*
+            ratty/build/cross/parse.json
+            ratty/build/cross/RATTLE-NOTICE
+            ratty/build/cross/OSC7501-LICENSE
+            ratty/build/cross/rattle-licenses.tar.gz
+          if-no-files-found: error
+  execute:
+    needs: compile
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2025
+            binary: ratty-replay.exe
+          - os: macos-26
+            binary: ratty-replay-macos-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: cross-replay
+          path: build/cross
+      - name: Run native replay and snapshot tests
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+          RATTY_REPLAY: build/cross/${{ matrix.binary }}
+          RATTY_OSC_FIXTURES: build/cross/parse.json
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            chmod +x "$RATTY_REPLAY"
+            codesign --verify "$RATTY_REPLAY"
+            python3 -B tests/replay.py -v
+          else
+            python -B tests/replay.py -v
+          fi
