@@ -59,3 +59,74 @@ func TestResume(t *testing.T) {
 		t.Fatal(len(data), err)
 	}
 }
+
+func TestFullABI(t *testing.T) {
+	s, err := New(8, 2, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if rows, err := s.DirtyRows(); err != nil || len(rows) != 2 || rows[1] != 1 {
+		t.Fatal(rows, err)
+	}
+	feed := func(data string) {
+		if n, err := s.Feed([]byte(data)); n != len(data) || err != nil {
+			t.Fatal(n, err)
+		}
+	}
+	feed("A\r\n\x1b[31m界\r\nB")
+	if state, err := s.State(); err != nil || state.History != 1 {
+		t.Fatal(state, err)
+	}
+	if cell, err := s.Cell(0, -1); err != nil || cell.Text != "A" {
+		t.Fatal(cell, err)
+	}
+	if cell, err := s.Cell(0, 0); err != nil || cell.Text != "界" || cell.Kind != 2 || cell.FG != 1 {
+		t.Fatal(cell, err)
+	}
+	if _, err := s.Cell(8, 0); err == nil {
+		t.Fatal("accepted invalid column")
+	}
+	if err := s.Resize(10, 4, 8, 16); err != nil {
+		t.Fatal(err)
+	}
+	feed("\x1b[?1;1004;1000;1006;2004h")
+	if b, err := s.Focus(true); err != nil || string(b) != "\x1b[I" {
+		t.Fatal(b, err)
+	}
+	if flag, err := s.PasteCheck([]byte("\x1b[201~")); err != nil || !flag {
+		t.Fatal(flag, err)
+	}
+	if b, err := s.Paste([]byte("a\nb")); err != nil || string(b) != "\x1b[200~a\nb\x1b[201~" {
+		t.Fatal(b, err)
+	}
+	if b, err := s.Key(Key{Key: 78, Action: 1}); err != nil || string(b) != "\x1bOA" {
+		t.Fatal(b, err)
+	}
+	if b, err := s.Mouse(0, 1, 0, true, 8, 16); err != nil || string(b) != "\x1b[<0;2;2M" {
+		t.Fatal(b, err)
+	}
+	if err := s.ImageLimit(4096); err != nil {
+		t.Fatal(err)
+	}
+	feed("\x1b[H\x1b_Ga=T,i=7,f=24,s=1,v=1,c=1,r=1,C=1;/wAA\x1b\\")
+	if changed, err := s.Tick(1); err != nil || changed {
+		t.Fatal(changed, err)
+	}
+	f, err := s.Repaint(80, 64, -1, 1)
+	if err != nil || f.Stride != 320 || len(f.Damage) != 1 {
+		t.Fatal(f.Stride, err)
+	}
+	if p, err := s.Paint(80, 64); err != nil || !bytes.Equal(f.Pixels, p) {
+		t.Fatal(err)
+	}
+	if f, err := s.Repaint(80, 64, -1, 1); err != nil || len(f.Damage) != 0 {
+		t.Fatal(err)
+	}
+	if err := s.DropSurface(); err != nil {
+		t.Fatal(err)
+	}
+	if f.Pixels[0] != 255 {
+		t.Fatal("lost copied pixels")
+	}
+}

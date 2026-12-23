@@ -29,6 +29,9 @@ func check(code C.int32_t) error {
 	return nil
 }
 
+func ABIVersion() uint32    { return uint32(C.ratty_abi_version()) }
+func ReaderVersion() uint16 { return uint16(C.ratty_v1_reader_version()) }
+
 func create(init func(**C.Ratty) C.int32_t) (*Terminal, error) {
 	if C.ratty_abi_version() != C.RATTY_ABI_VERSION {
 		return nil, errors.New("unsupported Ratty ABI")
@@ -96,8 +99,7 @@ func (t *Terminal) read(call func(*C.Ratty, *C.RattyBytes) C.int32_t) ([]byte, e
 		status := call(h, &out)
 		if status == C.RATTY_OK && out.len > 0 {
 			// Copy before unlocking. A subsequent call can invalidate the slice.
-			src := unsafe.Slice((*byte)(unsafe.Pointer(out.data)), int(out.len))
-			data = append(data, src...)
+			data = copyBytes(out)
 		}
 		return status
 	})
@@ -114,7 +116,11 @@ func (t *Terminal) Events() ([]byte, error) {
 }
 
 func (t *Terminal) Snapshot(limit uint) ([]byte, error) {
+	return t.SnapshotFor(ReaderVersion(), limit)
+}
+
+func (t *Terminal) SnapshotFor(reader uint16, limit uint) ([]byte, error) {
 	return t.read(func(h *C.Ratty, out *C.RattyBytes) C.int32_t {
-		return C.ratty_v1_snapshot(h, C.ratty_v1_reader_version(), C.size_t(limit), out)
+		return C.ratty_v1_snapshot(h, C.uint16_t(reader), C.size_t(limit), out)
 	})
 }
