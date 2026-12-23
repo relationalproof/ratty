@@ -57,6 +57,7 @@ jobs:
           echo "Interactive seed $seed"
           RATTY_GRAPHICS_REPORT=build/graphics-nightly.json RATTY_GRAPHICS_SEED="$seed" RATTY_GRAPHICS_CASES=1000 python3 -B bench/test_graphics.py Graphics.test_seeded_sessions
           python3 -B tests/checkpoints.py --seed "$seed" --cases 5000
+          python3 -B tests/abi_checkpoints.py --seed "$seed" --cases 5000
           python3 -B bench/fuzz.py --seed 7501 --cases 100000
           python3 -B bench/fuzz.py --interactive --seed "$seed" --cases 10000
       - name: Compare throughput with v0.9.0 on matching CPU models

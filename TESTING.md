@@ -16,6 +16,14 @@ Nineteen total functions have explicit postconditions. `line_step` verifies the 
 
 [Cross-process checkpoint tests](tests/checkpoints.py) combine 60 operations on small grids, split at a random byte, and compare the resumed dump with uninterrupted replay. Routine fuzz checks run 512 cases with seed 20261222. Scheduled and manual jobs add 5,000 cases using the UTC date. Reproduce with `python3 -B tests/checkpoints.py --seed 20261222 --cases 5000`.
 
+[ABI checkpoints](tests/abi_checkpoints.py) pass the middle of each stream through the Python binding. A native replay snapshot supplies the initial state. ABI 1 resizes the terminal, drains mode reports, accepts more input, and writes a second snapshot. The test compares this entire envelope and the final native dump against a native control. Inputs include compressed Kitty transfers and Sixel palette updates. Run `./check.sh --strict --fuzz` for 512 cases with seed 20261223. Scheduled and manual runs add 5,000 with the UTC date.
+
+To check an older Linux x86-64 ABI 1 package, extract the trusted library and run the following command with the current replay binary and bindings. The v0.10.0 package matched 5,000 cases across all three snapshot formats.
+
+```sh
+RATTY_LIBRARY=/path/to/libratty.so.1 python3 -B tests/abi_checkpoints.py --cases 5000 --seed 20261223
+```
+
 [Cross-platform exchanges](tests/exchange.py) send 95 replay snapshots per destination from Linux to Windows and macOS. The destination checks its own serialization against the received bytes, resizes the terminal, consumes additional input, and returns a second snapshot. Linux checks all returned bytes and compares both the final snapshot and styled cell dump against replay without the second checkpoint. See [the cross-build guide](CROSS.md#exchange-snapshots) for the commands.
 
 [Native tests](vt/src/tests.rs) restore between bytes of UTF-8, OSC, CSI, DCS, and APC streams. They check queued events, both screens, history, and resize after restoration. Tests also truncate and mutate images, recomputing checksums to exercise the inner decoder. [Replay tests](tests/replay.py) resume in separate processes at every split of a mixed stream and check the [version 1 fixture](tests/fixtures/replay-v1.hex).
