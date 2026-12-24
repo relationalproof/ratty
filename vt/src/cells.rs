@@ -229,6 +229,16 @@ impl Cells {
         n
     }
 
+    /// True if two compact rows have identical codes and style palettes.
+    /// A renderer can reuse the cell payload while handling wrap flags
+    /// separately. False includes expanded rows and different unused styles.
+    pub fn matches_compact(&self, other: &Self) -> bool {
+        self.expanded.get().is_none()
+            && other.expanded.get().is_none()
+            && self.codes == other.codes
+            && self.palette == other.palette
+    }
+
     /// True when every column is an unstyled, unannotated blank. A printed
     /// space is text. Reading this predicate keeps compact rows compact.
     pub fn is_plain_blank(&self) -> bool {

@@ -2409,6 +2409,24 @@ fn hard_lines_keep_history_storage_and_pending_wrap_on_resize() {
 }
 
 #[test]
+fn compact_row_reuse_checks_palette_and_expansion() {
+    let mut t = Terminal::new(8, 4, 0).unwrap();
+    t.feed("\x1b[31m界a\r\n界a\r\n\x1b[32m界a\r\n界b".as_bytes());
+    let rows = t.viewport();
+    let a = &rows[0].cells;
+    let b = &rows[1].cells;
+    let c = &rows[2].cells;
+    assert!(a.matches_compact(b));
+    assert_eq!(a.codes, c.codes);
+    assert!(!a.matches_compact(c));
+    assert!(!c.matches_compact(&rows[3].cells));
+    assert!(a.expanded.get().is_none());
+    assert_eq!(b[0].text, "界");
+    assert!(!a.matches_compact(b));
+    assert!(!b.matches_compact(a));
+}
+
+#[test]
 fn blank_row_shortcut_preserves_spaces_styles_and_annotations() {
     let mut t = Terminal::new(8, 2, 0).unwrap();
     assert!(t.viewport()[0].cells.is_plain_blank());
