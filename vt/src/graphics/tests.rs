@@ -833,3 +833,28 @@ fn persist_completed_loops_until_a_playback_state_command() {
     assert_eq!(t.snapshot_version(), 2);
     assert_eq!(t.tick_images_with_delay(0), (true, Some(10)));
 }
+
+#[test]
+fn shared_pins_survive_a_changed_middle_layer() {
+    let mut t = term(128);
+    let mut surface = ImageSurface::new(16, 8).unwrap();
+    for id in 1..=3 {
+        send(&mut t, &format!("a=T,i={id},p=1,C=1,s=1,v=1;AQIDBA=="));
+    }
+    let check = |surface: &mut ImageSurface, t: &Terminal| {
+        assert!(!surface.repaint(t, 0..=0).is_empty());
+        let mut expected = [0; 512];
+        assert!(t.paint_images(16, 8, &mut expected, 0..=0));
+        assert!(surface.repaint(t, 0..=0).is_empty());
+        assert_eq!(surface.pixels(), expected);
+    };
+    check(&mut surface, &t);
+    send(&mut t, "a=f,i=2,r=1,s=1,v=1;/////w==");
+    check(&mut surface, &t);
+    send(&mut t, "a=d,d=i,i=2");
+    check(&mut surface, &t);
+    t.feed(b"\x1b[2;4H");
+    send(&mut t, "a=p,i=3,p=1,C=1");
+    check(&mut surface, &t);
+    assert_eq!(t.placements().iter().map(|d| d.col).collect::<Vec<_>>(), [0, 3]);
+}

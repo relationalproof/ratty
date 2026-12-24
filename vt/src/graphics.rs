@@ -197,6 +197,10 @@ fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Draw {
 impl Bank {
     fn draws(&self, t: &Terminal) -> Vec<Draw> {
         let mut draws = Vec::with_capacity(self.placements.len());
+        // Multiple placements can share one anchor. Keep the first pin
+        // inline and allocate an index only for additional positions.
+        let mut first_pin = 0;
+        let mut first_pos = None;
         let mut pins = std::collections::BTreeMap::new();
         if !self.placements.is_empty() {
             for (i, r) in t
@@ -207,16 +211,23 @@ impl Bank {
             {
                 if let Some(cells) = r.cells.expanded.get() {
                     for (x, cell) in cells.iter().enumerate() {
-                        if cell.annotation.pin != 0 {
-                            pins.insert(
-                                cell.annotation.pin,
-                                (x as i32, i as i32 - t.history.len() as i32),
-                            );
+                        let pin = cell.annotation.pin;
+                        if pin != 0 {
+                            let pos = (x as i32, i as i32 - t.history.len() as i32);
+                            if first_pin == 0 || first_pin == pin {
+                                first_pin = pin;
+                                first_pos = Some(pos);
+                            } else {
+                                pins.insert(pin, pos);
+                            }
                         }
                     }
                 }
             }
         }
+        let position = |pin| {
+            if pin == first_pin { first_pos } else { pins.get(&pin).copied() }
+        };
         for p in &self.placements {
             let c = &p.cmd;
             let mut d = self
@@ -246,14 +257,14 @@ impl Bank {
         let mut parents = std::collections::BTreeMap::new();
         if relative {
             for (p, d) in self.placements.iter().zip(&draws) {
-                if let Some(&pos) = pins.get(&p.pin) {
+                if let Some(pos) = position(p.pin) {
                     origins.entry((p.image, d.placement)).or_insert(pos);
                 }
                 parents.insert((p.image, p.cmd.get(b'p')), &p.cmd);
             }
         }
         for (p, d) in self.placements.iter().zip(&mut draws) {
-            let mut location = pins.get(&p.pin).copied();
+            let mut location = position(p.pin);
             let mut cmd = &p.cmd;
             let (mut dx, mut dy) = (0i64, 0i64);
             for _ in 0..8 {

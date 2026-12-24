@@ -193,12 +193,22 @@ impl ImageSurface {
     /// Update the transparent layer and return disjoint rectangles for upload.
     /// The first call reports the entire surface, including uncovered pixels.
     pub fn repaint(&mut self, t: &Terminal, layers: RangeInclusive<i32>) -> &[Rect] {
-        let next: Vec<_> = projections(t, self.width, self.height, layers)
-            .map(|projection| {
-                let pixels = Arc::downgrade(&t.image(projection.draw.image).unwrap().rgba);
-                Layer { projection, pixels }
-            })
-            .collect();
+        // Keep the common prefix in place. An unchanged frame needs no
+        // temporary layer list, even when many placements are visible.
+        let mut start = 0;
+        let mut next = Vec::new();
+        for projection in projections(t, self.width, self.height, layers) {
+            let pixels = Arc::downgrade(&t.image(projection.draw.image).unwrap().rgba);
+            let layer = Layer { projection, pixels };
+            if next.is_empty()
+                && start < self.previous.len()
+                && self.previous[start].unchanged(&layer)
+            {
+                start += 1;
+            } else {
+                next.push(layer);
+            }
+        }
         let full = Rect {
             x: 0,
             y: 0,
@@ -209,21 +219,18 @@ impl ImageSurface {
         if !self.initialized {
             self.initialized = true;
             self.damage.push(full);
+        } else if start == self.previous.len() && next.is_empty() {
+            return &self.damage;
         } else {
-            let old = &self.previous;
-            let start = old
-                .iter()
-                .zip(&next)
-                .take_while(|(a, b)| a.unchanged(b))
-                .count();
-            let end = old[start..]
+            let old = &self.previous[start..];
+            let end = old
                 .iter()
                 .rev()
-                .zip(next[start..].iter().rev())
+                .zip(next.iter().rev())
                 .take_while(|(a, b)| a.unchanged(b))
                 .count();
-            let before = &old[start..old.len() - end];
-            let after = &next[start..next.len() - end];
+            let before = &old[..old.len() - end];
+            let after = &next[..next.len() - end];
             for i in 0..before.len().max(after.len()) {
                 if before.len() == after.len() && before[i].unchanged(&after[i]) {
                     continue;
@@ -233,12 +240,18 @@ impl ImageSurface {
                 }
             }
         }
+        if start == 0 {
+            self.previous = next;
+        } else {
+            self.previous.truncate(start);
+            self.previous.extend(next);
+        }
         for &area in &self.damage {
             for y in area.y..area.bottom() {
                 let range = area.row(y, self.width, self.pixels.len());
                 self.pixels[range].fill(0);
             }
-            for layer in &next {
+            for layer in &self.previous {
                 let p = &layer.projection;
                 if let Some(clip) = area.intersection(p.bounds) {
                     p.paint(
@@ -250,7 +263,6 @@ impl ImageSurface {
                 }
             }
         }
-        self.previous = next;
         &self.damage
     }
 }
