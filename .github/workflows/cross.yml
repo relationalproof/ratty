@@ -60,9 +60,34 @@ jobs:
             ratty/build/cross/ratty-check*
             ratty/build/cross/*ratty_layout.*
             ratty/build/cross/parse.json
+            ratty/build/cross/RATTLE-LICENSE
             ratty/build/cross/RATTLE-NOTICE
             ratty/build/cross/OSC7501-LICENSE
             ratty/build/cross/rattle-licenses.tar.gz
+          if-no-files-found: error
+      - name: Link native layout objects into ABI 1 on Linux and Windows
+        env:
+          RUSTUP_TOOLCHAIN: 1.99.1
+          RATTY_ABI_BACKEND: hybrid
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-mingw-w64-x86-64 llvm
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target x86_64-pc-windows-gnu
+          ./abi/check.sh
+          RATTY_LIBRARY="$PWD/build/abi-hybrid/libratty.so.1" python3 -B bench/cross_input.py --abi
+          ./abi/package.sh
+          ./abi/windows.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hybrid-linux
+          path: ratty/build/ratty-abi1-hybrid-linux-x86_64.tar.gz
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hybrid-windows-consumers
+          path: |
+            ratty/build/ratty-abi1-hybrid-windows-x86_64.tar.gz
+            ratty/build/windows-hybrid/*.exe
           if-no-files-found: error
   execute:
     needs: [compile, send]
@@ -92,6 +117,38 @@ jobs:
         with:
           name: linux-snapshots
           path: build/exchange
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: runner.os == 'Windows'
+        with:
+          name: hybrid-windows-consumers
+          path: build
+      - name: Run the hybrid VT suite and load ABI 1 from C and Python
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+          RUSTUP_TOOLCHAIN: 1.99.1
+          RATTY_ABI_BACKEND: hybrid
+        run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            ./tools/bootstrap.sh --coverage-only
+            rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+            ./abi/check.sh
+            ./abi/package.sh
+            export RATTY_LIBRARY="$PWD/build/abi-hybrid/libratty.1.dylib"
+            python3 -B bench/cross_input.py --abi
+          else
+            tar xf build/ratty-abi1-hybrid-windows-x86_64.tar.gz -C build/windows-hybrid
+            build/windows-hybrid/unit.exe
+            build/windows-hybrid/test.exe
+            python -c 'import subprocess; assert subprocess.check_output(["build/windows-hybrid/example.exe"], text=True) == "hello\nworld"'
+            export RATTY_LIBRARY="$(cygpath -w "$PWD/build/windows-hybrid/ratty.dll")"
+            python -B bench/cross_input.py --abi
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hybrid-${{ matrix.os }}
+          path: build/ratty-abi1-hybrid-*.tar.gz
+          if-no-files-found: error
       - name: Run native replay and snapshot tests
         shell: bash
         env:
