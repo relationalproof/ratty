@@ -54,15 +54,15 @@ static void migrate(unsigned version) {
         OK(ratty_v1_tick(t, 10, &changed));
         assert(!changed);
     }
-    data[8] = 5;
+    data[8] = 6;
     Ratty *old = t;
     assert(ratty_v1_restore(data, n, &t) == RATTY_VERSION && old == t);
     ratty_v1_free(t);
 }
 
 int main(void) {
-    assert(ratty_abi_version() == RATTY_ABI_VERSION && ratty_v1_reader_version() == 4);
-    for (unsigned v = 1; v <= 4; ++v)
+    assert(ratty_abi_version() == RATTY_ABI_VERSION && ratty_v1_reader_version() == 5);
+    for (unsigned v = 1; v <= 5; ++v)
         migrate(v);
     Ratty *t = NULL;
     RattyBytes b;

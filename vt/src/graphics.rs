@@ -98,6 +98,8 @@ use kitty::{Bank, Command};
 #[derive(Default, Clone, Debug, PartialEq, Eq)]
 pub struct Draw {
     pub image: u32,
+    /// The supplied Kitty placement ID or the screen's automatic ID.
+    /// Only explicitly named placements are addressable by their ID.
     pub placement: u32,
     pub z: i32,
     pub col: i32,
@@ -231,6 +233,9 @@ impl Bank {
                 .map(|i| layout(t, i.bitmap(), c))
                 .unwrap_or_default();
             d.image = p.image;
+            if d.placement == 0 {
+                d.placement = p.internal;
+            }
             draws.push(d);
         }
         // Resolve from roots on each read. Replacing a named parent can put it
@@ -238,10 +243,10 @@ impl Bank {
         let mut origins = std::collections::BTreeMap::new();
         let relative = self.placements.iter().any(|p| p.cmd.get(b'P') != 0);
         if relative && draws.iter().any(|d| d.virtual_image) {
-            for tile in t.virtual_tiles(&draws) {
+            for (index, tile) in t.virtual_tiles(self, &draws) {
                 if let Some((x, y)) = tile.clip {
                     let origin = origins
-                        .entry((tile.image, tile.placement))
+                        .entry(self.placements[index].key())
                         .or_insert((x as i32, y as i32));
                     origin.0 = origin.0.min(x as i32);
                     origin.1 = origin.1.min(y as i32);
@@ -252,25 +257,25 @@ impl Bank {
         // pin for every placement so scrolling still moves ordinary images.
         let mut parents = std::collections::BTreeMap::new();
         if relative {
-            for (p, d) in self.placements.iter().zip(&draws) {
+            for p in &self.placements {
                 if let Some(pos) = position(p.pin) {
-                    origins.entry((p.image, d.placement)).or_insert(pos);
+                    origins.entry(p.key()).or_insert(pos);
                 }
-                parents.insert((p.image, p.cmd.get(b'p')), &p.cmd);
+                parents.insert(p.key(), p);
             }
         }
         for (p, d) in self.placements.iter().zip(&mut draws) {
             let max_depth = if relative { 8 } else { 0 };
             let mut location = position(p.pin);
-            let mut cmd = &p.cmd;
+            let mut node = p;
             let (mut dx, mut dy) = (0i64, 0i64);
             for _ in 0..max_depth {
-                let key = (cmd.get(b'P'), cmd.get(b'Q'));
+                let key = node.parent();
                 if key.0 == 0 {
                     break;
                 }
-                dx += cmd.get(b'H') as i32 as i64;
-                dy += cmd.get(b'V') as i32 as i64;
+                dx += node.cmd.get(b'H') as i32 as i64;
+                dy += node.cmd.get(b'V') as i32 as i64;
                 if let Some(&(x, y)) = origins.get(&key) {
                     location = Some((
                         (x as i64 + dx).clamp(i32::MIN as i64, i32::MAX as i64) as i32,
@@ -281,7 +286,7 @@ impl Bank {
                 let Some(parent) = parents.get(&key) else {
                     break;
                 };
-                cmd = parent;
+                node = parent;
             }
             if let Some((x, y)) = location {
                 d.col = x;

@@ -9,7 +9,7 @@ const Terminal = await loadRatty(bytes);
 assert.throws(() => new Terminal(65537, 2), RangeError);
 assert.throws(() => new Terminal(0, 1), /status 1/);
 assert.throws(() => Terminal.restore(new Uint8Array()), /status/);
-for (const v of [1, 2, 3, 4]) {
+for (const v of [1, 2, 3, 4, 5]) {
   const data = readFileSync("tests/fixtures/terminal-v" + v + ".bin");
   const t = Terminal.restore(data);
   assert.deepEqual(t.snapshot(data.length), new Uint8Array(data));
@@ -48,7 +48,7 @@ assert.equal(tile.pixels[0], 255);
 console.log("WebAssembly migration, backpressure, and compressed RGBA updates passed");
 
 assert.equal(Terminal.abiVersion, 1);
-assert.equal(Terminal.readerVersion, 4);
+assert.equal(Terminal.readerVersion, 5);
 const s = new Terminal(8, 2, 2);
 assert.deepEqual(s.dirtyRows(), [0, 1]);
 assert.deepEqual(s.dirtyRows(), []);

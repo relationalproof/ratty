@@ -416,7 +416,7 @@ impl Terminal {
         }
         if (on && mode == 1049) || (!on && mode == 1047 && self.is_alternate()) {
             if let Some(engine) = &mut self.rasters {
-                engine.banks[1] = Default::default();
+                engine.banks[1].clear_screen();
             }
         }
         if (!on && mode == 1047 || on && mode == 1049) && self.is_alternate() {

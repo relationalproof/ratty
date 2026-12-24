@@ -519,6 +519,8 @@ fn enforce_image_and_placement_caps_before_copying() {
     assert!(t.image_tiles().is_empty());
     let bank = &mut t.rasters.as_mut().unwrap().banks[0];
     bank.placements.resize_with(4096, || kitty::Placement {
+        internal: 0,
+        parent_internal: 0,
         image: 7,
         pin: 0,
         cmd: Command::default(),
@@ -910,4 +912,94 @@ fn snapshot_carries_loop_counts_for_both_screens() {
     t.feed(b"\x1b[?47l");
     assert!(t.tick_images(10));
     assert_eq!(t.tick_images_with_delay(10), (false, None));
+}
+
+#[test]
+fn automatic_ids_survive_deletion_erase_and_screen_switches() {
+    let mut t = term(64);
+    send(&mut t, "a=T,i=7,s=1,v=1,C=1;AQIDBA==");
+    send(&mut t, "a=p,i=7,C=1");
+    assert_eq!(t.snapshot_version(), 2);
+    restore(&mut t);
+    assert_eq!(t.placements()[1].placement, 1);
+    send(&mut t, "a=p,i=7,p=1,C=1");
+    assert_eq!(t.placements().len(), 3);
+    send(&mut t, "a=d,d=i,i=7,p=1");
+    assert_eq!(t.placements().len(), 2);
+    send(&mut t, "a=d,d=i,i=7");
+    assert_eq!(t.snapshot_version(), 5);
+    assert_eq!(t.snapshot_for_reader(4, 65536), Err(crate::SnapshotError::UnsupportedVersion));
+    restore(&mut t);
+    send(&mut t, "a=p,i=7,C=1");
+    assert_eq!(t.placements()[0].placement, 2);
+    t.feed(b"\x1b[?1049h");
+    send(&mut t, "a=T,i=8,s=1,v=1,C=1;AQIDBA==");
+    assert_eq!(t.placements()[0].placement, 0);
+    t.feed(b"\x1b[?1049l\x1b[2J");
+    restore(&mut t);
+    send(&mut t, "a=T,i=9,s=1,v=1,C=1;AQIDBA==");
+    assert_eq!(t.placements()[0].placement, 3);
+    t.feed(b"\x1b[?1049h");
+    send(&mut t, "a=T,i=8,s=1,v=1,C=1;AQIDBA==");
+    assert_eq!(t.placements()[0].placement, 1);
+    t.feed(b"\x1bc");
+    send(&mut t, "a=T,i=7,s=1,v=1,C=1;AQIDBA==");
+    assert_eq!(t.placements()[0].placement, 0);
+}
+
+#[test]
+fn relative_placement_keeps_its_automatic_parent() {
+    let mut t = term(64);
+    send(&mut t, "a=T,i=7,s=1,v=1,C=1;AQIDBA==");
+    t.feed(b"\x1b[2;2H");
+    send(&mut t, "a=T,i=8,s=1,v=1,C=1;AQIDBA==");
+    t.feed(b"\x1b[3;3H");
+    send(&mut t, "a=p,i=8,C=1");
+    send(&mut t, "a=T,i=9,P=8,s=1,v=1,C=1;AQIDBA==");
+    send(&mut t, "a=p,i=8,p=1,C=1");
+    restore(&mut t);
+    let placements = t.placements();
+    let child = placements.iter().find(|d| d.image == 9).unwrap();
+    assert_eq!((child.col, child.row), (1, 1));
+    send(&mut t, "a=d,d=p,x=2,y=2");
+    assert!(!t.placements().iter().any(|d| d.image == 9));
+    assert_eq!(t.placements().iter().filter(|d| d.image == 8).count(), 2);
+}
+
+#[test]
+fn wrapping_automatic_ids_replace_only_the_matching_internal_key() {
+    let mut t = term(64);
+    send(&mut t, "a=T,i=7,s=1,v=1,C=1;AQIDBA==");
+    t.rasters.as_mut().unwrap().banks[0].next_placement = u32::MAX;
+    restore(&mut t);
+    send(&mut t, "a=p,i=7,C=1");
+    assert_eq!(t.placements()[1].placement, u32::MAX);
+    restore(&mut t);
+    send(&mut t, "a=p,i=7,C=1");
+    assert_eq!(t.placements().len(), 2);
+    assert_eq!(t.placements()[1].placement, 0);
+    restore(&mut t);
+}
+
+#[test]
+fn snapshot_rejects_inconsistent_placement_keys() {
+    let mut t = term(64);
+    send(&mut t, "a=T,i=7,s=1,v=1,C=1;AQIDBA==");
+    send(&mut t, "a=p,i=7,C=1");
+    send(&mut t, "a=p,i=7,p=1,C=1");
+    send(&mut t, "a=T,i=8,P=7,Q=1,s=1,v=1;AQIDBA==");
+    // Force the explicit ID table without editing the wire commands.
+    t.rasters.as_mut().unwrap().banks[0].next_placement = 99;
+    let valid = t.snapshot().unwrap();
+    for (index, id, parent) in [(1, 0, 0), (2, 3, 0), (0, 0, 4), (3, 2, 1)] {
+        let mut t = Terminal::restore(&valid).unwrap();
+        let p = &mut t.rasters.as_mut().unwrap().banks[0].placements[index];
+        p.internal = id;
+        p.parent_internal = parent;
+        assert!(matches!(Terminal::restore(&t.snapshot().unwrap()), Err(crate::SnapshotError::Invalid)));
+    }
+    let p = &mut t.rasters.as_mut().unwrap().banks[0].placements[3];
+    p.cmd.set(b'Q', 0);
+    p.parent_internal = 42;
+    assert!(matches!(Terminal::restore(&t.snapshot().unwrap()), Err(crate::SnapshotError::Invalid)));
 }

@@ -133,6 +133,19 @@ pub(crate) struct Placement {
     pub image: u32,
     pub pin: u32,
     pub cmd: Command,
+    // Keep wire IDs intact for replies and explicit Q and p lookups.
+    pub internal: u32,
+    pub parent_internal: u32,
+}
+
+impl Placement {
+    pub fn key(&self) -> (u32, u64) {
+        (self.image, wrap::placement_rank(self.cmd.get(b'p'), self.internal))
+    }
+
+    pub fn parent(&self) -> (u32, u64) {
+        (self.cmd.get(b'P'), wrap::placement_rank(self.cmd.get(b'Q'), self.parent_internal))
+    }
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -141,6 +154,7 @@ pub(crate) struct Bank {
     pub placements: Vec<Placement>,
     pub pending: Option<(Command, Vec<u8>)>,
     pub next: u32,
+    pub next_placement: u32,
     pub pin: u32,
 }
 
@@ -162,6 +176,37 @@ impl Engine {
 }
 
 impl Bank {
+    // A display erase or alternate screen clear retains the ID allocator.
+    pub fn clear_screen(&mut self) {
+        *self = Self { next_placement: self.next_placement, ..Self::default() };
+    }
+
+    pub fn allocate_placement(&mut self, cmd: &Command) -> u32 {
+        // Sixel uses an empty command and has no Kitty placement identity.
+        if cmd.0.is_empty() || cmd.get(b'p') != 0 {
+            return 0;
+        }
+        let id = self.next_placement;
+        self.next_placement = wrap::next_placement(id);
+        id
+    }
+
+    pub fn needs_placement_ids(&self) -> bool {
+        let mut next = 0;
+        for p in &self.placements {
+            if p.parent_internal != 0 {
+                return true;
+            }
+            if !p.cmd.0.is_empty() && p.cmd.get(b'p') == 0 {
+                if p.internal != next {
+                    return true;
+                }
+                next += 1;
+            }
+        }
+        next != self.next_placement
+    }
+
     pub fn image(&self, id: u32) -> Option<&Image> {
         self.images.iter().find(|i| i.id == id)
     }
@@ -228,7 +273,7 @@ impl Bank {
 
     // Resolve an omitted Q once, before the child is installed. Named placements
     // take priority, with the lowest ID winning. Zero denotes an anonymous parent.
-    fn bind_parent(&self, id: u32, c: &mut Command) -> Result<()> {
+    fn bind_parent(&self, id: u32, c: &mut Command) -> Result<u32> {
         let parent = c.get(b'P');
         if self.image(parent).is_none() {
             return Err("ENOPARENT: parent image not found");
@@ -238,11 +283,9 @@ impl Bank {
             .placements
             .iter()
             .filter(|p| p.image == parent && (requested == 0 || p.cmd.get(b'p') == requested))
-            .min_by_key(|p| {
-                let n = p.cmd.get(b'p');
-                (n == 0, n)
-            })
+            .min_by_key(|p| p.key())
             .ok_or("ENOPARENT: parent placement not found")?;
+        let internal = ancestor.internal;
         c.set(b'Q', ancestor.cmd.get(b'p') as i64);
         let pid = c.get(b'p');
         for depth in 1..=8 {
@@ -253,15 +296,14 @@ impl Bank {
                     "ECYCLE: parent chain creates a cycle"
                 });
             }
-            let next = ancestor.cmd.get(b'P');
-            if next == 0 {
-                return Ok(());
+            let next = ancestor.parent();
+            if next.0 == 0 {
+                return Ok(internal);
             }
-            let q = ancestor.cmd.get(b'Q');
             ancestor = self
                 .placements
                 .iter()
-                .find(|p| p.image == next && p.cmd.get(b'p') == q)
+                .find(|p| p.key() == next)
                 .ok_or("ENOENT: parent chain ancestor not found")?;
         }
         Err("ETOODEEP: parent chain too deep")
@@ -272,12 +314,12 @@ impl Bank {
             let keys: std::collections::BTreeSet<_> = self
                 .placements
                 .iter()
-                .map(|p| (p.image, p.cmd.get(b'p')))
+                .map(Placement::key)
                 .collect();
             let mut removed = std::collections::BTreeSet::new();
             self.placements.retain(|p| {
                 let parent = p.cmd.get(b'P');
-                if parent == 0 || keys.contains(&(parent, p.cmd.get(b'Q'))) {
+                if parent == 0 || keys.contains(&p.parent()) {
                     return true;
                 }
                 removed.insert(p.image);
@@ -302,14 +344,14 @@ impl Bank {
         if relative && virtual_image {
             return Err("EINVAL: virtual placement cannot refer to a parent");
         }
-        if relative {
-            self.bind_parent(id, &mut c)?;
-        }
+        let parent_internal = if relative { self.bind_parent(id, &mut c)? } else { 0 };
         let pid = c.get(b'p');
-        if pid != 0 {
-            self.placements
-                .retain(|p| p.image != id || p.cmd.get(b'p') != pid);
-        }
+        // Replacing an explicit ID must never remove a same-numbered
+        // automatic placement. Rollover can reuse an automatic key.
+        let internal = if pid == 0 { self.next_placement } else { 0 };
+        self.placements.retain(|p| {
+            p.image != id || p.internal != internal || p.cmd.get(b'p') != pid
+        });
         if self.placements.len() >= 4096 {
             return Err(LARGE);
         }
@@ -333,7 +375,10 @@ impl Bank {
                 t.cursor.pending = false;
             }
         }
+        let internal = self.allocate_placement(&c);
         self.placements.push(Placement {
+            internal,
+            parent_internal,
             image: id,
             pin,
             cmd: c,
@@ -351,7 +396,7 @@ impl Bank {
         for (index, draw) in self.draws(t).iter().enumerate() {
             let hit = match mode {
                 b'a' => draw.visible && self.placements[index].pin != 0,
-                b'i' | b'n' => draw.image == id && (pid == 0 || pid == draw.placement),
+                b'i' | b'n' => draw.image == id && (pid == 0 || pid == self.placements[index].cmd.get(b'p')),
                 b'r' => (c.get(b'x')..=c.get(b'y')).contains(&draw.image),
                 b'z' => !draw.virtual_image && draw.z == c.get(b'z') as i32,
                 b'c' => draw.contains(t.cursor.x as i32, t.cursor.y as i32),
@@ -604,7 +649,7 @@ impl Terminal {
         if let Some(engine) = &mut self.rasters {
             let bank = &mut engine.banks[alt];
             if clear {
-                *bank = Bank::default();
+                bank.clear_screen();
             }
             bank.reconcile(self.history.iter_mut().chain(&mut self.grid.rows));
         }

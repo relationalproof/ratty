@@ -1,6 +1,6 @@
 //! Kitty Unicode placeholder grid. Protocol values from the Kitty row/column
 //! diacritic table distributed with the pinned libghostty-vt 1.0.0 sources.
-use super::{Draw, Terminal};
+use super::{Bank, Draw, Terminal};
 use crate::Color;
 
 const MARKS: &[u32] = &[
@@ -42,24 +42,31 @@ fn number(c: Color) -> u32 {
 impl Terminal {
     /// Expand virtual placements into clipped, single-cell draws in viewport order.
     pub fn image_tiles(&self) -> Vec<Draw> {
-        let mut result = self.placements();
-        if !result.iter().any(|d| d.virtual_image) {
-            return result;
+        let Some(bank) = self.bank() else { return Vec::new() };
+        let mut result = bank.draws(self);
+        if result.iter().any(|d| d.virtual_image) {
+            let tiles = self.virtual_tiles(bank, &result);
+            result.retain(|d| !d.virtual_image);
+            result.extend(tiles.into_iter().map(|(_, tile)| tile));
         }
-        let tiles = self.virtual_tiles(&result);
-        result.retain(|d| !d.virtual_image);
-        result.extend(tiles);
         result.sort_by_key(|d| d.z);
         result
     }
 
-    pub(super) fn virtual_tiles(&self, draws: &[Draw]) -> Vec<Draw> {
+    pub(super) fn virtual_tiles(&self, bank: &Bank, draws: &[Draw]) -> Vec<(usize, Draw)> {
         let mut result = Vec::new();
         let mut by_id = std::collections::BTreeMap::new();
-        for d in draws {
+        for (i, d) in draws.iter().enumerate() {
             if d.virtual_image {
-                by_id.insert((d.image, d.placement), d.clone());
-                by_id.insert((d.image, 0), d.clone());
+                let p = &bank.placements[i];
+                let named = p.cmd.get(b'p');
+                if named != 0 {
+                    by_id.insert((d.image, named), i);
+                }
+                let default = by_id.entry((d.image, 0)).or_insert(i);
+                if p.key() < bank.placements[*default].key() {
+                    *default = i;
+                }
             }
         }
         for (y, row) in self.viewport().iter().enumerate() {
@@ -95,14 +102,15 @@ impl Terminal {
                 if high > 255 {
                     return;
                 }
-                if let Some(d) = by_id.get(&(id | (high << 24), pid)) {
+                if let Some(&index) = by_id.get(&(id | (high << 24), pid)) {
+                    let d = &draws[index];
                     if c < d.columns && r < d.rows {
                         let mut tile = d.clone();
                         tile.col = x as i32 - c as i32;
                         tile.row = y as i32 - r as i32;
                         tile.clip = Some((x, y as u32));
                         tile.visible = true;
-                        result.push(tile);
+                        result.push((index, tile));
                     }
                 }
             });

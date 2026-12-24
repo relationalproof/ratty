@@ -6,7 +6,7 @@ use parser::State;
 use std::sync::Arc;
 
 use graphics::kitty::{Command, Engine, Image, Placement};
-pub const SNAPSHOT_VERSION: u16 = 4;
+pub const SNAPSHOT_VERSION: u16 = 5;
 const MAGIC: &[u8] = b"RATTYVT\0";
 const LIMIT: usize = 128 << 20;
 
@@ -534,6 +534,7 @@ impl Terminal {
     pub fn snapshot_version(&self) -> u16 {
         match &self.rasters {
             None => 1,
+            Some(engine) if engine.banks.iter().any(|bank| bank.needs_placement_ids()) => 5,
             Some(engine) if engine.banks.iter().any(|bank| {
                 bank.images.iter().any(|image| image.completed != 0)
             }) => 4,
@@ -622,6 +623,15 @@ impl Terminal {
                 for bank in &e.banks {
                     for image in &bank.images {
                         w.number(image.completed);
+                    }
+                }
+            }
+            if version >= 5 {
+                for bank in &e.banks {
+                    w.number(bank.next_placement);
+                    for p in &bank.placements {
+                        w.number(p.internal);
+                        w.number(p.parent_internal);
                     }
                 }
             }
@@ -832,6 +842,27 @@ impl Reader<'_> {
                     }
                 }
             }
+            if version >= 5 {
+                for bank in &mut engine.banks {
+                    bank.next_placement = self.number()?;
+                    let mut keys = std::collections::BTreeSet::new();
+                    for p in &mut bank.placements {
+                        p.internal = self.number()?;
+                        p.parent_internal = self.number()?;
+                        if p.internal != 0 && (p.cmd.0.is_empty() || p.cmd.get(b'p') != 0)
+                            || p.parent_internal != 0 && (p.cmd.get(b'P') == 0 || p.cmd.get(b'Q') != 0)
+                            || !keys.insert(p.key())
+                        {
+                            return None;
+                        }
+                    }
+                    for p in &bank.placements {
+                        if p.cmd.get(b'P') != 0 && !keys.contains(&p.parent()) {
+                            return None;
+                        }
+                    }
+                }
+            }
             Some(Box::new(engine))
         } else {
             None
@@ -1008,11 +1039,19 @@ impl Reader<'_> {
             for _ in 0..count {
                 let image = self.number()?;
                 bank.image(image)?;
-                bank.placements.push(Placement {
-                    image,
-                    pin: self.number()?,
-                    cmd: self.command()?,
-                });
+                let pin = self.number()?;
+                let cmd = self.command()?;
+                // Versions 2 through 4 stored only wire IDs. Reconstruct the
+                // dense sequence in insertion order until a v5 suffix overrides it.
+                let internal = bank.allocate_placement(&cmd);
+                let parent_internal = if cmd.get(b'P') != 0 && cmd.get(b'Q') == 0 {
+                    bank.placements.iter()
+                        .find(|p| p.image == cmd.get(b'P') && p.cmd.get(b'p') == 0)
+                        .map_or(0, |p| p.internal)
+                } else {
+                    0
+                };
+                bank.placements.push(Placement { image, pin, cmd, internal, parent_internal });
             }
         }
         Some(e)
