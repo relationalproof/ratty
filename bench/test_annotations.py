@@ -1,10 +1,24 @@
 """Compare clipboard callbacks, cell annotations, selections, and search."""
 import unittest
 
+from input_check import mouse
 from probes import decode, session
 
 
 class Annotations(unittest.TestCase):
+    def test_reset_mouse_tracking(self):
+        with session("ratty") as a, session("ghostty") as b:
+            for command in [(8, 4), b"\x1b[?1003h\x1b[?1006h"]:
+                self.assertEqual(a(command)[2], b(command)[2])
+            motion = mouse(2, 0, 12, 47)
+            results = []
+            for request in [mouse(0, 1, 0, 0), motion, motion, b"m", motion]:
+                reply = a(request, host_input=True)[2]
+                self.assertEqual(reply, b(request, host_input=True)[2])
+                results.append(reply)
+            self.assertTrue(results[1])
+            self.assertEqual(results[2:], [b"", b"", results[1]])
+
     def test_kitty_clipboard(self):
         sequences = [
             ["type=read:id=7;dGV4dC9wbGFpbg=="],

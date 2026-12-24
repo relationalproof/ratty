@@ -9,7 +9,7 @@ The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty exposes a native
 The [inventory script](bench/inventory.py) reads the installed public headers from the pinned reference build. Its [machine-readable inventory](bench/inventory.json) includes each external function name, every mode name and number, and the observed DECRQM states. The strict job checks the inventory for drift.
 
 - **Mode reports** matched for 43 of 43 mode declarations at 250 checkpoints. Each of four ANSI modes has initial, set, reset, and RIS checkpoints. Each of 39 DEC modes also has save and restore checkpoints. The test compares complete frames and reply bytes after each operation. Code 1 means set and code 2 means reset. Mode 3 stays reset without permission from mode 40. The clipboard test host enables reporting for 5522.
-- **Public API use** covers 103 of 214 distinct `GHOSTTY_API` functions (48.1%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. The selection checks use six selection operations plus coordinate conversion.
+- **Public API use** covers 116 of 214 distinct `GHOSTTY_API` functions (54.2%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. The selection checks use six selection operations plus coordinate conversion.
 - **Behavioral results** use separate denominators for fixed streams, host events, generated sessions, and feature-specific checks. A matching mode report alone cannot establish implementation of all associated behavior.
 
 <details>
@@ -26,11 +26,11 @@ The [inventory script](bench/inventory.py) reads the installed public headers fr
 | grid_ref.h | 5 | 5 |
 | grid_ref_tracked.h | 0 | 5 |
 | key/encoder.h | 4 | 5 |
-| key/event.h | 9 | 16 |
+| key/event.h | 16 | 16 |
 | kitty_graphics.h | 14 | 17 |
 | modes.h | 0 | 1 |
-| mouse/encoder.h | 5 | 6 |
-| mouse/event.h | 6 | 11 |
+| mouse/encoder.h | 6 | 6 |
+| mouse/event.h | 11 | 11 |
 | osc.h | 0 | 8 |
 | paste.h | 3 | 3 |
 | render.h | 12 | 27 |
@@ -65,7 +65,7 @@ Both the native Rattle probe and [C ABI 1](bench/abi_input.py) run the following
 | Paste and focus | Matched | Mode 2004 frames paste data. Mode 1004 gates focus reports. The tests compare control replacement, multiline text, embedded terminators, Unicode, and empty input. [88 text paste transactions](bench/test_substitution.py) check conservative and mode-aware confirmation, explicit approval, and actual PTY writes. |
 | Clipboard policy | Host | The host reads the clipboard, checks consent, and sends approved bytes. The host approves or rejects each OSC 52 request. Opt-in Kitty packet handling covers read requests, write fragments, commits, and aborts. The host owns grants and transaction storage. |
 
-The [input comparison](bench/input_check.py) sends identical state changes to both terminals before encoding events. It checks the complete byte sequence, including empty results. The [release counts](bench/input_counts.json) cover **138,120 events**.
+The [input comparison](bench/input_check.py) sends identical state changes to both terminals before encoding events. The reference adapter reads every key and mouse event back before encoding, including cleared buttons on reused mouse events. A separate [reset check](bench/test_annotations.py) verifies that a duplicate motion becomes reportable again after resetting the encoder. The corpus checks the complete byte sequence, including empty results. The [release counts](bench/input_counts.json) cover **138,120 events**.
 
 | Input group | Compared |
 | --- | ---: |

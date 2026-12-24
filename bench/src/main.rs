@@ -326,6 +326,7 @@ impl Engine {
                     text: std::str::from_utf8(&data[10..]).unwrap(),
                 }));
             }
+            b'm' => self.1.reset(),
             b'M' => {
                 out.extend(self.1.encode(
                     &self.0,

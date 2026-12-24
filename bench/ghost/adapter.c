@@ -18,6 +18,7 @@
 typedef struct {
   GhosttyTerminal t;
   GhosttyMouseEncoder mouse;
+  GhosttyMouseEvent pointer;
   bool refresh_mouse;
   GhosttyRenderState frame;
   GhosttyRenderStateRowIterator rows;
@@ -215,6 +216,8 @@ Probe *probe_new(uint16_t cols, uint16_t rows, size_t history) {
 }
 
 static void release_terminal(Probe *p) {
+  if (p->pointer)
+    ghostty_mouse_event_free(p->pointer);
   if (p->mouse)
     ghostty_mouse_encoder_free(p->mouse);
   if (p->frame) {
@@ -224,6 +227,7 @@ static void release_terminal(Probe *p) {
   }
   ghostty_terminal_free(p->t);
   p->mouse = NULL;
+  p->pointer = NULL;
   p->frame = NULL;
   p->cells = NULL;
   p->rows = NULL;
@@ -789,11 +793,25 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     CHECK(ghostty_key_event_set_unshifted_codepoint(event, cp));
     CHECK(ghostty_key_event_set_utf8(event,
                                      (GhosttyString){data + 10, len - 10}));
+    GhosttyString text = ghostty_key_event_get_utf8(event);
+    if (ghostty_key_event_get_key(event) != data[1] ||
+        ghostty_key_event_get_action(event) != data[2] ||
+        ghostty_key_event_get_mods(event) != data[3] ||
+        ghostty_key_event_get_consumed_mods(event) != data[4] ||
+        ghostty_key_event_get_composing(event) != (data[5] != 0) ||
+        ghostty_key_event_get_unshifted_codepoint(event) != cp ||
+        text.len != len - 10 ||
+        (text.len && memcmp(text.ptr, data + 10, text.len)))
+      abort();
     CHECK(ghostty_key_encoder_encode(encoder, event, buf, sizeof buf, &n));
     ghostty_key_event_free(event);
     ghostty_key_encoder_free(encoder);
     break;
   }
+  case 'm':
+    if (p->mouse)
+      CHECK(ghostty_mouse_encoder_reset(p->mouse));
+    break;
   case 'M': {
     if (len != 13)
       abort();
@@ -820,19 +838,30 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     }
     CHECK(ghostty_mouse_encoder_set(
         p->mouse, GHOSTTY_MOUSE_ENCODER_OPT_ANY_BUTTON_PRESSED, &held));
-    GhosttyMouseEvent event;
-    CHECK(ghostty_mouse_event_new(NULL, &event));
+    if (!p->pointer)
+      CHECK(ghostty_mouse_event_new(NULL, &p->pointer));
+    GhosttyMouseEvent event = p->pointer;
     CHECK(ghostty_mouse_event_set_action(event, data[1]));
     if (data[2])
       CHECK(ghostty_mouse_event_set_button(event, data[2]));
+    else
+      CHECK(ghostty_mouse_event_clear_button(event));
     CHECK(ghostty_mouse_event_set_mods(event, data[3]));
     int32_t x, y;
     memcpy(&x, data + 5, 4);
     memcpy(&y, data + 9, 4);
     CHECK(
         ghostty_mouse_event_set_position(event, (GhosttyMousePosition){x, y}));
+    GhosttyMouseButton button;
+    GhosttyResult got = ghostty_mouse_event_get_button(event, &button);
+    GhosttyMousePosition pos = ghostty_mouse_event_get_position(event);
+    if ((data[2] ? (got != GHOSTTY_SUCCESS || button != data[2])
+                 : got != GHOSTTY_NO_VALUE) ||
+        ghostty_mouse_event_get_mods(event) != data[3] ||
+        ghostty_mouse_event_get_action(event) != data[1] ||
+        pos.x != (float)x || pos.y != (float)y)
+      abort();
     CHECK(ghostty_mouse_encoder_encode(p->mouse, event, buf, sizeof buf, &n));
-    ghostty_mouse_event_free(event);
     break;
   }
   default:
