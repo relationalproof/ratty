@@ -19,7 +19,7 @@ if [[ ${wasm:-false} == true ]]; then
 fi
 rustc "${common[@]}" --crate-name osc7501 --crate-type rlib \
     "$out/osc7501/lib.rs" -o "$out/libosc7501.rlib"
-sed -E '/^#!\[targets|^#\[total\]|^    (ensures|requires).*\}$/s/.*//; /^    ensures \{$/,/^    \}$/s/.*//' \
+sed -E '/^#!\[targets|^ghost |^#\[total\]|^    (ensures|requires).*\}$/s/.*//; /^    ensures \{$/,/^    \}$/s/.*//' \
     experiments/wrap/src/lib.rt > "$out/wrap.rs"
 rustc "${common[@]}" "${profile[@]}" --crate-name wrap --crate-type rlib "$out/wrap.rs" -o "$out/libwrap.rlib"
 if [[ ${wasm:-false} == true || ${windows:-false} == true ]]; then

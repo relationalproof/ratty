@@ -29,10 +29,12 @@ impl Layout {
         assert!(rows > 0 && page > 0 && limit <= super::MAX_CELLS as u64 - rows);
         assert!(kept <= rows + limit);
         let (evict, retained) = wrap::retain_row(kept, rows, limit, page);
-        for _ in 0..evict {
+        for _ in 1..evict {
             self.continued = self.lines.pop_front().unwrap().wrapped;
         }
-        self.lines.push_back(row);
+        if let Some(victim) = wrap::enqueue_row(&mut self.lines, row, evict != 0) {
+            self.continued = victim.wrapped;
+        }
         debug_assert_eq!(self.lines.len(), retained as usize);
         self.count += 1;
     }

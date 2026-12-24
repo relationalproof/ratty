@@ -1,6 +1,7 @@
 // Bounded terminal state transitions shared with the VT core.
 #![targets("x86_64-linux")]
 
+ghost { from native.List use get_elem? };
 /// Return (new column, new pending flag, wrap before drawing this glyph).
 #[total]
 pub fn print_one(cols: u16, x: u16, pending: bool) -> (u16, bool, bool)
@@ -585,4 +586,43 @@ fn transfer_contents() {
     assert_eq!(history.pop_front(), Some(11));
     assert_eq!(history.pop_front(), Some(12));
     assert_eq!(row, 13);
+}
+
+/// Keep the exact surviving suffix and append the next physical row.
+/// For a multirow eviction, the caller first discards all but the last victim.
+#[inline]
+#[total]
+pub fn enqueue_row<T>(rows: &mut std::collections::VecDeque<T>, row: T, evict: bool) -> Option<T>
+    ensures suffix { rows.new ≡ (cond evict (drop 1 rows.old) rows.old) ++ [ row ] }
+    ensures victim { result ≡ cond evict (get_elem? rows.old 0) None }
+{
+    let victim = if evict { rows.pop_front() } else { None };
+    rows.push_back(row);
+    victim
+}
+
+/// Install both halves of a wrapped glyph in order and return the displaced cells.
+#[inline]
+#[total]
+pub fn install_wide<T>(pair: &mut [T], head: T, tail: T) -> (T, T)
+    requires two { length pair.old ≡ 2 }
+    ensures glyph { pair.new ≡ [ head, tail ] }
+    ensures displaced { pair.old ≡ [ result.0, result.1 ] }
+{
+    let first = std::mem::replace(&mut pair[0], head);
+    let second = std::mem::replace(&mut pair[1], tail);
+    (first, second)
+}
+
+#[test]
+fn ordered_transfers() {
+    let mut rows = std::collections::VecDeque::new();
+    assert_eq!(enqueue_row(&mut rows, 1, true), None);
+    assert_eq!(enqueue_row(&mut rows, 2, false), None);
+    assert_eq!(enqueue_row(&mut rows, 3, true), Some(1));
+    assert_eq!(rows.pop_front(), Some(2));
+    assert_eq!(rows.pop_front(), Some(3));
+    let mut row = [1, 2, 3, 4];
+    assert_eq!(install_wide(&mut row[1..3], 5, 6), (2, 3));
+    assert_eq!(row, [1, 5, 6, 4]);
 }

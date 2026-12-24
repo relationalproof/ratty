@@ -142,7 +142,7 @@ impl Terminal {
             let start = self.left_margin as usize;
             target.unlink(start, style.bg);
             target.unlink(start + 1, style.bg);
-            target.cells[start + 1] = Cell {
+            let tail = Cell {
                 annotation: super::Annotation {
                     anchor: 0,
                     pin: 0,
@@ -152,7 +152,7 @@ impl Terminal {
                 kind: CellKind::Tail,
                 style,
             };
-            target.cells[start] = head;
+            wrap::install_wide(&mut target.cells[start..start + 2], head, tail);
             self.cursor.x = (self.left_margin + 2).min(self.right_margin);
             self.cursor.pending = self.left_margin + 1 == self.right_margin;
             self.dirty[y] = true;
