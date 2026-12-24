@@ -77,6 +77,32 @@ The stage-one compiler can emit baseline objects and MIR but cannot run a verdic
 
 The AArch64 backend in this revision supports dynamic trait tables. Darwin uses the original standard library MIR, including the standard panic hook. The executable builds use the unmodified backend. Only the layout export driver uses the extension described below.
 
+## Hybrid ABI 1 libraries
+
+The experimental hybrid packages expose the same 23 [ABI 1 symbols](abi/v1.symbols) as the portable libraries. The [Rust declarations](experiments/layout/hybrid.rs) route six VT operations to the Rattle object in the same library. These operations compute the history limit, history pull, resize row, reflow span, image budget, and clipped image span. The seventh standalone function, cursor clamping, has no direct VT caller. Rustc compiles the remaining VT and host code. Applications need only the selected ABI library at runtime.
+
+After the [Linux cross build](#reproduce-on-linux), use Rust 1.99.1, C and C++ compilers, and zlib development headers. Install MinGW-w64 and LLVM for the Windows steps.
+
+```sh
+export RUSTUP_TOOLCHAIN=1.99.1 RATTY_ABI_BACKEND=hybrid
+rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target x86_64-pc-windows-gnu
+./abi/check.sh
+./abi/package.sh
+./abi/windows.sh
+```
+
+For Apple Silicon, copy the Linux job's `cross-replay` artifact into `build/cross` in a checkout at the same commit. It includes `ratty_layout.macos.o` and the matching license files. On the Mac, run the following commands.
+
+```sh
+./tools/bootstrap.sh --coverage-only
+export RUSTUP_TOOLCHAIN=1.99.1 RATTY_ABI_BACKEND=hybrid
+rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+./abi/check.sh
+./abi/package.sh
+```
+
+Each build verifies the six external references in the VT archive before linking and checks the public symbols of the resulting library. The [workflow](.github/workflows/cross.yml) runs the VT unit suite, C consumers, and Python input comparison on the destination hosts. Windows runs the executables in `build/windows-hybrid` beside the extracted DLL. Linux and macOS use `build/abi-hybrid`. The final linked images have no AnTT verdict. Keep the standalone layout library for testing its separate experimental C interface.
+
 ## Experimental layout libraries
 
 The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll` and `ratty_layout.lib` for Windows x86-64, and `libratty_layout.dylib` for Apple Silicon. Use the [C header](experiments/layout/ratty_layout.h) with the matching library. The release archive `ratty-layout-experimental.tar.gz` contains all three targets. The seven functions have no terminal handles, allocator, or dependencies on the ABI 1 library.

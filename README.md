@@ -17,7 +17,7 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
 - Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.14.0 expands the [public reference adapter](COMPATIBILITY.md) to 193 of 214 libghostty-vt functions (90.2%).** New checks cover streamed snapshots, dirty rows, color parsing, and Unicode widths. [AnTT contracts](TESTING.md#native-rattle) verify compact cell copies and ordered transfers into history. The [experimental Rattle libraries](CROSS.md#experimental-layout-libraries) now update a caller-owned history counter on Linux, Windows, and Apple Silicon.
+**v0.15.0 expands the [public reference adapter](COMPATIBILITY.md) to 193 of 214 libghostty-vt functions (90.2%).** New checks cover word selection, cursor key overrides, and image layers. [AnTT contracts](TESTING.md#native-rattle) verify row order during a reflow append and the replacement of both cells of a widened glyph. [Experimental hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) embed Rattle layout code in the rustc implementation on Linux x86-64, Windows x86-64, and Apple Silicon.
 
 Download [ABI 1](BINDINGS.md) for Linux x86-64, Linux ARM64, Apple Silicon macOS, or Windows x86-64. Try the [WebAssembly terminal](BINDINGS.md#webassembly-and-webgl-2) in a browser or run a shell with the [interactive GTK terminal](BINDINGS.md#interactive-desktop-terminal).
 
@@ -28,7 +28,7 @@ The native API has a [documented core](ABI.md#compatibility-contract). Ratty mat
 Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
-git clone --branch v0.14.0 https://github.com/relationalproof/ratty.git
+git clone --branch v0.15.0 https://github.com/relationalproof/ratty.git
 cd ratty
 ./tools/bootstrap.sh
 ./check.sh
@@ -54,7 +54,7 @@ The replay command takes optional positional arguments in order, with defaults o
 A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
 
 ```starlark
-bazel_dep(name = "ratty", version = "0.14.0")
+bazel_dep(name = "ratty", version = "0.15.0")
 bazel_dep(name = "rattle")
 bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "ratty", path = "../ratty")
@@ -104,7 +104,7 @@ let block = Selection {
 assert_eq!(term.extract(block).unwrap(), "he\nWo");
 ```
 
-Selections use inclusive, zero-based cell positions in the active history followed by the viewport. Use `select_line(point)` for a soft-wrapped line or `select_all()` for the retained text. Both trim outer spaces and tabs and return an optional range. Use `set_selection(Some(hit))` to track endpoints on the active screen. Resolve them with `selection()` after scrolling or resizing. Losing either endpoint invalidates the selection. Use `set_selection(None)` to clear it. For large histories, `start_search(needle, limit)` creates a reader that borrows the terminal. Call `advance(rows)` to collect each batch until `finished()` returns true. Search returns overlapping matches in reading order and folds ASCII case. A partial grapheme match selects the whole glyph. [Host integration](HOST.md#annotations-and-clipboard) covers link targets, prompt markers, and clipboard approval.
+Selections use inclusive, zero-based cell positions in the active history followed by the viewport. Use [`select_word(point)` or `select_word_between(start, end)`](HOST.md) for word selection across soft wraps. Use `select_line(point)` for a soft-wrapped line or `select_all()` for the retained text. Both trim outer spaces and tabs and return an optional range. Use `set_selection(Some(hit))` to track endpoints on the active screen. Resolve them with `selection()` after scrolling or resizing. Losing either endpoint invalidates the selection. Use `set_selection(None)` to clear it. For large histories, `start_search(needle, limit)` creates a reader that borrows the terminal. Call `advance(rows)` to collect each batch until `finished()` returns true. Search returns overlapping matches in reading order and folds ASCII case. A partial grapheme match selects the whole glyph. [Host integration](HOST.md#annotations-and-clipboard) covers link targets, prompt markers, and clipboard approval.
 
 ### Encoding host input
 

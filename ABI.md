@@ -1,6 +1,6 @@
 # Embedding Ratty from C and C++
 
-Ratty v0.14.0 supports ABI 1 on x86-64 Linux, ARM64 Linux, and Apple Silicon macOS, with a preview for Windows x86-64. See the [bindings and release files](BINDINGS.md). The [header](abi/ratty.h) and [export list](abi/v1.symbols) define a separate Ratty interface. Applications using Ghostty handles must adapt their calls. The native Rattle library remains available as `//vt:ratty_vt`.
+Ratty v0.15.0 supports ABI 1 on x86-64 Linux, ARM64 Linux, and Apple Silicon macOS, with a preview for Windows x86-64. See the [bindings and release files](BINDINGS.md). The [header](abi/ratty.h) and [export list](abi/v1.symbols) define a separate Ratty interface. Applications using Ghostty handles must adapt their calls. The native Rattle library remains available as `//vt:ratty_vt`.
 
 ## Build and link
 
@@ -47,11 +47,15 @@ python3 -B tests/abi_checkpoints.py --seed 7501 --cases 5000
 
 The [Bazel target](abi/BUILD.bazel) joins a shared image to the same [ABI implementation](abi/lib.rs) and VT sources as the portable build. Load only the joined `//abi:libratty.so.1` or the copy in `build/abi-rattle`. It uses Rattle's allocator and zip library. The package is `build/ratty-abi1-rattle-linux-x86_64.tar.gz`. Unset `RATTY_ABI_BACKEND` and `RATTY_LIBRARY` to return to the default rustc build.
 
-Choose one implementation per process. Both share the ABI 1 SONAME. The Rattle library stays loaded for the lifetime of the process so foreign thread destructors can release runtime state. Never transfer a handle or borrowed pointer between library instances. Use a snapshot for that handoff. Calls must return on the entering thread and cannot run from a signal handler. The [upstream hosted linker](https://github.com/relationalproof/rattle/blob/5584ef617bb750a2ec46247d2822e75f1314264c/rattle/compiler/backend/abi/ffi/README.md) issues no verdict for joined libraries. The native VT tests and proof checks run separately. This backend is experimental.
+Choose one implementation per process. The Linux variants share the ABI 1 SONAME. The Rattle library stays loaded for the lifetime of the process so foreign thread destructors can release runtime state. Never transfer a handle or borrowed pointer between library instances. Use a snapshot for that handoff. Calls must return on the entering thread and cannot run from a signal handler. The [upstream hosted linker](https://github.com/relationalproof/rattle/blob/5584ef617bb750a2ec46247d2822e75f1314264c/rattle/compiler/backend/abi/ffi/README.md) issues no verdict for joined libraries. The native VT tests and proof checks run separately. This backend is experimental.
+
+## Hybrid layout preview
+
+The [hybrid builds](CROSS.md#hybrid-abi-1-libraries) embed six Rattle layout operations in the rustc ABI 1 implementation on Linux x86-64, Windows x86-64, and Apple Silicon. Use the existing header and link commands for the target platform. The layout symbols stay private. Each archive includes the matching Rattle notices. Choose one variant per process and keep its handles local to that library.
 
 ## Windows x86-64 preview
 
-The [Windows build](abi/windows.sh) cross-compiles the same VT sources on Linux with rustc, MinGW-w64, and the locked Rust inflater used by WebAssembly. It preserves panic unwinding for the ABI error boundary. The [RattleNative executables](CROSS.md) use a separate toolchain. The pinned Rattle linker produces executables and can import foreign functions. The [experimental layout DLL](CROSS.md#experimental-layout-libraries) exports five scalar operations and has no terminal handles.
+The [Windows build](abi/windows.sh) cross-compiles the same VT sources on Linux with rustc, MinGW-w64, and the locked Rust inflater used by WebAssembly. It preserves panic unwinding for the ABI error boundary. The [RattleNative executables](CROSS.md) use a separate toolchain. The pinned Rattle linker produces executables and can import foreign functions. The [experimental layout DLL](CROSS.md#experimental-layout-libraries) exports seven operations and has no terminal handles.
 
 After `./tools/bootstrap.sh --coverage-only`, install `gcc-mingw-w64-x86-64` and `llvm` on Ubuntu. Use the same Rust version as above.
 

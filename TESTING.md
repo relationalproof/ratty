@@ -129,11 +129,11 @@ export PATH="$(rustc --print sysroot)/lib/rustlib/$host/bin:$PATH"
 
 To include native verification, run `./check.sh --coverage` with rustc supporting edition 2024 and matching LLVM tools. The local run used rustc 1.99.1 and LLVM 23. Set `LLVM_COV` and `LLVM_PROFDATA` to select specific executables. The [script](tests/coverage.sh) writes the summary and annotated source to `build/coverage/report.txt` and `build/coverage/lines.txt`.
 
-| Metric | Required | Measured on December 23, 2026 |
+| Metric | Required | Measured on December 24, 2026 |
 | --- | ---: | ---: |
 | Lines | 99% | 99.89% |
 | Functions | 100% | 100% |
-| Regions | 97% | 99.19% |
+| Regions | 97% | 99.15% |
 
 LLVM instruments the shared VT and replay sources plus a line-preserving copy of the cursor and pointer model with proof annotations removed. It excludes the OSC dependency, test code, toolchain, and external libraries. Install the zlib development package (`zlib1g-dev` on Ubuntu) for the [host adapter](tools/zip.rs). Native builds test the Rattle zlib implementation directly. This measures the Rust compatibility build. Rattle machine code, AnTT proofs, and branch coverage have no LLVM percentage here.
 
