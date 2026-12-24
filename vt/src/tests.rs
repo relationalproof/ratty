@@ -1134,6 +1134,16 @@ fn ghostty_history_tracks_width_without_inflating_the_requested_limit() {
 }
 
 #[test]
+fn height_eviction_preserves_the_hidden_primary_suffix() {
+    let mut hidden = Terminal::with_history_pages(4, 3, 3, 3).unwrap();
+    hidden.feed(b"a\r\nb\r\nc\r\nd\r\ne\r\nf\x1b[?1049h");
+    assert!(hidden.resize(4, 2));
+    hidden.feed(b"\x1b[?1049l");
+    assert!(hidden.spare.is_empty());
+    assert_eq!(hidden.logical_text(), "d\ne\nf");
+}
+
+#[test]
 fn height_shrink_matches_page_eviction_across_both_buffers() {
     for page in 1..=5 {
         for prior in 0..=5 {
@@ -1155,6 +1165,7 @@ fn height_shrink_matches_page_eviction_across_both_buffers() {
                 }
                 assert!(t.resize(2, height as u16));
                 assert_eq!(t.grid.continued, continued);
+                assert!(t.spare.len() + t.history().len() <= 5);
                 assert_eq!(t.history().len(), expected.len() - height);
                 assert!(t.history().iter().chain(t.viewport()).eq(expected.iter()));
             }
