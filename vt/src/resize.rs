@@ -22,13 +22,18 @@ struct Layout {
 
 impl Layout {
     fn append(&mut self, row: Row) {
-        let capacity = self.size.rows as usize + self.size.limit;
-        if self.lines.len() == capacity {
-            for _ in 0..self.size.page.min(self.size.limit.max(1)) {
-                self.continued = self.lines.pop_front().unwrap().wrapped;
-            }
+        let rows = self.size.rows as u64;
+        let limit = self.size.limit as u64;
+        let page = self.size.page as u64;
+        let kept = self.lines.len() as u64;
+        assert!(rows > 0 && page > 0 && limit <= super::MAX_CELLS as u64 - rows);
+        assert!(kept <= rows + limit);
+        let (evict, retained) = wrap::retain_row(kept, rows, limit, page);
+        for _ in 0..evict {
+            self.continued = self.lines.pop_front().unwrap().wrapped;
         }
         self.lines.push_back(row);
+        debug_assert_eq!(self.lines.len(), retained as usize);
         self.count += 1;
     }
 
@@ -317,18 +322,25 @@ fn rebuild(
             .count()
             + (top == start && out.continued) as usize;
         // New continuations above the cursor consume spare rows below it.
-        let spare = height
-            .saturating_sub(cursor.y as usize + 1)
-            .saturating_sub(after.saturating_sub(before));
+        let spare = wrap::reflow_spare(
+            height as u64,
+            cursor.y as u64,
+            before as u64,
+            after as u64,
+        ) as usize;
         if anchors[0] >= top {
-            let total = out.count.max(height).max(anchors[0] + 1 + spare);
-            minimum = if rows < height {
-                total - (height - rows).min(total - out.count)
-            } else if cursor.y as usize + 1 < old_rows {
-                total + (rows - height)
-            } else {
-                total.max(rows)
-            };
+            let total = out.count.max(height).max(anchors[0] + 1 + spare) as u64;
+            let count = out.count as u64;
+            let height = height as u16;
+            assert!(total >= count && total >= height as u64);
+            assert!(total <= u64::MAX - u16::MAX as u64);
+            minimum = wrap::reflow_rows(
+                count,
+                total,
+                height,
+                size.rows,
+                cursor.y as usize + 1 == old_rows,
+            ) as usize;
         }
     } else if rows > old_rows && cursor.y as usize + 1 < old_rows {
         minimum += history_len;

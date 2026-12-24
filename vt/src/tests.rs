@@ -911,6 +911,24 @@ fn resize_tracks_history_and_repairs_single_column_edits() {
 }
 
 #[test]
+fn reflow_evicts_whole_pages_and_keeps_the_viewport_suffix() {
+    for (limit, page, retained, expected) in [
+        (0, 3, 0, "opqr"),
+        (4, 1, 4, "ghijklmnopqr"),
+        (4, 2, 3, "ijklmnopqr"),
+        (1, 3, 1, "mnopqr"),
+    ] {
+        let mut t = Terminal::with_history_pages(6, 3, limit, page).unwrap();
+        t.feed(b"abcdefghijklmnopqr");
+        assert!(t.resize(2, 2));
+        assert_eq!(t.history().len(), retained);
+        assert_eq!(t.logical_text(), expected);
+        assert_eq!(t.plain_text(), "op\nqr");
+        assert_eq!((t.cursor().x, t.cursor().y), (1, 1));
+    }
+}
+
+#[test]
 fn resize_keeps_bottom_distance_and_resets_scrolled_anchors() {
     let mut t = Terminal::new(10, 3, 10).unwrap();
     t.feed(b"xxxxxxxxxxxxxxxxxxxxxxxx\r\nyyyyyyyyyyy");
