@@ -893,6 +893,7 @@ impl Terminal {
                 }
                 self.history.clear();
                 if self.primary.is_none() {
+                    self.history_added = None;
                     self.spare.clear();
                 }
             }

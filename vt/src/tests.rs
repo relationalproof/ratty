@@ -34,6 +34,57 @@ fn delayed_wrap_and_eviction() {
 }
 
 #[test]
+fn count_appends_across_page_eviction_and_wrap() {
+    let mut t = Terminal::with_history_pages(1, 1, 2, 2).unwrap();
+    assert_eq!(t.feed_with_history(b"ABC"), (3, Some(2)));
+    assert_eq!(t.history().len(), 2);
+    assert_eq!(t.feed_with_history(b"D"), (1, Some(1)));
+    assert_eq!(t.history().len(), 1);
+    assert_eq!(t.feed_with_history(b"EFGH"), (4, Some(4)));
+    assert_eq!(t.history()[0].cells[0].text, "G");
+    assert_eq!(t.feed_with_history(b""), (0, Some(0)));
+    let mut disabled = Terminal::new(1, 1, 0).unwrap();
+    assert_eq!(disabled.feed_with_history(b"AB"), (2, Some(0)));
+}
+
+#[test]
+fn history_count_is_local_to_the_consumed_prefix() {
+    let mut t = Terminal::new(4, 1, 3).unwrap();
+    t.feed(&[7; 255]);
+    assert_eq!(t.feed_with_history(b"\n\x07\n"), (2, Some(1)));
+    assert_eq!(t.feed_with_history(b"\n"), (0, Some(0)));
+    assert_eq!(t.take_events().len(), 256);
+    assert_eq!(t.feed_with_history(b"\n"), (1, Some(1)));
+    let mut plain = Terminal::new(4, 1, 3).unwrap();
+    plain.feed(b"\n\n");
+    assert_eq!(plain.snapshot().unwrap(), t.snapshot().unwrap());
+    let mut restored = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    assert_eq!(restored.feed_with_history(b"\n"), (1, Some(1)));
+    assert_eq!(restored.feed_with_history(b"\n\x1b[3J\n"), (6, None));
+    assert_eq!(restored.feed_with_history(b"\x1bc\n"), (3, None));
+    assert_eq!(restored.feed_with_history(b"\n"), (1, Some(1)));
+}
+
+#[test]
+fn primary_screen_survives_alternate_history_clear() {
+    let mut t = Terminal::new(4, 3, 4).unwrap();
+    let data = b"A\r\nB\r\nC\r\nD\x1b[?1049h";
+    assert_eq!(t.feed_with_history(data), (data.len(), Some(1)));
+    let alt = b"\r\n\r\n\r\n\x1b[3J";
+    assert_eq!(t.feed_with_history(alt), (alt.len(), Some(0)));
+    assert!(t.is_alternate() && t.history().is_empty());
+    let (history, rows) = t.primary_screen();
+    assert_eq!(history[0].cells[0].text, "A");
+    assert_eq!(rows[0].cells[0].text, "B");
+    assert_eq!(rows[2].cells[0].text, "D");
+    assert_eq!(t.take_dirty_rows(), vec![0, 1, 2]);
+    t.feed(b"\x1b[?1049l");
+    assert_eq!(t.primary_screen(), (t.history(), t.viewport()));
+    let region = b"\x1b[2;3r\x1b[3;1H\n";
+    assert_eq!(t.feed_with_history(region), (region.len(), Some(0)));
+}
+
+#[test]
 fn cursor_edits_and_exact_replies() {
     let mut t = Terminal::new(4, 2, 0).unwrap();
     t.feed(b"abcd\x1b[A!\x1b[6n\x1b[K?\x1b[31mY");
