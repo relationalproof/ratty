@@ -867,6 +867,70 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     probe_dump(p, out);
     return;
   }
+  case 'I': {
+    // Inspect visible placements after the frame update, independently of
+    // the Kitty storage iterator used for the ordinary graphics comparison.
+    if (!p->frame)
+      abort();
+    GhosttyRenderStateImageIterator it;
+    CHECK(ghostty_render_state_image_iterator_new(NULL, &it));
+    CHECK(ghostty_render_state_get(p->frame, GHOSTTY_RENDER_STATE_DATA_IMAGE_ITERATOR, &it));
+    p->out = out;
+    while (ghostty_render_state_image_iterator_next(it)) {
+      uint32_t image, placement, cols, rows;
+      int32_t z, x, y;
+      GhosttyRenderStateImageData keys[] = {
+          GHOSTTY_RENDER_STATE_IMAGE_DATA_KITTY_PLACEMENT_ID, GHOSTTY_RENDER_STATE_IMAGE_DATA_Z,
+          GHOSTTY_RENDER_STATE_IMAGE_DATA_GRID_COLS, GHOSTTY_RENDER_STATE_IMAGE_DATA_GRID_ROWS,
+          GHOSTTY_RENDER_STATE_IMAGE_DATA_VIEWPORT_COL, GHOSTTY_RENDER_STATE_IMAGE_DATA_VIEWPORT_ROW};
+      void *values[] = {&placement, &z, &cols, &rows, &x, &y};
+      size_t written;
+      CHECK(ghostty_render_state_image_get(it, GHOSTTY_RENDER_STATE_IMAGE_DATA_IMAGE_ID, &image));
+      CHECK(ghostty_render_state_image_get_multi(it, 6, keys, values, &written));
+      if (written != 6)
+        abort();
+      word(p, image);
+      word(p, placement);
+      word(p, z);
+      word(p, cols);
+      word(p, rows);
+      word(p, x);
+      word(p, y);
+    }
+    ghostty_render_state_image_iterator_free(it);
+    p->out = NULL;
+    return;
+  }
+  case 'R': {
+    if (len != 2 || data[1] > 2)
+      abort();
+    GhosttyKittyGraphics g;
+    CHECK(ghostty_terminal_get(p->t, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, &g));
+    GhosttyKittyGraphicsPlacementIterator it;
+    CHECK(ghostty_kitty_graphics_placement_iterator_new(NULL, &it));
+    CHECK(ghostty_kitty_graphics_get(g, GHOSTTY_KITTY_GRAPHICS_DATA_PLACEMENT_ITERATOR, &it));
+    const uint32_t layers[] = {GHOSTTY_IMAGE_LAYER_MASK_BELOW_BACKGROUND,
+                               GHOSTTY_IMAGE_LAYER_MASK_BELOW_TEXT,
+                               GHOSTTY_IMAGE_LAYER_MASK_ABOVE_TEXT};
+    CHECK(ghostty_kitty_graphics_placement_iterator_set(
+        it, GHOSTTY_KITTY_GRAPHICS_PLACEMENT_ITERATOR_OPT_LAYER, &layers[data[1]]));
+    p->out = out;
+    while (ghostty_kitty_graphics_placement_next(it)) {
+      uint32_t id;
+      CHECK(ghostty_kitty_graphics_placement_get(
+          it, GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_IMAGE_ID, &id));
+      GhosttySelection rect;
+      CHECK(ghostty_kitty_graphics_placement_rect(
+          it, ghostty_kitty_graphics_image(g, id), p->t, &rect));
+      if (!rect.rectangle)
+        abort();
+      word(p, id);
+      selection_points(p, &rect);
+    }
+    ghostty_kitty_graphics_placement_iterator_free(it);
+    p->out = NULL;
+    return;
+  }
   case 'G': {
     if (len != 5)
       abort();
@@ -1011,6 +1075,8 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     p->out = NULL;
     return;
   }
+  case 'e':
+  case 'j':
   case 'w':
   case 'g': {
     GhosttySelection selection;
@@ -1021,7 +1087,9 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
                           .value.coordinate = {data[1], data[2]}};
     GhosttyGridRef ref;
     CHECK(ghostty_terminal_grid_ref(p->t, point, &ref));
-    if (data[0] == 'g') {
+    if (data[0] == 'e') {
+      result = ghostty_terminal_select_output(p->t, &ref, &selection);
+    } else if (data[0] == 'g') {
       if (len != 4 || data[3] < 1 || data[3] > 3)
         abort();
       result = repeated_click(p, ref, data[3], &selection);
@@ -1036,6 +1104,8 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
       GhosttyTerminalSelectWordOptions opts = GHOSTTY_INIT_SIZED(GhosttyTerminalSelectWordOptions);
       opts.ref = ref;
       result = ghostty_terminal_select_word(p->t, &opts, &selection);
+      if (data[0] == 'j' && result == GHOSTTY_SUCCESS)
+        result = ghostty_terminal_selection_adjust(p->t, &selection, GHOSTTY_SELECTION_ADJUST_RIGHT);
     }
     if (result == GHOSTTY_NO_VALUE)
       return;
@@ -1208,6 +1278,7 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
                                          : GHOSTTY_FOCUS_LOST,
                                  buf, sizeof buf, &n));
     break;
+  case 'k':
   case 'K': {
     if (len < 10)
       abort();
@@ -1215,6 +1286,10 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     GhosttyKeyEvent event;
     CHECK(ghostty_key_encoder_new(NULL, &encoder));
     CHECK(ghostty_key_encoder_set_from_terminal(encoder, p->t));
+    if (data[0] == 'k') {
+      bool cursor = !mode(p, GHOSTTY_MODE_CURSOR_KEYS);
+      CHECK(ghostty_key_encoder_set(encoder, GHOSTTY_KEY_ENCODER_OPT_CURSOR_KEY_APPLICATION, &cursor));
+    }
     CHECK(ghostty_key_event_new(NULL, &event));
     CHECK(ghostty_key_event_set_key(event, data[1]));
     CHECK(ghostty_key_event_set_action(event, data[2]));

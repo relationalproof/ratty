@@ -10,6 +10,51 @@ def event(tag, payload):
 
 
 class Oracles(unittest.TestCase):
+    def test_image_layers(self):
+        from test_graphics import image, packet
+
+        with session("ratty", 1000) as a, session("ghostty", 1000) as b:
+            image(a, 0)
+            image(b, 0)
+            expected = []
+            for step in [(10, 4, 8, 16), packet("a=T,i=7,p=1,C=1,f=24,s=1,v=1,c=2,r=2,z=-1", b"abc"),
+                         b"\x1b[2;4H", packet("a=T,i=8,p=2,C=1,f=24,s=1,v=1,c=3,r=1,z=1", b"def"),
+                         b"\x1b[3;2H", packet("a=T,i=9,p=3,C=1,f=24,s=1,v=1,c=1,r=2,z=-1073741825", b"ghi")]:
+                self.assertEqual(a(step)[2], b(step)[2])
+            for layer, ident in enumerate([9, 7, 8]):
+                stored = image(a, ident)
+                self.assertEqual(stored, image(b, ident))
+                (placement, z, cols, rows, visible, x, y, *_), = stored[3]
+                self.assertTrue(visible)
+                expected.append((ident, placement, z, cols, rows, x, y))
+                rect = b(b"R" + bytes([layer]), host_input=True)[2]
+                self.assertEqual(struct.unpack("<5I", rect), (ident, x, y, x + cols - 1, y + rows - 1))
+            drawn = b(b"I", host_input=True)[2]
+            self.assertEqual(sorted(struct.iter_unpack("<IIiIIii", drawn)), sorted(expected))
+
+    def test_cursor_override(self):
+        from input_check import key
+
+        with session("ratty") as a, session("ghostty") as b:
+            for normal, application in [(b"h", b"l"), (b"l", b"h")]:
+                a(b"\x1b[?1" + normal)
+                b(b"\x1b[?1" + application)
+                for code in range(75, 79):
+                    request = key(code)
+                    actual = a(request, host_input=True)[2]
+                    self.assertEqual(actual, b(b"k" + request[1:], host_input=True)[2])
+                    self.assertNotEqual(actual, b(request, host_input=True)[2])
+
+    def test_output_and_adjustment(self):
+        with session("ratty") as a, session("ghostty") as b:
+            for step in [(16, 4), b"\x1b]133;A\x07$ \x1b]133;B\x07foo\r\n\x1b]133;C\x07one two\r\n"
+                         b"\x1b]133;D\x07\x1b]133;A\x07$ "]:
+                self.assertEqual(a(step)[2], b(step)[2])
+            self.assertEqual(b(b"e\x02\x01", host_input=True)[2], a(b"A\x02\x01", host_input=True)[2])
+            self.assertEqual(b(b"e\x00\x00", host_input=True)[2], b"")
+            extended = a(bytes([97, 0, 1, 3, 1]), host_input=True)[2]
+            self.assertEqual(b(b"j\x01\x01", host_input=True)[2], extended)
+
     def test_version(self):
         with session("ghostty") as b:
             version = b(b"v", host_input=True)[2]

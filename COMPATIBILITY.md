@@ -9,7 +9,7 @@ The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty exposes a native
 The [inventory script](bench/inventory.py) reads the installed public headers from the pinned reference build. Its [machine-readable inventory](bench/inventory.json) includes each external function name, every mode name and number, and the observed DECRQM states. The strict job checks the inventory for drift.
 
 - **Mode reports** matched for 43 of 43 mode declarations at 250 checkpoints. Each of four ANSI modes has initial, set, reset, and RIS checkpoints. Each of 39 DEC modes also has save and restore checkpoints. The test compares complete frames and reply bytes after each operation. Code 1 means set and code 2 means reset. Mode 3 stays reset without permission from mode 40. The clipboard test host enables reporting for 5522.
-- **Public API use** covers 183 of 214 distinct `GHOSTTY_API` functions (85.5%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. Timed double and triple clicks in the reference adapter are compared with Ratty word and line ranges.
+- **Public API use** covers 193 of 214 distinct `GHOSTTY_API` functions (90.2%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. Timed double and triple clicks in the reference adapter are compared with Ratty word and line ranges.
 - **Behavioral results** use separate denominators for fixed streams, host events, generated sessions, and feature-specific checks. A matching mode report alone cannot establish implementation of all associated behavior.
 
 <details>
@@ -25,18 +25,18 @@ The [inventory script](bench/inventory.py) reads the installed public headers fr
 | formatter.h | 7 | 7 |
 | grid_ref.h | 5 | 5 |
 | grid_ref_tracked.h | 5 | 5 |
-| key/encoder.h | 4 | 5 |
+| key/encoder.h | 5 | 5 |
 | key/event.h | 16 | 16 |
-| kitty_graphics.h | 14 | 17 |
+| kitty_graphics.h | 16 | 17 |
 | modes.h | 1 | 1 |
 | mouse/encoder.h | 6 | 6 |
 | mouse/event.h | 11 | 11 |
 | osc.h | 8 | 8 |
 | paste.h | 3 | 3 |
-| render.h | 22 | 27 |
+| render.h | 27 | 27 |
 | screen.h | 4 | 4 |
 | search.h | 10 | 10 |
-| selection.h | 17 | 19 |
+| selection.h | 19 | 19 |
 | sgr.h | 9 | 9 |
 | size_report.h | 1 | 1 |
 | snapshot.h | 12 | 12 |
