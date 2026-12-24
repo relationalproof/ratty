@@ -5,6 +5,10 @@ Ratty starts with graphics disabled. Choose one mode per terminal. Switching mod
 - Call `set_image_limit(bytes_per_screen)` with a nonzero decoded pixel budget for the built-in engine. Drain `Event::PtyWrite` for Kitty replies. Pass zero to disable it.
 - Call `set_graphics_host(true)` for [raw packets](HOST.md#kitty-clipboard-and-graphics) if the host supplies its own engine.
 
+With the built-in decoder, a direct Kitty command takes effect on the ESC byte of the terminating ESC `\` pair. This includes replies, scrolling, and placement changes. A snapshot taken after that ESC records the result. The final backslash completes the terminator without repeating the command. Raw packet delivery and transfers from external media still wait for the backslash.
+
+For placement comparisons, set the cell dimensions with `resize_with_pixels` first. Without pixel metrics Ratty assumes one pixel per cell axis. The reference can report zero visible area in this state.
+
 ## Paint a red cell
 
 The following example transmits one RGB pixel and scales it over an 8 × 16 cell. The terminal uses the most recent pixel metrics, or one pixel per axis if none are available.

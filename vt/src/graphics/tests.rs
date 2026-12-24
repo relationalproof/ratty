@@ -451,6 +451,26 @@ fn resetting_banks_releases_hidden_pins_and_discards_oversized_packets() {
 }
 
 #[test]
+fn direct_kitty_dispatches_once_before_the_final_backslash() {
+    let mut t = term(32);
+    let packet = b"\x1b[4;1H\x1b_Ga=T,i=1,t=d,s=1,v=1,r=2,c=1;UkdCQQ==\x1b";
+    assert_eq!(t.feed_with_history(packet), (packet.len(), Some(1)));
+    assert_eq!(t.image(1).unwrap().pixels(), b"RGBA");
+    assert_eq!(t.placements().len(), 1);
+    restore(&mut t);
+    assert_eq!(t.feed_with_history(b"\\"), (1, Some(0)));
+    assert_eq!(t.placements().len(), 1);
+    assert_eq!(t.take_events(), vec![crate::Event::PtyWrite(b"\x1b_Gi=1;OK\x1b\\".to_vec())]);
+
+    t.feed(b"\x1b_Ga=d,d=I,i=1\x1b");
+    assert!(t.image(1).is_none());
+    restore(&mut t);
+    t.feed(b"\\");
+    assert!(t.placements().is_empty());
+    assert!(t.take_events().is_empty());
+}
+
+#[test]
 fn image_placement_counts_scroll_at_packet_terminator() {
     let mut t = term(32);
     let sources = [Source {

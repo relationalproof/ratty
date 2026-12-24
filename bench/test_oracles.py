@@ -2,9 +2,13 @@
 import json
 import re
 import struct
+import sys
 import unittest
 
 from probes import ROOT, decode, session
+
+sys.path.insert(0, str(ROOT / "tests"))
+from placement_cases import placements
 
 
 def event(tag, payload):
@@ -12,6 +16,41 @@ def event(tag, payload):
 
 
 class Oracles(unittest.TestCase):
+    def test_kitty_split_terminators(self):
+        from test_graphics import image, packet
+
+        steps = [packet("a=T,i=7,t=d,C=1,s=1,v=1", b"RGBA"),
+                 packet("a=p,i=7,p=3,C=1"), packet("a=d,d=i,i=7,p=3"),
+                 packet("a=T,i=8,m=1,C=1,s=2,v=1", b"abc"),
+                 packet("m=0", b"defgh"), packet("a=d,d=A")]
+        with session("ratty", chunk=1) as a, session("ghostty", chunk=1) as b:
+            for engine in (a, b):
+                image(engine, 0)
+                engine((8, 4, 8, 16))
+            for command in steps:
+                for data in (command[:-1], command[-1:]):
+                    self.assertEqual(a(data)[2], b(data)[2], command)
+                    a(b"V", host_input=True)
+                    for ident in (7, 8):
+                        self.assertEqual(image(a, ident), image(b, ident), (command, data, ident))
+
+    def test_placement_migration(self):
+        from test_graphics import image
+
+        checked = 0
+        for name, prefix, body, tail in placements():
+            with session("ratty", chunk=1) as a, session("ghostty", chunk=1) as b:
+                for engine in (a, b):
+                    image(engine, 0)
+                    engine((8, 3, 8, 16))
+                for step in (prefix, (12, 4, 8, 16), body, tail):
+                    self.assertEqual(a(step)[2], b(step)[2], (name, step))
+                    a(b"V", host_input=True)
+                    for ident in (7, 8, 9):
+                        self.assertEqual(image(a, ident), image(b, ident), (name, step, ident))
+                    checked += 1
+        self.assertEqual(checked, 48)
+
     def test_image_layers(self):
         from test_graphics import image, packet
 

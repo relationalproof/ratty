@@ -24,6 +24,13 @@ pub(super) fn sixel(data: &[u8]) -> bool {
     data.iter().find(|&&b| !b.is_ascii_digit() && b != b';') == Some(&b'q')
 }
 
+// External media require authorization in the call that completes ST.
+// Check only the control fields. A payload can contain arbitrary bytes.
+fn direct_kitty(data: &[u8]) -> bool {
+    let header = data[1..].split(|&b| b == b';').next().unwrap();
+    header.split(|&b| b == b',').all(|field| !field.starts_with(b"t=") || field == b"t=d")
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub(super) struct Parser {
     pub(super) state: State,
@@ -337,11 +344,20 @@ impl Terminal {
             }
             Apc => {
                 if b == 27 {
-                    self.parser.state = if self.parser.payload.starts_with(b"G") {
-                        KittyEsc
+                    let data = &self.parser.payload;
+                    if !data.starts_with(b"G") {
+                        self.parser.state = OpaqueEsc;
+                    } else if self.rasters.is_some() && data.len() <= image_limit
+                        && direct_kitty(data)
+                    {
+                        // The built-in decoder executes direct commands on ESC.
+                        // Consume the final backslash without replaying the packet.
+                        let packet = super::Graphics::Kitty(std::mem::take(&mut self.parser.payload));
+                        self.raster_packet(packet, &[]);
+                        self.parser.state = OpaqueEsc;
                     } else {
-                        OpaqueEsc
-                    };
+                        self.parser.state = KittyEsc;
+                    }
                 } else {
                     self.parser.collect(b, image_limit);
                 }
