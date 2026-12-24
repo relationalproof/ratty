@@ -106,6 +106,7 @@
     "ghostty_terminal_get",
     "ghostty_terminal_get_multi",
     "ghostty_terminal_grid_ref",
+    "ghostty_terminal_grid_ref_track",
     "ghostty_terminal_new",
     "ghostty_terminal_paste",
     "ghostty_terminal_point_from_grid_ref",
@@ -117,7 +118,12 @@
     "ghostty_terminal_selection_order",
     "ghostty_terminal_selection_ordered",
     "ghostty_terminal_set",
-    "ghostty_terminal_vt_write"
+    "ghostty_terminal_vt_write",
+    "ghostty_tracked_grid_ref_free",
+    "ghostty_tracked_grid_ref_has_value",
+    "ghostty_tracked_grid_ref_point",
+    "ghostty_tracked_grid_ref_set",
+    "ghostty_tracked_grid_ref_snapshot"
   ],
   "headers": {
     "vt/allocator.h": [

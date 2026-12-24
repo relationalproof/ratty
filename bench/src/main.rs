@@ -267,6 +267,22 @@ impl Engine {
                 let count = self.0.search(needle, usize::MAX).len();
                 out.extend_from_slice(count.to_string().as_bytes());
             }
+            b'a' => {
+                if data.len() == 5 {
+                    let point = |i: usize| TextPoint {
+                        column: data[i] as u16,
+                        row: data[i + 1] as usize,
+                    };
+                    assert!(self.0.set_selection(Some(Selection {
+                        start: point(1),
+                        end: point(3),
+                        rectangular: false,
+                    })));
+                }
+                if let Some(selection) = self.0.selection() {
+                    Self::selection_points(out, selection);
+                }
+            }
             b'A' => {
                 let range = if data.len() == 1 {
                     self.0.select_all()

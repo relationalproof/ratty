@@ -17,6 +17,7 @@
 
 typedef struct {
   GhosttyTerminal t;
+  GhosttyTrackedGridRef anchors[2];
   GhosttyMouseEncoder mouse;
   GhosttyMouseEvent pointer;
   bool refresh_mouse;
@@ -216,6 +217,11 @@ Probe *probe_new(uint16_t cols, uint16_t rows, size_t history) {
 }
 
 static void release_terminal(Probe *p) {
+  for (int i = 0; i < 2; ++i) {
+    if (p->anchors[i])
+      ghostty_tracked_grid_ref_free(p->anchors[i]);
+    p->anchors[i] = NULL;
+  }
   if (p->pointer)
     ghostty_mouse_event_free(p->pointer);
   if (p->mouse)
@@ -647,6 +653,36 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     ghostty_search_free(search);
     n = (size_t)snprintf((char *)buf, sizeof buf, "%zu", count);
     break;
+  }
+  case 'a': {
+    if (len != 1 && len != 5)
+      abort();
+    for (int i = 0; i < 2; ++i) {
+      if (len == 5) {
+        GhosttyPoint point = {.tag = GHOSTTY_POINT_TAG_SCREEN,
+                              .value.coordinate = {data[1 + 2*i], data[2 + 2*i]}};
+        if (p->anchors[i])
+          CHECK(ghostty_tracked_grid_ref_set(p->anchors[i], p->t, point));
+        else
+          CHECK(ghostty_terminal_grid_ref_track(p->t, point, &p->anchors[i]));
+      }
+      if (!p->anchors[i] || !ghostty_tracked_grid_ref_has_value(p->anchors[i]))
+        return;
+    }
+    p->out = out;
+    for (int i = 0; i < 2; ++i) {
+      GhosttyPointCoordinate direct, snapshot;
+      GhosttyGridRef ref;
+      CHECK(ghostty_tracked_grid_ref_point(p->anchors[i], GHOSTTY_POINT_TAG_SCREEN, &direct));
+      CHECK(ghostty_tracked_grid_ref_snapshot(p->anchors[i], &ref));
+      CHECK(ghostty_terminal_point_from_grid_ref(p->t, &ref, GHOSTTY_POINT_TAG_SCREEN, &snapshot));
+      if (direct.x != snapshot.x || direct.y != snapshot.y)
+        abort();
+      word(p, direct.x);
+      word(p, direct.y);
+    }
+    p->out = NULL;
+    return;
   }
   case 'A': {
     GhosttySelection selection;

@@ -1,4 +1,5 @@
 """Compare clipboard callbacks, cell annotations, selections, and search."""
+import struct
 import unittest
 
 from input_check import mouse
@@ -69,6 +70,25 @@ class Annotations(unittest.TestCase):
                 for rect in [0, 1]:
                     request = bytes([84, x, y, x2, y2, rect])
                     self.assertEqual(a(request, host_input=True)[2], b(request, host_input=True)[2], request)
+
+    def test_tracked_selection(self):
+        with session("ratty", 1000) as a, session("ghostty", 1000) as b:
+            def check(request, expected):
+                for engine in (a, b):
+                    self.assertEqual(engine(request, host_input=True)[2],
+                                     struct.pack("<4I", *expected), (request, expected))
+
+            for command in [(8, 3), "ab界efghijkl\r\nmore".encode()]:
+                self.assertEqual(a(command)[2], b(command)[2])
+            check(bytes([97, 2, 0, 3, 1]), (2, 0, 3, 1))
+            for command, points in [(b"\r\nnext", (2, 0, 3, 1)),
+                                    ((6, 3), (2, 0, 5, 1)),
+                                    ((12, 3), (2, 0, 11, 0))]:
+                self.assertEqual(a(command)[2], b(command)[2])
+                check(b"a", points)
+            check(bytes([97, 3, 2, 0, 1]), (3, 2, 0, 1))
+            self.assertEqual(a(b"\r\nlast")[2], b(b"\r\nlast")[2])
+            check(b"a", (3, 2, 0, 1))
 
     def test_logical_selection(self):
         with session("ratty", 1000) as a, session("ghostty", 1000) as b:
