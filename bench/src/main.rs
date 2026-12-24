@@ -235,6 +235,29 @@ impl Engine {
                 assert_eq!(image, self.0.snapshot().unwrap());
                 self.dump(out);
             }
+            b'H' => {
+                let needle = std::str::from_utf8(&data[1..]).unwrap();
+                let mut search = self.0.start_search(needle, usize::MAX);
+                let mut hits = Vec::new();
+                while !search.finished() {
+                    hits.extend(search.advance(1));
+                }
+                let count = hits.len();
+                if count == 0 {
+                    return;
+                }
+                for reverse in [false, true] {
+                    for i in 0..=count {
+                        let index = if reverse { count - 1 - i % count } else { i % count };
+                        let hit = hits[count - 1 - index];
+                        out.extend_from_slice(&(index as u32).to_le_bytes());
+                        for point in [hit.start, hit.end] {
+                            out.extend_from_slice(&(point.column as u32).to_le_bytes());
+                            out.extend_from_slice(&(point.row as u32).to_le_bytes());
+                        }
+                    }
+                }
+            }
             b'S' => {
                 let needle = std::str::from_utf8(&data[1..]).unwrap();
                 let count = self.0.search(needle, usize::MAX).len();

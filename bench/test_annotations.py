@@ -76,9 +76,14 @@ class Annotations(unittest.TestCase):
         with session("ratty", 1000) as a, session("ghostty", 1000) as b:
             for op in [(8, 3), "Abc界defg\r\nhello\r\nxyz\r\naaaa".encode()]:
                 self.assertTrue(a(op)[2] == b(op)[2])
-            for query in ["abc", "界", "界d", "fg", "aa", "xyz\na", "hello", "no", "A"]:
-                request = b"S" + query.encode()
-                self.assertEqual(a(request, host_input=True)[2], b(request, host_input=True)[2], query)
+            for command in [b"\x1b[0m", b"\r\nABCdefghij" * 12, (5, 4), (10, 3),
+                            b"\x1b[?1049haAa", b"\x1b[?1049l"]:
+                self.assertTrue(a(command)[2] == b(command)[2], command)
+                for query in ["abc", "界", "界d", "fg", "aa", "xyz\na", "hello", "no", "A", "hij"]:
+                    for code in [b"S", b"H"]:
+                        request = code + query.encode()
+                        self.assertEqual(a(request, host_input=True)[2],
+                                         b(request, host_input=True)[2], (command, request))
 
     def test_links(self):
         self.compare(["\x1b]8;id=k;https://example.org/a;b\x1b\\界ab\x1b]8;;\x07!".encode(),

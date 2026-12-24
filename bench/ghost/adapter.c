@@ -423,6 +423,46 @@ static bool read_text(void *ctx, GhosttyString mime, GhosttyWriter writer) {
          writer.write(writer.userdata, text->ptr, text->len);
 }
 
+// Exercise incremental search independently of the blocking count query.
+// Walk past both ends with scrolling disabled so later probes see the same grid.
+static void search_ranges(Probe *p, GhosttySearch search) {
+  GhosttySearchScroll scroll = GHOSTTY_SEARCH_SCROLL_NONE;
+  CHECK(ghostty_search_set(search, GHOSTTY_SEARCH_OPT_SELECT_SCROLL, &scroll));
+  GhosttySearchStatus status = GHOSTTY_SEARCH_STATUS_FEED_REQUIRED;
+  do {
+    if (status == GHOSTTY_SEARCH_STATUS_FEED_REQUIRED)
+      CHECK(ghostty_search_feed(search));
+    CHECK(ghostty_search_tick(search, &status));
+  } while (status != GHOSTTY_SEARCH_STATUS_COMPLETE);
+  size_t count;
+  CHECK(ghostty_search_get(search, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES, &count));
+  for (int reverse = 0; reverse < 2; ++reverse) {
+    for (size_t i = 0; i <= count; ++i) {
+      GhosttyResult result = reverse ? ghostty_search_select_prev(search)
+                                     : ghostty_search_select_next(search);
+      if (!count && result == GHOSTTY_NO_VALUE)
+        break;
+      CHECK(result);
+      GhosttySelection match;
+      size_t index, written;
+      GhosttySearchData keys[] = {GHOSTTY_SEARCH_DATA_SELECTED_INDEX,
+                                  GHOSTTY_SEARCH_DATA_SELECTED_MATCH};
+      void *values[] = {&index, &match};
+      CHECK(ghostty_search_get_multi(search, 2, keys, values, &written));
+      if (written != 2 || index >= count)
+        abort();
+      word(p, index);
+      for (int j = 0; j < 2; ++j) {
+        GhosttyPointCoordinate pt;
+        CHECK(ghostty_terminal_point_from_grid_ref(p->t, j ? &match.end : &match.start,
+                                                  GHOSTTY_POINT_TAG_SCREEN, &pt));
+        word(p, pt.x);
+        word(p, pt.y);
+      }
+    }
+  }
+}
+
 void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
   uint8_t buf[32768];
   size_t n = 0;
@@ -554,11 +594,19 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     p->out = NULL;
     return;
   }
+  case 'H':
   case 'S': {
     GhosttySearch search;
     GhosttyString needle = {data + 1, len - 1};
     CHECK(ghostty_search_new(NULL, &search, p->t));
     CHECK(ghostty_search_set(search, GHOSTTY_SEARCH_OPT_NEEDLE, &needle));
+    if (data[0] == 'H') {
+      p->out = out;
+      search_ranges(p, search);
+      p->out = NULL;
+      ghostty_search_free(search);
+      return;
+    }
     CHECK(ghostty_search_run(search));
     size_t count;
     CHECK(ghostty_search_get(search, GHOSTTY_SEARCH_DATA_TOTAL_MATCHES, &count));

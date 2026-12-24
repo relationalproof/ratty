@@ -9,7 +9,7 @@ The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty exposes a native
 The [inventory script](bench/inventory.py) reads the installed public headers from the pinned reference build. Its [machine-readable inventory](bench/inventory.json) includes each external function name, every mode name and number, and the observed DECRQM states. The strict job checks the inventory for drift.
 
 - **Mode reports** matched for 43 of 43 mode declarations at 250 checkpoints. Each of four ANSI modes has initial, set, reset, and RIS checkpoints. Each of 39 DEC modes also has save and restore checkpoints. The test compares complete frames and reply bytes after each operation. Code 1 means set and code 2 means reset. Mode 3 stays reset without permission from mode 40. The clipboard test host enables reporting for 5522.
-- **Public API use** covers 90 of 214 distinct `GHOSTTY_API` functions (42.1%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. The selection checks use four selection operations plus coordinate conversion.
+- **Public API use** covers 95 of 214 distinct `GHOSTTY_API` functions (44.4%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. The selection checks use four selection operations plus coordinate conversion.
 - **Behavioral results** use separate denominators for fixed streams, host events, generated sessions, and feature-specific checks. A matching mode report alone cannot establish implementation of all associated behavior.
 
 <details>
@@ -35,7 +35,7 @@ The [inventory script](bench/inventory.py) reads the installed public headers fr
 | paste.h | 3 | 3 |
 | render.h | 12 | 27 |
 | screen.h | 2 | 4 |
-| search.h | 5 | 10 |
+| search.h | 10 | 10 |
 | selection.h | 4 | 19 |
 | sgr.h | 0 | 9 |
 | size_report.h | 0 | 1 |
@@ -91,7 +91,7 @@ The [input comparison](bench/input_check.py) sends identical state changes to bo
 | OSC 8 and OSC 133 | Matched | [Grid reference checks](bench/test_annotations.py) compare URI bytes, cell roles, and cursor prompt state after editing and screen output. Shell-specific options and hyperlink activation belong to the host. |
 | OSC 52 | Matched | 60 combinations of selectors, read and write payloads, and BEL or ST. Tests use in-memory callbacks and compare decoded data and replies. Requests are limited to a 4,096-byte OSC payload. |
 | Text extraction and selection | Partial | 2,048 selection geometry checks cover drag order, containment, normalized endpoints, and equality. Another 12 plain-text formatter comparisons cover linear ranges, rectangles, reverse selections, soft wraps, and wide cells. Native tests cover tracked endpoints across edits, reflow, and restore. Gesture interpretation belongs to the host. |
-| Search | Partial | Nine counts from the public search API cover history, overlapping hits, ASCII case, non-ASCII text, soft wraps, and hard line breaks. Ratty supports synchronous and incremental oldest-first searches. The host scrolls to the result. |
+| Search | Partial | 60 queries compare counts and bidirectional navigation with scrolling disabled. Each step checks the selected index and both endpoints, including wraparound. Cases cover history, overlapping hits, ASCII case, non-ASCII text, soft wraps, and hard line breaks. Ratty supports synchronous and incremental oldest-first searches. The host scrolls to the result. |
 | Control strings | Partial | The suite checks title, working directory, progress, and OSC 7501. The strict event stream omits raw prompt marker payloads. SOS and PM payloads remain opaque. |
 | Live PTY | Matched | [Raw slave and editor](bench/test_pty.py) and [interactive TUI tests](bench/test_tui.py) exercise Bash Readline, fzf, Neovim, less, and less inside tmux. The pager comparison excludes the tmux status line. |
 | Display, fonts, and processes | Host | [Offscreen tests](bench/test_latency.py) use the same simplified CPU renderer for both engines. |
