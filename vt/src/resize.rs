@@ -122,7 +122,7 @@ fn change_height(
             let reuse = (old_rows - retained).min(available - pool.len());
             if reuse != 0 {
                 pool.extend(grid.rows.drain(old_rows - reuse..).map(|row| {
-                    let blank = row.cells.palette.is_empty() && row.cells.expanded.get().is_none();
+                    let blank = row.cells.storage.palette.is_empty() && row.cells.storage.expanded.get().is_none();
                     SpareRow { row, blank }
                 }));
             }

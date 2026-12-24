@@ -140,7 +140,7 @@ impl Terminal {
             self.grid.continued = self.grid[y].wrapped;
             let row = &mut self.grid[y];
             row.wrapped = false;
-            let cells = &mut row.cells;
+            let cells = &mut row.cells.storage;
             if cells.expanded.get_mut().is_some() {
                 cells.expanded.take();
             }
@@ -867,7 +867,7 @@ impl Terminal {
                         self.cols
                     };
                     let row = &mut self.grid[y as usize];
-                    if self.rasters.is_some() && row.cells.expanded.get().is_some() {
+                    if self.rasters.is_some() && row.cells.storage.expanded.get().is_some() {
                         for cell in &mut row.cells[start as usize..end as usize] {
                             let pin = cell.annotation.pin;
                             *cell = super::Cell::blank(self.style.bg);

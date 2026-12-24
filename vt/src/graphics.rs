@@ -207,7 +207,7 @@ impl Bank {
                 .chain((0..t.rows as usize).map(|y| &t.grid[y]))
                 .enumerate()
             {
-                if let Some(cells) = r.cells.expanded.get() {
+                if let Some(cells) = r.cells.storage.expanded.get() {
                     for (x, cell) in cells.iter().enumerate() {
                         let pin = cell.annotation.pin;
                         if pin != 0 {

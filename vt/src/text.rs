@@ -390,7 +390,7 @@ impl Terminal {
             }
         }
         for row in self.history.iter_mut().chain(&mut self.grid.rows) {
-            if let Some(cells) = row.cells.expanded.get_mut() {
+            if let Some(cells) = row.cells.storage.expanded.get_mut() {
                 for cell in cells {
                     cell.annotation.anchor = 0;
                 }
@@ -417,7 +417,7 @@ impl Terminal {
     pub fn selection(&self) -> Option<Selection> {
         let (mut start, mut end, mut rectangular) = (None, None, false);
         for (row, r) in self.history.iter().chain(self.viewport()).enumerate() {
-            let Some(cells) = r.cells.expanded.get() else {
+            let Some(cells) = r.cells.storage.expanded.get() else {
                 continue;
             };
             for (x, cell) in cells.iter().enumerate() {

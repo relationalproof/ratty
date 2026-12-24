@@ -100,7 +100,7 @@ impl Writer {
 
     fn row(&mut self, row: &Row) -> Result<(), SnapshotError> {
         self.flag(row.wrapped);
-        let cells = &row.cells;
+        let cells = &row.cells.storage;
         if let Some(expanded) = cells.expanded.get() {
             self.flag(true);
             for c in expanded {
@@ -337,16 +337,17 @@ impl<'a> Reader<'a> {
                     annotation: self.annotation()?,
                 });
             }
-            cells.expanded.set(expanded).ok()?;
+            cells.storage.expanded.set(expanded).ok()?;
         } else {
             for _ in 0..self.byte()? {
-                cells.palette.push(self.style()?);
+                cells.storage.palette.push(self.style()?);
             }
-            for code in &mut cells.codes {
+            let palette_len = cells.storage.palette.len();
+            for code in &mut cells.storage.codes {
                 *code = self.number()?;
                 let cp = *code & 0x1fffff;
                 let kind = (*code >> 21) & 7;
-                if (*code >> 24) as usize > cells.palette.len()
+                if (*code >> 24) as usize > palette_len
                     || char::from_u32(cp).is_none()
                     || kind > 2
                     || tail != (kind == 2)

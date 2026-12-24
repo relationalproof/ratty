@@ -625,7 +625,7 @@ impl Bank {
             wanted.insert(p.pin, false);
         }
         for row in rows {
-            if let Some(cells) = row.cells.expanded.get_mut() {
+            if let Some(cells) = row.cells.storage.expanded.get_mut() {
                 for cell in cells {
                     let pin = &mut cell.annotation.pin;
                     if *pin != 0 {

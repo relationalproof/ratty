@@ -1179,9 +1179,9 @@ fn height_cycles_reuse_only_unneeded_history_capacity() {
     t.feed(b"header\x1b[42m\x1b[J");
     assert!(t.resize(8, 2));
     assert_eq!(t.spare.len(), 3);
-    let recycled = t.spare.last().unwrap().row.cells.codes.as_ptr();
+    let recycled = t.spare.last().unwrap().row.cells.storage.codes.as_ptr();
     assert!(t.resize(8, 6));
-    assert_eq!(t.grid[2].cells.codes.as_ptr(), recycled);
+    assert_eq!(t.grid[2].cells.storage.codes.as_ptr(), recycled);
     assert!(t.spare.is_empty());
     assert!(t.viewport()[2..].iter().all(|row| row.cells.is_plain_blank() && !row.wrapped));
     assert!(t.resize(8, 2));
@@ -1218,6 +1218,26 @@ fn height_trim_keeps_a_nonblank_cell_at_every_compact_offset() {
             assert_eq!(t.viewport()[1].cells[x as usize].text, "Z");
             assert_eq!(t.history().len(), 1);
         }
+    }
+}
+
+#[test]
+fn height_changes_retain_storage_for_compact_and_expanded_rows() {
+    let mut t = Terminal::new(12, 4, 10).unwrap();
+    t.feed(b"\x1b[31mone\r\ntwo\r\nthree\r\nfour");
+    assert_eq!(t.grid[1].cells[0].text, "t");
+    let first = std::ptr::from_ref(&*t.grid[0].cells.storage);
+    let second = std::ptr::from_ref(&*t.grid[1].cells.storage);
+    for _ in 0..4 {
+        assert!(t.resize(12, 2));
+        assert_eq!(std::ptr::from_ref(&*t.history[0].cells.storage), first);
+        assert_eq!(std::ptr::from_ref(&*t.history[1].cells.storage), second);
+        assert!(t.resize(12, 4));
+        assert_eq!(std::ptr::from_ref(&*t.grid[0].cells.storage), first);
+        assert_eq!(std::ptr::from_ref(&*t.grid[1].cells.storage), second);
+        assert!(t.grid[0].cells.compact_snapshot().is_some());
+        assert!(t.grid[1].cells.compact_snapshot().is_none());
+        assert_eq!(t.plain_text(), "one\ntwo\nthree\nfour");
     }
 }
 
@@ -2094,7 +2114,7 @@ fn snapshot_validates_the_inner_format_independently_of_checksum() {
     let mut compact = Terminal::new(5, 1, 0).unwrap();
     assert_eq!(compact.snapshot_with_limit(1), Err(SnapshotError::TooLarge));
     compact.feed(b"\x1b[31mred");
-    compact.grid[0].cells.codes[0] = 0xffffffff;
+    compact.grid[0].cells.storage.codes[0] = 0xffffffff;
     assert!(Terminal::restore(&compact.snapshot().unwrap()).is_err());
     let mut active = Terminal::new(1, 1, 0).unwrap();
     active.feed(b"\x1b[?47h");
@@ -2131,10 +2151,10 @@ fn snapshot_validates_cell_shapes_and_keyboard_limits() {
     assert!(Terminal::restore(&t.snapshot().unwrap()).is_err());
     t.grid[0].cells.reset(Color::Default);
     for code in [0x800000, 0x110000, 0x200000, 0x400000, 0x00600000] {
-        t.grid[0].cells.codes[0] = code;
+        t.grid[0].cells.storage.codes[0] = code;
         assert!(Terminal::restore(&t.snapshot().unwrap()).is_err());
     }
-    t.grid[0].cells.codes[0] = 0;
+    t.grid[0].cells.storage.codes[0] = 0;
     t.keys[0] = 32;
     assert!(Terminal::restore(&t.snapshot().unwrap()).is_err());
 }
@@ -2589,10 +2609,10 @@ fn compact_row_reuse_checks_palette_and_expansion() {
     assert!(a.matches_compact(b));
     let snapshot = a.compact_snapshot().unwrap();
     assert!(snapshot.matches_compact(b));
-    assert_eq!(a.codes, c.codes);
+    assert_eq!(a.storage.codes, c.storage.codes);
     assert!(!a.matches_compact(c));
     assert!(!c.matches_compact(&rows[3].cells));
-    assert!(a.expanded.get().is_none());
+    assert!(a.storage.expanded.get().is_none());
     assert_eq!(b[0].text, "界");
     assert!(!a.matches_compact(b));
     assert!(!b.matches_compact(a));
@@ -2604,7 +2624,7 @@ fn compact_row_reuse_checks_palette_and_expansion() {
 fn blank_row_shortcut_preserves_spaces_styles_and_annotations() {
     let mut t = Terminal::new(8, 2, 0).unwrap();
     assert!(t.viewport()[0].cells.is_plain_blank());
-    assert!(t.grid[0].cells.expanded.get().is_none());
+    assert!(t.grid[0].cells.storage.expanded.get().is_none());
     t.feed(b" \r\n\x1b[41m\x1b[K");
     for row in t.viewport() {
         assert!(!row.cells.is_plain_blank());
@@ -2700,7 +2720,7 @@ fn run_visits_preserve_glyphs_styles_and_cell_boundaries() {
         assert_eq!(expected, actual);
         if !expanded {
             assert_eq!(sizes, [3, 3, 1, 1, 1, 1, 2, 4]);
-            assert!(cells.expanded.get().is_none());
+            assert!(cells.storage.expanded.get().is_none());
         } else {
             assert_eq!(sizes, [1; 16]);
         }
@@ -2723,7 +2743,7 @@ fn partial_erase_keeps_compact_rows_and_repairs_split_pairs() {
         assert_eq!(expanded.grid[0].cells[1].kind, CellKind::Wide);
         compact.feed(command.as_bytes());
         expanded.feed(command.as_bytes());
-        assert!(compact.grid[0].cells.expanded.get().is_none());
+        assert!(compact.grid[0].cells.storage.expanded.get().is_none());
         assert_eq!(compact.grid[0], expanded.grid[0]);
         for x in [1, 2] {
             assert_eq!(compact.grid[0].cells[x], Cell::blank(Color::Indexed(2)));
@@ -2760,7 +2780,7 @@ fn random_access_preserves_compact_rows() {
         });
         assert!(cells.read(10, &mut buf).is_none());
     }
-    assert!(t.viewport()[0].cells.expanded.get().is_none());
+    assert!(t.viewport()[0].cells.storage.expanded.get().is_none());
     assert_eq!(t.plain_text(), "A界\ne\u{301}");
 }
 
