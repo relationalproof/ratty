@@ -183,6 +183,7 @@ fn change_height(
     }
 }
 
+#[inline]
 fn rebuild(
     grid: &mut Grid,
     history: &mut VecDeque<Row>,
@@ -193,12 +194,24 @@ fn rebuild(
     reflow: bool,
     spare: Option<&mut Vec<Row>>,
 ) {
+    if grid.rows[0].cells.width() == size.cols as usize {
+        change_height(grid, history, cursor, keep_saved.then_some(saved), size, spare);
+    } else {
+        change_width(grid, history, cursor, saved, size, reflow);
+    }
+}
+
+fn change_width(
+    grid: &mut Grid,
+    history: &mut VecDeque<Row>,
+    cursor: &mut Cursor,
+    saved: &mut Cursor,
+    size: Size,
+    reflow: bool,
+) {
     let old_rows = grid.rows.len();
     let old_cols = grid.rows[0].cells.width();
     let cols = size.cols as usize;
-    if old_cols == cols {
-        return change_height(grid, history, cursor, keep_saved.then_some(saved), size, spare);
-    }
     let rows = size.rows as usize;
     let (cx, sx) = (cursor.x as usize, saved.x as usize);
     let history_len = history.len();
