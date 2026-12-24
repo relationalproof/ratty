@@ -208,7 +208,7 @@ impl Bank {
         self.images.push(Image {
             id,
             number,
-            frames: vec![(bitmap, 40)],
+            frames: vec![(bitmap, 0)],
             current: 0,
             elapsed: 0,
             state: 1,

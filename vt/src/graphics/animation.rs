@@ -80,6 +80,9 @@ impl Image {
             wrap::clipped_span(y, source.height, h),
         );
         composite(dst, &source, (0, 0), (x, y), size, c.get(b'X') == 1);
+        if i == self.current {
+            self.elapsed = 0;
+        }
         if c.get(b'z') != 0 {
             *gap = (c.get(b'z') as i32).max(0) as u32;
         }
@@ -150,42 +153,38 @@ impl Image {
     }
 
     fn tick(&mut self, ms: u32) -> bool {
-        if self.state == 1 || self.frames.len() < 2 {
+        if self.frames.iter().all(|frame| frame.1 == 0) {
             return false;
         }
-        let period = self.frames.iter().map(|f| f.1 as u64).sum::<u64>();
-        if period == 0 {
+        self.elapsed = self.elapsed.saturating_add(ms);
+        if self.elapsed < self.frames[self.current].1 {
             return false;
         }
-        let start = self.current;
-        let mut elapsed = self.elapsed as u64 + ms as u64;
-        while elapsed >= self.frames[self.current].1 as u64 {
-            elapsed -= self.frames[self.current].1 as u64;
-            let count = self.frames.len() as u32;
-            let index = self.current as u32;
+        // A late repaint starts a new display interval. Skip gapless frames
+        // but never skip a visible frame just because the renderer was late.
+        let count = self.frames.len() as u32;
+        let mut index = self.current as u32;
+        for _ in 0..count {
             assert!(index < count);
-            let next = wrap::next_frame(index, count, self.state != 2 && self.loops != 1) as usize;
-            if next <= self.current {
-                if next == self.current {
-                    if self.loops == 1 {
-                        self.state = 1;
-                    }
-                    elapsed = 0;
-                    break;
+            let next = wrap::next_frame(index, count, self.state != 2 && self.loops != 1);
+            if next == index {
+                if self.state != 2 {
+                    self.state = 1;
                 }
-                if self.loops > 1 {
-                    self.loops -= 1;
-                    let skip = (elapsed / period).min(self.loops as u64 - 1);
-                    self.loops -= skip as u32;
-                    elapsed -= skip * period;
-                } else {
-                    elapsed %= period;
-                }
+                return false;
             }
-            self.current = next;
+            if next == 0 && self.loops > 1 {
+                self.loops -= 1;
+            }
+            if self.frames[next as usize].1 != 0 {
+                let changed = self.current != next as usize;
+                self.current = next as usize;
+                self.elapsed = 0;
+                return changed;
+            }
+            index = next;
         }
-        self.elapsed = elapsed as u32;
-        start != self.current
+        false
     }
 }
 
@@ -197,8 +196,13 @@ impl Terminal {
             return false;
         };
         let mut changed = false;
-        for image in &mut engine.banks[active].images {
-            changed |= image.tick(elapsed_ms);
+        let bank = &mut engine.banks[active];
+        for image in &mut bank.images {
+            if image.state != 1 && image.frames.len() > 1
+                && bank.placements.iter().any(|p| p.image == image.id)
+            {
+                changed |= image.tick(elapsed_ms);
+            }
         }
         if changed {
             self.dirty.fill(true);
