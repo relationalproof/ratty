@@ -197,12 +197,11 @@ pub fn resize_column(x: u16, cols: u16, pending: bool) -> (u16, bool)
     ensures delayed { result.1 ≡ (pending && leb (cols - 1) x) }
     ensures edge { result.1 ≡ true → result.0 + 1 ≡ cols }
 {
-    if x >= cols - 1 {
-        (cols - 1, pending)
-    } else if pending {
-        (x + 1, false)
+    let column = clamp_cursor(x, cols);
+    if pending && column < cols - 1 {
+        (column + 1, false)
     } else {
-        (x, false)
+        (column, pending)
     }
 }
 
