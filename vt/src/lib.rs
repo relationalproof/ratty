@@ -508,25 +508,29 @@ impl Terminal {
             self.grid.align();
             self.grid.rows[self.top as usize..=self.bottom as usize].rotate_left(1);
         }
-        let keep = full && !self.is_alternate() && self.budget.limit() != 0;
+        let limit = if full && !self.is_alternate() { self.budget.limit() } else { 0 };
+        let keep = limit != 0;
         if full && !keep {
             self.grid.continued = self.grid[self.bottom as usize].wrapped;
         }
-        if keep && self.history.len() == self.budget.limit() {
-            // Keep evicted allocations for subsequent scrolls. The sum of
-            // spare and live history rows never exceeds the effective limit.
-            for _ in 0..self.budget.page_rows {
-                let removed = self.history.pop_front().unwrap();
-                self.grid.continued = removed.wrapped;
-                self.spare.push(removed);
-            }
-        }
-        let row = &mut self.grid[self.bottom as usize];
+        let bottom = self.grid.offset(self.bottom as usize);
+        let row = &mut self.grid.rows[bottom];
         if keep {
-            let replacement = self
-                .spare
-                .pop()
-                .unwrap_or_else(|| Row::new(self.cols, Color::Default));
+            let replacement = if self.history.len() == limit {
+                // Use the last evicted row immediately and move the earlier
+                // rows to the spare pool in chronological order.
+                let page = self.budget.page_rows as u64;
+                let capacity = limit as u64;
+                assert!(page > 0 && page <= capacity);
+                let (remaining, spare) = wrap::recycle_page(capacity, page);
+                self.spare.extend(self.history.drain(..spare as usize));
+                let last = self.history.pop_front().unwrap();
+                self.grid.continued = last.wrapped;
+                debug_assert_eq!(self.history.len() + 1, remaining as usize);
+                last
+            } else {
+                self.spare.pop().unwrap_or_else(|| Row::new(self.cols, Color::Default))
+            };
             self.history.push_back(std::mem::replace(row, replacement));
             if let Some(count) = &mut self.history_added {
                 *count += 1;

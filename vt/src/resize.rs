@@ -282,13 +282,22 @@ fn rebuild(
                 break;
             }
             let range = offset..offset + n;
+            let translate = |x: usize| {
+                let src = offset as u16;
+                let dst = out.x as u16;
+                let left = x as u16;
+                let right = (offset + n - 1) as u16;
+                assert!(src <= left && left <= right);
+                assert!(dst as u32 + ((right - src) as u32) < 65535);
+                wrap::reflow_pair(src, dst, left, right).0
+            };
             if y == active && range.contains(&cx) {
                 anchors[0] = out.count;
-                cursor.x = (out.x + cx - offset) as u16;
+                cursor.x = translate(cx);
             }
             if y == saved_row && range.contains(&sx) {
                 anchors[1] = out.count;
-                saved.x = (out.x + sx - offset) as u16;
+                saved.x = translate(sx);
             }
             offset += n;
             out.x += n;
@@ -358,13 +367,17 @@ fn rebuild(
     while out.count < minimum {
         out.push(false);
     }
-    let first = out.count - rows;
+    let emitted = out.count as u64;
+    let kept = out.lines.len() as u64;
+    let height = rows as u64;
+    assert!(height <= kept && kept <= emitted);
+    let (first, old) = wrap::reflow_split(emitted, kept, height);
+    let first = first as usize;
     adjust(cursor, anchors[0], first, size);
     adjust(saved, anchors[1], first, size);
     grid.continued = out.continued;
     grid.rows.clear();
-    let old = out.lines.len() - rows;
-    grid.rows.extend(out.lines.drain(old..));
+    grid.rows.extend(out.lines.drain(old as usize..));
     *history = out.lines;
 }
 

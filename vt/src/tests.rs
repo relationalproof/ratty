@@ -974,6 +974,25 @@ fn resize_tracks_history_and_repairs_single_column_edits() {
 }
 
 #[test]
+fn full_pages_recycle_rows_without_reordering_the_retained_suffix() {
+    for page in 1..=5 {
+        let mut t = Terminal::with_history_pages(4, 2, 5, page).unwrap();
+        let mut expected = Vec::new();
+        t.feed(b"A\r\nB");
+        for ch in b'C'..=b'Z' {
+            if expected.len() == 5 {
+                expected.drain(..page);
+            }
+            expected.push(ch - 2);
+            t.feed(&[b'\r', b'\n', ch]);
+            let actual: Vec<_> = t.history().iter().map(|r| r.cells[0].text.as_bytes()[0]).collect();
+            assert_eq!(actual, expected);
+            assert_eq!(t.history.len() + t.spare.len(), ((ch - b'B') as usize).min(5));
+        }
+    }
+}
+
+#[test]
 fn reflow_evicts_whole_pages_and_keeps_the_viewport_suffix() {
     for (limit, page, retained, expected) in [
         (0, 3, 0, "opqr"),

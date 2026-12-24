@@ -248,6 +248,61 @@ pub fn reflow_span(remaining: u16, free: u16) -> u16
     if remaining < free { remaining } else { free }
 }
 
+/// Translate any two ordered columns of one copied run. Distances and
+/// strict order survive the translation, even at the largest valid width.
+#[total]
+pub fn reflow_pair(src: u16, dst: u16, left: u16, right: u16) -> (u16, u16)
+    requires start { src ≤ left }
+    requires order { left ≤ right }
+    requires room { dst + (right - src) < 65535 }
+    ensures first { result.0 ≡ dst + (left - src) }
+    ensures last { result.1 ≡ dst + (right - src) }
+    ensures distance { result.1 - result.0 ≡ right - left }
+    ensures ordered { result.0 ≤ result.1 }
+    ensures strict { left < right → result.0 < result.1 }
+    ensures bound { result.1 < 65535 }
+{
+    (dst + (left - src), dst + (right - src))
+}
+
+/// Split the retained suffix into history and the viewport. Absolute and
+/// retained offsets must identify the same first visible row.
+#[total]
+pub fn reflow_split(emitted: u64, kept: u64, rows: u64) -> (u64, u64)
+    requires viewport { rows ≤ kept }
+    requires emitted_rows { kept ≤ emitted }
+    ensures visible { result.0 + rows ≡ emitted }
+    ensures history { result.1 + rows ≡ kept }
+    ensures same_row { emitted - kept + result.1 ≡ result.0 }
+    ensures ordered { result.1 ≤ result.0 }
+{
+    (emitted - rows, kept - rows)
+}
+
+/// A full history recycles one page. The first replacement is consumed
+/// immediately. The remaining rows become spares for subsequent scrolls.
+#[total]
+pub fn recycle_page(limit: u64, page: u64) -> (u64, u64)
+    requires nonzero { 0 < page }
+    requires available { page ≤ limit }
+    ensures kept { result.0 ≡ limit - page + 1 }
+    ensures spare { result.1 + 1 ≡ page }
+    ensures conservation { result.0 + result.1 ≡ limit }
+    ensures history { 0 < result.0 }
+{
+    (limit - page + 1, page - 1)
+}
+
+#[test]
+fn ordered_runs_and_scroll_pages() {
+    assert_eq!(reflow_pair(3, 1, 4, 9), (2, 7));
+    assert_eq!(reflow_pair(0, 65534, 0, 0), (65534, 65534));
+    assert_eq!(reflow_split(12, 7, 3), (9, 4));
+    assert_eq!(reflow_split(9, 3, 3), (6, 0));
+    assert_eq!(recycle_page(4, 1), (4, 0));
+    assert_eq!(recycle_page(4, 4), (1, 3));
+}
+
 /// Append one physical row to the reflow window. A full window evicts
 /// a page of history, or exactly one row when history is disabled.
 #[total]
