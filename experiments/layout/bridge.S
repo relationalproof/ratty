@@ -13,6 +13,9 @@ _ratty_layout_\name:
 #define SECOND cbz w1, 9f
 #define THIRD cbz x2, 9f
 #define EMPTY mov x0, #0
+#define WIDE add w9, w0, #1 ; cmp w9, w1 ; b.hs 9f
+#define ORIGIN cmp x0, x1 ; b.hs 9f
+#define FRAME cmp w0, w1 ; b.hs 9f ; cmp w2, #0 ; cset w2, ne
 #else
 // Rattle's baseline calling convention passes these arguments in RDI,
 // RSI, and RDX. R15 holds the stack limit. Each frame fits in one page.
@@ -35,6 +38,9 @@ ENTER
 #define SECOND testw %si, %si ; jz 9f
 #define THIRD testq %rdx, %rdx ; jz 9f
 #define EMPTY LEAVE ; xorl %eax, %eax
+#define WIDE movzwl %di, %eax ; incl %eax ; movzwl %si, %r10d ; cmpl %r10d, %eax ; jae 9f
+#define ORIGIN cmpq %rsi, %rdi ; jae 9f
+#define FRAME cmpl %esi, %edi ; jae 9f ; testb %dl, %dl ; setne %dl
 #endif
 
 ENTRY clamp_cursor
@@ -62,6 +68,34 @@ BODY("history_limit.bin")
 ENTRY height_pull
 NULL_HISTORY
 BODY("height_pull.bin")
+
+ENTRY report_cell
+SECOND
+BODY("report_cell.bin")
+
+ENTRY wide_tail
+WIDE
+BODY("wide_tail.bin")
+
+ENTRY advance_origin
+ORIGIN
+BODY("advance_origin.bin")
+
+ENTRY source_span
+#ifdef __aarch64__
+cbz w1, 9f
+#else
+testl %esi, %esi
+jz 9f
+#endif
+BODY("source_span.bin")
+
+ENTRY next_frame
+FRAME
+BODY("next_frame.bin")
+
+ENTRY can_append_damage
+BODY("can_append_damage.bin")
 
 9:
 EMPTY

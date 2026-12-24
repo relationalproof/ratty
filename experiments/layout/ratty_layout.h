@@ -1,6 +1,7 @@
 #ifndef RATTY_LAYOUT_H
 #define RATTY_LAYOUT_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -19,6 +20,15 @@ uint64_t ratty_layout_history_limit(uint64_t lines, uint64_t page);
 // Pass a writable, aligned counter. A nonzero bottom flag enables pulling.
 // Subtract the returned number of rows from *history. NULL returns zero.
 uint64_t ratty_layout_height_pull(uint64_t *history, uint64_t growth, uint8_t bottom);
+
+// Report one-based pointer cells. Invalid dimensions or indices for the
+// wide tail, circular origin, and animation frame helpers return zero.
+uint16_t ratty_layout_report_cell(uint16_t index, uint16_t count);
+uint16_t ratty_layout_wide_tail(uint16_t head, uint16_t columns);
+uint64_t ratty_layout_advance_origin(uint64_t first, uint64_t rows);
+uint32_t ratty_layout_source_span(uint32_t requested, uint32_t available);
+uint32_t ratty_layout_next_frame(uint32_t current, uint32_t count, bool repeat);
+bool ratty_layout_can_append_damage(uint64_t used);
 
 #ifdef __cplusplus
 }

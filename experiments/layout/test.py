@@ -33,6 +33,28 @@ class Layout(unittest.TestCase):
         self.check("reflow_span", 16, 2, min)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 
+    def test_coordinates(self):
+        self.check("report_cell", 16, 2, lambda x, n: min(x + 1, n))
+        self.check("wide_tail", 16, 2, lambda x, n: x + 1 if x + 1 < n else 0)
+        self.check("advance_origin", 64, 2, lambda y, n: y + 1 if y + 1 < n else 0)
+
+    def test_animation(self):
+        frame = self.lib.ratty_layout_next_frame
+        frame.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_bool]
+        frame.restype = ctypes.c_uint32
+        damage = self.lib.ratty_layout_can_append_damage
+        damage.argtypes = [ctypes.c_uint64]
+        damage.restype = ctypes.c_bool
+        rng = random.Random(7501)
+        for i in range(8192):
+            count = [0, 1, 2, 2**32 - 1, rng.getrandbits(32)][i % 5]
+            current = [0, max(0, count - 1), count, rng.getrandbits(32)][i // 5 % 4]
+            repeat = bool(i // 20 % 2)
+            expected = current + 1 if current + 1 < count else current if current < count and not repeat else 0
+            self.assertEqual(frame(current, count, repeat), expected)
+            used = i if i < 128 else rng.getrandbits(64)
+            self.assertEqual(damage(used), used < 64)
+
     def test_history(self):
         self.check("history_limit", 64, 2, lambda n, page: max(n, page) if n else 0)
         pull = self.lib.ratty_layout_height_pull
@@ -54,6 +76,7 @@ class Layout(unittest.TestCase):
             self.assertEqual(list(guarded), [top, history - moved, top])
 
     def test_graphics(self):
+        self.check("source_span", 32, 2, lambda n, available: min(n or available, available))
         self.check("image_budget", 64, 2, lambda limit, used: max(0, limit - used))
         self.check("clipped_span", 32, 3, lambda x, n, width: max(0, min(n, width - x)))
 
