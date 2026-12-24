@@ -211,6 +211,28 @@
     "ghostty_unicode_grapheme_width",
     "ghostty_version"
   ],
+  "log_references": [
+    "ghostty_sys_log_stderr"
+  ],
+  "wasm_references": [
+    "ghostty_focus_encode",
+    "ghostty_key_encoder_encode",
+    "ghostty_key_encoder_free",
+    "ghostty_key_encoder_new",
+    "ghostty_key_encoder_set",
+    "ghostty_key_event_free",
+    "ghostty_key_event_new",
+    "ghostty_key_event_set_action",
+    "ghostty_key_event_set_key",
+    "ghostty_key_event_set_mods",
+    "ghostty_wasm_alloc",
+    "ghostty_wasm_alloc_opaque",
+    "ghostty_wasm_free",
+    "ghostty_wasm_free_opaque",
+    "ghostty_wasm_take_opaque"
+  ],
+  "unique_references": 214,
+  "unreferenced": [],
   "headers": {
     "vt/allocator.h": [
       "ghostty_alloc",

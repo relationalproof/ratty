@@ -9,11 +9,12 @@ The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty exposes a native
 The [inventory script](bench/inventory.py) reads the installed public headers from the pinned reference build. Its [machine-readable inventory](bench/inventory.json) includes each external function name, every mode name and number, and the observed DECRQM states. The strict job checks the inventory for drift.
 
 - **Mode reports** matched for 43 of 43 mode declarations at 250 checkpoints. Each of four ANSI modes has initial, set, reset, and RIS checkpoints. Each of 39 DEC modes also has save and restore checkpoints. The test compares complete frames and reply bytes after each operation. Code 1 means set and code 2 means reset. Mode 3 stays reset without permission from mode 40. The clipboard test host enables reporting for 5522.
-- **Public API use** covers 208 of 214 distinct `GHOSTTY_API` functions (97.2%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. The six unused functions are `ghostty_sys_log_stderr` and the five `ghostty_wasm_*` memory and handle helpers. Timed double and triple clicks in the reference adapter are compared with Ratty word and line ranges.
+- **Public API use** covers 214 of 214 distinct `GHOSTTY_API` functions across three test files. The native [adapter](bench/ghost/adapter.c) references 208. The [logging check](bench/ghost/log.c) calls one more, verifying the exact stderr bytes for scoped and unscoped messages with explicit lengths. The [WebAssembly test](bench/ghost/wasm.mjs) directly references 15 functions, including all five Wasm-only allocation and handle helpers. Ten overlap with the native adapter. The inventory counts direct call sites, excluding inline helpers and indirect calls. These counts measure test harness use. Individual features can still differ.
+- **WebAssembly behavior** is tested separately in the [compatibility workflow](.github/workflows/compatibility.yml). Two independent modules compare 23,760 key events across five Kitty flag settings, all 176 physical keys, nine modifier combinations, and three actions. They also compare both focus reports. The test checks allocation, reuse of an opaque handle slot, clearing on take, and cleanup on the reference module. These event counts are separate from the native input corpus.
 - **Behavioral results** use separate denominators for fixed streams, host events, generated sessions, and feature-specific checks. A matching mode report alone cannot establish implementation of all associated behavior.
 
 <details>
-<summary>Reference adapter use by public header</summary>
+<summary>Distinct test references by public header</summary>
 
 | Header under ghostty/vt | Functions referenced | Public functions |
 | --- | ---: | ---: |
@@ -41,11 +42,11 @@ The [inventory script](bench/inventory.py) reads the installed public headers fr
 | size_report.h | 1 | 1 |
 | snapshot.h | 12 | 12 |
 | style.h | 2 | 2 |
-| sys.h | 1 | 2 |
+| sys.h | 2 | 2 |
 | terminal.h | 18 | 18 |
 | types.h | 2 | 2 |
 | unicode.h | 2 | 2 |
-| wasm.h | 0 | 5 |
+| wasm.h | 5 | 5 |
 
 </details>
 

@@ -47,6 +47,10 @@ jobs:
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
       - name: Compare native Ratty with libghostty-vt 1.0.0
         run: ./check.sh --reference --strict --fuzz
+      - name: Compare keyboard and focus bytes between WebAssembly modules
+        run: |
+          rustup target add wasm32-unknown-unknown
+          ./bench/wasm.sh
       - name: Compare incremental rendering and live Neovim pixels
         run: /usr/bin/python3 -B bench/test_latency.py -v
       - name: Package the tested C library

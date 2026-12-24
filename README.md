@@ -21,7 +21,7 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 
 [Unicode checks](TESTING.md#unicode-conformance) match libghostty-vt 1.0.0 on all 1,112,064 standalone scalar widths and replay 766 segmentation vectors in both display modes at three cursor positions. The probes also compare 1,308 interrupted Unicode sequences before and after a Ratty restore. [AnTT](TESTING.md#native-rattle) checks 49 function contracts. The [hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) use 24 native Rattle operations on Linux x86-64, Windows x86-64, and Apple Silicon.
 
-The [public reference adapter](COMPATIBILITY.md) calls 208 of 214 libghostty-vt functions (97.2%). This measures API coverage. The feature matrix describes the behavior tested for each feature and the remaining limits.
+The [reference tests](COMPATIBILITY.md) directly reference all 214 public libghostty-vt functions across native and WebAssembly builds. This measures API use. The feature matrix describes the behavior tested for each feature and the remaining limits.
 
 Download [ABI 1](BINDINGS.md) for Linux x86-64, Linux ARM64, Apple Silicon macOS, or Windows x86-64. Try the [WebAssembly terminal](BINDINGS.md#webassembly-and-webgl-2) in a browser or run a shell with the [interactive GTK terminal](BINDINGS.md#interactive-desktop-terminal).
 

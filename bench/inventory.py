@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import re
+import subprocess
 
 from probes import ROOT, decode, replies, session
 
@@ -56,20 +57,37 @@ def check_mode(code):
     return reports
 
 
+def references(path, names):
+    source = strip_comments((ROOT / "bench/ghost" / path).read_text())
+    calls = set(re.findall(r"\b(ghostty_\w+)\s*\(", source))
+    return sorted(calls & names)
+
+
+def check_logging():
+    result = subprocess.run([ROOT / "build/public/ghost_log"], check=True, capture_output=True)
+    if result.stdout or result.stderr != b"[warning](vt): ab\x00cd\n[info]: ab\n":
+        raise AssertionError((result.stdout, result.stderr))
+
+
 def inventory():
     declarations = symbols()
-    source = strip_comments((ROOT / "bench/ghost/adapter.c").read_text())
-    calls = set(re.findall(r"\b(ghostty_\w+)\s*\(", source))
     names = set().union(*declarations.values())
+    check_logging()
+    adapter = references("adapter.c", names)
+    log = references("log.c", names)
+    wasm = references("wasm.mjs", names)
+    covered = set(adapter) | set(log) | set(wasm)
     results = {name: dict(code=code, reports=check_mode(code)) for name, code in modes()}
     return dict(reference="libghostty-vt 1.0.0", external_functions=len(names),
-                adapter_references=sorted(calls & names), headers=declarations, modes=results)
+                adapter_references=adapter, log_references=log, wasm_references=wasm,
+                unique_references=len(covered), unreferenced=sorted(names - covered),
+                headers=declarations, modes=results)
 
 
 if __name__ == "__main__":
     data = inventory()
     (ROOT / "build/inventory.json").write_text(json.dumps(data, indent=2) + "\n")
-    print(len(data["adapter_references"]), "adapter references out of", data["external_functions"],
+    print(data["unique_references"], "distinct references out of", data["external_functions"],
           "public functions,", len(data["modes"]), "mode traces matched")
     if data != json.loads(BASELINE.read_text()):
         raise SystemExit("Public inventory or mode traces changed")

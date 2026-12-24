@@ -29,6 +29,13 @@ python3 -B bench/measure.py --runs 21 --cpu 4 --history 1000 --json build/histor
 python3 -B bench/measure.py --runs 21 --cpu 4 --history 1000 --chunk 64 --json build/history-small.json
 ```
 
+To reproduce the separate [WebAssembly input comparison](ghost/wasm.mjs), install Node.js 22 or newer and run the following commands after `./bench/build.sh` with the same Rust toolchain. The script builds the reference from the verified offline bundle with the baseline Wasm target and SIMD disabled. It uses a separate install directory to preserve the native libraries. The [inventory](inventory.py) counts direct references across both targets and checks native logging. Run the Wasm test to exercise the Wasm calls.
+
+```sh
+rustup target add wasm32-unknown-unknown
+./bench/wasm.sh
+```
+
 Omit `--cpu 4` to use the first CPU allowed by the current process. Ratty uses Rattle 5584ef617 with whole-program O3 and fallback disabled. Ghostty uses Zig ReleaseFast, SIMD enabled, and the baseline x86-64 Linux GNU CPU target. Both probes use the same Rust driver. The C adapter sets the same host profile as Ratty, including mode 2027, VT220 attributes with ANSI color and firmware 10, and pixel size reports after the first resize. It reads the viewport through the render state, the rightmost column directly from the grid to catch stale cached spacers, and history through grid references.
 
 ## Focused performance checks
