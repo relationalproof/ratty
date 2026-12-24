@@ -54,7 +54,7 @@ def trial(exchange, canvas, inputs, master=None):
     if master is not None:
         initial = read_frame(master)
         raw = exchange(initial)[2]
-        canvas.paint(decode(raw, row_cache=row_cache))
+        canvas.paint(decode(raw, row_cache=row_cache, grouped=True))
         signatures.append((sha256(initial).digest(), sha256(raw).digest(),
                            sha256(canvas.surface.get_data()).digest()))
     x = y = 0
@@ -62,7 +62,7 @@ def trial(exchange, canvas, inputs, master=None):
         start = perf_counter_ns()
         data = item if master is None else key_frame(master, item)
         feed, extract, raw = exchange(data)
-        view = decode(raw, row_cache=row_cache)
+        view = decode(raw, row_cache=row_cache, grouped=True)
         before_paint = perf_counter_ns()
         canvas.paint(view)
         end = perf_counter_ns()
@@ -75,7 +75,7 @@ def trial(exchange, canvas, inputs, master=None):
                 x += 1
                 # Neovim may advance over an untouched blank for a space.
                 # The raw frame comparison still distinguishes those two cells.
-                glyph = view["cells"][y * COLS + x - 1][0]
+                glyph = view["cell_rows"][y][x - 1][0]
                 if (glyph or " ") != chr(item):
                     raise ValueError(f"Missing typed character at key {index}")
             if view["cursor"] != (x, y, 1):

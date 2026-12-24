@@ -59,9 +59,10 @@ class Canvas:
     def paint(self, state):
         ctx = self.ctx
         cx, cy, visible = state["cursor"]
+        grouped = state.get("cell_rows")
         for row in range(ROWS):
             y = row * H
-            cells = state["cells"][row * COLS:(row + 1) * COLS]
+            cells = grouped[row] if grouped is not None else tuple(state["cells"][row * COLS:(row + 1) * COLS])
             cursor = cx if visible and row == cy else None
             left, right = 0, COLS
             if self.previous[row] is not None:

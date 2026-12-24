@@ -28,12 +28,29 @@ class TestFrames(unittest.TestCase):
                     self.assertEqual(view, decode(raw))
                     with self.assertRaises(ValueError):
                         decode(raw[:-1], row_cache=cache)
-                    canvas.paint(view)
+                    canvas.paint(decode(raw, row_cache=cache, grouped=True))
                     fresh = Canvas()
                     fresh.paint(view)
                     self.assertEqual(pixels(canvas), pixels(fresh), (name, block, view["cursor"]))
                     self.assertNotEqual(previous, pixels(canvas))
                     previous = pixels(canvas)
+
+    def test_cached_viewport_preserves_history(self):
+        for name in ENGINES:
+            cache = {}
+            with session(name, history=3) as exchange:
+                raw = exchange(b"row\r\n" * 32)[2]
+                first = decode(raw, row_cache=cache, grouped=True)
+                self.assertGreater(first["history"], 0)
+                self.assertEqual(first, decode(raw, grouped=True))
+                raw = exchange("行".encode())[2]
+                second = decode(raw, row_cache=cache, grouped=True)
+                self.assertIs(first["cell_rows"][0], second["cell_rows"][0])
+                self.assertIsNot(first["cell_rows"][-1], second["cell_rows"][-1])
+                second["cells"] = [cell for row in second.pop("cell_rows") for cell in row]
+                self.assertEqual(second, decode(raw))
+                with self.assertRaises(ValueError):
+                    decode(raw[:-1], row_cache=cache, grouped=True)
 
     def test_palette_and_truecolor(self):
         self.assertEqual(rgb(16, 7), (0, 0, 0))

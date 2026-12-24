@@ -94,14 +94,15 @@ def session(name, history=0, *, chunk=65536):
                 proc.kill()
 
 
-def decode(frame, *, row_cache=None, cols=COLS, rows=ROWS):
+def decode(frame, *, row_cache=None, cols=COLS, rows=ROWS, grouped=False):
+    """Use grouped=True to reuse immutable viewport rows in the renderer."""
     try:
-        return _decode(frame, row_cache, cols, rows)
+        return _decode(frame, row_cache, cols, rows, grouped)
     except (struct.error, IndexError) as exc:
         raise ValueError("Truncated frame") from exc
 
 
-def _decode(frame, row_cache, cols, rows):
+def _decode(frame, row_cache, cols, rows, grouped):
     size, = struct.unpack_from("<I", frame)
     pos = size + 4
     trace = frame[4:pos]
@@ -110,6 +111,7 @@ def _decode(frame, row_cache, cols, rows):
     if x >= cols or y >= rows or max(visible, pending, alternate) > 1:
         raise ValueError("Invalid cursor or screen")
     cells = []
+    cell_rows = []
     wraps = []
     for row in range(rows + history):
         wraps.append(frame[pos])
@@ -120,22 +122,30 @@ def _decode(frame, row_cache, cols, rows):
         if row_cache is not None and row < rows and row in row_cache and len(row_cache[row][1]) == cols:
             previous, values = row_cache[row]
             if frame.startswith(previous, pos):
-                cells.extend(values)
+                if grouped:
+                    cell_rows.append(values)
+                else:
+                    cells.extend(values)
                 pos += len(previous)
                 continue
+        target = [] if grouped and row < rows else cells
         for _ in range(cols):
             width, fg, bg, ul, flags, underline, length = CELL.unpack_from(frame, pos)
             pos += CELL.size
             text = frame[pos:pos + length].decode()
-            cells.append((text, width, fg, bg, ul, flags, underline))
+            target.append((text, width, fg, bg, ul, flags, underline))
             pos += length
-        if row_cache is not None and row < rows and pos <= len(frame):
-            row_cache[row] = frame[start:pos], tuple(cells[-cols:])
+        if row < rows and pos <= len(frame):
+            if grouped:
+                cell_rows.append(tuple(target))
+            if row_cache is not None:
+                row_cache[row] = frame[start:pos], cell_rows[-1] if grouped else tuple(cells[-cols:])
     if pos != len(frame):
         raise ValueError("Invalid frame length")
-    return dict(history_cells=cells[cols * rows:], history_wraps=wraps[rows:],
+    viewport = dict(cell_rows=cell_rows) if grouped else dict(cells=cells[:cols * rows])
+    return dict(history_cells=cells if grouped else cells[cols * rows:], history_wraps=wraps[rows:],
                 cursor=(x, y, visible), pending=pending, alternate=alternate,
-                history=history, events=trace, wraps=wraps[:rows], cells=cells[:cols * rows])
+                history=history, events=trace, wraps=wraps[:rows], **viewport)
 
 
 def differences(actual, reference, cols=COLS):
