@@ -14,5 +14,8 @@ if [[ ${RATTY_ABI_BACKEND:-rustc} == rattle ]]; then
         \( -iname 'license*' -o -iname 'copying*' -o -iname 'notice*' \) -print0 | \
         tar --null -czf - --files-from=-) >"$abi_dir/rattle-licenses.tar.gz"
     files+=(RATTLE-NOTICE RATTLE-LICENSE OSC7501-LICENSE rattle-licenses.tar.gz)
+elif [[ ${RATTY_ABI_BACKEND:-rustc} == hybrid ]]; then
+    out=$abi_dir
+    source abi/hybrid-notices.sh
 fi
 tar -czf "build/ratty-abi1-$platform.tar.gz" -C "$abi_dir" "${files[@]}"

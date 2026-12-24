@@ -1,0 +1,24 @@
+//! ABI 1 uses the native bridge for six layout operations. Keep the remaining
+//! model functions in the same portable module as the regular rustc build.
+#[allow(dead_code)]
+mod portable {
+    include!("wrap.rs");
+}
+pub use portable::*;
+
+// The bridge guards empty dimensions and accepts the full scalar ranges.
+// The only pointer is the exclusive, synchronous borrow in height_pull.
+unsafe extern "C" {
+    #[link_name = "ratty_layout_reflow_span"]
+    pub safe fn reflow_span(remaining: u16, free: u16) -> u16;
+    #[link_name = "ratty_layout_resize_row"]
+    pub safe fn resize_row(absolute: u64, first: u64, rows: u64) -> u64;
+    #[link_name = "ratty_layout_history_limit"]
+    pub safe fn history_limit(lines: u64, page: u64) -> u64;
+    #[link_name = "ratty_layout_height_pull"]
+    pub safe fn height_pull(history: &mut u64, growth: u64, bottom: u8) -> u64;
+    #[link_name = "ratty_layout_image_budget"]
+    pub safe fn image_budget(limit: u64, used: u64) -> u64;
+    #[link_name = "ratty_layout_clipped_span"]
+    pub safe fn clipped_span(start: u32, length: u32, extent: u32) -> u32;
+}

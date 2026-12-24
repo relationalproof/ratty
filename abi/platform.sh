@@ -17,14 +17,23 @@ case "$(uname -s)" in
     *) echo "Expected Linux or macOS" >&2; exit 1 ;;
 esac
 
-# Keep the two ABI implementations in distinct directories so a test cannot
+# Keep the ABI implementations in distinct directories so a test cannot
 # accidentally load a previous build with the same SONAME.
 case "${RATTY_ABI_BACKEND:-rustc}" in
     rustc) abi_dir=build/abi ;;
+    hybrid)
+        case "$platform" in
+            linux-x86_64) hybrid_object=build/cross/ratty_layout.linux.o ;;
+            macos-arm64) hybrid_object=build/cross/ratty_layout.macos.o ;;
+            *) echo "No hybrid layout object for $platform" >&2; exit 1 ;;
+        esac
+        abi_dir=build/abi-hybrid
+        platform=hybrid-$platform
+        ;;
     rattle)
         [[ $platform == linux-x86_64 ]] || { echo "Hosted Rattle requires Linux x86-64" >&2; exit 1; }
         abi_dir=build/abi-rattle
         platform=rattle-$platform
         ;;
-    *) echo "Expected RATTY_ABI_BACKEND=rustc or rattle" >&2; exit 1 ;;
+    *) echo "Expected RATTY_ABI_BACKEND=rustc, hybrid, or rattle" >&2; exit 1 ;;
 esac

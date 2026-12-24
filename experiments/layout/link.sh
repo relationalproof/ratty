@@ -19,3 +19,7 @@ clang --target=arm64-apple-macos11 -c "$src/bridge.S" -o darwin.o
 "$lld" -flavor darwin -arch arm64 -platform_version macos 11 11 -dylib -adhoc_codesign \
     -needed_library "$src/libSystem.tbd" -install_name @rpath/libratty_layout.dylib darwin.o -o "$out/libratty_layout.dylib"
 cp "$src/ratty_layout.h" "$out/"
+# The hybrid ABI links the same bridge objects directly into the host library.
+cp linux.o "$out/ratty_layout.linux.o"
+cp darwin.o "$out/ratty_layout.macos.o"
+cp win.obj "$out/ratty_layout.windows.obj"

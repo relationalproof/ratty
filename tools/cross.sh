@@ -70,6 +70,7 @@ for pair in replay:replay bench:probe abi:check; do
 done
 cp ../osc7501/tests/fixtures/parse.json "$out/"
 cp "$backend/NOTICE" "$out/RATTLE-NOTICE"
+cp "$backend/LICENSE" "$out/RATTLE-LICENSE"
 cp ../osc7501/LICENSE "$out/OSC7501-LICENSE"
 (cd "$backend" && find library/third_party third_party -type f \
     \( -iname 'license*' -o -iname 'copying*' -o -iname 'notice*' \) -print0 | \

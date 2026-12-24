@@ -2,7 +2,15 @@
 # Cross-compile ABI 1 and its C consumers on Linux with the Rust GNU target.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-out=build/windows
+case "${RATTY_ABI_BACKEND:-rustc}" in
+    rustc) out=build/windows; platform=windows-x86_64 ;;
+    hybrid)
+        hybrid_object=build/cross/ratty_layout.windows.obj
+        out=build/windows-hybrid
+        platform=hybrid-windows-x86_64
+        ;;
+    *) echo "Expected RATTY_ABI_BACKEND=rustc or hybrid on Windows" >&2; exit 1 ;;
+esac
 mkdir -p "$out"
 profile=(-O)
 windows=true
@@ -16,5 +24,8 @@ for program in test example; do
     x86_64-w64-mingw32-gcc -std=c11 -Wall -Wextra -Werror -pedantic -I"$out" \
         "abi/$program.c" -L"$out" -lratty -o "$out/$program.exe"
 done
-tar -czf build/ratty-abi1-windows-x86_64.tar.gz -C "$out" \
-    ratty.dll libratty.dll.a ratty.h v1.symbols example.c ABI.md LICENSE UNICODE-LICENSE.txt NOTICE
+files=(ratty.dll libratty.dll.a ratty.h v1.symbols example.c ABI.md LICENSE UNICODE-LICENSE.txt NOTICE)
+if [[ ${RATTY_ABI_BACKEND:-rustc} == hybrid ]]; then
+    source abi/hybrid-notices.sh
+fi
+tar -czf "build/ratty-abi1-$platform.tar.gz" -C "$out" "${files[@]}"

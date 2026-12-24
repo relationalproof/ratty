@@ -21,7 +21,13 @@ rustc "${common[@]}" --crate-name osc7501 --crate-type rlib \
     "$out/osc7501/lib.rs" -o "$out/libosc7501.rlib"
 sed -E '/^#!\[targets|^ghost |^#\[total\]|^    (ensures|requires).*\}$/s/.*//; /^    ensures \{$/,/^    \}$/s/.*//' \
     experiments/wrap/src/lib.rt > "$out/wrap.rs"
-rustc "${common[@]}" "${profile[@]}" --crate-name wrap --crate-type rlib "$out/wrap.rs" -o "$out/libwrap.rlib"
+wrap_source=$out/wrap.rs
+if [[ -n ${hybrid_object:-} ]]; then
+    test -s "$hybrid_object" || { echo "Build $hybrid_object with tools/cross.sh first" >&2; exit 1; }
+    cp experiments/layout/hybrid.rs "$out/"
+    wrap_source=$out/hybrid.rs
+fi
+rustc "${common[@]}" "${profile[@]}" --crate-name wrap --crate-type rlib "$wrap_source" -o "$out/libwrap.rlib"
 if [[ ${wasm:-false} == true || ${windows:-false} == true ]]; then
     # Both targets use the bounded Rust inflater. Keep unwind support for ABI 1.
     panic=abort
@@ -36,3 +42,19 @@ else
 fi
 flags=(--extern "zip=$out/libzip.rlib" "${common[@]}" "${profile[@]}" -L "$out" --extern "wrap=$out/libwrap.rlib" --extern "osc7501=$out/libosc7501.rlib")
 rustc "${flags[@]}" --crate-name ratty_vt --crate-type rlib vt/src/lib.rs -o "$out/libratty_vt.rlib"
+if [[ -n ${hybrid_object:-} ]]; then
+    # Check the actual VT archive so a portable fallback cannot silently pass.
+    nm_tool=nm
+    suffix=
+    if [[ ${windows:-false} == true ]]; then
+        nm_tool=x86_64-w64-mingw32-nm
+        suffix=.exe
+    fi
+    "$nm_tool" -u "$out/libratty_vt.rlib" >"$out/undefined"
+    for name in reflow_span resize_row history_limit height_pull image_budget clipped_span; do
+        grep -q "ratty_layout_${name}$" "$out/undefined"
+    done
+    flags+=(-C "link-arg=$hybrid_object")
+    rustc "${flags[@]}" --crate-name ratty_vt --test vt/src/lib.rs -o "$out/unit$suffix"
+    if [[ -z $suffix ]]; then "$out/unit"; fi
+fi
