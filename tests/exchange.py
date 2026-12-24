@@ -4,6 +4,7 @@ import struct
 from pathlib import Path
 
 from replay import run
+from placement_cases import placements
 
 
 def cases():
@@ -30,19 +31,25 @@ def cases():
     ), b"7\x1b\\"
 
 
+    for name, prefix, body, tail in placements():
+        yield name, 5, prefix, body, tail
+
+
 def same(name, actual, expected):
     if actual != expected:
         raise AssertionError(f"{name} differs ({len(actual)} vs. {len(expected)} bytes)")
 
 
-def exchange(action, directory):
+def exchange(action, directory, abi=False):
+    if abi:
+        from abi_checkpoints import handoff
     if action == "send":
         directory.mkdir(parents=True, exist_ok=True)
     for count, (name, version, prefix, body, tail) in enumerate(cases(), 1):
         start = directory / f"{name}.start"
         reply = directory / f"{name}.reply"
         flags = [] if version == 1 else ["--image-limit", 65536]
-        if version >= 4:
+        if name in ("loops", "placements"):
             first = run(prefix, "--restore", "--snapshot")
             same(name + " initial encoding", first, prefix)
         else:
@@ -57,7 +64,14 @@ def exchange(action, directory):
         if action == "reply":
             received = start.read_bytes()
             same(name + " outbound snapshot", received, first)
-            reply.write_bytes(run(received + body, *args, "--snapshot"))
+            resumed = run(received + body, *args, "--snapshot")
+            if abi:
+                # The shared library receives the same incoming bytes as the
+                # native executable. Return the library's result to Linux.
+                _, returned = handoff(received, size, body)
+                same(name + " ABI continuation", returned, resumed)
+                resumed = returned
+            reply.write_bytes(resumed)
             continue
 
         received = reply.read_bytes()
@@ -69,6 +83,8 @@ def exchange(action, directory):
              run(first + body + tail, *args, "--dump"))
         if name in ("kitty", "zlib") and bytes.fromhex("ff0000ff00ff00ff") not in final:
             raise AssertionError(f"{name} lost the decoded red and green pixels")
+    if abi:
+        print(f"{count} ABI continuations matched native replay")
     print(f"{action}: {count} replay snapshots across versions 1 through 5")
 
 
@@ -76,5 +92,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("send", "reply", "check"))
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--abi", action="store_true",
+                        help="Compare native replay with ABI 1 on the receiving host.")
     args = parser.parse_args()
-    exchange(args.action, args.directory)
+    if args.abi and args.action != "reply":
+        parser.error("--abi requires reply")
+    exchange(args.action, args.directory, args.abi)

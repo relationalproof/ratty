@@ -167,18 +167,20 @@ jobs:
             clang -std=c11 -Wall -Wextra -Werror experiments/layout/smoke.c -Lbuild/cross -lratty_layout \
               -Wl,-rpath,@executable_path -o build/cross/layout-test
             build/cross/layout-test
+            export RATTY_LIBRARY="$PWD/build/abi-hybrid/libratty.1.dylib"
             interpreter=python3
           else
             clang -std=c11 -Wall -Wextra -Werror experiments/layout/smoke.c build/cross/ratty_layout.lib \
               -o build/cross/layout-test.exe
             build/cross/layout-test.exe
+            export RATTY_LIBRARY="$(cygpath -w "$PWD/build/windows-hybrid/ratty.dll")"
             interpreter=python
           fi
           "$RATTY_CHECK"
           "$interpreter" -B experiments/layout/test.py -v
           "$interpreter" -B tests/replay.py -v
           "$interpreter" -B bench/cross_input.py --probe "$RATTY_PROBE"
-          "$interpreter" -B tests/exchange.py reply build/exchange
+          "$interpreter" -B tests/exchange.py reply build/exchange --abi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: returned-${{ matrix.os }}

@@ -36,7 +36,7 @@ To check an older Linux x86-64 ABI 1 package, extract the trusted library and ru
 RATTY_LIBRARY=/path/to/libratty.so.1 python3 -B tests/abi_checkpoints.py --round-trip-only --legacy-reader 4 --cases 5000 --seed 20261224
 ```
 
-[Cross-platform exchanges](tests/exchange.py) send 97 replay snapshots per destination from Linux to Windows and macOS. The destination checks its own serialization against the received bytes, resizes the terminal, consumes additional input, and returns a second snapshot. Linux checks all returned bytes and compares both the final snapshot and styled cell dump against replay without the second checkpoint. See [the cross-build guide](CROSS.md#exchange-snapshots) for the commands.
+[Cross-platform exchanges](tests/exchange.py) send 109 replay snapshots per destination from Linux to Windows and macOS. The destination checks its own serialization against the received bytes, resizes the terminal, consumes additional input, and compares the new snapshot with a second continuation through the hybrid ABI 1 library. It returns the library snapshot to Linux. Linux checks all returned bytes and compares both the final snapshot and styled cell dump against replay without the second checkpoint. See [the cross-build guide](CROSS.md#exchange-snapshots) for the commands.
 
 [Native tests](vt/src/tests.rs) restore between bytes of UTF-8, OSC, CSI, DCS, and APC streams. They check queued events, both screens, history, and resize after restoration. Tests also truncate and mutate images, recomputing checksums to exercise the inner decoder. [Replay tests](tests/replay.py) resume in separate processes at every split of a mixed stream and check the [version 1 fixture](tests/fixtures/replay-v1.hex).
 

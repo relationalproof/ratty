@@ -50,7 +50,7 @@ The destination jobs run fourteen replay tests covering exit codes, plain text, 
 
 ## Exchange snapshots
 
-Use a Linux x86-64 checkout built with `./check.sh` as the sender. The [exchange driver](tests/exchange.py) generates 90 byte splits and seven additional cases for retained history, OSC status, multi-packet Kitty, compressed RGB, a custom Sixel palette, an animation after one completed loop, and a gap in automatic placement IDs. It checks snapshots across versions 1 through 5, including the replay envelope.
+Use a Linux x86-64 checkout built with `./check.sh` as the sender. The [exchange driver](tests/exchange.py) generates 90 byte splits and seven additional cases for retained history, OSC status, multi-packet Kitty, compressed RGB, a custom Sixel palette, an animation after one completed loop, and a gap in automatic placement IDs. Another 12 cases check automatic parent bindings and named collisions on both screens at three byte splits for each replacement and deletion. All 109 cases check the replay envelope and cover snapshot versions 1 through 5.
 
 ```sh
 python3 -B tests/exchange.py send build/exchange
@@ -61,6 +61,8 @@ Copy the `.start` files from that directory to `build/exchange` on the destinati
 ```sh
 python3 -B tests/exchange.py reply build/exchange
 ```
+
+The workflow also sets `RATTY_LIBRARY` to the absolute path of the target hybrid library and adds `--abi` to the reply command. This runs the same resize and input through both the native executable and the shared library, checks every byte including reply counts, and returns the library result to Linux. Use the same option to check a local ABI 1 build.
 
 The receiver requires a byte-for-byte match with its own encoding before restoring the Linux snapshot. It resizes the terminal and continues each session. Copy only the generated `.reply` files back to a separate directory per destination on Linux. Use the Linux replay binary to check the returned snapshots, consume the final bytes, and compare the resulting snapshots and dumps with a control that skips the return checkpoint.
 
