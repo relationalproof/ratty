@@ -10,6 +10,46 @@ def event(tag, payload):
 
 
 class Oracles(unittest.TestCase):
+    def test_osc(self):
+        with session("ratty", chunk=1) as a, session("ghostty", chunk=1) as b:
+            for end in [b"\x07", b"\x1b\\"]:
+                for body in [b"2;hello", b"7400;ignored", "0;中文;123".encode(),
+                             b"7400;" + b"x" * 30, b"2;done"]:
+                    value = b(b"o" + end[-1:] + body, host_input=True)[2]
+                    raw = b"\x1b]" + body + end
+                    frame = a(raw)[2]
+                    self.assertEqual(frame, b(raw)[2])
+                    if body.startswith(b"7400;"):
+                        self.assertEqual(value, (b"+" if len(body) > 24 else b"?") + body[:24])
+                        self.assertEqual(decode(frame)["events"], b"")
+                    else:
+                        self.assertEqual(value, b"T" + body[2:])
+                        self.assertEqual(decode(frame)["events"], event(b"T", value[1:]))
+
+    def test_sgr(self):
+        with session("ratty") as a, session("ghostty") as b:
+            for op, column, palette, direct in [(38, 2, 30, 21), (48, 3, 29, 22)]:
+                for code in [0, 1, 15, 16, 127, 255]:
+                    for params, tag, color in [([op, 5, code], palette, [code]),
+                                               ([op, 2, code, 7, 3], direct, [code, 7, 3])]:
+                        raw = b"\x1b[H\x1b[0m\x1b[" + b";".join(str(n).encode() for n in params) + b"mX"
+                        parsed = b(b"s" + struct.pack(f"<{len(params)}H", *params), host_input=True)[2]
+                        self.assertEqual(parsed, bytes([tag, *color]))
+                        frame = a(raw)[2]
+                        self.assertEqual(frame, b(raw)[2])
+                        value = int.from_bytes(parsed[1:], "big")
+                        if len(parsed) == 4:
+                            value |= 1 << 24
+                        self.assertEqual(decode(frame)["cells"][0][column], value)
+            # The standalone parser exposes the unrecognized suffix. The
+            # terminal should still apply the preceding bold attribute.
+            self.assertEqual(b(struct.pack("<cHH", b"s", 1, 999), host_input=True)[2],
+                             bytes([2, 1, 1]))
+            raw = b"\x1b[H\x1b[0;1;999mX"
+            frame = a(raw)[2]
+            self.assertEqual(frame, b(raw)[2])
+            self.assertEqual(decode(frame)["cells"][0][5], 1)
+
     def test_reports(self):
         with session("ratty") as a, session("ghostty") as b:
             for cols, rows, w, h in [(8, 3, 8, 16), (73, 14, 12, 20)]:

@@ -17,6 +17,8 @@
 
 typedef struct {
   GhosttyTerminal t;
+  GhosttyOscParser osc;
+  GhosttySgrParser sgr;
   GhosttyTrackedGridRef anchors[2];
   GhosttyMouseEncoder mouse;
   GhosttyMouseEvent pointer;
@@ -241,6 +243,10 @@ static void release_terminal(Probe *p) {
 }
 
 void probe_free(Probe *p) {
+  if (p->osc)
+    ghostty_osc_free(p->osc);
+  if (p->sgr)
+    ghostty_sgr_free(p->sgr);
   release_terminal(p);
   free(p);
 }
@@ -493,6 +499,88 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
   uint8_t buf[32768];
   size_t n = 0;
   switch (data[0]) {
+  case 'o': {
+    if (len < 3)
+      abort();
+    if (!p->osc)
+      CHECK(ghostty_osc_new(NULL, &p->osc));
+    ghostty_osc_reset(p->osc);
+    size_t limit = 24;
+    CHECK(ghostty_osc_set(p->osc, GHOSTTY_OSC_OPT_UNKNOWN_MAX_BYTES, &limit));
+    for (size_t i = 2; i < len; ++i)
+      ghostty_osc_next(p->osc, data[i]);
+    GhosttyOscCommand command = ghostty_osc_end(p->osc, data[1]);
+    GhosttyString text;
+    bool truncated = false;
+    switch (ghostty_osc_command_type(command)) {
+    case GHOSTTY_OSC_COMMAND_CHANGE_WINDOW_TITLE:
+      CHECK(ghostty_osc_command_data(command, GHOSTTY_OSC_DATA_CHANGE_WINDOW_TITLE_STR, &text));
+      buf[n++] = 'T';
+      break;
+    case GHOSTTY_OSC_COMMAND_UNKNOWN:
+      CHECK(ghostty_osc_command_data(command, GHOSTTY_OSC_DATA_UNKNOWN_CONTENT, &text));
+      CHECK(ghostty_osc_command_data(command, GHOSTTY_OSC_DATA_UNKNOWN_TRUNCATED, &truncated));
+      buf[n++] = truncated ? '+' : '?';
+      break;
+    default:
+      abort();
+    }
+    append_bytes(out, buf, n);
+    append_bytes(out, text.ptr, text.len);
+    return;
+  }
+  case 's': {
+    // The oracle accepts one semicolon-separated list of little-endian u16s.
+    uint16_t params[64];
+    size_t count = (len - 1) / 2;
+    if (!count || count > 64 || len != 1 + 2 * count)
+      abort();
+    for (size_t i = 0; i < count; ++i)
+      params[i] = data[1 + 2*i] | data[2 + 2*i] << 8;
+    if (!p->sgr)
+      CHECK(ghostty_sgr_new(NULL, &p->sgr));
+    ghostty_sgr_reset(p->sgr);
+    CHECK(ghostty_sgr_set_params(p->sgr, params, NULL, count));
+    GhosttySgrAttribute attr;
+    while (ghostty_sgr_next(p->sgr, &attr)) {
+      GhosttySgrAttributeTag tag = ghostty_sgr_attribute_tag(&attr);
+      GhosttySgrAttributeValue *value = ghostty_sgr_attribute_value(&attr);
+      buf[n++] = tag;
+      switch (tag) {
+      case GHOSTTY_SGR_ATTR_FG_256:
+        buf[n++] = value->fg_256;
+        break;
+      case GHOSTTY_SGR_ATTR_BG_256:
+        buf[n++] = value->bg_256;
+        break;
+      case GHOSTTY_SGR_ATTR_DIRECT_COLOR_FG:
+      case GHOSTTY_SGR_ATTR_DIRECT_COLOR_BG: {
+        GhosttyColorRgb rgb = tag == GHOSTTY_SGR_ATTR_DIRECT_COLOR_FG
+            ? value->direct_color_fg : value->direct_color_bg;
+        buf[n++] = rgb.r;
+        buf[n++] = rgb.g;
+        buf[n++] = rgb.b;
+        break;
+      }
+      case GHOSTTY_SGR_ATTR_UNKNOWN: {
+        const uint16_t *full, *partial;
+        size_t all = ghostty_sgr_unknown_full(value->unknown, &full);
+        size_t tail = ghostty_sgr_unknown_partial(value->unknown, &partial);
+        if (all != count || !tail || tail > count ||
+            memcmp(params, full, count * sizeof(uint16_t)) ||
+            memcmp(params + count - tail, partial, tail * sizeof(uint16_t)))
+          abort();
+        buf[n++] = tail;
+        break;
+      }
+      default:
+        break;
+      }
+    }
+    // The parameters live on this stack frame.
+    ghostty_sgr_reset(p->sgr);
+    break;
+  }
   case 'r':
     p->out = out;
     ghostty_terminal_reset(p->t);
