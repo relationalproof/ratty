@@ -328,11 +328,20 @@ impl Terminal {
     }
 
     /// Consume a prefix as in feed, reporting physical rows appended to primary
-    /// history even when earlier rows were evicted. A reset or a primary
-    /// history clear invalidates the anchor and returns None for this prefix.
+    /// history even when earlier rows were evicted. A reset, primary history
+    /// clear or grid size change invalidates the anchor and returns None.
     pub fn feed_with_history(&mut self, bytes: &[u8]) -> (usize, Option<usize>) {
+        self.feed_with_images_and_history(bytes, &[])
+    }
+
+    /// Like feed_with_history, with authorized image sources for this prefix.
+    pub fn feed_with_images_and_history(
+        &mut self,
+        bytes: &[u8],
+        sources: &[graphics::Source<'_>],
+    ) -> (usize, Option<usize>) {
         self.history_added = Some(0);
-        let consumed = self.feed(bytes);
+        let consumed = self.feed_with_images(bytes, sources);
         (consumed, self.history_added.take())
     }
 

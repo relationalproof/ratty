@@ -66,6 +66,18 @@ fn history_count_is_local_to_the_consumed_prefix() {
 }
 
 #[test]
+fn column_changes_invalidate_history_even_when_reversed() {
+    let mut t = Terminal::new(80, 2, 8).unwrap();
+    let change = b"\x1b[?3h\x1b[?3l";
+    assert_eq!(t.feed_with_history(change), (change.len(), Some(0)));
+    t.feed(b"A\r\nB\r\nC\x1b[?40h");
+    assert_eq!(t.feed_with_history(change), (change.len(), None));
+    t.feed(b"\x1b[?1049h");
+    assert_eq!(t.feed_with_history(change), (change.len(), None));
+    assert_eq!(t.feed_with_history(b""), (0, Some(0)));
+}
+
+#[test]
 fn primary_screen_survives_alternate_history_clear() {
     let mut t = Terminal::new(4, 3, 4).unwrap();
     let data = b"A\r\nB\r\nC\r\nD\x1b[?1049h";

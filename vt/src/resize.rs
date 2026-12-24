@@ -429,6 +429,8 @@ impl Terminal {
 
     fn reshape(&mut self, cols: u16, rows: u16, budget: super::HistoryBudget) {
         if (cols, rows) != (self.cols, self.rows) {
+            // Reflow can move primary rows even when the alternate screen is active.
+            self.history_added = None;
             let size = Size {
                 cols,
                 rows,

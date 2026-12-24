@@ -12,7 +12,9 @@ Ratty owns the VT parser, viewport, history, modes, input encoders, and event qu
 
 ## Keeping a scroll position
 
-Use `feed_with_history(bytes)` in place of `feed(bytes)` when tracking a viewport above the bottom. The first return value is the consumed prefix length. The second counts physical rows appended to primary history during that prefix, including delayed wraps and appends that evict a whole page. A disabled history budget, partial scrolling region or alternate screen contributes zero. A primary history clear or terminal reset returns `None` for the prefix.
+Use `feed_with_history(bytes)` in place of `feed(bytes)` when tracking a viewport above the bottom. The first return value is the consumed prefix length. The second counts physical rows appended to primary history during that prefix, including delayed wraps and appends that evict a whole page. A disabled history budget, partial scrolling region or alternate screen contributes zero. A primary history clear, terminal reset or grid size change returns `None` for the prefix. A column change can reflow even the hidden primary screen, including when the same prefix restores the original width.
+
+For authorized image data, use `feed_with_images_and_history(bytes, sources)` on the call that consumes the packet terminator. The count includes scrolling caused by image placement.
 
 If the old offset was positive, add the reported count and clamp to the retained history length. Leave zero at the bottom and reset to zero on `None`. Retry only the unconsumed suffix after draining events. The count is local to the call and leaves the snapshot format unchanged.
 

@@ -428,6 +428,21 @@ fn resetting_banks_releases_hidden_pins_and_discards_oversized_packets() {
 }
 
 #[test]
+fn image_placement_counts_scroll_at_packet_terminator() {
+    let mut t = term(32);
+    let sources = [Source {
+        medium: Medium::File,
+        name: b"img",
+        bytes: b"RGBA",
+    }];
+    let data = b"\x1b[4;1H\x1b_Ga=T,i=1,t=f,s=1,v=1,r=2,c=1;aW1n\x1b";
+    assert_eq!(t.feed_with_history(data), (data.len(), Some(0)));
+    assert_eq!(t.feed_with_images_and_history(b"\\", &sources), (1, Some(1)));
+    assert_eq!(t.history().len(), 1);
+    assert_eq!(t.image(1).unwrap().pixels(), b"RGBA");
+}
+
+#[test]
 fn indirect_images_require_explicit_per_call_sources() {
     let mut t = term(32);
     for (tag, medium) in [
