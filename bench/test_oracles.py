@@ -265,6 +265,26 @@ class Oracles(unittest.TestCase):
                     data = b"\x1b[2J\x1b[H\x1b[?2027" + mode + text.encode()
                     self.assertEqual(a(data)[2], b(data)[2], (mode, ascii(text)))
 
+    def test_grapheme_vectors_on_screen(self):
+        # The vector header marks a new input with bit 22. Ignore bit 21,
+        # which specifies a Unicode boundary rather than terminal behavior.
+        source = (ROOT / "vt/src/breaks.rs").read_text()
+        vectors = []
+        for value in re.findall(r"0x[0-9a-f]+", source):
+            word = int(value, 16)
+            if word & 0x400000:
+                vectors.append("")
+            vectors[-1] += chr(word & 0x1fffff)
+        self.assertEqual(len(vectors), 766)
+        with session("ratty", chunk=1) as a, session("ghostty", chunk=1) as b:
+            b(b"Z", host_input=True)
+            for mode in (b"h", b"l"):
+                for col in (1, 95, 96):
+                    setup = b"\x1bc\x1b[1;%dH\x1b[?2027" % col + mode
+                    for text in vectors:
+                        data = setup + text.encode() + b"!\x1b[6n"
+                        self.assertEqual(a(data)[2], b(data)[2], (mode, col, ascii(text)))
+
     def test_cluster_mode_transitions(self):
         for chunk in (1, 7, 16384):
             with session("ratty", chunk=chunk) as a, session("ghostty", chunk=chunk) as b:

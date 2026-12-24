@@ -48,6 +48,11 @@ impl GraphemeState {
     pub(super) fn push_cell(&mut self, ch: char) {
         let p = properties(ch);
         self.push_properties(if p & 15 == CONTROL { OTHER } else { p });
+        // The display profile accepts an Indic linker after any stored
+        // base. The public stream still requires a consonant under GB9c.
+        if p & 64 != 0 {
+            self.linked = true;
+        }
     }
 
     fn push_properties(&mut self, p: u8) -> bool {

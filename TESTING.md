@@ -151,7 +151,9 @@ The native tests run all 766 cases from [GraphemeBreakTest.txt](https://www.unic
 
 The [standalone width check](bench/test_oracles.py) sends 272 blocks of 4,096 code points to both probes and excludes all 2,048 surrogates. It compares each of the 1,112,064 scalar widths with `ghostty_unicode_codepoint_width`. Ratty builds on Unicode 17.0 W and F ranges, including reserved positions, and applies explicit display overrides for the pinned reference. The public `codepoint_width(ch)` function reports standalone width. Measuring a string requires applying the terminal's clustering and presentation rules.
 
-The display checks compare 6,812 complete frames. Each mode uses both selectors on 371 variation bases and tests 1,332 property range endpoints alone and after a Latin letter. Another 144 sequences switch DEC 2027 between a base and its continuation, then restore the saved mode and query the cursor. These checks read reference cells from the grid because zero-width attachments can leave a cached render row unchanged.
+The screen tests also replay all 766 segmentation vectors as byte-at-a-time terminal input in both modes at columns 1, 95, and 96. These 4,596 comparisons use the reference frame and cursor report as the display oracle. For example, the terminal joins an Indic consonant after a stored linker even when the base is a Latin letter. The streaming API still applies Unicode GB9c.
+
+The property and variation selector checks compare 6,812 complete frames. Each mode uses both selectors on 371 variation bases and tests 1,332 property range endpoints alone and after a Latin letter. Another 144 sequences switch DEC 2027 between a base and its continuation, then restore the saved mode and query the cursor. These checks read reference cells from the grid because zero-width attachments can leave a cached render row unchanged.
 
 Run the following commands to regenerate the checked-in properties and vectors. The [generator](tools/graphemes.py) caches its five inputs under `build/ucd` and verifies their pinned SHA-256 digests. Normal tests run offline. See the [Unicode license](UNICODE-LICENSE.txt).
 

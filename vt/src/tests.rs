@@ -2852,3 +2852,18 @@ fn visit_damage_once_in_display_order() {
     t.visit_dirty_rows(|y| rows.push(y));
     assert_eq!(rows, vec![0, 1]);
 }
+
+#[test]
+fn indic_display_context_is_independent_of_unicode_boundaries() {
+    let mut state = GraphemeState::new();
+    assert!(state.push('a'));
+    assert!(!state.push('\u{94d}'));
+    assert!(state.push('त'));
+    let mut t = Terminal::new(4, 2, 0).unwrap();
+    t.feed("abca\u{94d}\u{308}".as_bytes());
+    let mut resumed = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    resumed.feed("त".as_bytes());
+    assert_eq!(resumed.viewport()[0].cells[3].kind, CellKind::Padding);
+    assert_eq!(resumed.viewport()[1].cells[0].text, "a\u{94d}\u{308}त");
+    assert_eq!(resumed.viewport()[1].cells[1].kind, CellKind::Tail);
+}
