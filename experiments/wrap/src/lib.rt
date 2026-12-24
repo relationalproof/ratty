@@ -884,3 +884,23 @@ fn placement_namespaces() {
     assert!(placement_rank(u32::MAX, 0) < placement_rank(0, 0));
     assert_eq!(placement_rank(0, u32::MAX), 8589934591);
 }
+
+/// Keep the requested viewport and the cursor row when trimming a blank suffix.
+/// Widen the cursor before adding one so the bound is total for every u16.
+#[total]
+pub fn trim_floor(rows: u16, cursor: u16) -> u32
+    ensures viewport { rows ≤ result }
+    ensures retained { cursor < result }
+    ensures minimal { result ≡ max rows (cursor + 1) }
+{
+    let end = cursor as u32 + 1;
+    if rows as u32 > end { rows as u32 } else { end }
+}
+
+#[test]
+fn blank_suffix_never_trims_the_cursor_row() {
+    assert_eq!(trim_floor(2, 0), 2);
+    assert_eq!(trim_floor(2, 1), 2);
+    assert_eq!(trim_floor(2, 2), 3);
+    assert_eq!(trim_floor(0, u16::MAX), 65536);
+}

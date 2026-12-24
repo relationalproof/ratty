@@ -105,7 +105,8 @@ fn change_height(
     let active = previous + cursor.y as usize;
     if rows < old_rows {
         let mut retained = old_rows;
-        while retained > rows && retained > cursor.y as usize + 1 {
+        let floor = wrap::trim_floor(size.rows, cursor.y) as usize;
+        while retained > floor {
             let row = &grid.rows[retained - 1];
             if row.wrapped || !row.cells.trimmable() {
                 break;
