@@ -33,6 +33,8 @@ def read_exact(pipe, n):
         block = os.read(pipe.fileno(), n - len(data))
         if not block:
             raise EOFError("Incomplete probe response")
+        if len(block) == n:
+            return block
         data.extend(block)
     return bytes(data)
 

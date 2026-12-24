@@ -31,7 +31,7 @@ def rgb(code, default):
 
 
 class Canvas:
-    """Paint changed spans, including both cursor positions and whole wide glyphs."""
+    """Restore the old cursor cell and changed glyphs before painting the cursor."""
 
     def __init__(self):
         self.surface = cairo.ImageSurface(cairo.FORMAT_RGB24, COLS * W, ROWS * H)
@@ -63,25 +63,31 @@ class Canvas:
             y = row * H
             cells = state["cells"][row * COLS:(row + 1) * COLS]
             cursor = cx if visible and row == cy else None
-            if self.previous[row] == (cells, cursor):
-                continue
             left, right = 0, COLS
             if self.previous[row] is not None:
                 old, old_cursor = self.previous[row]
-                while left < right and cells[left] == old[left]:
-                    left += 1
-                while right > left and cells[right - 1] == old[right - 1]:
-                    right -= 1
-                if left == right:
-                    left, right = COLS, 0
-                for pos in (cursor, old_cursor):
-                    if pos is not None:
-                        left, right = min(left, pos), max(right, pos + 1)
+                if cells == old:
+                    if cursor == old_cursor:
+                        continue
+                    # The new cursor is an opaque overlay. A jump across a
+                    # line only damages the glyph under the previous cursor.
+                    if old_cursor is None:
+                        right = 0
+                    else:
+                        left, right = old_cursor, old_cursor + 1
+                else:
+                    while cells[left] == old[left]:
+                        left += 1
+                    while cells[right - 1] == old[right - 1]:
+                        right -= 1
+                    if old_cursor is not None:
+                        left = min(left, old_cursor)
+                        right = max(right, old_cursor + 1)
                 # The cursor can cover just the tail. Clearing that area
                 # requires redrawing the glyph from its leading cell.
                 if left and cells[left][1] == 2:
                     left -= 1
-                if right < COLS and cells[right - 1][1] == 1:
+                if 0 < right < COLS and cells[right - 1][1] == 1:
                     right += 1
             self.previous[row] = cells, cursor
             ctx.set_source_rgb(*rgb(0, 0))
