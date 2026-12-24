@@ -36,12 +36,12 @@ Omit `--cpu 4` to use the first CPU allowed by the current process. Ratty uses R
 Build the native probes in both checkouts. From the new checkout, run the following with an available logical CPU.
 
 ```sh
-python3 -B bench/paired.py ../ratty-v0.18.0/bazel-bin/bench/ratty_probe --focus --pairs 60 --cpu 4 --json build/focus.json
+python3 -B bench/paired.py ../ratty-v0.19.0/bazel-bin/bench/ratty_probe --focus --pairs 60 --cpu 4 --json build/focus.json
 ```
 
 Each pair alternates which release starts first. It compares 93 individual height changes at 96 columns with 575 initial history rows, then renders 61 static frames per engine after warm-up. Every height change must produce the same frame. Each incremental image must have zero damage and match a full repaint. The driver also checks image hashes across releases. The JSON includes raw resize timings, static incremental P50 and P95 per trial, binary digests, and the median of paired time ratios expressed as a percentage change. The `height_transitions` array separates the 26-to-16, 16-to-40, and 40-to-26 row steps. Each step reports median P50 and nearest-rank P95 times over the trials. The percentage change and its lower and upper quartiles summarize the paired ratios for each percentile. Positive values indicate a slowdown. Repeat on an idle machine before interpreting sub-microsecond differences.
 
-## Compatibility in v0.19.0
+## Compatibility in v0.20.0
 
 [Width and animation checks](test_oracles.py) compare all 1,112,064 standalone scalar widths, 6,812 property and selector frames, 4,596 on-screen segmentation cases, 1,308 checkpoint splits, and 144 DEC 2027 transitions. The animation test varies playback state, loop count, frame duration, and control messages across 192 scenarios, restoring a snapshot before each control change. At 5,592 checkpoints it compares both the image and the remaining time until the next update. Another 144 schedules exercise two animations with different deadlines, including frame insertion and deletion during playback. They add 2,016 checkpoints for both images and their shared timer. Both tests use a simulated clock so the results are independent of host speed.
 

@@ -32,7 +32,7 @@ The native API has a [documented core](ABI.md#compatibility-contract). Ratty mat
 Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
-git clone --branch v0.19.0 https://github.com/relationalproof/ratty.git
+git clone --branch v0.20.0 https://github.com/relationalproof/ratty.git
 cd ratty
 ./tools/bootstrap.sh
 ./check.sh
@@ -58,7 +58,7 @@ The replay command takes optional positional arguments in order, with defaults o
 A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
 
 ```starlark
-bazel_dep(name = "ratty", version = "0.19.0")
+bazel_dep(name = "ratty", version = "0.20.0")
 bazel_dep(name = "rattle")
 bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "ratty", path = "../ratty")

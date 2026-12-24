@@ -1,6 +1,6 @@
 # Embedding Ratty from C and C++
 
-Ratty v0.19.0 supports ABI 1 on x86-64 Linux, ARM64 Linux, and Apple Silicon macOS, with a preview for Windows x86-64. See the [bindings and release files](BINDINGS.md). The [header](abi/ratty.h) and [export list](abi/v1.symbols) define a separate Ratty interface. Applications using Ghostty handles must adapt their calls. The native Rattle library remains available as `//vt:ratty_vt`.
+Ratty v0.20.0 supports ABI 1 on x86-64 Linux, ARM64 Linux, and Apple Silicon macOS, with a preview for Windows x86-64. See the [bindings and release files](BINDINGS.md). The [header](abi/ratty.h) and [export list](abi/v1.symbols) define a separate Ratty interface. Applications using Ghostty handles must adapt their calls. The native Rattle library remains available as `//vt:ratty_vt`.
 
 ## Build and link
 
