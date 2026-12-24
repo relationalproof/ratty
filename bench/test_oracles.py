@@ -34,6 +34,47 @@ class Oracles(unittest.TestCase):
             drawn = b(b"I", host_input=True)[2]
             self.assertEqual(sorted(struct.iter_unpack("<IIiIIii", drawn)), sorted(expected))
 
+    def test_automatic_placement_ids(self):
+        from test_graphics import image, packet
+
+        def put(ident, extra=""):
+            return packet(f"a=T,i={ident},C=1,s=1,v=1" + extra, b"abc\xff")
+
+        def place(ident, extra=""):
+            return packet(f"a=p,i={ident},C=1" + extra)
+
+        # The two namespaces can expose the same numeric ID. Only the named
+        # placement can be selected explicitly for a parent or deletion.
+        changes = (packet("a=d,d=a"), packet("a=d,d=A"), b"\x1b[2J", b"\x1bc",
+                   b"\x1b[?1049h", b"\x1b[?1049h\x1b[?1049l", packet("a=d,d=i,i=7"),
+                   packet("a=d,d=I,i=7"), place(7, ",p=1"), place(7))
+        cases = [[put(7), change, put(8), place(8)] for change in changes]
+        cases.extend([
+            [put(7), place(7), place(7, ",p=1"), packet("a=d,d=i,i=7,p=1"), place(7)],
+            [put(7), b"\x1b[2;2H", put(8), b"\x1b[3;3H", place(8), put(9, ",P=8"),
+             packet("a=d,d=p,x=2,y=2")],
+            [put(7), put(8), put(9, ",P=8,Q=1"), place(8, ",p=1"), put(9, ",P=8,Q=1")],
+            [put(7), b"\x1b[?1049h", put(8), b"\x1b[?1049l", b"\x1b[?1049h", put(9)],
+            [put(7), put(8, ",p=1"), put(9, ",P=8"), place(7)],
+            [put(7), put(8, ",U=1,c=1,r=1"), put(9)],
+            [put(7), put(8), put(7), put(9)],
+        ])
+        checked = 0
+        for chunk in (1, 7, 16384):
+            for index, steps in enumerate(cases):
+                with session("ratty", chunk=chunk) as a, session("ghostty", chunk=chunk) as b:
+                    for engine in (a, b):
+                        image(engine, 0)
+                        engine((8, 4, 8, 16))
+                    for step, data in enumerate(steps):
+                        case = (chunk, index, step, data)
+                        self.assertEqual(a(data)[2], b(data)[2], case)
+                        a(b"V", host_input=True)
+                        for ident in (7, 8, 9):
+                            self.assertEqual(image(a, ident), image(b, ident), (case, ident))
+                        checked += 1
+        self.assertEqual(checked, 222)
+
     def test_cursor_override(self):
         from input_check import key
 
