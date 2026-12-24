@@ -139,6 +139,15 @@ BODY("reflow_extent.bin")
 ENTRY frame_delay
 BODY("frame_delay.bin")
 
+ENTRY complete_loop
+BODY("complete_loop.bin")
+
+ENTRY loops_exhausted
+BODY("loops_exhausted.bin")
+
+ENTRY frame_elapsed
+BODY("frame_elapsed.bin")
+
 9:
 EMPTY
 ret

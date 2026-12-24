@@ -34,6 +34,9 @@ bool ratty_layout_can_append_damage(uint64_t used);
 uint16_t ratty_layout_erase_start(uint16_t start, bool tail);
 uint16_t ratty_layout_erase_end(uint16_t end, uint16_t columns, bool head);
 uint16_t ratty_layout_reflow_extent(uint16_t content, uint16_t active, uint16_t saved);
+uint32_t ratty_layout_complete_loop(uint32_t completed);
+bool ratty_layout_loops_exhausted(uint32_t completed, uint32_t limit);
+uint32_t ratty_layout_frame_elapsed(uint32_t previous, uint32_t delta);
 uint32_t ratty_layout_frame_delay(uint32_t gap, uint32_t elapsed);
 
 #ifdef __cplusplus

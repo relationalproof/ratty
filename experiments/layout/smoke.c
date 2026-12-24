@@ -33,6 +33,10 @@ int main(void) {
   assert(ratty_layout_erase_end(7, 8, true) == 8);
   assert(ratty_layout_erase_end(UINT16_MAX, UINT16_MAX, true) == UINT16_MAX);
   assert(ratty_layout_reflow_extent(3, 5, 7) == 7);
+  assert(ratty_layout_complete_loop(UINT32_MAX) == UINT32_MAX);
+  assert(!ratty_layout_loops_exhausted(UINT32_MAX, 0));
+  assert(ratty_layout_loops_exhausted(3, 3));
+  assert(ratty_layout_frame_elapsed(10, UINT32_MAX) == UINT32_MAX);
   assert(ratty_layout_frame_delay(30, 7) == 23);
   assert(ratty_layout_frame_delay(0, UINT32_MAX) == 0);
   return 0;

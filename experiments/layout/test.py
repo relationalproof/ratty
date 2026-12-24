@@ -13,11 +13,11 @@ class Layout(unittest.TestCase):
                    "darwin": "libratty_layout.dylib"}[sys.platform]
         cls.lib = ctypes.CDLL(str(Path("build/cross", library).resolve()))
 
-    def check(self, name, bits, arity, expected):
+    def check(self, name, bits, arity, expected, result_type=None):
         scalar = getattr(ctypes, f"c_uint{bits}")
         function = getattr(self.lib, "ratty_layout_" + name)
         function.argtypes = [scalar] * arity
-        function.restype = scalar
+        function.restype = result_type or scalar
         top = (1 << bits) - 1
         edges = [0, 1, 2, top // 2, top // 2 + 1, top - 1, top]
         rng = random.Random(7501)
@@ -55,6 +55,13 @@ class Layout(unittest.TestCase):
             split = bool(i // 25 % 2)
             self.assertEqual(start(index, split), max(0, index - split))
             self.assertEqual(end(index, columns, split), min(columns, index + split))
+
+    def test_playback_limits(self):
+        top = 2**32 - 1
+        self.check("complete_loop", 32, 1, lambda completed: min(top, completed + 1))
+        self.check("loops_exhausted", 32, 2, lambda completed, limit: 0 < limit <= completed,
+                   ctypes.c_bool)
+        self.check("frame_elapsed", 32, 2, lambda previous, delta: min(top, previous + delta))
 
     def test_animation(self):
         frame = self.lib.ratty_layout_next_frame

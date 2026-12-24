@@ -42,7 +42,8 @@ fn main() {
     for name in ["clamp_cursor", "reflow_span", "resize_row", "image_budget", "clipped_span",
                  "history_limit", "height_pull", "report_cell", "wide_tail", "advance_origin",
                  "source_span", "next_frame", "can_append_damage",
-                 "erase_start", "erase_end", "reflow_extent", "frame_delay"] {
+                 "erase_start", "erase_end", "reflow_extent", "frame_delay",
+                 "complete_loop", "loops_exhausted", "frame_elapsed"] {
         let id = ItemId::root("wrap").child(name);
         let x86 = x86_body(&object, id);
         let arm = aarch64_baseline::lower::compile_units(&units, limits, id, b"ratty-leaf").unwrap();

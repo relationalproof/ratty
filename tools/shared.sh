@@ -58,7 +58,7 @@ if [[ -n ${hybrid_object:-} ]]; then
     "$nm_tool" -u "$out/libratty_vt.rlib" >"$out/undefined"
     for name in reflow_span resize_row history_limit height_pull image_budget clipped_span \
         report_cell wide_tail advance_origin source_span next_frame can_append_damage \
-        erase_start erase_end reflow_extent frame_delay; do
+        erase_start erase_end reflow_extent frame_delay complete_loop loops_exhausted frame_elapsed; do
         grep -q "ratty_layout_${name}$" "$out/undefined"
     done
     flags+=(-C "link-arg=$hybrid_object")

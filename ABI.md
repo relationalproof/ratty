@@ -51,11 +51,11 @@ Choose one implementation per process. The Linux variants share the ABI 1 SONAME
 
 ## Hybrid layout preview
 
-The [hybrid builds](CROSS.md#hybrid-abi-1-libraries) embed 16 Rattle layout operations in the rustc ABI 1 implementation on Linux x86-64, Windows x86-64, and Apple Silicon. Use the existing header and link commands for the target platform. The layout symbols stay private. Each archive includes the matching Rattle notices. Choose one variant per process and keep its handles local to that library.
+The [hybrid builds](CROSS.md#hybrid-abi-1-libraries) embed 19 Rattle layout operations in the rustc ABI 1 implementation on Linux x86-64, Windows x86-64, and Apple Silicon. Use the existing header and link commands for the target platform. The layout symbols stay private. Each archive includes the matching Rattle notices. Choose one variant per process and keep its handles local to that library.
 
 ## Windows x86-64 preview
 
-The [Windows build](abi/windows.sh) cross-compiles the same VT sources on Linux with rustc, MinGW-w64, and the locked Rust inflater used by WebAssembly. It preserves panic unwinding for the ABI error boundary. The [RattleNative executables](CROSS.md) use a separate toolchain. The pinned Rattle linker produces executables and can import foreign functions. The [experimental layout DLL](CROSS.md#experimental-layout-libraries) exports 17 operations and has no terminal handles.
+The [Windows build](abi/windows.sh) cross-compiles the same VT sources on Linux with rustc, MinGW-w64, and the locked Rust inflater used by WebAssembly. It preserves panic unwinding for the ABI error boundary. The [RattleNative executables](CROSS.md) use a separate toolchain. The pinned Rattle linker produces executables and can import foreign functions. The [experimental layout DLL](CROSS.md#experimental-layout-libraries) exports 20 operations and has no terminal handles.
 
 After `./tools/bootstrap.sh --coverage-only`, install `gcc-mingw-w64-x86-64` and `llvm` on Ubuntu. Use the same Rust version as above.
 
