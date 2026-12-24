@@ -31,6 +31,16 @@ python3 -B bench/measure.py --runs 21 --cpu 4 --history 1000 --chunk 64 --json b
 
 Omit `--cpu 4` to use the first CPU allowed by the current process. Ratty uses Rattle 5584ef617 with whole-program O3 and fallback disabled. Ghostty uses Zig ReleaseFast, SIMD enabled, and the baseline x86-64 Linux GNU CPU target. Both probes use the same Rust driver. The C adapter sets the same host profile as Ratty, including mode 2027, VT220 attributes with ANSI color and firmware 10, and pixel size reports after the first resize. It reads the viewport through the render state, the rightmost column directly from the grid to catch stale cached spacers, and history through grid references.
 
+## Focused performance checks
+
+Build the native probes in both checkouts. From the new checkout, run the following with an available logical CPU.
+
+```sh
+python3 -B bench/paired.py ../ratty-v0.17.0/bazel-bin/bench/ratty_probe --focus --pairs 60 --cpu 4 --json build/focus.json
+```
+
+Each pair alternates which release starts first. It compares 93 individual height changes at 96 columns with 575 initial history rows, then renders 61 static frames per engine after warm-up. Every height change must produce the same frame. Each incremental image must have zero damage and match a full repaint. The driver also checks image hashes across releases. The JSON includes raw resize timings, static incremental P50 and P95 per trial, binary digests, and the median of paired time ratios expressed as a percentage change. Positive values indicate a slowdown. Repeat on an idle machine before interpreting sub-microsecond differences.
+
 ## Compatibility in v0.17.0
 
 [Width and animation checks](test_oracles.py) compare all 1,112,064 standalone scalar widths, 6,812 display frames, and 144 DEC 2027 transitions. The animation test varies playback state, loop count, frame duration, and control messages across 192 scenarios, restoring a snapshot before each control change. At 5,592 checkpoints it compares both the image and the remaining time until the next update. It uses a simulated clock so the result is independent of host speed.

@@ -5,16 +5,53 @@ import json
 import os
 from pathlib import Path
 from statistics import median
+from unittest.mock import patch
+
+import resize_bench
 
 from graphics_bench import SCENES, scene
 from measure import MIB, workloads
 from probes import ENGINES, ROOT, run
 
 
+def focused(versions, pairs):
+    """Compare height changes and unchanged image layers on adjacent runs."""
+    _, data, sizes = next(w for w in resize_bench.workloads() if w[0] == "height")
+    trials = []
+    outputs = set()
+    for i in range(pairs):
+        first, second = ("current", "previous") if i % 2 else ("previous", "current")
+        with patch.dict(ENGINES, ratty=versions[first], ghostty=versions[second]):
+            # The resize driver checks every full frame across its two slots.
+            result = resize_bench.measure(data, sizes, 31)
+        times = {}
+        for role, slot in ((first, "ratty"), (second, "ghostty")):
+            with patch.dict(ENGINES, ratty=versions[role]):
+                image = scene("static", 61)
+            outputs.add(image["sha256"])
+            times[role] = dict(height_ns=result["ns"][slot],
+                               static_ns=image["summary_ns"]["incremental"])
+        if len(outputs) != 1:
+            raise ValueError("Static image output changed")
+        trials.append(dict(first=first, **times))
+
+    def change(metric):
+        ratios = [metric(t["current"]) / metric(t["previous"]) for t in trials]
+        return 100 * (median(ratios) - 1)
+
+    changes = dict(height=change(lambda t: median(t["height_ns"])),
+                   static_p50=change(lambda t: t["static_ns"]["p50"]),
+                   static_p95=change(lambda t: t["static_ns"]["p95"]))
+    return dict(change_pct=changes, trials=trials, static_sha256=outputs.pop(),
+                height_sha256=result["sha256"], sizes=sizes)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("previous", type=Path)
     parser.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)))
+    parser.add_argument("--focus", action="store_true",
+                        help="Compare only height changes and static incremental painting")
     parser.add_argument("--pairs", type=int, default=10)
     parser.add_argument("--json", type=Path, default=ROOT / "build/paired.json")
     args = parser.parse_args()
@@ -24,6 +61,14 @@ def main():
     versions = dict(previous=args.previous.resolve(), current=ENGINES["ratty"])
     report = dict(logical_cpu=args.cpu, pairs=args.pairs, ingestion={}, graphics={},
                   binaries={key: sha256(path.read_bytes()).hexdigest() for key, path in versions.items()})
+
+    if args.focus:
+        if report["binaries"]["current"] == report["binaries"]["previous"]:
+            parser.error("Use two distinct probe builds")
+        report["focus"] = focused(versions, args.pairs)
+        print(report["focus"]["change_pct"])
+        args.json.write_text(json.dumps(report, indent=2) + "\n")
+        return
 
     def compare(target, name, measure):
         checks = set()

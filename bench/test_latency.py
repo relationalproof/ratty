@@ -4,6 +4,7 @@ import unittest
 
 from latency import KEYS, measure, streams
 from probes import ENGINES, decode, session
+from paired import focused
 from raster import Canvas, rgb
 
 
@@ -12,6 +13,17 @@ def pixels(canvas):
 
 
 class TestFrames(unittest.TestCase):
+    def test_focused_pairs_preserve_slots_and_alternate_order(self):
+        original = ENGINES.copy()
+        report = focused(dict(previous=ENGINES["ratty"], current=ENGINES["ratty"]), 2)
+        self.assertEqual(ENGINES, original)
+        self.assertEqual([t["first"] for t in report["trials"]], ["previous", "current"])
+        self.assertEqual(set(report["change_pct"]), {"height", "static_p50", "static_p95"})
+        for trial in report["trials"]:
+            for role in ("previous", "current"):
+                self.assertEqual(len(trial[role]["height_ns"]), 93)
+                self.assertGreater(trial[role]["static_ns"]["p95"], 0)
+
     def test_incremental_paint_matches_fresh_canvas(self):
         blocks = [b"\x1b[1;3;31;44mHello", b"\x1b[2;5H", "界e\u0301".encode(),
                   b"\x1b[2;6H", b"\x1b[?25l", b"\x1b[?25h", b"\x1b[2;5H.",
