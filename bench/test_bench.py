@@ -8,6 +8,13 @@ from verify import compare, trace_info
 
 
 class TestProbes(unittest.TestCase):
+    def test_frame_cache_tracks_style_wrap_and_replacement(self):
+        with session("ratty", 1000) as a, session("ghostty", 1000) as b:
+            for raw in [(8, 3), b"\x1b[31mabcdefgH", b"i", b"\x1b[H\x1b[32mabcdefgH",
+                        b"\x1b[2;1HabcdefgH", b"\x1b[?1049h", b"\x1b[?1049l",
+                        "a\u0301界".encode(), b"\x1b[2J", (12, 3), b"\x1b[Hreplaced"]:
+                self.assertEqual(a(raw)[2], b(raw)[2], raw)
+
     def test_soak_growth(self):
         from soak import growth
 

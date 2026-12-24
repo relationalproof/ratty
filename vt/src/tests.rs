@@ -2499,6 +2499,8 @@ fn compact_row_reuse_checks_palette_and_expansion() {
     let b = &rows[1].cells;
     let c = &rows[2].cells;
     assert!(a.matches_compact(b));
+    let snapshot = a.compact_snapshot().unwrap();
+    assert!(snapshot.matches_compact(b));
     assert_eq!(a.codes, c.codes);
     assert!(!a.matches_compact(c));
     assert!(!c.matches_compact(&rows[3].cells));
@@ -2506,6 +2508,8 @@ fn compact_row_reuse_checks_palette_and_expansion() {
     assert_eq!(b[0].text, "界");
     assert!(!a.matches_compact(b));
     assert!(!b.matches_compact(a));
+    assert!(b.compact_snapshot().is_none());
+    assert!(!snapshot.matches_compact(b));
 }
 
 #[test]

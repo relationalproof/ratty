@@ -4,7 +4,7 @@ use driver::{COLS, ROWS, field};
 use osc7501::{Capabilities, Message};
 use ratty_vt::clipboard::{Action, Content, Transactions};
 use ratty_vt::input::*;
-use ratty_vt::{CellKind, Clipboard, Color, Event, Selection, Style, Terminal, TextPoint};
+use ratty_vt::{CellKind, Cells, Clipboard, Color, Event, Selection, Style, Terminal, TextPoint};
 
 fn color(c: Color) -> u32 {
     match c {
@@ -21,6 +21,7 @@ struct Engine(
     Transactions,
     Option<ImageSurface>,
     Vec<u8>,
+    Vec<Option<(Cells, Vec<u8>)>>,
 );
 
 impl Engine {
@@ -33,10 +34,12 @@ impl Engine {
             Transactions::new(64 << 20),
             None,
             Vec::new(),
+            Vec::new(),
         )
     }
 
     fn resize(&mut self, dims: [u16; 4], trace: &mut Vec<u8>) {
+        self.5.clear();
         self.1.reset();
         assert!(
             self.0
@@ -370,7 +373,7 @@ impl Engine {
         }
     }
 
-    fn dump(&self, out: &mut Vec<u8>) {
+    fn dump(&mut self, out: &mut Vec<u8>) {
         // Reserve the fixed headers once, plus one byte per cell for typical text.
         let (cols, rows) = self.0.dimensions();
         out.reserve(11 + (rows as usize + self.0.history().len()) * (1 + 21 * cols as usize));
@@ -383,12 +386,22 @@ impl Engine {
             self.0.is_alternate() as u8,
         ]);
         out.extend_from_slice(&(self.0.history().len() as u32).to_le_bytes());
-        // Only reuse bytes from this immutable frame. Repeated rows such
-        // as editor gutters can include styled text and multibyte cells.
+        // Keep bounded viewport payloads. Compare codes and palettes instead
+        // of consuming the terminal's dirty flags, which belong to snapshots.
+        let cached = (rows as usize).min(8192 / cols as usize).min(128);
+        self.5.resize_with(cached, || None);
         let mut previous = None;
         let mut empty = None;
-        for row in self.0.viewport().iter().chain(self.0.history().iter()) {
+        for (index, row) in self.0.viewport().iter().chain(self.0.history().iter()).enumerate() {
             out.push(row.wrapped as u8);
+            if let Some(Some((cells, payload))) = self.5.get(index) {
+                if row.cells.matches_compact(cells) {
+                    let start = out.len();
+                    out.extend_from_slice(payload);
+                    previous = Some((&row.cells, start, out.len()));
+                    continue;
+                }
+            }
             if let Some((cells, start, end)) = previous {
                 if row.cells.matches_compact(cells) {
                     out.extend_from_within(start..end);
@@ -433,6 +446,9 @@ impl Engine {
                     written += extra;
                 }
             });
+            if let Some(slot) = self.5.get_mut(index) {
+                *slot = row.cells.compact_snapshot().map(|cells| (cells, out[start..].to_vec()));
+            }
             previous = Some((&row.cells, start, out.len()));
         }
     }

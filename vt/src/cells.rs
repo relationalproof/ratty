@@ -229,6 +229,12 @@ impl Cells {
         n
     }
 
+    /// Copy a compact row for later comparison with `matches_compact`.
+    /// Return None for expanded rows to avoid cloning strings and annotations.
+    pub fn compact_snapshot(&self) -> Option<Self> {
+        self.expanded.get().is_none().then(|| self.clone())
+    }
+
     /// True if two compact rows have identical codes and style palettes.
     /// A renderer can reuse the cell payload while handling wrap flags
     /// separately. False includes expanded rows and different unused styles.
