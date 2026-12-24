@@ -9,7 +9,7 @@ The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty exposes a native
 The [inventory script](bench/inventory.py) reads the installed public headers from the pinned reference build. Its [machine-readable inventory](bench/inventory.json) includes each external function name, every mode name and number, and the observed DECRQM states. The strict job checks the inventory for drift.
 
 - **Mode reports** matched for 43 of 43 mode declarations at 250 checkpoints. Each of four ANSI modes has initial, set, reset, and RIS checkpoints. Each of 39 DEC modes also has save and restore checkpoints. The test compares complete frames and reply bytes after each operation. Code 1 means set and code 2 means reset. Mode 3 stays reset without permission from mode 40. The clipboard test host enables reporting for 5522.
-- **Public API use** covers 97 of 214 distinct `GHOSTTY_API` functions (45.3%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. The selection checks use six selection operations plus coordinate conversion.
+- **Public API use** covers 103 of 214 distinct `GHOSTTY_API` functions (48.1%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. The selection checks use six selection operations plus coordinate conversion.
 - **Behavioral results** use separate denominators for fixed streams, host events, generated sessions, and feature-specific checks. A matching mode report alone cannot establish implementation of all associated behavior.
 
 <details>
@@ -27,7 +27,7 @@ The [inventory script](bench/inventory.py) reads the installed public headers fr
 | grid_ref_tracked.h | 0 | 5 |
 | key/encoder.h | 4 | 5 |
 | key/event.h | 9 | 16 |
-| kitty_graphics.h | 8 | 17 |
+| kitty_graphics.h | 14 | 17 |
 | modes.h | 0 | 1 |
 | mouse/encoder.h | 5 | 6 |
 | mouse/event.h | 6 | 11 |
@@ -97,7 +97,7 @@ The [input comparison](bench/input_check.py) sends identical state changes to bo
 | Display, fonts, and processes | Host | [Offscreen tests](bench/test_latency.py) use the same simplified CPU renderer for both engines. |
 | Session persistence | Partial | [Versions 1 through 3](SNAPSHOT.md) store Ratty state, including built-in graphics and persistent Sixel colors. Differential tests resume Ratty alongside uninterrupted libghostty-vt. Ghostty snapshot interchange is unsupported. |
 | OSC 5522 | Partial | [60 transaction comparisons](bench/test_annotations.py) cover two terminators and three input chunk sizes. [Native tests](vt/src/tests.rs) cover MIME lists, aliases, paste grants, and atomic writes. Consent, grant lifetime, and OS access belong to the host. |
-| Kitty graphics | Partial | [118 fixed and 64 generated sessions](bench/test_graphics.py) compare replies, pixels, and placement rectangles, including relative chains. Ratty full and incremental surfaces match an independent CPU composition of reference data at [1,023 checkpoints](bench/graphics.json). Host GPU behavior is outside the comparison. |
+| Kitty graphics | Partial | [118 fixed and 64 generated sessions](bench/test_graphics.py) compare replies, pixels, and placement rectangles, including relative chains. The adapter also checks aggregate geometry against the separate pixel, grid, source rectangle, and viewport queries. Ratty full and incremental surfaces match an independent CPU composition of reference data at [1,023 checkpoints](bench/graphics.json). Host GPU behavior is outside the comparison. |
 | Sixel | Partial | [99 images](bench/sixel.json) match libsixel 1.10.5 on 23,304 pixels. Native tests cover palette persistence and vertical scaling. The Sixel reference is independent of libghostty-vt. [Device-specific limits](GRAPHICS.md#protocol-support) apply. |
 
 ## Reproduce and diagnose

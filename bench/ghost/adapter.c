@@ -544,12 +544,15 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     GhosttyString pixels;
     GhosttyKittyImageFormat format;
     uint32_t width, height;
-#define IMAGE(key, value) CHECK(ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_##key, value))
-    IMAGE(WIDTH, &width);
-    IMAGE(HEIGHT, &height);
-    IMAGE(FORMAT, &format);
-    IMAGE(PIXELS, &pixels);
-#undef IMAGE
+    CHECK(ghostty_kitty_graphics_image_get(image, GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_PIXELS, &pixels));
+    GhosttyKittyGraphicsImageData fields[] = {GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_WIDTH,
+                                              GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_HEIGHT,
+                                              GHOSTTY_KITTY_GRAPHICS_IMAGE_DATA_FORMAT};
+    void *values[] = {&width, &height, &format};
+    size_t written;
+    CHECK(ghostty_kitty_graphics_image_get_multi(image, 3, fields, values, &written));
+    if (written != 3)
+      abort();
     word(p, width);
     word(p, height);
     if (format == GHOSTTY_KITTY_IMAGE_FORMAT_RGB) {
@@ -566,18 +569,41 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     while (ghostty_kitty_graphics_placement_next(it)) {
       uint32_t image_id, placement, ox, oy;
       int32_t z;
-#define PLACEMENT(key, value) CHECK(ghostty_kitty_graphics_placement_get(it, GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_##key, value))
-      PLACEMENT(IMAGE_ID, &image_id);
+      CHECK(ghostty_kitty_graphics_placement_get(it, GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_IMAGE_ID,
+                                                 &image_id));
       if (image_id != id)
         continue;
-      PLACEMENT(PLACEMENT_ID, &placement);
-      PLACEMENT(Z, &z);
-      PLACEMENT(X_OFFSET, &ox);
-      PLACEMENT(Y_OFFSET, &oy);
-#undef PLACEMENT
+      GhosttyKittyGraphicsPlacementData keys[] = {GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_PLACEMENT_ID,
+                                                  GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_Z,
+                                                  GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_X_OFFSET,
+                                                  GHOSTTY_KITTY_GRAPHICS_PLACEMENT_DATA_Y_OFFSET};
+      void *attributes[] = {&placement, &z, &ox, &oy};
+      CHECK(ghostty_kitty_graphics_placement_get_multi(it, 4, keys, attributes, &written));
+      if (written != 4)
+        abort();
       GhosttyKittyGraphicsPlacementRenderInfo info =
           GHOSTTY_INIT_SIZED(GhosttyKittyGraphicsPlacementRenderInfo);
       CHECK(ghostty_kitty_graphics_placement_render_info(it, image, p->t, &info));
+      // Verify that both reference paths agree before comparing with Ratty.
+      uint32_t w, h, x, y;
+      int32_t col, row;
+      CHECK(ghostty_kitty_graphics_placement_pixel_size(it, image, p->t, &w, &h));
+      if (w != info.pixel_width || h != info.pixel_height)
+        abort();
+      CHECK(ghostty_kitty_graphics_placement_grid_size(it, image, p->t, &w, &h));
+      if (w != info.grid_cols || h != info.grid_rows)
+        abort();
+      CHECK(ghostty_kitty_graphics_placement_source_rect(it, image, &x, &y, &w, &h));
+      if (x != info.source_x || y != info.source_y || w != info.source_width || h != info.source_height)
+        abort();
+      GhosttyResult pos = ghostty_kitty_graphics_placement_viewport_pos(it, image, p->t, &col, &row);
+      if (info.viewport_visible) {
+        CHECK(pos);
+        if (col != info.viewport_col || row != info.viewport_row)
+          abort();
+      } else if (pos != GHOSTTY_NO_VALUE) {
+        abort();
+      }
       word(p, placement);
       word(p, z);
       word(p, info.grid_cols);
