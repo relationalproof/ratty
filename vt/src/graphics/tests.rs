@@ -735,3 +735,20 @@ fn accounting_separates_staged_transfers_frames_and_screens() {
     t.set_image_limit(0);
     assert!(t.image_usage().is_none());
 }
+
+#[test]
+fn direct_placements_keep_stable_order_across_parent_changes() {
+    let mut t = term(128);
+    for (id, z) in [(1, 1), (2, -1), (3, 1)] {
+        send(&mut t, &format!("a=T,i={id},p=1,C=1,z={z},s=1,v=1;YWJjZA=="));
+    }
+    let direct = t.placements();
+    assert_eq!(direct.iter().map(|d| d.image).collect::<Vec<_>>(), [2, 1, 3]);
+    assert_eq!(t.image_tiles(), direct);
+    send(&mut t, "a=p,i=2,p=2,P=1,Q=1,H=1");
+    let relative = t.image_tiles();
+    assert_eq!(relative.len(), 4);
+    assert!(relative.iter().any(|d| d.image == 2 && d.placement == 2 && d.col == 1));
+    send(&mut t, "a=d,d=i,i=2,p=2");
+    assert_eq!(t.image_tiles(), direct);
+}

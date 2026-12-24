@@ -43,6 +43,9 @@ impl Terminal {
     /// Expand virtual placements into clipped, single-cell draws in viewport order.
     pub fn image_tiles(&self) -> Vec<Draw> {
         let mut result = self.placements();
+        if !result.iter().any(|d| d.virtual_image) {
+            return result;
+        }
         let tiles = self.virtual_tiles(&result);
         result.retain(|d| !d.virtual_image);
         result.extend(tiles);

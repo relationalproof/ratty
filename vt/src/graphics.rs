@@ -196,7 +196,7 @@ fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Draw {
 
 impl Bank {
     fn draws(&self, t: &Terminal) -> Vec<Draw> {
-        let mut draws: Vec<Draw> = Vec::new();
+        let mut draws = Vec::with_capacity(self.placements.len());
         let mut pins = std::collections::BTreeMap::new();
         if !self.placements.is_empty() {
             for (i, r) in t
@@ -229,9 +229,8 @@ impl Bank {
         // Resolve from roots on each read. Replacing a named parent can put it
         // after its children in insertion order and outside the viewport.
         let mut origins = std::collections::BTreeMap::new();
-        if self.placements.iter().any(|p| p.cmd.get(b'P') != 0)
-            && draws.iter().any(|d| d.virtual_image)
-        {
+        let relative = self.placements.iter().any(|p| p.cmd.get(b'P') != 0);
+        if relative && draws.iter().any(|d| d.virtual_image) {
             for tile in t.virtual_tiles(&draws) {
                 if let Some((x, y)) = tile.clip {
                     let origin = origins
@@ -242,16 +241,17 @@ impl Bank {
                 }
             }
         }
-        for (p, d) in self.placements.iter().zip(&draws) {
-            if let Some(&pos) = pins.get(&p.pin) {
-                origins.entry((p.image, d.placement)).or_insert(pos);
+        // Only relative placements need a parent index. Keep the lookup by
+        // pin for every placement so scrolling still moves ordinary images.
+        let mut parents = std::collections::BTreeMap::new();
+        if relative {
+            for (p, d) in self.placements.iter().zip(&draws) {
+                if let Some(&pos) = pins.get(&p.pin) {
+                    origins.entry((p.image, d.placement)).or_insert(pos);
+                }
+                parents.insert((p.image, p.cmd.get(b'p')), &p.cmd);
             }
         }
-        let parents: std::collections::BTreeMap<_, _> = self
-            .placements
-            .iter()
-            .map(|p| ((p.image, p.cmd.get(b'p')), &p.cmd))
-            .collect();
         for (p, d) in self.placements.iter().zip(&mut draws) {
             let mut location = pins.get(&p.pin).copied();
             let mut cmd = &p.cmd;
