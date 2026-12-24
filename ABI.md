@@ -1,6 +1,6 @@
 # Embedding Ratty from C and C++
 
-Ratty v0.15.0 supports ABI 1 on x86-64 Linux, ARM64 Linux, and Apple Silicon macOS, with a preview for Windows x86-64. See the [bindings and release files](BINDINGS.md). The [header](abi/ratty.h) and [export list](abi/v1.symbols) define a separate Ratty interface. Applications using Ghostty handles must adapt their calls. The native Rattle library remains available as `//vt:ratty_vt`.
+Ratty v0.16.0 supports ABI 1 on x86-64 Linux, ARM64 Linux, and Apple Silicon macOS, with a preview for Windows x86-64. See the [bindings and release files](BINDINGS.md). The [header](abi/ratty.h) and [export list](abi/v1.symbols) define a separate Ratty interface. Applications using Ghostty handles must adapt their calls. The native Rattle library remains available as `//vt:ratty_vt`.
 
 ## Build and link
 
@@ -51,11 +51,11 @@ Choose one implementation per process. The Linux variants share the ABI 1 SONAME
 
 ## Hybrid layout preview
 
-The [hybrid builds](CROSS.md#hybrid-abi-1-libraries) embed six Rattle layout operations in the rustc ABI 1 implementation on Linux x86-64, Windows x86-64, and Apple Silicon. Use the existing header and link commands for the target platform. The layout symbols stay private. Each archive includes the matching Rattle notices. Choose one variant per process and keep its handles local to that library.
+The [hybrid builds](CROSS.md#hybrid-abi-1-libraries) embed 12 Rattle layout operations in the rustc ABI 1 implementation on Linux x86-64, Windows x86-64, and Apple Silicon. Use the existing header and link commands for the target platform. The layout symbols stay private. Each archive includes the matching Rattle notices. Choose one variant per process and keep its handles local to that library.
 
 ## Windows x86-64 preview
 
-The [Windows build](abi/windows.sh) cross-compiles the same VT sources on Linux with rustc, MinGW-w64, and the locked Rust inflater used by WebAssembly. It preserves panic unwinding for the ABI error boundary. The [RattleNative executables](CROSS.md) use a separate toolchain. The pinned Rattle linker produces executables and can import foreign functions. The [experimental layout DLL](CROSS.md#experimental-layout-libraries) exports seven operations and has no terminal handles.
+The [Windows build](abi/windows.sh) cross-compiles the same VT sources on Linux with rustc, MinGW-w64, and the locked Rust inflater used by WebAssembly. It preserves panic unwinding for the ABI error boundary. The [RattleNative executables](CROSS.md) use a separate toolchain. The pinned Rattle linker produces executables and can import foreign functions. The [experimental layout DLL](CROSS.md#experimental-layout-libraries) exports 13 operations and has no terminal handles.
 
 After `./tools/bootstrap.sh --coverage-only`, install `gcc-mingw-w64-x86-64` and `llvm` on Ubuntu. Use the same Rust version as above.
 
