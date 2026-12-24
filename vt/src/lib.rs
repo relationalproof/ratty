@@ -398,7 +398,7 @@ impl Terminal {
             saved_origin: std::mem::replace(&mut self.saved_origin, next.saved_origin),
             autowrap: self.autowrap,
         };
-        self.cursor.pending = false;
+        // The cursor carries a delayed wrap through an ordinary switch.
         self.dirty.fill(true);
         old
     }
@@ -413,6 +413,7 @@ impl Terminal {
             }
         }
         if (!on && mode == 1047 || on && mode == 1049) && self.is_alternate() {
+            self.cursor.pending = false;
             for row in &mut self.grid.rows {
                 row.wrapped = false;
                 row.cells.reset(Color::Default);

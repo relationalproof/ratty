@@ -75,6 +75,15 @@ class Oracles(unittest.TestCase):
                     encoded = b(struct.pack("<cHBB", b"q", mode, ansi, state), host_input=True)[2]
                     self.assertEqual(decode(frame)["events"], event(b"P", encoded))
 
+    def test_screen_wrap(self):
+        for mode in (47, 1047, 1049):
+            prefix = f"\x1b[?{mode}".encode()
+            for primary in (b"123", b"1234"):
+                for alternate in (b"\r123", b"\r1234"):
+                    with session("ratty") as a, session("ghostty") as b:
+                        for raw in [(4, 3), primary, prefix + b"h", alternate, prefix + b"l", b"X"]:
+                            self.assertEqual(a(raw)[2], b(raw)[2], (mode, primary, alternate, raw))
+
     def test_reset(self):
         with session("ratty", 1000) as a, session("ghostty", 1000) as b:
             for raw in [(8, 3), b"abc\r\n" * 6, b"\x1b[?2004h\x1b[31mred"]:
