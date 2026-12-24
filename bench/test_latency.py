@@ -18,10 +18,13 @@ class TestFrames(unittest.TestCase):
         report = focused(dict(previous=ENGINES["ratty"], current=ENGINES["ratty"]), 2)
         self.assertEqual(ENGINES, original)
         self.assertEqual([t["first"] for t in report["trials"]], ["previous", "current"])
-        self.assertEqual(set(report["change_pct"]), {"height", "static_p50", "static_p95"})
+        self.assertEqual(set(report["change_pct"]), {"height", "blank", "static_p50", "static_p95"})
+        self.assertNotEqual(report["height_sha256"], report["blank_sha256"])
+        self.assertEqual([step["after"] for step in report["blank_transitions"]], report["blank_sizes"])
         for trial in report["trials"]:
             for role in ("previous", "current"):
                 self.assertEqual(len(trial[role]["height_ns"]), 93)
+                self.assertEqual(len(trial[role]["blank_ns"]), 93)
                 self.assertGreater(trial[role]["static_ns"]["p95"], 0)
 
     def test_height_percentiles_keep_directions_and_pairs_separate(self):

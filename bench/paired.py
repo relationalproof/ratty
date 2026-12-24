@@ -15,13 +15,13 @@ from measure import MIB, workloads
 from probes import ENGINES, ROOT, run
 
 
-def height_transitions(sizes, trials):
+def height_transitions(sizes, trials, field="height_ns"):
     """Summarize each step of a repeated resize cycle after warm-up."""
     result = []
     for index, size in enumerate(sizes):
         # Each trial is paired before aggregating. Pooling observations across
         # releases or directions would mix distinct sources of latency.
-        timings = {role: [sorted(t[role]["height_ns"][index::len(sizes)]) for t in trials]
+        timings = {role: [sorted(t[role][field][index::len(sizes)]) for t in trials]
                    for role in ("current", "previous")}
         step = dict(before=sizes[index - 1], after=size)
         for name, percentile in (("p50", median), ("p95", lambda values: values[ceil(0.95 * len(values)) - 1])):
@@ -37,7 +37,10 @@ def height_transitions(sizes, trials):
 
 def focused(versions, pairs):
     """Compare height changes and unchanged image layers on adjacent runs."""
-    _, data, sizes = next(w for w in resize_bench.workloads() if w[0] == "height")
+    cycles = {name: (data, sizes) for name, data, sizes in resize_bench.workloads()
+              if name in ("height", "blank")}
+    data, sizes = cycles["height"]
+    blank_data, blank_sizes = cycles["blank"]
     trials = []
     outputs = set()
     for i in range(pairs):
@@ -45,12 +48,13 @@ def focused(versions, pairs):
         with patch.dict(ENGINES, ratty=versions[first], ghostty=versions[second]):
             # The resize driver checks every full frame across its two slots.
             result = resize_bench.measure(data, sizes, 31)
+            blank = resize_bench.measure(blank_data, blank_sizes, 31)
         times = {}
         for role, slot in ((first, "ratty"), (second, "ghostty")):
             with patch.dict(ENGINES, ratty=versions[role]):
                 image = scene("static", 61)
             outputs.add(image["sha256"])
-            times[role] = dict(height_ns=result["ns"][slot],
+            times[role] = dict(height_ns=result["ns"][slot], blank_ns=blank["ns"][slot],
                                static_ns=image["summary_ns"]["incremental"])
         if len(outputs) != 1:
             raise ValueError("Static image output changed")
@@ -61,10 +65,13 @@ def focused(versions, pairs):
         return 100 * (median(ratios) - 1)
 
     changes = dict(height=change(lambda t: median(t["height_ns"])),
+                   blank=change(lambda t: median(t["blank_ns"])),
                    static_p50=change(lambda t: t["static_ns"]["p50"]),
                    static_p95=change(lambda t: t["static_ns"]["p95"]))
     return dict(change_pct=changes, trials=trials, static_sha256=outputs.pop(),
                 height_transitions=height_transitions(sizes, trials),
+                blank_transitions=height_transitions(blank_sizes, trials, "blank_ns"),
+                blank_sha256=blank["sha256"], blank_sizes=blank_sizes,
                 height_sha256=result["sha256"], sizes=sizes)
 
 
