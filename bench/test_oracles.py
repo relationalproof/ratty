@@ -10,6 +10,22 @@ def event(tag, payload):
 
 
 class Oracles(unittest.TestCase):
+    def test_dirty_rows(self):
+        with session("ratty") as a, session("ghostty") as b:
+            for cols, rows, text in [(8, 5, "a界e\u0301\r\n👩🏾‍💻\r\nlast"),
+                                     (5, 4, "\x1b[2;3H!"), (3, 1, "end")]:
+                for step in [(cols, rows), text.encode()]:
+                    frame = a(step)[2]
+                    self.assertEqual(frame, b(step)[2])
+                    cells = decode(frame, cols=cols, rows=rows)["cells"]
+                    for parity in range(2):
+                        expected = bytearray()
+                        for y in range(parity, rows, 2):
+                            expected.extend(struct.pack("<I", y))
+                            for glyph, width, *_ in reversed(cells[y * cols:(y + 1) * cols]):
+                                expected.extend(struct.pack("<BI", width, len(glyph)))
+                        self.assertEqual(b(bytes([ord("d"), parity]), host_input=True)[2], expected)
+
     def test_osc(self):
         with session("ratty", chunk=1) as a, session("ghostty", chunk=1) as b:
             for end in [b"\x07", b"\x1b\\"]:

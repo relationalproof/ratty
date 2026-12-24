@@ -506,10 +506,77 @@ static void search_ranges(Probe *p, GhosttySearch search) {
   }
 }
 
+// Read a second frame with the split update API. Mark just the requested
+// parity dirty and return the selected rows in reverse column order.
+static void render_parity(Probe *p, uint8_t parity) {
+  if (!p->frame || parity > 1)
+    abort();
+  CHECK(ghostty_render_state_begin_update(p->frame, p->t));
+  CHECK(ghostty_render_state_end_update(p->frame));
+  CHECK(ghostty_render_state_clean(p->frame));
+  const GhosttyRenderStateData keys[] = {
+      GHOSTTY_RENDER_STATE_DATA_ROWS, GHOSTTY_RENDER_STATE_DATA_COLS,
+      GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR};
+  uint16_t rows, cols, y;
+  size_t n;
+  void *values[] = {&rows, &cols, &p->rows};
+  CHECK(ghostty_render_state_get_multi(p->frame, 3, keys, values, &n));
+  if (n != 3 || ghostty_render_state_row_iterator_next_dirty(p->rows, &y))
+    abort();
+  CHECK(ghostty_render_state_get(
+      p->frame, GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &p->rows));
+  for (uint16_t i = 0; i < rows; ++i) {
+    if (!ghostty_render_state_row_iterator_next(p->rows))
+      abort();
+    bool dirty = i % 2 == parity;
+    CHECK(ghostty_render_state_row_set(
+        p->rows, GHOSTTY_RENDER_STATE_ROW_OPT_DIRTY, &dirty));
+  }
+  GhosttyRenderStateDirty partial = GHOSTTY_RENDER_STATE_DIRTY_PARTIAL;
+  CHECK(ghostty_render_state_set(
+      p->frame, GHOSTTY_RENDER_STATE_OPT_DIRTY, &partial));
+  CHECK(ghostty_render_state_get(
+      p->frame, GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &p->rows));
+  while (ghostty_render_state_row_iterator_next_dirty(p->rows, &y)) {
+    int32_t pos;
+    const GhosttyRenderStateRowData row_keys[] = {
+        GHOSTTY_RENDER_STATE_ROW_DATA_VIEWPORT_Y, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS};
+    void *row_values[] = {&pos, &p->cells};
+    CHECK(ghostty_render_state_row_get_multi(p->rows, 2, row_keys, row_values, &n));
+    if (n != 2 || pos != y)
+      abort();
+    word(p, y);
+    for (uint16_t x = cols; x; --x) {
+      CHECK(ghostty_render_state_row_cells_select(p->cells, x - 1));
+      GhosttyCell raw;
+      uint32_t length;
+      const GhosttyRenderStateRowCellsData cell_keys[] = {
+          GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_RAW,
+          GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_LEN};
+      void *cell_values[] = {&raw, &length};
+      CHECK(ghostty_render_state_row_cells_get_multi(
+          p->cells, 2, cell_keys, cell_values, &n));
+      if (n != 2)
+        abort();
+      GhosttyCellWide wide;
+      CHECK(ghostty_cell_get(raw, GHOSTTY_CELL_DATA_WIDE, &wide));
+      byte(p, wide);
+      word(p, length);
+    }
+  }
+}
+
 void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
   uint8_t buf[32768];
   size_t n = 0;
   switch (data[0]) {
+  case 'd':
+    if (len != 2)
+      abort();
+    p->out = out;
+    render_parity(p, data[1]);
+    p->out = NULL;
+    return;
   case 'o': {
     if (len < 3)
       abort();
