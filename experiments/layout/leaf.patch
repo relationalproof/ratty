@@ -1,0 +1,39 @@
+--- lower.rt
++++ lower.rt
+@@ -8932,6 +8932,7 @@
+     });
+     emit_helpers(&mut st.asm, &st.rt);
+
++    let function_start = st.asm.offset();
+     // 4. Demand-driven monomorphization & lowering loop.
+     let mut wi = 0;
+     while wi < st.worklist.len() {
+@@ -9004,6 +9005,7 @@
+             .map_err(|e| format!("{e} [cold fn_idx={wi} fn_id={}]", id.to_bits()))?;
+     }
+
++    let function_end = st.asm.offset();
+     // 4b. Emit `init_statics` routine to patch ASLR-relative pointers in `__DATA,__data`.
+     while st.asm.offset() % 4 != 0 {
+         st.asm.emit(Inst::Nop);
+@@ -9067,6 +9069,20 @@
+         li += 1;
+     }
+
++    // Ratty extension to the pinned compiler. Return one self-contained
++    // scalar function after resolving local branches, before Mach-O layout.
++    if identifier == b"ratty-leaf" {
++        if st.worklist.len() != 1 || function_start == function_end {
++            return Err(String::from("expected one leaf function"));
++        }
++        for relocation in &relocs {
++            if relocation.offset >= function_start && relocation.offset < function_end {
++                return Err(String::from("unexpected relocation in leaf function"));
++            }
++        }
++        return Ok(Some(code[function_start..function_end].to_vec()));
++    }
++
+     // 6. Patch final TLS size and emit final self-signed ARM64 Mach-O executable.
+     let final_tls_size = align_up(st.tls_size, 16);
+     st.macho.set_data_u64(tls_size_data_off, final_tls_size);

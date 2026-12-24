@@ -1,0 +1,49 @@
+// Build with the pinned cross compiler's object reader and AArch64 backend.
+#![targets("x86_64-linux")]
+
+use base::ItemId;
+use object::{Contents, Field, Object, Runtime, Symbol};
+use std::fs;
+
+fn x86_body(object: &Object, id: ItemId) -> Vec<u8> {
+    for batch in object.batches() {
+        for def in batch.definitions() {
+            if def.symbol() != Symbol::Function(id) {
+                continue;
+            }
+            let Contents::Code(code) = def.contents() else { panic!("expected code") };
+            let mut bytes = code.bytes().to_vec();
+            // A baseline leaf still has a stack guard. Resolve it to a local
+            // trap. Reject dependencies on the runtime or other functions.
+            for fixup in code.relocations() {
+                assert!(matches!(fixup.target(), Symbol::Runtime(Runtime::Overflow)));
+                assert!(matches!(fixup.field(), Field::Near));
+                let end = bytes.len() as u64;
+                fixup.apply(&mut bytes, 0, end);
+            }
+            bytes.extend_from_slice(&[0x0f, 0x0b]); // ud2
+            return bytes;
+        }
+    }
+    panic!("missing layout function")
+}
+
+#[unconfined]
+fn main() {
+    let bytes = fs::read("wrap.rto").unwrap();
+    let (header, rest) = file_header::Header::split(&bytes).unwrap();
+    assert!(header.kind == b"object");
+    let (_, rest) = file_header::split_versions(rest).unwrap();
+    let (_, rest) = codegen::split_limits(rest).unwrap();
+    let contents = object::without_listing(rest).unwrap();
+    let object = Object::from_bytes(contents, &pool::Pool::new(1)).unwrap();
+    let (limits, unit) = aarch64_baseline::read_mir_file("wrap.rtm").unwrap();
+    let units = [unit];
+    for name in ["clamp_cursor", "reflow_span", "resize_row", "image_budget", "clipped_span"] {
+        let id = ItemId::root("wrap").child(name);
+        let x86 = x86_body(&object, id);
+        let arm = aarch64_baseline::lower::compile_units(&units, limits, id, b"ratty-leaf").unwrap();
+        fs::write(format!("{name}.x86"), &x86).unwrap();
+        fs::write(format!("{name}.arm"), &arm).unwrap();
+    }
+}

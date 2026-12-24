@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Run in the temporary directory populated by the Rattle export driver.
+set -euo pipefail
+src=$(cd "$(dirname "$0")" && pwd)
+out=$1
+lld="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld"
+exports=()
+for name in clamp_cursor reflow_span resize_row image_budget clipped_span; do
+    exports+=("/export:ratty_layout_$name")
+    cp "$name.x86" "$name.bin"
+done
+clang --target=x86_64-linux-gnu -c "$src/bridge.S" -o linux.o
+"$lld" -flavor gnu -shared -z noexecstack -soname libratty_layout.so linux.o -o "$out/libratty_layout.so"
+clang --target=x86_64-pc-windows-msvc -c "$src/bridge.S" -o win.obj
+"$lld" -flavor link /dll /noentry /nodefaultlib /timestamp:0 "${exports[@]}" win.obj \
+    "/out:$out/ratty_layout.dll" "/implib:$out/ratty_layout.lib"
+for file in *.arm; do cp "$file" "${file%.arm}.bin"; done
+clang --target=arm64-apple-macos11 -c "$src/bridge.S" -o darwin.o
+"$lld" -flavor darwin -arch arm64 -platform_version macos 11 11 -dylib -adhoc_codesign \
+    -needed_library "$src/libSystem.tbd" -install_name @rpath/libratty_layout.dylib darwin.o -o "$out/libratty_layout.dylib"
+cp "$src/ratty_layout.h" "$out/"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Experimental baseline executable builds. The separate Linux verdict remains mandatory.
+# Experimental baseline executable and scalar library builds. The separate Linux verdict remains mandatory.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 revision=c631f5de14b44e4c90ad1e6e8c276925e4547c88
@@ -74,3 +74,28 @@ cp ../osc7501/LICENSE "$out/OSC7501-LICENSE"
 (cd "$backend" && find library/third_party third_party -type f \
     \( -iname 'license*' -o -iname 'copying*' -o -iname 'notice*' \) -print0 | \
     tar --null -czf "$out/rattle-licenses.tar.gz" --files-from=-)
+
+# Generate experimental C exports only after both executable builds. The
+# isolated extension changes just the export driver's AArch64 backend.
+layout=$PWD/experiments/layout
+cp -L bazel-bin/replay/cross/wrap.rt{m,o} "$tree/"
+(
+    cd "$backend"
+    source bootstrap/steps.sh
+    patch --fuzz=0 compiler/backend/aarch64/baseline/src/lower.rt <"$layout/leaf.patch"
+    root() { echo compiler/backend/aarch64/baseline/src/lib.rt; }
+    source_step "$compiler" build/mac compiler/backend/aarch64/baseline:aarch64_baseline object
+    mv build/mac/rattle_arm64.object build/
+    args=()
+    for dep in core std base object pool file_header codegen aarch64_baseline; do
+        args+=(--interface "build/mac/$dep.interface" --codegen-interface "build/mac/$dep.codegen-interface")
+    done
+    step "$compiler" build/mac layout_export object --baseline "${args[@]}" "$layout/export.rt"
+    link "$compiler" build/mac layout_export
+    cd "$tree"
+    "$backend/build/mac/layout_export"
+    bash "$layout/link.sh" "$out"
+)
+cc -Wall -Wextra -Werror "$layout/smoke.c" -L"$out" -lratty_layout -o "$tree/smoke"
+LD_LIBRARY_PATH="$out" "$tree/smoke"
+python3 -B "$layout/test.py"
