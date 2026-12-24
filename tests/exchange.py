@@ -30,7 +30,6 @@ def cases():
         b"\x95\x8c\x1b_Ga=p,i=7,C=1\x1b\\\x1b_Ga=d,d=i,i="
     ), b"7\x1b\\"
 
-
     for name, prefix, body, tail in placements():
         yield name, 5, prefix, body, tail
 

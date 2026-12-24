@@ -6,11 +6,13 @@ After the [quick start](README.md#quick-start), run `./check.sh` to check the na
 
 | Suite | Checks |
 | --- | --- |
-| [Cursor and pointer model](experiments/wrap/src/lib.rt) | Twenty-two tests cover the right margin, width one, the largest u16 width, pointer bounds, resize, wide tails, margins, stack depth, image crops, and scrollback pulls. |
-| [VT library](vt/src/tests.rs) | 158 tests exercise snapshots, [decoders, placement, and compositing](vt/src/graphics/tests.rs), horizontal margins, selection, search, links, clipboard, prompts, tabs, keyboard and mouse encoding, focus, paste, compact cell visits, wide runs and their split points, cursor origin, line editing, paged eviction, device and mode queries, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. Another test checks wide pairs, cursor bounds, history, and row lengths after 2,000 interleaved resizes and edits. |
+| [Cursor and pointer model](experiments/wrap/src/lib.rt) | Twenty-three tests cover the right margin, width one, the largest u16 width, pointer bounds, resize, wide tails, margins, stack depth, image crops, and scrollback pulls. |
+| [VT library](vt/src/tests.rs) | 160 tests exercise snapshots, [decoders, placement, and compositing](vt/src/graphics/tests.rs), horizontal margins, selection, search, links, clipboard, prompts, tabs, keyboard and mouse encoding, focus, paste, compact cell visits, wide runs and their split points, cursor origin, line editing, paged eviction, device and mode queries, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. Another test checks wide pairs, cursor bounds, history, and row lengths after 2,000 interleaved resizes and edits. |
 | [Replay integration](tests/replay.py) | Fifteen tests cover replay checkpoints across versions 1 through 3, resize before input, mode 2048 reports at EOF, the public consumer, invalid arguments, Linux I/O errors, binary output, chunk sizes, and OSC 7501. They replay 139 terminal-facing fixtures from two initial states, including the whitespace query. Six reply-direction fixtures belong to the program side. |
 
-Forty-nine total functions have explicit postconditions. `next_placement` proves the exact increment and rollover to zero. `placement_rank` proves that named IDs sort before automatic IDs even at the u32 boundary. Changing the rollover to one or letting the two ranges overlap caused AnTT to reject the implementation.
+Fifty total functions have explicit postconditions. `trim_floor` proves that a shrink retains at least the requested height and keeps the active cursor row before moving rows to history. It gives the smallest bound meeting both conditions. Removing the extra row for the zero-based cursor index caused AnTT to reject the implementation.
+
+`next_placement` proves the exact increment and rollover to zero. `placement_rank` proves that named IDs sort before automatic IDs even at the u32 boundary. Changing the rollover to one or letting the two ranges overlap caused AnTT to reject the implementation.
 
 `placement_offset` proves that an offset stays inside a nonempty cell. `select_frame` preserves a valid index for invalid requests and converts valid one-based requests to zero-based indices. `restart_clock` recognizes both transitions out of the stopped state. AnTT rejected mutations that returned zero on overflow, excluded the last frame, or missed the transition to playing.
 
@@ -95,7 +97,9 @@ The [five TUI tests](bench/test_tui.py) use a real PTY for Bash Readline, fzf, N
 
 Run `python3 -B bench/test_oracles.py` after building the probes to compare the reference OSC and SGR parsers and standalone mode and size encoders with terminal events and cells. The [cross workflow](CROSS.md) also exercises all 23 ABI implementations from native test executables on both destination hosts.
 
-`python3 -B bench/inventory.py` checks all public mode declarations, compares full frames at every step, and verifies the generated inventory against [the checked-in report](bench/inventory.json). `python3 -B bench/test_annotations.py` checks link targets, prompt and input regions, clipboard operations, selections, and search. The clipboard host always replies with the fixed text `ratty` and never accesses a real clipboard. See [the coverage definitions](COMPATIBILITY.md#measuring-coverage).
+Run [the WebAssembly comparison](bench/README.md#reproduce-the-comparison) separately with `./bench/wasm.sh` after building the native probes. It tests the five Wasm-only reference helpers and compares 23,760 key events and two focus events.
+
+`python3 -B bench/inventory.py` checks the exact native stderr callback bytes and all public mode declarations, compares full frames at every step, and verifies the generated inventory against [the checked-in report](bench/inventory.json). `python3 -B bench/test_annotations.py` checks link targets, prompt and input regions, clipboard operations, selections, and search. The clipboard host always replies with the fixed text `ratty` and never accesses a real clipboard. See [the coverage definitions](COMPATIBILITY.md#measuring-coverage).
 
 ## Deterministic differential fuzzing
 
