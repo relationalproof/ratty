@@ -1493,6 +1493,22 @@ fn reset_releases_a_single_hold_with_backpressure() {
 }
 
 #[test]
+fn selection_ignores_trailing_blank_rows_and_loses_an_erased_end() {
+    let mut t = Terminal::new(5, 3, 0).unwrap();
+    t.feed(b"  x");
+    let first = t.select_all().unwrap();
+    assert_eq!(first.start, first.end);
+    assert_eq!(t.select_line(first.start), Some(first));
+    t.feed(b"yz");
+    let range = t.select_all().unwrap();
+    assert_eq!(t.extract(range).unwrap(), "xyz");
+    assert!(t.set_selection(Some(range)));
+    t.feed(b"\x1b[5G\x1b[X");
+    assert_eq!(t.selection(), None);
+    assert_eq!(t.extract(t.select_all().unwrap()).unwrap(), "xy");
+}
+
+#[test]
 fn select_trimmed_history_and_wrapped_lines() {
     let mut t = Terminal::new(4, 2, 10).unwrap();
     let point = TextPoint { row: 1, column: 3 };

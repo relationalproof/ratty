@@ -119,11 +119,15 @@ impl Terminal {
             let column = (0..self.cols).find(|&x| visible(line, x))?;
             Some(TextPoint { row, column })
         })?;
-        let end = (start.row..=last).rev().find_map(|row| {
+        let mut end = start;
+        for row in (start.row..=last).rev() {
             let line = self.retained_row(row);
-            let column = (0..self.cols).rev().find(|&x| visible(line, x))?;
-            Some(TextPoint { row, column })
-        })?;
+            let left = if row == start.row { start.column + 1 } else { 0 };
+            if let Some(column) = (left..self.cols).rev().find(|&x| visible(line, x)) {
+                end = TextPoint { row, column };
+                break;
+            }
+        }
         Some(Selection { start, end, rectangular: false })
     }
 
