@@ -31,7 +31,7 @@ class TestFrames(unittest.TestCase):
                     canvas.paint(view)
                     fresh = Canvas()
                     fresh.paint(view)
-                    self.assertEqual(pixels(canvas), pixels(fresh))
+                    self.assertEqual(pixels(canvas), pixels(fresh), (name, block, view["cursor"]))
                     self.assertNotEqual(previous, pixels(canvas))
                     previous = pixels(canvas)
 

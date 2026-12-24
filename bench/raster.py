@@ -36,6 +36,11 @@ class Canvas:
     def __init__(self):
         self.surface = cairo.ImageSurface(cairo.FORMAT_RGB24, COLS * W, ROWS * H)
         self.ctx = cairo.Context(self.surface)
+        # An offscreen surface has no LCD subpixel order. Grayscale keeps
+        # glyph coverage stable at the edge of a partially repainted span.
+        options = cairo.FontOptions()
+        options.set_antialias(cairo.ANTIALIAS_GRAY)
+        self.ctx.set_font_options(options)
         self.previous = [None] * ROWS
         self.layout = lru_cache(maxsize=512)(self._layout)
 
