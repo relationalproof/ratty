@@ -40,6 +40,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=20261223)
     parser.add_argument("--cases", type=int, default=512)
+    parser.add_argument("--round-trip-only", action="store_true",
+                        help="Check snapshot exchange without asking the ABI to interpret new VT bytes.")
     args = parser.parse_args()
     if args.cases < 1:
         parser.error("Expected a positive case count")
@@ -54,6 +56,18 @@ def main():
         dims = cols, rows, rng.choice([1, 7, 16384]), rng.choice([0, 1, 10])
         try:
             frame = run(data[:start], "--snapshot", "--image-limit", limit, *dims)
+            if args.round_trip_only:
+                # Isolate wire compatibility from fixes to VT behavior between releases.
+                with Terminal.restore(frame[HEADER.size:]) as term:
+                    image = term.snapshot(1 << 20)
+                    version = term.state().snapshot_version
+                if image != frame[HEADER.size:]:
+                    raise AssertionError("ABI reserialization changed the checkpoint")
+                resumed = run(frame[:HEADER.size] + image + data[start:], "--restore", "--dump")
+                if resumed != run(data, "--dump", "--image-limit", limit, *dims):
+                    raise AssertionError("Resuming a round-tripped checkpoint changed the dump")
+                versions[version] += 1
+                continue
             version, returned = handoff(frame, size, data[start:stop])
             native = "--restore", "--resize", *size
             if returned != run(frame + data[start:stop], *native, "--snapshot"):
@@ -65,7 +79,8 @@ def main():
         except Exception:
             print(f"seed={args.seed} {index=} {dims=} {limit=} {size=} {start=} {stop=} hex={data.hex()}")
             raise
-    print(f"{args.cases} ABI checkpoints matched (seed {args.seed}, versions {dict(versions)})")
+    kind = "ABI round trips" if args.round_trip_only else "ABI checkpoints"
+    print(f"{args.cases} {kind} matched (seed {args.seed}, versions {dict(versions)})")
 
 
 if __name__ == "__main__":

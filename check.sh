@@ -50,7 +50,10 @@ fi
 if "$frames"; then python3 -B bench/test_latency.py; fi
 if "$fuzz"; then
     python3 -B tests/checkpoints.py
-    if "$strict"; then python3 -B tests/abi_checkpoints.py; fi
+    if "$strict"; then
+        python3 -B tests/abi_checkpoints.py
+        python3 -B tests/abi_checkpoints.py --round-trip-only
+    fi
     python3 -B bench/fuzz.py --seed 7501 --cases 4096
     python3 -B bench/fuzz.py --seed 20261221 --cases 4096
     python3 -B bench/fuzz.py --interactive --seed 7501 --cases 1024
