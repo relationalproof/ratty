@@ -98,6 +98,58 @@ impl Row {
 }
 
 impl Terminal {
+    fn retained_row(&self, row: usize) -> &Row {
+        if row < self.history.len() {
+            &self.history[row]
+        } else {
+            &self.grid[row - self.history.len()]
+        }
+    }
+
+    // Scan inward from each edge so select-all can skip interior pages.
+    fn trimmed_selection(&self, first: usize, last: usize) -> Option<Selection> {
+        let mut buf = [0; 4];
+        let mut visible = |row: &Row, x: u16| {
+            let (kind, text, _) = row.cells.read(x as usize, &mut buf).unwrap();
+            matches!(kind, CellKind::Single | CellKind::Wide)
+                && !matches!(text.as_bytes().first(), None | Some(b' ' | b'\t' | 0))
+        };
+        let start = (first..=last).find_map(|row| {
+            let line = self.retained_row(row);
+            let column = (0..self.cols).find(|&x| visible(line, x))?;
+            Some(TextPoint { row, column })
+        })?;
+        let end = (start.row..=last).rev().find_map(|row| {
+            let line = self.retained_row(row);
+            let column = (0..self.cols).rev().find(|&x| visible(line, x))?;
+            Some(TextPoint { row, column })
+        })?;
+        Some(Selection { start, end, rectangular: false })
+    }
+
+    /// Select retained text from the first to the last nonblank glyph.
+    pub fn select_all(&self) -> Option<Selection> {
+        self.trimmed_selection(0, self.history.len() + self.rows as usize - 1)
+    }
+
+    /// Select a logical line across soft wraps, trimming outer spaces and tabs.
+    /// An invalid point or a line without text has no selection.
+    pub fn select_line(&self, point: TextPoint) -> Option<Selection> {
+        let rows = self.history.len() + self.rows as usize;
+        if point.row >= rows || point.column >= self.cols {
+            return None;
+        }
+        let mut first = point.row;
+        let mut last = point.row;
+        while first > 0 && self.retained_row(first - 1).wrapped {
+            first -= 1;
+        }
+        while last + 1 < rows && self.retained_row(last).wrapped {
+            last += 1;
+        }
+        self.trimmed_selection(first, last)
+    }
+
     /// Extract a range from history and the viewport. Soft wraps join in
     /// linear selections. Rectangles retain physical row breaks.
     pub fn extract(&self, selection: Selection) -> Option<String> {
@@ -108,11 +160,7 @@ impl Terminal {
         }
         let mut text = String::new();
         for i in a.row..=b.row {
-            let row = if i < self.history.len() {
-                &self.history[i]
-            } else {
-                &self.grid[i - self.history.len()]
-            };
+            let row = self.retained_row(i);
             let (left, right) = if selection.rectangular {
                 (a.column.min(b.column), a.column.max(b.column))
             } else {
@@ -206,11 +254,7 @@ impl Search<'_> {
             }
             let row = self.row;
             self.row += 1;
-            let r = if row < t.history.len() {
-                &t.history[row]
-            } else {
-                &t.grid[row - t.history.len()]
-            };
+            let r = t.retained_row(row);
             text.clear();
             points.clear();
             r.collect_text(0, t.cols - 1, &mut text, |byte, column| {

@@ -1493,6 +1493,27 @@ fn reset_releases_a_single_hold_with_backpressure() {
 }
 
 #[test]
+fn select_trimmed_history_and_wrapped_lines() {
+    let mut t = Terminal::new(4, 2, 10).unwrap();
+    let point = TextPoint { row: 1, column: 3 };
+    t.feed(b"   ");
+    assert_eq!(t.select_all(), None);
+    assert_eq!(t.select_line(point), None);
+    t.feed("界e\u{301} \r\n x  ".as_bytes());
+    assert_eq!(t.history().len(), 1);
+    let all = t.select_all().unwrap();
+    assert_eq!(t.extract(all).unwrap(), "界e\u{301}\n x");
+    let line = t.select_line(point).unwrap();
+    assert_eq!(line.start, TextPoint { row: 1, column: 0 });
+    assert_eq!(t.extract(line).unwrap(), "界e\u{301}");
+    assert_eq!(t.select_line(TextPoint { row: 0, column: 0 }), Some(line));
+    assert_eq!(t.select_line(TextPoint { row: 3, column: 0 }), None);
+    assert_eq!(t.select_line(TextPoint { row: 1, column: 4 }), None);
+    t.feed(b"\x1b[?1049h");
+    assert_eq!(t.select_all(), None);
+}
+
+#[test]
 fn select_and_search_across_history_and_soft_wraps() {
     let mut t = Terminal::new(4, 2, 10).unwrap();
     t.feed("abc界e\u{301}f\r\nabc \r\nz".as_bytes());
