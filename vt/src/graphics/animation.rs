@@ -127,20 +127,20 @@ impl Image {
         if n > 0 && n <= self.frames.len() && c.get(b'z') != 0 {
             self.frames[n - 1].1 = (c.get(b'z') as i32).max(0) as u32;
         }
-        let current = c.get(b'c') as usize;
-        if current > 0 && current <= self.frames.len() && current - 1 != self.current {
-            self.current = current - 1;
+        let current = wrap::select_frame(self.current as u32, c.get(b'c'), self.frames.len() as u32);
+        if current as usize != self.current {
+            self.current = current as usize;
             self.elapsed = 0;
         }
-        if (1..=3).contains(&c.get(b's')) {
-            let next = c.get(b's') as u8;
-            if self.state == 1 && next != 1 {
+        let next = c.get(b's');
+        if (1..=3).contains(&next) {
+            if wrap::restart_clock(self.state as u32, next) {
                 self.elapsed = 0;
             }
             // A state command restarts the loop counter even when the
             // requested state matches the current one. A limit alone does not.
             self.completed = 0;
-            self.state = next;
+            self.state = next as u8;
         }
         if c.get(b'v') != 0 {
             self.loops = c.get(b'v') - 1;
