@@ -1,6 +1,6 @@
 # Native Rattle cross builds
 
-The [cross-build workflow](.github/workflows/cross.yml) uses [RattleNative at 31df3732e](https://github.com/RattleNative/rattle/tree/31df3732e55aff4d35b4ae2a33853a5ecd2319e2) to compile the [replay CLI](replay/src/main.rs) and [measurement probe](bench/src/main.rs) on x86-64 Linux. The executables include Ratty's VT core, Rattle zip, and the pinned OSC dependency. These experimental executables use Rattle throughout. The [ABI 1 libraries](ABI.md) and [JavaScript module](BINDINGS.md) still use rustc.
+The [cross-build workflow](.github/workflows/cross.yml) uses [RattleNative at c631f5de1](https://github.com/RattleNative/rattle/tree/c631f5de14b44e4c90ad1e6e8c276925e4547c88) to compile the [replay CLI](replay/src/main.rs) and [measurement probe](bench/src/main.rs) on x86-64 Linux. The executables include Ratty's VT core, Rattle zip, and the pinned OSC dependency. These experimental executables use Rattle throughout. The [ABI 1 libraries](ABI.md) and [JavaScript module](BINDINGS.md) still use rustc.
 
 | Host | Output | Code generator |
 | --- | --- | --- |

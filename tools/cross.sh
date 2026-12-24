@@ -2,7 +2,7 @@
 # Experimental baseline executable builds. The separate Linux verdict remains mandatory.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-revision=31df3732e55aff4d35b4ae2a33853a5ecd2319e2
+revision=c631f5de14b44e4c90ad1e6e8c276925e4547c88
 compiler=$PWD/../rattle/rattle/build/rattle
 src=${RATTLE_NATIVE_SOURCE:-../rattle}
 out=$PWD/build/cross
