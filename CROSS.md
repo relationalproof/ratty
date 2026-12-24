@@ -79,7 +79,7 @@ The AArch64 backend in this revision supports dynamic trait tables. Darwin uses 
 
 ## Experimental layout libraries
 
-The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll` and `ratty_layout.lib` for Windows x86-64, and `libratty_layout.dylib` for Apple Silicon. Use the [C header](experiments/layout/ratty_layout.h) with the matching library. The release archive `ratty-layout-experimental.tar.gz` contains all three targets. The five functions have no terminal handles, allocator, or dependencies on the ABI 1 library.
+The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll` and `ratty_layout.lib` for Windows x86-64, and `libratty_layout.dylib` for Apple Silicon. Use the [C header](experiments/layout/ratty_layout.h) with the matching library. The release archive `ratty-layout-experimental.tar.gz` contains all three targets. The seven functions have no terminal handles, allocator, or dependencies on the ABI 1 library.
 
 | Export | Result |
 | --- | --- |
@@ -88,8 +88,10 @@ The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll
 | `ratty_layout_resize_row` | An absolute row mapped to the new viewport |
 | `ratty_layout_image_budget` | Unused image bytes, saturating at zero |
 | `ratty_layout_clipped_span` | Length remaining inside an extent from the requested start |
+| `ratty_layout_history_limit` | Effective history capacity, including the first page |
+| `ratty_layout_height_pull` | Number of rows brought into view when the viewport grows |
 
-A zero dimension or empty span returns zero. Compile the [C consumer](experiments/layout/smoke.c) on Linux after building from source.
+The first five functions return zero for a zero dimension or empty span. For `height_pull`, pass a pointer to an aligned, writable 64-bit unsigned history count, a growth amount, and a one-byte bottom flag. With a nonzero flag the function removes up to the growth amount from the counter and returns the number removed. A null pointer returns zero. Compile the [C consumer](experiments/layout/smoke.c) on Linux after building from source.
 
 ```sh
 cc experiments/layout/smoke.c -Lbuild/cross -lratty_layout -o build/layout-smoke
@@ -99,7 +101,7 @@ python3 -B experiments/layout/test.py
 
 The [Rattle export driver](experiments/layout/export.rt) reads the same `wrap.rto` and `wrap.rtm` used by replay. On x86-64 it resolves the stack guard to a local trap and rejects other relocations. The [AArch64 extension](experiments/layout/leaf.patch) runs only in the temporary compiler tree after replay and probe compilation. It returns one function after local branch resolution and rejects additional functions or external relocations. The [assembly bridge](experiments/layout/bridge.S) adapts the integer calling conventions and checks the nonempty grid preconditions. Clang assembles the bridge and Rust's bundled LLD links each library. The [linker stub](experiments/layout/libSystem.tbd) names the system library provided by macOS.
 
-Run the [loader checks](experiments/layout/test.py) from the checkout with the target library in `build/cross`. Use `python` on Windows. Each host compares 40,960 calls against independent integer calculations, including empty dimensions and unsigned limits. This experiment is restricted to the five pinned leaf functions. A compiler change requires a new review of registers, stack usage, and relocations. The Linux AnTT verdict covers source contracts only. These libraries have no stable ABI or unwind support.
+Run the [loader checks](experiments/layout/test.py) from the checkout with the target library in `build/cross`. Use `python` on Windows. Each host compares 57,345 calls against independent calculations, including a null pointer, neighboring guard words, empty dimensions, and unsigned limits. The Windows and macOS jobs also compile and run the C consumer. This experiment is restricted to the seven pinned leaf functions. A compiler change requires a new review of registers, stack usage, and relocations. The Linux AnTT verdict covers source contracts only. These libraries have no stable ABI or unwind support.
 
 ## Native input comparison
 

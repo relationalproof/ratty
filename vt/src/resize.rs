@@ -138,13 +138,14 @@ fn change_height(
             }
         }
     } else {
+        let mut remaining = first as u64;
         let pull = wrap::height_pull(
-            first as u64,
+            &mut remaining,
             (rows - old_rows) as u64,
-            cursor.y as usize + 1 == old_rows,
+            (cursor.y as usize + 1 == old_rows) as u8,
         ) as usize;
         if pull != 0 {
-            first -= pull;
+            first = remaining as usize;
             // The exact-size drain lets splice move the retained rows only once.
             grid.rows.reserve(rows - old_rows);
             grid.rows.splice(..0, history.drain(first..));

@@ -407,12 +407,15 @@ pub fn source_span(requested: u32, available: u32) -> u32
 
 /// Only a cursor on the last row pulls scrollback into a taller viewport.
 #[total]
-pub fn height_pull(history: u64, growth: u64, bottom: bool) -> u64
-    ensures fits_history { result ≤ history }
+pub fn height_pull(history: &mut u64, growth: u64, bottom: u8) -> u64
+    ensures fits_history { result ≤ history.old }
     ensures fits_growth { result ≤ growth }
-    ensures exact { result ≡ cond bottom (min history growth) 0 }
+    ensures exact { result ≡ cond (eqb bottom 0) 0 (min history.old growth) }
+    ensures conserved { history.new + result ≡ history.old }
 {
-    if !bottom { 0 } else if history < growth { history } else { growth }
+    let moved = if bottom == 0 { 0 } else if *history < growth { *history } else { growth };
+    *history -= moved;
+    moved
 }
 
 #[test]
@@ -420,9 +423,13 @@ fn raster_and_height_bounds() {
     assert_eq!(source_span(0, 5), 5);
     assert_eq!(source_span(1, 5), 1);
     assert_eq!(source_span(9, 5), 5);
-    assert_eq!(height_pull(1, 2, false), 0);
-    assert_eq!(height_pull(1, 2, true), 1);
-    assert_eq!(height_pull(3, 2, true), 2);
+    let mut history = 3;
+    assert_eq!(height_pull(&mut history, 2, 0), 0);
+    assert_eq!(history, 3);
+    assert_eq!(height_pull(&mut history, 2, 1), 2);
+    assert_eq!(history, 1);
+    assert_eq!(height_pull(&mut history, 2, 255), 1);
+    assert_eq!(history, 0);
 }
 
 /// Remaining pixel bytes after charging a screen for its retained frames.

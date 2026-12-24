@@ -1,4 +1,4 @@
-// These five leaf functions use only integer arguments and a scalar result.
+// Only height_pull borrows memory. All functions return a scalar.
 // Validate nonempty dimensions before entering the constrained Rattle code.
 .text
 #ifdef __aarch64__
@@ -8,6 +8,7 @@
 _ratty_layout_\name:
 .endm
 #define BODY(name) .incbin name
+#define NULL_HISTORY cbz x0, 9f
 #define FIRST cbz w0, 9f
 #define SECOND cbz w1, 9f
 #define THIRD cbz x2, 9f
@@ -29,6 +30,7 @@ ratty_layout_\name:
 ENTER
 .endm
 #define BODY(name) pushq %r15 ; leaq -2048(%rsp), %r15 ; call 8f ; popq %r15 ; LEAVE ; ret ; 8: .incbin name
+#define NULL_HISTORY testq %rdi, %rdi ; jz 9f
 #define FIRST testw %di, %di ; jz 9f
 #define SECOND testw %si, %si ; jz 9f
 #define THIRD testq %rdx, %rdx ; jz 9f
@@ -53,6 +55,13 @@ BODY("image_budget.bin")
 
 ENTRY clipped_span
 BODY("clipped_span.bin")
+
+ENTRY history_limit
+BODY("history_limit.bin")
+
+ENTRY height_pull
+NULL_HISTORY
+BODY("height_pull.bin")
 
 9:
 EMPTY

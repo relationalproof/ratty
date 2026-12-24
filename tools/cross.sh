@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Experimental baseline executable and scalar library builds. The separate Linux verdict remains mandatory.
+# Experimental baseline executable and layout library builds. The separate Linux verdict remains mandatory.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 revision=c631f5de14b44e4c90ad1e6e8c276925e4547c88

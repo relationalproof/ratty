@@ -46,7 +46,7 @@ jobs:
         with:
           path: ratty
           persist-credentials: false
-      - name: Build native replay, input probes, and scalar libraries
+      - name: Build native replay, input probes, and layout libraries
         run: |
           ./tools/bootstrap.sh
           rustup toolchain install nightly-2026-08-15 --profile minimal
@@ -107,8 +107,14 @@ jobs:
             codesign --verify build/cross/libratty_layout.dylib
             codesign --verify "$RATTY_PROBE"
             codesign --verify "$RATTY_REPLAY"
+            clang -std=c11 -Wall -Wextra -Werror experiments/layout/smoke.c -Lbuild/cross -lratty_layout \
+              -Wl,-rpath,@executable_path -o build/cross/layout-test
+            build/cross/layout-test
             interpreter=python3
           else
+            clang -std=c11 -Wall -Wextra -Werror experiments/layout/smoke.c build/cross/ratty_layout.lib \
+              -o build/cross/layout-test.exe
+            build/cross/layout-test.exe
             interpreter=python
           fi
           "$RATTY_CHECK"
