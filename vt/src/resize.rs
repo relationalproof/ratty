@@ -94,19 +94,26 @@ fn change_height(
     grid: &mut Grid,
     history: &mut VecDeque<Row>,
     cursor: &mut Cursor,
-    saved: &mut Cursor,
+    saved: Option<&mut Cursor>,
     size: Size,
-    last: usize,
 ) {
     let rows = size.rows as usize;
     let old_rows = grid.rows.len();
-    let mut first = history.len();
-    let active = first + cursor.y as usize;
-    let saved_row = first + saved.y as usize;
+    let previous = history.len();
+    let mut first = previous;
+    let active = previous + cursor.y as usize;
     if rows < old_rows {
-        let moved = (last + 1).saturating_sub(rows);
+        let mut retained = old_rows;
+        while retained > rows && retained > cursor.y as usize + 1 {
+            let row = &grid.rows[retained - 1];
+            if row.wrapped || !row.cells.trimmable() {
+                break;
+            }
+            retained -= 1;
+        }
+        let moved = retained - rows;
         first += moved;
-        grid.rows.truncate(rows + moved);
+        grid.rows.truncate(retained);
         if moved != 0 {
             if size.limit == 0 {
                 grid.continued = grid.rows[moved - 1].wrapped;
@@ -135,7 +142,9 @@ fn change_height(
             .resize_with(rows, || Row::new(size.cols, Color::Default));
     }
     adjust(cursor, active, first, size);
-    adjust(saved, saved_row, first, size);
+    if let Some(saved) = saved {
+        adjust(saved, previous + saved.y as usize, first, size);
+    }
 }
 
 fn rebuild(
@@ -143,12 +152,16 @@ fn rebuild(
     history: &mut VecDeque<Row>,
     cursor: &mut Cursor,
     saved: &mut Cursor,
+    keep_saved: bool,
     size: Size,
     reflow: bool,
 ) {
     let old_rows = grid.rows.len();
     let old_cols = grid.rows[0].cells.width();
     let cols = size.cols as usize;
+    if old_cols == cols {
+        return change_height(grid, history, cursor, keep_saved.then_some(saved), size);
+    }
     let rows = size.rows as usize;
     let (cx, sx) = (cursor.x as usize, saved.x as usize);
     let history_len = history.len();
@@ -169,15 +182,12 @@ fn rebuild(
         let discard = if last >= rows {
             cells.trimmable()
         } else {
-            old_cols != cols && cells.content_len() == 0
+            cells.content_len() == 0
         };
         if !discard {
             break;
         }
         last -= 1;
-    }
-    if old_cols == cols {
-        return change_height(grid, history, cursor, saved, size, last);
     }
     // A width-only resize of independent hard lines needs no new row
     // containers. Check the entire suffix before mutating any row. A saved
@@ -426,12 +436,15 @@ impl Terminal {
                 page: budget.page_rows,
             };
             let alt = self.is_alternate();
+            // Hidden screens retain their saved coordinates in snapshots.
+            // Only the active screen resets an unused save slot below.
             if let Some(hidden) = &mut self.inactive_alt {
                 rebuild(
                     &mut hidden.grid,
                     &mut hidden.history,
                     &mut hidden.cursor,
                     &mut hidden.saved,
+                    true,
                     Size { limit: 0, ..size },
                     false,
                 );
@@ -443,6 +456,7 @@ impl Terminal {
                     &mut primary.history,
                     &mut tracked,
                     &mut primary.saved,
+                    true,
                     size,
                     primary.autowrap,
                 );
@@ -460,6 +474,7 @@ impl Terminal {
                 &mut self.history,
                 &mut self.cursor,
                 &mut self.saved,
+                self.saved_valid,
                 active,
                 !alt && self.autowrap,
             );
