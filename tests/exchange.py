@@ -22,6 +22,13 @@ def cases():
     image = (Path(__file__).parent / "fixtures/terminal-v4.bin").read_bytes()
     yield "loops", 4, struct.pack("<IBQ", len(image), 0, 0) + image, b"\x95\x8c\x1b_Ga=a,i=7,v=", b"4;\x1b\\"
 
+    # The first automatic placement was deleted. Add another one after
+    # transferring the screen, then complete a split delete on the origin.
+    image = (Path(__file__).parent / "fixtures/terminal-v5.bin").read_bytes()
+    yield "placements", 5, struct.pack("<IBQ", len(image), 0, 0) + image, (
+        b"\x95\x8c\x1b_Ga=p,i=7,C=1\x1b\\\x1b_Ga=d,d=i,i="
+    ), b"7\x1b\\"
+
 
 def same(name, actual, expected):
     if actual != expected:
@@ -35,7 +42,7 @@ def exchange(action, directory):
         start = directory / f"{name}.start"
         reply = directory / f"{name}.reply"
         flags = [] if version == 1 else ["--image-limit", 65536]
-        if version == 4:
+        if version >= 4:
             first = run(prefix, "--restore", "--snapshot")
             same(name + " initial encoding", first, prefix)
         else:
@@ -62,7 +69,7 @@ def exchange(action, directory):
              run(first + body + tail, *args, "--dump"))
         if name in ("kitty", "zlib") and bytes.fromhex("ff0000ff00ff00ff") not in final:
             raise AssertionError(f"{name} lost the decoded red and green pixels")
-    print(f"{action}: {count} replay snapshots across versions 1 through 4")
+    print(f"{action}: {count} replay snapshots across versions 1 through 5")
 
 
 if __name__ == "__main__":
