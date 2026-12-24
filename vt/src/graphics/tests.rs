@@ -858,3 +858,39 @@ fn shared_pins_survive_a_changed_middle_layer() {
     check(&mut surface, &t);
     assert_eq!(t.placements().iter().map(|d| d.col).collect::<Vec<_>>(), [0, 3]);
 }
+
+#[test]
+fn placement_offsets_follow_cell_metrics_after_restore() {
+    let mut t = term(128);
+    send(&mut t, "a=T,i=7,C=1,X=3,Y=4,c=2,r=1,s=1,v=1;AQIDBA==");
+    let d = &t.placements()[0];
+    assert_eq!((d.offset_x, d.offset_y, d.width, d.height), (1, 1, 3, 1));
+    restore(&mut t);
+    assert!(t.resize_with_pixels(8, 4, 8, 16));
+    let d = &t.placements()[0];
+    assert_eq!((d.offset_x, d.offset_y, d.width, d.height), (3, 4, 13, 12));
+}
+
+#[test]
+fn snapshot_carries_loop_counts_for_both_screens() {
+    let mut t = term(128);
+    for alt in [false, true] {
+        if alt {
+            t.feed(b"\x1b[?47h");
+        }
+        send(&mut t, "a=T,i=7,C=1,s=1,v=1;AQIDBA==");
+        send(&mut t, "a=f,i=7,s=1,v=1,z=10;/////w==");
+        send(&mut t, "a=a,i=7,r=1,z=10,s=3,v=3");
+        assert!(t.tick_images(10));
+        assert!(t.tick_images(10));
+        if alt {
+            assert!(t.tick_images(10));
+            assert_eq!(t.tick_images_with_delay(10), (false, None));
+        }
+    }
+    restore(&mut t);
+    assert_eq!(t.tick_images_with_delay(10), (false, None));
+    t.feed(b"\x1b[?47l");
+    assert!(t.tick_images(10));
+    assert_eq!(t.tick_images_with_delay(10), (false, None));
+}
