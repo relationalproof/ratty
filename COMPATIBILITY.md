@@ -53,6 +53,10 @@ The [inventory script](bench/inventory.py) reads the installed public headers fr
 
 [Oracle tests](bench/test_oracles.py) compare OSC title events and SGR cell colors with the standalone reference parsers. They cover BEL and ST, bounded capture of unknown OSC payloads by the reference parser, and an unknown SGR suffix after bold. Ratty ignores these unknown OSC commands. The reference host also encodes DECRQM and size reports independently of the terminal parser and compares reset behavior with RIS. [Migration tests](bench/test_migration.py) require the streamed, buffered, and allocated reference continuations to agree.
 
+The adapter checks the reference version and compares standalone codepoint and grapheme widths with cursor movement for eight text samples. It parses four palette entries through the config and color APIs, checks the named colors against X11, then compares indexed and RGB SGR cells. These checks use the reference configuration syntax only in the test harness.
+
+The split render update test clears all damage, marks alternating rows, and compares the dirty iterator with Ratty’s complete frame. It reads cells in reverse column order, checking width tags and scalar counts after edits and resizes. The snapshot test compares streamed output byte for byte with allocated and fixed-buffer encodings, limits each reader callback to 17 bytes, and checks the decoder offset and continuation setting before resuming input.
+
 ## Host input
 
 Both the native Rattle probe and [C ABI 1](bench/abi_input.py) run the following corpus against the public Ghostty encoders. Each comparison must match the same group counts.
