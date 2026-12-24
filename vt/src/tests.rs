@@ -2747,3 +2747,38 @@ fn line_feed_below_scroll_region_cancels_delayed_wrap() {
     assert_eq!(t.plain_text(), "\n\n  Y");
     assert!(t.history().is_empty());
 }
+
+#[test]
+fn word_selection_follows_wide_owners_and_wraps() {
+    let mut t = Terminal::new(4, 3, 10).unwrap();
+    t.feed("abc界!\r\n$  x\r\ny".as_bytes());
+    let pt = |row, column| TextPoint { row, column };
+    let word = t.select_word(pt(0, 0)).unwrap();
+    assert_eq!(t.extract(word).unwrap(), "abc界!");
+    for p in [pt(0, 3), pt(1, 0), pt(1, 1), pt(1, 2)] {
+        assert_eq!(t.select_word(p), Some(word));
+    }
+    assert_eq!(t.select_word(pt(1, 3)), None);
+    assert_eq!(t.select_word_between(pt(1, 3), pt(0, 0)), Some(word));
+    let spaces = t.select_word_between(pt(1, 3), pt(2, 0)).unwrap();
+    assert_eq!((spaces.start, spaces.end), (pt(2, 0), pt(2, 2)));
+    assert_eq!(t.extract(spaces).unwrap(), "$");
+    assert_eq!(t.select_word(pt(2, 3)).unwrap().end, pt(2, 3));
+    assert_eq!(t.select_word(pt(3, 0)).unwrap().start, pt(3, 0));
+    assert_eq!(t.select_word(pt(0, 4)), None);
+    assert_eq!(t.select_word_between(pt(0, 0), pt(4, 0)), None);
+}
+
+#[test]
+fn word_selection_stops_at_unowned_spacers() {
+    let mut t = Terminal::new(4, 2, 0).unwrap();
+    let at = |row, column| TextPoint { row, column };
+    t.feed(b"foo");
+    assert_eq!(t.select_word_between(at(1, 3), at(0, 0)), t.select_word(at(0, 1)));
+    assert_eq!(t.select_word_between(at(1, 3), at(1, 1)), None);
+    // An orphan must never borrow a glyph outside its logical line.
+    t.grid[0].cells[3].kind = CellKind::Padding;
+    t.grid[1].cells[3].kind = CellKind::Padding;
+    assert_eq!(t.select_word(at(0, 3)), None);
+    assert_eq!(t.select_word(at(1, 3)), None);
+}

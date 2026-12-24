@@ -56,6 +56,8 @@ Mode 5 invalidates the viewport on transitions. Use `mode_enabled(true, 5)` when
 
 ## Extracting text
 
+`select_word(point)` uses the default libghostty-vt word delimiters. Adjacent delimiters form their own run. The lookup follows a wide tail or margin spacer to its owning glyph. `select_word_between(start, end)` skips unwritten cells in either direction and selects the entire first run found, even if it extends beyond the search range. Both methods return inclusive, untracked coordinates. Use `set_selection` to track the result across edits.
+
 `select_all()` returns the range between the first and last nonblank glyphs on the active screen, including history. `select_line(point)` follows soft wraps in both directions and trims outer spaces and tabs. Both return `None` for blank ranges. Line selection ignores semantic prompt boundaries. `logical_text()` joins soft wraps across retained history and the viewport and trims spaces at hard line ends. `plain_text()` only covers physical viewport rows. `extract(selection)` accepts reversed endpoints, expands a partial wide glyph, skips margin padding, and returns `None` for invalid coordinates. Rectangles keep physical line breaks. `search(needle, limit)` returns no results for an empty query or zero limit. It scans retained text with a rolling window of source coordinates. Use `start_search` for batches and `set_selection` to track a result. The limit bounds the result count. Search reads compact cells without expanding the rows.
 
 ## Additional checks before production use

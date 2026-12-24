@@ -90,6 +90,34 @@ class Annotations(unittest.TestCase):
             self.assertEqual(a(b"\r\nlast")[2], b(b"\r\nlast")[2])
             check(b"a", (3, 2, 0, 1))
 
+    def test_word_selection(self):
+        with session("ratty", 1000) as a, session("ghostty", 1000) as b:
+            for op in [(6, 3), "abcde界e\u0301/xy\r\n  $:[]".encode(),
+                       b"\r\nword\r\n\r\nend", (9, 3), (4, 3), b"\x1b[?1049hX Y"]:
+                if isinstance(op, tuple):
+                    cols = op[0]
+                frame = a(op)[2]
+                self.assertEqual(frame, b(op)[2])
+                rows = 3 + decode(frame, cols=cols, rows=3)["history"]
+                for y in range(rows):
+                    for x in range(cols):
+                        for end in [b"", bytes([0, 0]), bytes([cols - 1, rows - 1])]:
+                            request = b"w" + bytes([x, y]) + end
+                            self.assertEqual(a(request, host_input=True)[2],
+                                             b(request, host_input=True)[2], (op, request))
+
+    def test_repeated_clicks(self):
+        with session("ratty") as a, session("ghostty") as b:
+            for op in [(12, 3), "cmd path/to/file\r\n  界x y".encode()]:
+                self.assertEqual(a(op)[2], b(op)[2])
+            for x, y in [(0, 0), (4, 0), (1, 1), (2, 2), (3, 2), (5, 2)]:
+                cell = bytes([x, y])
+                for clicks, tag in [(2, b"w"), (3, b"A")]:
+                    expected = a(tag + cell, host_input=True)[2]
+                    self.assertTrue(expected)
+                    self.assertEqual(b(b"g" + cell + bytes([clicks]), host_input=True)[2],
+                                     expected, (x, y, clicks))
+
     def test_logical_selection(self):
         with session("ratty", 1000) as a, session("ghostty", 1000) as b:
             cols = 8

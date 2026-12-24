@@ -286,6 +286,20 @@ impl Engine {
                     Self::selection_points(out, selection);
                 }
             }
+            b'w' => {
+                let point = |i: usize| TextPoint {
+                    column: data[i] as u16,
+                    row: data[i + 1] as usize,
+                };
+                let range = if data.len() == 3 {
+                    self.0.select_word(point(1))
+                } else {
+                    self.0.select_word_between(point(1), point(3))
+                };
+                if let Some(selection) = range {
+                    Self::selection_points(out, selection);
+                }
+            }
             b'A' => {
                 let range = if data.len() == 1 {
                     self.0.select_all()

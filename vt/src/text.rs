@@ -154,6 +154,75 @@ impl Terminal {
         self.trimmed_selection(first, last)
     }
 
+    // A tail belongs to its left neighbor. Margin padding belongs to the
+    // wide glyph that was moved to the start of the next physical row.
+    fn word_class(&self, index: usize) -> Option<bool> {
+        let cols = self.cols as usize;
+        let row = self.retained_row(index / cols);
+        let mut buf = [0; 4];
+        let (kind, text, _) = row.cells.read(index % cols, &mut buf)?;
+        let ch = match kind {
+            CellKind::Blank => return None,
+            CellKind::Single | CellKind::Wide => text.chars().next()?,
+            CellKind::Tail | CellKind::Padding => {
+                let (owner, x) = if kind == CellKind::Tail {
+                    (row, (index % cols).checked_sub(1)?)
+                } else {
+                    let next = index / cols + 1;
+                    if next >= self.history.len() + self.rows as usize {
+                        return None;
+                    }
+                    (self.retained_row(next), 0)
+                };
+                let (head, text, _) = owner.cells.read(x, &mut buf)?;
+                if head != CellKind::Wide {
+                    return None;
+                }
+                text.chars().next()?
+            }
+        };
+        Some("\0 \t'\"│`|:;,()[]{}<>$".contains(ch))
+    }
+
+    /// Select a run of word characters or delimiters, crossing only soft wraps.
+    /// Unwritten cells have no word. Explicit spaces form a delimiter run.
+    pub fn select_word(&self, point: TextPoint) -> Option<Selection> {
+        self.select_word_between(point, point)
+    }
+
+    /// Search inclusively from the first point toward the second, skipping
+    /// unwritten cells. Return the entire word at the first written cell.
+    pub fn select_word_between(&self, a: TextPoint, b: TextPoint) -> Option<Selection> {
+        let cols = self.cols as usize;
+        if a.column.max(b.column) >= self.cols
+            || a.row.max(b.row) >= self.history.len() + self.rows as usize
+        {
+            return None;
+        }
+        let mut left = a.row * cols + a.column as usize;
+        let last = b.row * cols + b.column as usize;
+        let class = loop {
+            if let Some(class) = self.word_class(left) {
+                break class;
+            }
+            if left == last {
+                return None;
+            }
+            left = if left < last { left + 1 } else { left - 1 };
+        };
+        let mut right = left;
+        let limit = (self.history.len() + self.rows as usize) * cols;
+        let joins = |i: usize| i % cols != 0 || self.retained_row(i / cols - 1).wrapped;
+        while left > 0 && joins(left) && self.word_class(left - 1) == Some(class) {
+            left -= 1;
+        }
+        while right + 1 < limit && joins(right + 1) && self.word_class(right + 1) == Some(class) {
+            right += 1;
+        }
+        let at = |i: usize| TextPoint { row: i / cols, column: (i % cols) as u16 };
+        Some(Selection { start: at(left), end: at(right), rectangular: false })
+    }
+
     /// Extract a range from history and the viewport. Soft wraps join in
     /// linear selections. Rectangles retain physical row breaks.
     pub fn extract(&self, selection: Selection) -> Option<String> {

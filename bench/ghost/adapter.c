@@ -566,6 +566,56 @@ static void render_parity(Probe *p, uint8_t parity) {
   }
 }
 
+// Deliver timed press/release pairs at one cell. Verify gesture state before
+// returning the last word or line selection through the ordinary probe format.
+static GhosttyResult repeated_click(Probe *p, GhosttyGridRef ref, uint8_t count,
+                                    GhosttySelection *selection) {
+  GhosttySelectionGesture gesture;
+  GhosttySelectionGestureEvent press, release;
+  CHECK(ghostty_selection_gesture_new(NULL, &gesture));
+  CHECK(ghostty_selection_gesture_event_new(
+      NULL, &press, GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_PRESS));
+  CHECK(ghostty_selection_gesture_event_new(
+      NULL, &release, GHOSTTY_SELECTION_GESTURE_EVENT_TYPE_RELEASE));
+  CHECK(ghostty_selection_gesture_event_set(press, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REF, &ref));
+  CHECK(ghostty_selection_gesture_event_set(release, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REF, &ref));
+  uint64_t interval = 500000000;
+  CHECK(ghostty_selection_gesture_event_set(
+      press, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_REPEAT_INTERVAL_NS, &interval));
+  GhosttyResult result = GHOSTTY_NO_VALUE;
+  for (uint8_t i = 1; i <= count; ++i) {
+    uint64_t time = i * 100000000;
+    CHECK(ghostty_selection_gesture_event_set(
+        press, GHOSTTY_SELECTION_GESTURE_EVENT_OPT_TIME_NS, &time));
+    result = ghostty_selection_gesture_event(gesture, p->t, press, selection);
+    if (result != GHOSTTY_NO_VALUE)
+      CHECK(result);
+    uint8_t clicks;
+    bool dragged;
+    GhosttySelectionGestureBehavior behavior;
+    GhosttySelectionGestureData keys[] = {GHOSTTY_SELECTION_GESTURE_DATA_CLICK_COUNT,
+                                          GHOSTTY_SELECTION_GESTURE_DATA_DRAGGED,
+                                          GHOSTTY_SELECTION_GESTURE_DATA_BEHAVIOR};
+    void *values[] = {&clicks, &dragged, &behavior};
+    size_t n;
+    CHECK(ghostty_selection_gesture_get_multi(gesture, p->t, 3, keys, values, &n));
+    if (n != 3 || clicks != i || dragged || (unsigned)behavior != i - 1u)
+      abort();
+    if (ghostty_selection_gesture_event(gesture, p->t, release, NULL) != GHOSTTY_NO_VALUE)
+      abort();
+  }
+  ghostty_selection_gesture_reset(gesture, p->t);
+  uint8_t clicks;
+  CHECK(ghostty_selection_gesture_get(
+      gesture, p->t, GHOSTTY_SELECTION_GESTURE_DATA_CLICK_COUNT, &clicks));
+  if (clicks)
+    abort();
+  ghostty_selection_gesture_event_free(press);
+  ghostty_selection_gesture_event_free(release);
+  ghostty_selection_gesture_free(gesture, p->t);
+  return result;
+}
+
 void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
   uint8_t buf[32768];
   size_t n = 0;
@@ -958,6 +1008,40 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
       word(p, direct.x);
       word(p, direct.y);
     }
+    p->out = NULL;
+    return;
+  }
+  case 'w':
+  case 'g': {
+    GhosttySelection selection;
+    GhosttyResult result;
+    if (len != 3 && len != 4 && len != 5)
+      abort();
+    GhosttyPoint point = {.tag = GHOSTTY_POINT_TAG_SCREEN,
+                          .value.coordinate = {data[1], data[2]}};
+    GhosttyGridRef ref;
+    CHECK(ghostty_terminal_grid_ref(p->t, point, &ref));
+    if (data[0] == 'g') {
+      if (len != 4 || data[3] < 1 || data[3] > 3)
+        abort();
+      result = repeated_click(p, ref, data[3], &selection);
+    } else if (len == 5) {
+      GhosttyTerminalSelectWordBetweenOptions opts =
+          GHOSTTY_INIT_SIZED(GhosttyTerminalSelectWordBetweenOptions);
+      opts.start = ref;
+      point.value.coordinate = (GhosttyPointCoordinate){data[3], data[4]};
+      CHECK(ghostty_terminal_grid_ref(p->t, point, &opts.end));
+      result = ghostty_terminal_select_word_between(p->t, &opts, &selection);
+    } else {
+      GhosttyTerminalSelectWordOptions opts = GHOSTTY_INIT_SIZED(GhosttyTerminalSelectWordOptions);
+      opts.ref = ref;
+      result = ghostty_terminal_select_word(p->t, &opts, &selection);
+    }
+    if (result == GHOSTTY_NO_VALUE)
+      return;
+    CHECK(result);
+    p->out = out;
+    selection_points(p, &selection);
     p->out = NULL;
     return;
   }
