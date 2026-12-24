@@ -41,9 +41,9 @@ python3 -B bench/paired.py ../ratty-v0.17.0/bazel-bin/bench/ratty_probe --focus 
 
 Each pair alternates which release starts first. It compares 93 individual height changes at 96 columns with 575 initial history rows, then renders 61 static frames per engine after warm-up. Every height change must produce the same frame. Each incremental image must have zero damage and match a full repaint. The driver also checks image hashes across releases. The JSON includes raw resize timings, static incremental P50 and P95 per trial, binary digests, and the median of paired time ratios expressed as a percentage change. Positive values indicate a slowdown. Repeat on an idle machine before interpreting sub-microsecond differences.
 
-## Compatibility in v0.17.0
+## Compatibility in v0.18.0
 
-[Width and animation checks](test_oracles.py) compare all 1,112,064 standalone scalar widths, 6,812 display frames, and 144 DEC 2027 transitions. The animation test varies playback state, loop count, frame duration, and control messages across 192 scenarios, restoring a snapshot before each control change. At 5,592 checkpoints it compares both the image and the remaining time until the next update. It uses a simulated clock so the result is independent of host speed.
+[Width and animation checks](test_oracles.py) compare all 1,112,064 standalone scalar widths, 6,812 property and selector frames, 4,596 on-screen segmentation cases, and 144 DEC 2027 transitions. The animation test varies playback state, loop count, frame duration, and control messages across 192 scenarios, restoring a snapshot before each control change. At 5,592 checkpoints it compares both the image and the remaining time until the next update. It uses a simulated clock so the result is independent of host speed.
 
 [Independent helpers](test_oracles.py) compare window titles, palette and RGB attributes, mode and size reports, and hard reset with the reference API. They also compare visible placements with three image layers, override cursor key mode for individual encoders, and check output selection and endpoint adjustment. Twelve screen switch cases vary the primary and alternate pending wrap flags independently for modes 47, 1047, and 1049.
 

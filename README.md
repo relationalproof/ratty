@@ -17,7 +17,9 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
 - Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.17.0 matches libghostty-vt 1.0.0 on standalone widths for all 1,112,064 Unicode scalar values.** Separate [display checks](TESTING.md#unicode-conformance) cover 6,812 frames and 144 mode transitions. Hosts can now request the next [Kitty animation deadline](GRAPHICS.md) and consume dirty rows without allocating a list. [AnTT](TESTING.md#native-rattle) checks 41 function contracts. The [hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) use 16 native Rattle operations on Linux x86-64, Windows x86-64, and Apple Silicon.
+**v0.18.0 preserves Kitty animation progress across hosts.** [Snapshot version 4](SNAPSHOT.md#migrating-between-releases) records completed loops. [Playback tests](GRAPHICS.md) compare images and update delays at 5,592 checkpoints. Ratty now reuses unchanged image layers and handles height changes separately from width reflow.
+
+[Unicode checks](TESTING.md#unicode-conformance) match libghostty-vt 1.0.0 on all 1,112,064 standalone scalar widths and replay 766 segmentation vectors in both display modes at three cursor positions. [AnTT](TESTING.md#native-rattle) checks 44 function contracts. The [hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) use 19 native Rattle operations on Linux x86-64, Windows x86-64, and Apple Silicon.
 
 The [public reference adapter](COMPATIBILITY.md) calls 208 of 214 libghostty-vt functions (97.2%). This measures API coverage. The feature matrix describes the behavior tested for each feature and the remaining limits.
 
@@ -30,7 +32,7 @@ The native API has a [documented core](ABI.md#compatibility-contract). Ratty mat
 Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
-git clone --branch v0.17.0 https://github.com/relationalproof/ratty.git
+git clone --branch v0.18.0 https://github.com/relationalproof/ratty.git
 cd ratty
 ./tools/bootstrap.sh
 ./check.sh
@@ -168,7 +170,7 @@ Use [`ImageSurface`](GRAPHICS.md#incremental-repainting) to retain an image laye
 
 ### Changes for v0.5.0 callers
 
-Handle `KittyOperation::Alias` in exhaustive matches or use `clipboard::Transactions` to assemble authorized writes. Raw graphics delivery remains available. Choose `set_image_limit(bytes)` to let Ratty decode and store images. The reader accepts snapshot versions 1 through 3.
+Handle `KittyOperation::Alias` in exhaustive matches or use `clipboard::Transactions` to assemble authorized writes. Raw graphics delivery remains available. Choose `set_image_limit(bytes)` to let Ratty decode and store images. The reader accepts snapshot versions 1 through 4.
 
 ### Changes for v0.4.0 callers
 
