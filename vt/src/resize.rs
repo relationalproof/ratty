@@ -29,10 +29,8 @@ impl Layout {
         assert!(rows > 0 && page > 0 && limit <= super::MAX_CELLS as u64 - rows);
         assert!(kept <= rows + limit);
         let (evict, retained) = wrap::retain_row(kept, rows, limit, page);
-        for _ in 1..evict {
-            self.continued = self.lines.pop_front().unwrap().wrapped;
-        }
-        if let Some(victim) = wrap::enqueue_row(&mut self.lines, row, evict != 0) {
+        assert!(evict <= kept);
+        if let Some(victim) = wrap::append_reflow(&mut self.lines, evict as usize, row) {
             self.continued = victim.wrapped;
         }
         debug_assert_eq!(self.lines.len(), retained as usize);
@@ -142,7 +140,9 @@ fn change_height(
                     } else {
                         grid.rows[skip - 1].wrapped
                     };
-                    history.drain(..drop.min(previous));
+                    let count = drop.min(previous);
+                    assert!(count <= history.len());
+                    wrap::evict_rows(history, count);
                     history.extend(grid.rows.drain(..moved).skip(skip));
                 } else {
                     history.extend(grid.rows.drain(..moved));
@@ -410,8 +410,8 @@ fn rebuild(
     adjust(cursor, anchors[0], first, size);
     adjust(saved, anchors[1], first, size);
     grid.continued = out.continued;
-    grid.rows.clear();
-    grid.rows.extend(out.lines.drain(old as usize..));
+    assert!(old <= kept);
+    grid.rows = Vec::from(wrap::partition_rows(&mut out.lines, old as usize));
     *history = out.lines;
 }
 

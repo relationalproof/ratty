@@ -19,7 +19,9 @@ if [[ ${wasm:-false} == true ]]; then
 fi
 rustc "${common[@]}" --crate-name osc7501 --crate-type rlib \
     "$out/osc7501/lib.rs" -o "$out/libosc7501.rlib"
-sed -E '/^#!\[targets|^ghost |^#\[total\]|^    (ensures|requires).*\}$/s/.*//; /^    ensures \{$/,/^    \}$/s/.*//' \
+# Rattle requires an explicit Drop bound for generic row destruction.
+# Rust permits dropping every owned value without that trait bound.
+sed -E 's/<T: Drop>/<T>/g; /^#!\[targets|^ghost |^#\[total\]|^    (ensures|requires).*\}$/s/.*//; /^    ensures \{$/,/^    \}$/s/.*//' \
     experiments/wrap/src/lib.rt > "$out/wrap.rs"
 wrap_source=$out/wrap.rs
 if [[ -n ${hybrid_object:-} ]]; then

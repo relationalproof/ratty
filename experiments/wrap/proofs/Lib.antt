@@ -2,3 +2,31 @@ from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
 pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+from native.List use take-append-drop
+from Rattle.wrap.crate.needs use partition_rows-returns-clause-sequence-goal
+from Rattle.std.contracts use collections-vec_deque-VecDeque-read-Hidden
+
+from Prim.Native.Nat use ℕ, suc, zero, ◌-◌
+from std.List use List, [], ◌∷◌
+from std.Path use refl, ◌≡◌
+from native.List use drop, drop-drop, get_elem?
+from Rattle.wrap.crate.needs use append_reflow-returns-clause-ordered-goal, append_reflow-returns-clause-boundary-goal
+
+pub partition_rows-returns-clause-sequence {𝓁} : ⦃the-collections-vec_deque-VecDeque-read : collections-vec_deque-VecDeque-read-Hidden {𝓁}⦄ → partition_rows-returns-clause-sequence-goal {𝓁}
+partition_rows-returns-clause-sequence generics known =
+    grind (take-append-drop known.args.first known.args.rows.old)
+
+-- The row at the front of a suffix was at the cut in the original list.
+front_after_drop {ℓ} : {A : Type ℓ} (n : ℕ) (xs : List A) → get_elem? (drop n xs) 0 ≡ get_elem? xs n
+front_after_drop zero xs = refl
+front_after_drop (suc n) [] = refl
+front_after_drop (suc n) (x ∷ xs) = front_after_drop n xs
+
+pub append_reflow-returns-clause-ordered {𝓁} : ⦃the-collections-vec_deque-VecDeque-read : collections-vec_deque-VecDeque-read-Hidden {𝓁}⦄ → append_reflow-returns-clause-ordered-goal {𝓁}
+append_reflow-returns-clause-ordered generics known =
+    grind (drop-drop 1 (known.args.count - 1) known.args.rows.old)
+
+pub append_reflow-returns-clause-boundary {𝓁} : ⦃the-collections-vec_deque-VecDeque-read : collections-vec_deque-VecDeque-read-Hidden {𝓁}⦄ → append_reflow-returns-clause-boundary-goal {𝓁}
+append_reflow-returns-clause-boundary generics known =
+    grind (front_after_drop (known.args.count - 1) known.args.rows.old)

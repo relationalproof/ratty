@@ -626,3 +626,65 @@ fn ordered_transfers() {
     assert_eq!(install_wide(&mut row[1..3], 5, 6), (2, 3));
     assert_eq!(row, [1, 5, 6, 4]);
 }
+
+/// Remove exactly the oldest physical rows and keep the suffix in order.
+#[inline]
+#[total]
+pub fn evict_rows<T: Drop>(rows: &mut std::collections::VecDeque<T>, count: usize)
+    requires fits { count ≤ length rows.old }
+    ensures suffix { rows.new ≡ drop count rows.old }
+{
+    rows.drain(..count);
+}
+
+/// Keep history in the deque and return the exact visible suffix.
+#[inline]
+#[total]
+pub fn partition_rows<T>(rows: &mut std::collections::VecDeque<T>, first: usize) -> std::collections::VecDeque<T>
+    requires fits { first ≤ length rows.old }
+    ensures history { rows.new ≡ take first rows.old }
+    ensures viewport { result ≡ drop first rows.old }
+    ensures sequence { rows.new ++ result ≡ rows.old }
+{
+    rows.split_off(first)
+}
+
+/// Evict a whole batch, return its last row for the continuation flag,
+/// and append the incoming row without changing the surviving order.
+#[inline]
+#[total]
+pub fn append_reflow<T: Drop>(rows: &mut std::collections::VecDeque<T>, count: usize, row: T) -> Option<T>
+    requires fits { count ≤ length rows.old }
+    ensures ordered { rows.new ≡ drop count rows.old ++ [ row ] }
+    ensures boundary { result ≡ cond (eqb count 0) None (get_elem? rows.old (count - 1)) }
+{
+    if count > 1 {
+        evict_rows(rows, count - 1);
+    }
+    enqueue_row(rows, row, count != 0)
+}
+
+#[test]
+fn paged_row_transfer() {
+    let mut rows = std::collections::VecDeque::new();
+    for i in 0..8 {
+        assert_eq!(append_reflow(&mut rows, 0, i), None);
+    }
+    assert_eq!(rows.len(), 8);
+    assert_eq!(append_reflow(&mut rows, 1, 8), Some(0));
+    assert_eq!(rows.len(), 8);
+    assert_eq!(append_reflow(&mut rows, 3, 9), Some(3));
+    assert_eq!(rows.len(), 6);
+    let mut viewport = partition_rows(&mut rows, 2);
+    assert_eq!(rows.pop_front(), Some(4));
+    assert_eq!(rows.pop_front(), Some(5));
+    for i in 6..10 {
+        assert_eq!(viewport.pop_front(), Some(i));
+    }
+    assert!(viewport.is_empty());
+    assert_eq!(append_reflow(&mut rows, 0, 10), None);
+    assert_eq!(append_reflow(&mut rows, 1, 11), Some(10));
+    assert!(partition_rows(&mut rows, 1).is_empty());
+    assert_eq!(partition_rows(&mut rows, 0).pop_front(), Some(11));
+    assert!(rows.is_empty());
+}
