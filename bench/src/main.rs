@@ -4,7 +4,7 @@ use driver::{COLS, ROWS, field};
 use osc7501::{Capabilities, Message};
 use ratty_vt::clipboard::{Action, Content, Transactions};
 use ratty_vt::input::*;
-use ratty_vt::{CellKind, Cells, Clipboard, Color, Event, Selection, Style, Terminal, TextPoint};
+use ratty_vt::{CellKind, Clipboard, Color, Event, Selection, Style, Terminal, TextPoint};
 
 fn color(c: Color) -> u32 {
     match c {
@@ -21,7 +21,7 @@ struct Engine(
     Transactions,
     Option<ImageSurface>,
     Vec<u8>,
-    Vec<Option<(Cells, Vec<u8>)>>,
+    Vec<Vec<u8>>,
 );
 
 impl Engine {
@@ -39,7 +39,6 @@ impl Engine {
     }
 
     fn resize(&mut self, dims: [u16; 4], trace: &mut Vec<u8>) {
-        self.5.clear();
         self.1.reset();
         assert!(
             self.0
@@ -242,6 +241,7 @@ impl Engine {
             b'V' => {
                 let image = self.0.snapshot().unwrap();
                 self.0 = Terminal::restore(&image).unwrap();
+                self.5.clear();
                 assert_eq!(image, self.0.snapshot().unwrap());
                 self.dump(out);
             }
@@ -386,16 +386,21 @@ impl Engine {
             self.0.is_alternate() as u8,
         ]);
         out.extend_from_slice(&(self.0.history().len() as u32).to_le_bytes());
-        // Keep bounded viewport payloads. Compare codes and palettes instead
-        // of consuming the terminal's dirty flags, which belong to snapshots.
+        // This renderer owns row damage. Rebuild changed rows on extraction,
+        // including after a resize, and always read current wrap flags.
         let cached = (rows as usize).min(8192 / cols as usize).min(128);
-        self.5.resize_with(cached, || None);
+        self.5.resize_with(cached, Vec::new);
+        for y in self.0.take_dirty_rows() {
+            if let Some(payload) = self.5.get_mut(y as usize) {
+                payload.clear();
+            }
+        }
         let mut previous = None;
         let mut empty = None;
         for (index, row) in self.0.viewport().iter().chain(self.0.history().iter()).enumerate() {
             out.push(row.wrapped as u8);
-            if let Some(Some((cells, payload))) = self.5.get(index) {
-                if row.cells.matches_compact(cells) {
+            if let Some(payload) = self.5.get(index) {
+                if !payload.is_empty() {
                     let start = out.len();
                     out.extend_from_slice(payload);
                     previous = Some((&row.cells, start, out.len()));
@@ -447,7 +452,10 @@ impl Engine {
                 }
             });
             if let Some(slot) = self.5.get_mut(index) {
-                *slot = row.cells.compact_snapshot().map(|cells| (cells, out[start..].to_vec()));
+                // Avoid retaining unbounded grapheme payloads across frames.
+                if out.len() - start <= 24 * cols as usize {
+                    slot.extend_from_slice(&out[start..]);
+                }
             }
             previous = Some((&row.cells, start, out.len()));
         }

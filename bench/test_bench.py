@@ -12,7 +12,9 @@ class TestProbes(unittest.TestCase):
         with session("ratty", 1000) as a, session("ghostty", 1000) as b:
             for raw in [(8, 3), b"\x1b[31mabcdefgH", b"i", b"\x1b[H\x1b[32mabcdefgH",
                         b"\x1b[2;1HabcdefgH", b"\x1b[?1049h", b"\x1b[?1049l",
-                        "a\u0301界".encode(), b"\x1b[2J", (12, 3), b"\x1b[Hreplaced"]:
+                        "a\u0301界".encode(), b"\x1b[2J", (12, 3), b"\x1b[Hreplaced",
+                        b"\x1b[2;1Ha", "\u0301".encode(), b"\x1b[1;1H", (12, 2), (12, 3),
+                        b"\x1b[3;1Hnext\r\nrow", b"\x1bc", b"reset"]:
                 self.assertEqual(a(raw)[2], b(raw)[2], raw)
 
     def test_soak_growth(self):
