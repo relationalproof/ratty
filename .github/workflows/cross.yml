@@ -46,7 +46,7 @@ jobs:
         with:
           path: ratty
           persist-credentials: false
-      - name: Build the RattleNative backends and cross-compile replay
+      - name: Build native replay, input probes, and scalar libraries
         run: |
           ./tools/bootstrap.sh
           rustup toolchain install nightly-2026-08-15 --profile minimal
@@ -57,6 +57,7 @@ jobs:
           path: |
             ratty/build/cross/ratty-replay*
             ratty/build/cross/ratty-probe*
+            ratty/build/cross/*ratty_layout.*
             ratty/build/cross/parse.json
             ratty/build/cross/RATTLE-NOTICE
             ratty/build/cross/OSC7501-LICENSE
@@ -98,12 +99,14 @@ jobs:
         run: |
           if [[ "$RUNNER_OS" == macOS ]]; then
             chmod +x "$RATTY_REPLAY" "$RATTY_PROBE"
+            codesign --verify build/cross/libratty_layout.dylib
             codesign --verify "$RATTY_PROBE"
             codesign --verify "$RATTY_REPLAY"
             interpreter=python3
           else
             interpreter=python
           fi
+          "$interpreter" -B experiments/layout/test.py -v
           "$interpreter" -B tests/replay.py -v
           "$interpreter" -B bench/cross_input.py --probe "$RATTY_PROBE"
           "$interpreter" -B tests/exchange.py reply build/exchange
