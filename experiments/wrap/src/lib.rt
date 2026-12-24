@@ -773,3 +773,43 @@ fn eviction_and_frame_boundaries() {
     assert_eq!(frame_delay(u32::MAX, 0), u32::MAX);
     assert_eq!(frame_delay(10, 10), 0);
 }
+
+/// Count a completed playback loop without wrapping a long-running timer.
+#[total]
+pub fn complete_loop(completed: u32) -> u32
+    ensures exact { result ≡ min 4294967295 (completed + 1) }
+    ensures monotone { completed ≤ result }
+{
+    if completed == u32::MAX { completed } else { completed + 1 }
+}
+
+/// Zero selects unlimited playback. A new limit can be below the count.
+#[total]
+pub fn loops_exhausted(completed: u32, limit: u32) -> bool
+    ensures parked { result ≡ true ↔ 0 < limit × limit ≤ completed }
+    ensures unlimited { limit ≡ 0 → result ≡ false }
+{
+    limit != 0 && completed >= limit
+}
+
+/// Accumulate elapsed milliseconds without resetting a late frame's clock.
+#[total]
+pub fn frame_elapsed(previous: u32, delta: u32) -> u32
+    ensures exact { result ≡ min 4294967295 (previous + delta) }
+    ensures monotone { previous ≤ result }
+    ensures advance { previous + delta ≤ 4294967295 → result ≡ previous + delta }
+{
+    if delta > u32::MAX - previous { u32::MAX } else { previous + delta }
+}
+
+#[test]
+fn animation_counter_limits() {
+    assert_eq!(complete_loop(0), 1);
+    assert_eq!(complete_loop(u32::MAX), u32::MAX);
+    assert!(!loops_exhausted(u32::MAX, 0));
+    assert!(!loops_exhausted(2, 3));
+    assert!(loops_exhausted(3, 3));
+    assert!(loops_exhausted(4, 3));
+    assert_eq!(frame_elapsed(10, 7), 17);
+    assert_eq!(frame_elapsed(10, u32::MAX), u32::MAX);
+}
