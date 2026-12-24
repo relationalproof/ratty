@@ -17,7 +17,7 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
 - Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.11.0 adds [logical line and select-all ranges](#reading-and-searching-text), a [Windows ABI 1 preview](ABI.md#windows-x86-64-preview), and [native input probes](CROSS.md#native-input-comparison) for Windows and Apple Silicon.** The [experimental layout libraries](CROSS.md#experimental-layout-libraries) expose five Rattle functions to C on three platforms.
+**v0.12.0 adds an experimental [Linux x86-64 shared library built with Rattle](ABI.md#hosted-rattle-on-linux-x86-64) with all 23 ABI 1 exports.** The [public adapter](COMPATIBILITY.md) uses 129 of 214 libghostty-vt functions (60.3%). New checks cover tracked selection endpoints, three formatter outputs, and mouse tracking resets. Renderers can compare compact rows with `Cells::matches_compact` to reuse an identical cell payload without expanding either row. The [AnTT contracts](TESTING.md#native-rattle) now cover reflow padding and page eviction.
 
 Download [ABI 1](BINDINGS.md) for Linux x86-64, Linux ARM64, Apple Silicon macOS, or Windows x86-64. Try the [WebAssembly terminal](BINDINGS.md#webassembly-and-webgl-2) in a browser or run a shell with the [interactive GTK terminal](BINDINGS.md#interactive-desktop-terminal).
 
@@ -28,7 +28,7 @@ The native API has a [documented core](ABI.md#compatibility-contract). Ratty mat
 Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
-git clone --branch v0.11.0 https://github.com/relationalproof/ratty.git
+git clone --branch v0.12.0 https://github.com/relationalproof/ratty.git
 cd ratty
 ./tools/bootstrap.sh
 ./check.sh
@@ -54,7 +54,7 @@ The replay command takes optional positional arguments in order, with defaults o
 A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
 
 ```starlark
-bazel_dep(name = "ratty", version = "0.11.0")
+bazel_dep(name = "ratty", version = "0.12.0")
 bazel_dep(name = "rattle")
 bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "ratty", path = "../ratty")

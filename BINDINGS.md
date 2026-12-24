@@ -5,12 +5,13 @@ The [portable workflow](.github/workflows/ports.yml) compiles the same VT source
 | Release file | Platform | Checks |
 | --- | --- | --- |
 | `ratty-abi1-linux-x86_64.tar.gz` | Ubuntu 24.04 x86-64 | C, C++, Rust, Python, Go, PTY |
+| `ratty-abi1-rattle-linux-x86_64.tar.gz` | Ubuntu 24.04 x86-64, [experimental hosted Rattle](ABI.md#hosted-rattle-on-linux-x86-64) | Same binding checks and 5,000 snapshot handoffs |
 | `ratty-abi1-linux-aarch64.tar.gz` | Ubuntu 24.04 ARM64 | Same native binding checks |
 | `ratty-abi1-macos-arm64.tar.gz` | macOS 26 Apple Silicon | Same native binding checks |
 | `ratty-abi1-windows-x86_64.tar.gz` | Windows Server 2025 x86-64 preview | C, Python, ConPTY |
 | `ratty-wasm.tar.gz` | WebAssembly, wasm32 | Node, Python exchange, Chrome with WebGL 2 |
 
-Download the [release](https://github.com/relationalproof/ratty/releases/tag/v0.11.0) for prebuilt libraries. The Rust, Python, and Go packages are source directories in the tagged checkout. All four bindings cover the 23 functions in ABI 1. The [RattleNative replay packages](CROSS.md) run as separate programs.
+Download the [release](https://github.com/relationalproof/ratty/releases/tag/v0.12.0) for prebuilt libraries. The Rust, Python, and Go packages are source directories in the tagged checkout. All four bindings cover the 23 functions in ABI 1. The [RattleNative replay packages](CROSS.md) run as separate programs.
 
 ## Windows preview
 

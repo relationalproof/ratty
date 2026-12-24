@@ -30,7 +30,9 @@ python3 -B bench/measure.py --runs 21 --cpu 4 --history 1000 --chunk 64 --json b
 
 Omit `--cpu 4` to use the first CPU allowed by the current process. Ratty uses Rattle 5584ef617 with whole-program O3 and fallback disabled. Ghostty uses Zig ReleaseFast, SIMD enabled, and the baseline x86-64 Linux GNU CPU target. Both probes use the same Rust driver. The C adapter sets the same host profile as Ratty, including mode 2027, VT220 attributes with ANSI color and firmware 10, and pixel size reports after the first resize. It reads the viewport through the render state, the rightmost column directly from the grid to catch stale cached spacers, and history through grid references.
 
-## Compatibility in v0.11.0
+## Compatibility in v0.12.0
+
+Run `python3 -B bench/test_annotations.py` after building both probes. The suite follows selection endpoints into history and across reflow, checks plain and styled rows, and verifies motion coalescing before and after an explicit reset. The reference adapter requires the buffered, allocated, and streamed selection bytes to agree. [The inventory](../COMPATIBILITY.md) counts the distinct public reference functions used by the adapter independently of the number of matching cases.
 
 Run `./check.sh --reference --strict --fuzz` to reproduce the [CI workflow](../.github/workflows/compatibility.yml). The [generator](../TESTING.md#deterministic-differential-fuzzing) exercises 8,192 VT sessions and 1,024 interactive sessions per push. The baseline contains 36 new public cases in place of the former private fixtures.
 
