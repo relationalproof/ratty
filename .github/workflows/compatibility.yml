@@ -38,14 +38,17 @@ jobs:
           persist-credentials: false
       - name: Prepare public toolchains and fixtures
         run: |
-          if ! command -v tmux || ! command -v less || ! command -v fzf || ! test -f /usr/include/png.h; then
+          if ! command -v tmux || ! command -v less || ! command -v fzf || ! test -f /usr/include/png.h ||
+             ! /usr/bin/python3 -c 'import cairo, gi; gi.require_version("PangoCairo", "1.0"); from gi.repository import PangoCairo'; then
             sudo apt-get update
-            sudo apt-get install -y tmux less fzf libpng-dev
+            sudo apt-get install -y tmux less fzf libpng-dev python3-gi-cairo gir1.2-pango-1.0 fonts-dejavu-core
           fi
           ./tools/bootstrap.sh
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
       - name: Compare native Ratty with libghostty-vt 1.0.0
         run: ./check.sh --reference --strict --fuzz
+      - name: Compare incremental rendering and live Neovim pixels
+        run: /usr/bin/python3 -B bench/test_latency.py -v
       - name: Package the tested C library
         run: ./abi/package.sh
       - name: Run 100,000 deterministic sessions overnight

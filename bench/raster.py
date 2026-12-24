@@ -31,7 +31,7 @@ def rgb(code, default):
 
 
 class Canvas:
-    """Repaint changed rows, including the previous and current cursor rows."""
+    """Paint changed spans, including both cursor positions and whole wide glyphs."""
 
     def __init__(self):
         self.surface = cairo.ImageSurface(cairo.FORMAT_RGB24, COLS * W, ROWS * H)
@@ -60,11 +60,30 @@ class Canvas:
             cursor = cx if visible and row == cy else None
             if self.previous[row] == (cells, cursor):
                 continue
+            left, right = 0, COLS
+            if self.previous[row] is not None:
+                old, old_cursor = self.previous[row]
+                while left < right and cells[left] == old[left]:
+                    left += 1
+                while right > left and cells[right - 1] == old[right - 1]:
+                    right -= 1
+                if left == right:
+                    left, right = COLS, 0
+                for pos in (cursor, old_cursor):
+                    if pos is not None:
+                        left, right = min(left, pos), max(right, pos + 1)
+                # The cursor can cover just the tail. Clearing that area
+                # requires redrawing the glyph from its leading cell.
+                if left and cells[left][1] == 2:
+                    left -= 1
+                if right < COLS and cells[right - 1][1] == 1:
+                    right += 1
             self.previous[row] = cells, cursor
             ctx.set_source_rgb(*rgb(0, 0))
-            ctx.rectangle(0, y, COLS * W, H)
+            ctx.rectangle(left * W, y, (right - left) * W, H)
             ctx.fill()
-            for col, (text, width, fg, bg, ul, flags, underline) in enumerate(cells):
+            for col in range(left, right):
+                text, width, fg, bg, ul, flags, underline = cells[col]
                 if width == 2 or (not text and bg == 256 and not flags):
                     continue
                 x, span = col * W, W * (2 if width == 1 else 1)

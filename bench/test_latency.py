@@ -14,6 +14,8 @@ def pixels(canvas):
 class TestFrames(unittest.TestCase):
     def test_incremental_paint_matches_fresh_canvas(self):
         blocks = [b"\x1b[1;3;31;44mHello", b"\x1b[2;5H", "界e\u0301".encode(),
+                  b"\x1b[2;6H", b"\x1b[?25l", b"\x1b[?25h", b"\x1b[2;5H.",
+                  b"\x1b[1;95H" + "語".encode(), b"\x1b[1;95H", b"\x1b[1;96H",
                   b"\x1b[?25l", b"\x1b[?25h\x1b[0m\x1b[2J", b"\x1b[H\x1b[38;5;123mHello"]
         for name in ENGINES:
             canvas = Canvas()
