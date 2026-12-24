@@ -1134,6 +1134,25 @@ fn ghostty_history_tracks_width_without_inflating_the_requested_limit() {
 }
 
 #[test]
+fn height_cycles_reuse_only_unneeded_history_capacity() {
+    let mut t = Terminal::with_history_pages(8, 6, 3, 1).unwrap();
+    t.feed(b"header\x1b[42m\x1b[J");
+    assert!(t.resize(8, 2));
+    assert_eq!(t.spare.len(), 3);
+    let recycled = t.spare.last().unwrap().cells.codes.as_ptr();
+    assert!(t.resize(8, 6));
+    assert_eq!(t.grid[2].cells.codes.as_ptr(), recycled);
+    assert!(t.spare.is_empty());
+    assert!(t.viewport()[2..].iter().all(|row| row.cells.is_plain_blank() && !row.wrapped));
+    assert!(t.resize(8, 2));
+    assert!(t.resize(6, 2));
+    assert!(t.spare.is_empty());
+    t.feed(b"\r\n1\r\n2\r\n3\r\n4");
+    assert!(t.resize(6, 1));
+    assert!(t.history.len() + t.spare.len() <= 3);
+}
+
+#[test]
 fn height_only_resize_moves_compact_rows_and_keeps_cursor_anchors() {
     let mut t = Terminal::with_history_pages(6, 5, 3, 2).unwrap();
     t.feed(b"a\r\nb\r\nc\r\nd\r\ne\x1b7\r\nf\r\ng");

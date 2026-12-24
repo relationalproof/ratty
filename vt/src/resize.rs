@@ -96,6 +96,7 @@ fn change_height(
     cursor: &mut Cursor,
     saved: Option<&mut Cursor>,
     size: Size,
+    spare: Option<&mut Vec<Row>>,
 ) {
     let rows = size.rows as usize;
     let old_rows = grid.rows.len();
@@ -113,6 +114,16 @@ fn change_height(
         }
         let moved = retained - rows;
         first += moved;
+        // Share the existing scroll pool. Cache only trimmed rows and never
+        // reserve more slots than the unused part of the history budget.
+        if let Some(pool) = spare {
+            let available = size.limit.saturating_sub(first);
+            pool.truncate(available);
+            let reuse = (old_rows - retained).min(available - pool.len());
+            if reuse != 0 {
+                pool.extend(grid.rows.drain(old_rows - reuse..));
+            }
+        }
         grid.rows.truncate(retained);
         if moved != 0 {
             if size.limit == 0 {
@@ -138,8 +149,15 @@ fn change_height(
             grid.rows.reserve(rows - old_rows);
             grid.rows.splice(..0, history.drain(first..));
         }
-        grid.rows
-            .resize_with(rows, || Row::new(size.cols, Color::Default));
+        if let Some(pool) = spare {
+            while grid.rows.len() < rows {
+                let Some(mut row) = pool.pop() else { break };
+                row.cells.reset(Color::Default);
+                row.wrapped = false;
+                grid.rows.push(row);
+            }
+        }
+        grid.rows.resize_with(rows, || Row::new(size.cols, Color::Default));
     }
     adjust(cursor, active, first, size);
     if let Some(saved) = saved {
@@ -155,12 +173,13 @@ fn rebuild(
     keep_saved: bool,
     size: Size,
     reflow: bool,
+    spare: Option<&mut Vec<Row>>,
 ) {
     let old_rows = grid.rows.len();
     let old_cols = grid.rows[0].cells.width();
     let cols = size.cols as usize;
     if old_cols == cols {
-        return change_height(grid, history, cursor, keep_saved.then_some(saved), size);
+        return change_height(grid, history, cursor, keep_saved.then_some(saved), size, spare);
     }
     let rows = size.rows as usize;
     let (cx, sx) = (cursor.x as usize, saved.x as usize);
@@ -462,6 +481,7 @@ impl Terminal {
                     true,
                     Size { limit: 0, ..size },
                     false,
+                    None,
                 );
             }
             if let Some(primary) = &mut self.primary {
@@ -474,6 +494,7 @@ impl Terminal {
                     true,
                     size,
                     primary.autowrap,
+                    None,
                 );
                 // DECSET 1049 restores the original physical cursor, clamped
                 // to the new viewport, even though primary text reflows.
@@ -492,6 +513,7 @@ impl Terminal {
                 self.saved_valid,
                 active,
                 !alt && self.autowrap,
+                (!alt).then_some(&mut self.spare),
             );
             if !self.saved_valid {
                 self.saved.x = 0;
@@ -499,12 +521,15 @@ impl Terminal {
                 self.saved.pending = false;
             }
             self.budget = budget;
+            if cols != self.cols || alt {
+                self.spare.clear();
+            }
             if cols != self.cols {
                 self.tabs = (0..cols).map(|x| x % 8 == 0).collect();
             }
             self.cols = cols;
             self.rows = rows;
-            self.spare.clear();
+
             self.left_margin = 0;
             self.right_margin = cols - 1;
             self.top = 0;

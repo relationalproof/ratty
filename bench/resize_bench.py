@@ -13,6 +13,7 @@ def workloads():
     lines = b"".join(f"log {i:04d} ".encode() + b"abcdef" * 10 + b"\r\n" for i in range(600))
     widths = [(80, 26), (120, 26), (96, 26)]
     yield "height", lines, [(96, 16), (96, 40), (96, 26)]
+    yield "blank", b"header", [(96, 16), (96, 40), (96, 26)]
     yield "lines", lines, widths
     yield "wrapped", b"0123456789abcdef" * 3000, widths
     yield "color", (b"\x1b[32m" + "界語".encode() * 16 + b"\x1b[0m\r\n") * 400, widths
