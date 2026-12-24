@@ -79,7 +79,7 @@ The AArch64 backend in this revision supports dynamic trait tables. Darwin uses 
 
 ## Hybrid ABI 1 libraries
 
-The experimental hybrid packages expose the same 23 [ABI 1 symbols](abi/v1.symbols) as the portable libraries. The [Rust declarations](experiments/layout/hybrid.rs) route six VT operations to the Rattle object in the same library. These operations compute the history limit, history pull, resize row, reflow span, image budget, and clipped image span. The seventh standalone function, cursor clamping, has no direct VT caller. Rustc compiles the remaining VT and host code. Applications need only the selected ABI library at runtime.
+The experimental hybrid packages expose the same 23 [ABI 1 symbols](abi/v1.symbols) as the portable libraries. The [Rust declarations](experiments/layout/hybrid.rs) route 12 VT operations to the Rattle object in the same library. These operations handle history limits and pulls, resize and reflow, pointer coordinates, wide cells, circular scrolling, image budgets and cropping, animation frames, and damage limits. Only cursor clamping has no direct VT caller. Rustc compiles the remaining VT and host code. Applications need only the selected ABI library at runtime.
 
 After the [Linux cross build](#reproduce-on-linux), use Rust 1.99.1, C and C++ compilers, and zlib development headers. Install MinGW-w64 and LLVM for the Windows steps.
 
@@ -101,11 +101,11 @@ rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
 ./abi/package.sh
 ```
 
-Each build verifies the six external references in the VT archive before linking and checks the public symbols of the resulting library. The [workflow](.github/workflows/cross.yml) runs the VT unit suite, C consumers, and Python input comparison on the destination hosts. Windows runs the executables in `build/windows-hybrid` beside the extracted DLL. Linux and macOS use `build/abi-hybrid`. The final linked images have no AnTT verdict. Keep the standalone layout library for testing its separate experimental C interface.
+Each build verifies the 12 external references in the VT archive before linking and checks the public symbols of the resulting library. The [workflow](.github/workflows/cross.yml) runs the VT unit suite, C consumers, and Python input comparison on the destination hosts. Windows runs the executables in `build/windows-hybrid` beside the extracted DLL. Linux and macOS use `build/abi-hybrid`. The final linked images have no AnTT verdict. Keep the standalone layout library for testing its separate experimental C interface.
 
 ## Experimental layout libraries
 
-The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll` and `ratty_layout.lib` for Windows x86-64, and `libratty_layout.dylib` for Apple Silicon. Use the [C header](experiments/layout/ratty_layout.h) with the matching library. The release archive `ratty-layout-experimental.tar.gz` contains all three targets. The seven functions have no terminal handles, allocator, or dependencies on the ABI 1 library.
+The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll` and `ratty_layout.lib` for Windows x86-64, and `libratty_layout.dylib` for Apple Silicon. Use the [C header](experiments/layout/ratty_layout.h) with the matching library. The release archive `ratty-layout-experimental.tar.gz` contains all three targets. The 13 functions have no terminal handles, allocator, or dependencies on the ABI 1 library.
 
 | Export | Result |
 | --- | --- |
@@ -116,6 +116,12 @@ The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll
 | `ratty_layout_clipped_span` | Length remaining inside an extent from the requested start |
 | `ratty_layout_history_limit` | Effective history capacity, including the first page |
 | `ratty_layout_height_pull` | Number of rows brought into view when the viewport grows |
+| `ratty_layout_report_cell` | One-based pointer coordinate capped at the axis length |
+| `ratty_layout_wide_tail` | Adjacent tail column or zero if the pair does not fit |
+| `ratty_layout_advance_origin` | Next circular row or zero at the end |
+| `ratty_layout_source_span` | Requested source length capped at the available pixels, with zero selecting all remaining pixels |
+| `ratty_layout_next_frame` | Next frame index, wrapping or holding at the end |
+| `ratty_layout_can_append_damage` | Whether fewer than 64 regions have accumulated |
 
 The first five functions return zero for a zero dimension or empty span. For `height_pull`, pass a pointer to an aligned, writable 64-bit unsigned history count, a growth amount, and a one-byte bottom flag. With a nonzero flag the function removes up to the growth amount from the counter and returns the number removed. A null pointer returns zero. Compile the [C consumer](experiments/layout/smoke.c) on Linux after building from source.
 
@@ -127,7 +133,7 @@ python3 -B experiments/layout/test.py
 
 The [Rattle export driver](experiments/layout/export.rt) reads the same `wrap.rto` and `wrap.rtm` used by replay. On x86-64 it resolves the stack guard to a local trap and rejects other relocations. The [AArch64 extension](experiments/layout/leaf.patch) runs only in the temporary compiler tree after replay and probe compilation. It returns one function after local branch resolution and rejects additional functions or external relocations. The [assembly bridge](experiments/layout/bridge.S) adapts the integer calling conventions and checks the nonempty grid preconditions. Clang assembles the bridge and Rust's bundled LLD links each library. The [linker stub](experiments/layout/libSystem.tbd) names the system library provided by macOS.
 
-Run the [loader checks](experiments/layout/test.py) from the checkout with the target library in `build/cross`. Use `python` on Windows. Each host compares 57,345 calls against independent calculations, including a null pointer, neighboring guard words, empty dimensions, and unsigned limits. The Windows and macOS jobs also compile and run the C consumer. This experiment is restricted to the seven pinned leaf functions. A compiler change requires a new review of registers, stack usage, and relocations. The Linux AnTT verdict covers source contracts only. These libraries have no stable ABI or unwind support.
+Run the [loader checks](experiments/layout/test.py) from the checkout with the target library in `build/cross`. Use `python` on Windows. Each host compares 106,497 calls against independent calculations, including a null pointer, neighboring guard words, empty dimensions, and unsigned limits. The Windows and macOS jobs also compile and run the C consumer. This experiment is restricted to the 13 pinned leaf functions. A compiler change requires a new review of registers, stack usage, and relocations. The Linux AnTT verdict covers source contracts only. These libraries have no stable ABI or unwind support.
 
 ## Native input comparison
 
