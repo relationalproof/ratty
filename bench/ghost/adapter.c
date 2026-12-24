@@ -445,6 +445,17 @@ static bool compare_chunk(void *ctx, const uint8_t *data, size_t len) {
   return true;
 }
 
+// Force boundaries inside both the snapshot header and the history records.
+static bool read_snapshot(void *ctx, uint8_t *data, size_t cap, size_t *n) {
+  GhosttyString *src = ctx;
+  size_t len = cap < 17 ? cap : 17;
+  *n = len < src->len ? len : src->len;
+  memcpy(data, src->ptr, *n);
+  src->ptr += *n;
+  src->len -= *n;
+  return true;
+}
+
 static bool read_text(void *ctx, GhosttyString mime, GhosttyWriter writer) {
   const GhosttyString *text = ctx;
   return mime.len == 10 && memcmp(mime.ptr, "text/plain", 10) == 0 &&
@@ -640,7 +651,18 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
       free(local);
     }
     GhosttySnapshotDecoder decoder;
-    CHECK(ghostty_snapshot_decoder_new_buf(NULL, &decoder, image, size));
+    GhosttyString source = {.ptr = image, .len = size};
+    if (data[0] == 'W') {
+      GhosttyString remaining = source;
+      GhosttyWriter writer = {.write = compare_chunk, .userdata = &remaining};
+      CHECK(ghostty_snapshot_encode(p->t, writer));
+      if (remaining.len)
+        abort();
+      GhosttyReader reader = {.read = read_snapshot, .userdata = &source};
+      CHECK(ghostty_snapshot_decoder_new(NULL, &decoder, reader));
+    } else {
+      CHECK(ghostty_snapshot_decoder_new_buf(NULL, &decoder, image, size));
+    }
     bool retain = true;
     CHECK(ghostty_snapshot_decoder_set(decoder, GHOSTTY_SNAPSHOT_DECODER_OPT_RETAIN_CONTINUATION, &retain));
     GhosttyTerminal restored;
@@ -648,6 +670,11 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
       CHECK(ghostty_snapshot_decoder_decode(decoder, &restored));
     } else {
       CHECK(ghostty_snapshot_decoder_ready(decoder, &restored));
+      size_t ready;
+      CHECK(ghostty_snapshot_decoder_get(
+          decoder, GHOSTTY_SNAPSHOT_DECODER_DATA_SOURCE_OFFSET, &ready));
+      if (!ready || ready > size)
+        abort();
       GhosttyResult rc;
       do {
         rc = ghostty_snapshot_decoder_next(decoder);
@@ -655,6 +682,16 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
       if (rc != GHOSTTY_NO_VALUE)
         abort();
     }
+    size_t offset, written;
+    bool retained;
+    const GhosttySnapshotDecoderData keys[] = {
+        GHOSTTY_SNAPSHOT_DECODER_DATA_SOURCE_OFFSET,
+        GHOSTTY_SNAPSHOT_DECODER_DATA_RETAIN_CONTINUATION};
+    void *values[] = {&offset, &retained};
+    CHECK(ghostty_snapshot_decoder_get_multi(decoder, 2, keys, values, &written));
+    if (written != 2 || offset != size || !retained ||
+        (data[0] == 'W' && source.len))
+      abort();
     ghostty_snapshot_decoder_free(decoder);
     ghostty_free(NULL, image, size);
     release_terminal(p);

@@ -5,6 +5,13 @@ from probes import session
 
 
 class Migration(unittest.TestCase):
+    def test_streaming_restore(self):
+        with session("ratty", 128) as a, session("ghostty", 128) as b:
+            for step in [(11, 3), b"line\r\n" * 80, b"split\x1b[38;2;", b"7;8;9mX", (8, 5)]:
+                frame = a(step)[2]
+                self.assertEqual(frame, b(step)[2])
+                self.assertEqual(frame[4:], b(b"W", host_input=True)[2])
+
     def test_resume(self):
         for prefix, suffix in [
             (b"ab\xe7", b"\x95\x8c"),
