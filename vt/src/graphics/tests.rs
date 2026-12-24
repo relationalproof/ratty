@@ -305,7 +305,10 @@ fn image_limits_and_checked_snapshot_fields() {
     send(&mut t, "a=p,i=4,C=1");
     assert!(t.paint_images(1, 1, &mut [0; 4], 10..=20));
     let image = t.snapshot().unwrap();
-    for i in image.len() - 130..image.len() - 8 {
+    // Include the original image store even when the placement table,
+    // loop counters, and Sixel palette follow it in version 5.
+    assert_eq!(image[8], 5);
+    for i in image.len() - (130 + 768 + 4 + 16)..image.len() - 8 {
         for v in [0, 255] {
             let mut damaged = image[..image.len() - 8].to_vec();
             damaged[i] = v;
@@ -1002,4 +1005,17 @@ fn snapshot_rejects_inconsistent_placement_keys() {
     p.cmd.set(b'Q', 0);
     p.parent_internal = 42;
     assert!(matches!(Terminal::restore(&t.snapshot().unwrap()), Err(crate::SnapshotError::Invalid)));
+}
+
+#[test]
+fn virtual_placeholders_prefer_named_placements() {
+    let mut t = term(64);
+    send(&mut t, "a=T,i=7,U=1,c=1,r=1,s=1,v=1;AQIDBA==");
+    send(&mut t, "a=p,i=7,U=1,c=1,r=1,p=7");
+    send(&mut t, "a=p,i=7,U=1,c=1,r=1,p=3");
+    t.feed("\x1b[38;5;7m\u{10eeee}\u{305}\u{305}".as_bytes());
+    restore(&mut t);
+    assert_eq!(t.image_tiles()[0].placement, 3);
+    send(&mut t, "a=d,d=i,i=7,p=3");
+    assert_eq!(t.image_tiles()[0].placement, 7);
 }
