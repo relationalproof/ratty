@@ -352,6 +352,15 @@ impl Engine {
             }
             b'P' => out.extend(self.0.encode_paste(&data[1..])),
             b'f' => out.extend_from_slice(self.0.encode_color_scheme(data[1] != 0)),
+            b'X' => {
+                let start = u32::from_le_bytes(data[1..].try_into().unwrap());
+                assert!(start <= 0x10f000 && start % 4096 == 0);
+                for cp in start..start + 4096 {
+                    if let Some(ch) = char::from_u32(cp) {
+                        out.push(ratty_vt::codepoint_width(ch));
+                    }
+                }
+            }
             b't' => {
                 let ms = u32::from_le_bytes(data[1..5].try_into().unwrap());
                 out.push(self.0.tick_images(ms) as u8);

@@ -23,6 +23,7 @@ typedef struct {
   GhosttyMouseEncoder mouse;
   GhosttyMouseEvent pointer;
   bool refresh_mouse;
+  bool grid_cells;
   GhosttyRenderState frame;
   GhosttyRenderStateRowIterator rows;
   GhosttyRenderStateRowCells cells;
@@ -240,6 +241,7 @@ static void release_terminal(Probe *p) {
   p->cells = NULL;
   p->rows = NULL;
   p->refresh_mouse = true;
+  p->grid_cells = false;
 }
 
 void probe_free(Probe *p) {
@@ -398,9 +400,9 @@ void probe_dump(Probe *p, void *out) {
     // invalidating its cached render row. Read the margin from the grid.
     uint16_t column = 0;
     while (ghostty_render_state_row_cells_next(p->cells)) {
-      if (++column == cols) {
+      if (++column == cols || p->grid_cells) {
         GhosttyPoint pt = {.tag = GHOSTTY_POINT_TAG_VIEWPORT,
-                           .value.coordinate = {cols - 1, row_index}};
+                           .value.coordinate = {column - 1, row_index}};
         GhosttyGridRef ref;
         CHECK(ghostty_terminal_grid_ref(p->t, pt, &ref));
         dump_cell(p, &ref);
@@ -733,6 +735,26 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     append_bytes(out, buf, 3);
     const char *version = ghostty_version();
     append_bytes(out, (const uint8_t *)version, strlen(version));
+    return;
+  }
+  case 'Z':
+    // A legacy zero-width attachment can leave the render cache stale.
+    // Read viewport cells directly for mode transition comparisons.
+    p->grid_cells = true;
+    return;
+  case 'X': {
+    if (len != 5)
+      abort();
+    uint32_t start;
+    memcpy(&start, data + 1, 4);
+    if (start > 0x10f000 || start % 4096 != 0)
+      abort();
+    for (uint32_t i = 0; i < 4096; i++) {
+      uint32_t cp = start + i;
+      if (cp < 0xd800 || cp > 0xdfff)
+        buf[n++] = ghostty_unicode_codepoint_width(cp);
+    }
+    append_bytes(out, buf, n);
     return;
   }
   case 'u': {

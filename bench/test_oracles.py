@@ -1,9 +1,10 @@
 """Compare terminal behavior with independent libghostty-vt helpers."""
 import json
+import re
 import struct
 import unittest
 
-from probes import decode, session
+from probes import ROOT, decode, session
 
 
 def event(tag, payload):
@@ -191,6 +192,54 @@ class Oracles(unittest.TestCase):
             version = b(b"v", host_input=True)[2]
             self.assertEqual(version[:3], bytes([1, 0, 0]))
             self.assertEqual(version[3:].split(b"-")[0], b"1.0.0")
+
+    def test_all_scalar_widths(self):
+        checked = 0
+        with session("ratty") as a, session("ghostty") as b:
+            for start in range(0, 0x110000, 4096):
+                query = b"X" + struct.pack("<I", start)
+                actual = a(query, host_input=True)[2]
+                expected = b(query, host_input=True)[2]
+                # Both probes omit the surrogate range in the D000 block.
+                self.assertEqual(len(actual), 2048 if start == 0xd000 else 4096)
+                self.assertEqual(len(actual), len(expected))
+                if actual != expected:
+                    for offset, (width, reference) in enumerate(zip(actual, expected)):
+                        self.assertEqual(width, reference, f"U+{start + offset:04X}")
+                checked += len(actual)
+        self.assertEqual(checked, 1_112_064)
+
+    def test_cluster_mode_widths(self):
+        # Exercise both ends of each checked-in grapheme property range.
+        # The reference determines the cell contents, width, and cursor.
+        source = (ROOT / "vt/src/properties.rs").read_text()
+        props = source.split("static PROPS:")[1].split("];")[0]
+        boundaries = sorted({int(cp, 16) for cp in re.findall(r"0x[0-9a-f]+", props)
+                             if int(cp, 16) > 255})
+        variants = source.split("static VARIANTS:")[1].split("];")[0]
+        bases = [int(cp, 16) for cp in re.findall(r"0x[0-9a-f]+", variants)]
+        self.assertEqual((len(boundaries), len(bases)), (1332, 371))
+        samples = [prefix + chr(cp) for cp in boundaries for prefix in ("", "a")]
+        samples += [chr(cp) + selector for cp in bases for selector in ("\ufe0e", "\ufe0f")]
+        with session("ratty", chunk=1) as a, session("ghostty", chunk=1) as b:
+            for mode in (b"h", b"l"):
+                for text in samples:
+                    data = b"\x1b[2J\x1b[H\x1b[?2027" + mode + text.encode()
+                    self.assertEqual(a(data)[2], b(data)[2], (mode, ascii(text)))
+
+    def test_cluster_mode_transitions(self):
+        for chunk in (1, 7, 16384):
+            with session("ratty", chunk=chunk) as a, session("ghostty", chunk=chunk) as b:
+                b(b"Z", host_input=True)
+                for col in (1, 95, 96):
+                    for base, rest in [("❤", "️"), ("⌚", "︎"), ("1", "️⃣"), ("a", "\u200b"),
+                                       ("ᄀ", "ᅡᆨ"), ("☝", "️🏽"), ("🏳", "️‍🌈"), ("👩", "🏿‍💻")]:
+                        for mode in (b"h", b"l"):
+                            setup = b"\x1bc\x1b[1;%dH\x1b[?2027" % col + mode + b"\x1b[?2027s"
+                            toggle = b"\x1b[?2027" + (b"l" if mode == b"h" else b"h")
+                            for data in (setup + base.encode(), toggle + rest.encode(),
+                                         b"\x1b[?2027r\x1b[?2027$p", "́!\x1b[6n".encode()):
+                                self.assertEqual(a(data)[2], b(data)[2], (chunk, col, base, mode, data))
 
     def test_display_width(self):
         with session("ratty", chunk=1) as a, session("ghostty", chunk=1) as b:

@@ -147,11 +147,15 @@ The [live PTY test](tests/live_pty.py) uses a POSIX terminal pair on Linux and m
 
 The native tests run all 766 cases from [GraphemeBreakTest.txt](https://www.unicode.org/Public/17.0.0/ucd/auxiliary/GraphemeBreakTest.txt) against the streaming API. Each scalar has an expected boundary flag under [UAX #29 revision 47](https://www.unicode.org/reports/tr29/tr29-47.html). The test resets state between cases. Separate terminal tests check split UTF-8, emoji presentation, Hangul, regional indicators, Indic conjuncts, and the 128-byte cell limit. Control handling, isolated marks, unsupported variation selectors, and display widths follow terminal policy.
 
+The [standalone width check](bench/test_oracles.py) sends 272 blocks of 4,096 code points to both probes and excludes all 2,048 surrogates. It compares each of the 1,112,064 scalar widths with `ghostty_unicode_codepoint_width`. Ratty builds on Unicode 17.0 W and F ranges, including reserved positions, and applies explicit display overrides for the pinned reference. The public `codepoint_width(ch)` function reports standalone width. Measuring a string requires applying the terminal's clustering and presentation rules.
+
+The display checks compare 6,812 complete frames. Each mode uses both selectors on 371 variation bases and tests 1,332 property range endpoints alone and after a Latin letter. Another 144 sequences switch DEC 2027 between a base and its continuation, then restore the saved mode and query the cursor. These checks read reference cells from the grid because zero-width attachments can leave a cached render row unchanged.
+
 Run the following commands to regenerate the checked-in properties and vectors. The [generator](tools/graphemes.py) caches its five inputs under `build/ucd` and verifies their pinned SHA-256 digests. Normal tests run offline. See the [Unicode license](UNICODE-LICENSE.txt).
 
 ```sh
 python3 tools/graphemes.py
-rustfmt --edition 2024 vt/src/lib.rs
+rustfmt --edition 2024 vt/src/properties.rs vt/src/breaks.rs
 git diff -- vt/src/properties.rs vt/src/breaks.rs
 ```
 
