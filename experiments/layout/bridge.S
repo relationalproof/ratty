@@ -113,6 +113,32 @@ BODY("next_frame.bin")
 ENTRY can_append_damage
 BODY("can_append_damage.bin")
 
+ENTRY erase_start
+#ifdef __aarch64__
+cmp w1, #0
+cset w1, ne
+#else
+testb %sil, %sil
+setne %sil
+#endif
+BODY("erase_start.bin")
+
+ENTRY erase_end
+#ifdef __aarch64__
+cmp w2, #0
+cset w2, ne
+#else
+testb %dl, %dl
+setne %dl
+#endif
+BODY("erase_end.bin")
+
+ENTRY reflow_extent
+BODY("reflow_extent.bin")
+
+ENTRY frame_delay
+BODY("frame_delay.bin")
+
 9:
 EMPTY
 ret

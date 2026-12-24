@@ -38,6 +38,24 @@ class Layout(unittest.TestCase):
         self.check("wide_tail", 16, 2, lambda x, n: x + 1 if x + 1 < n else 0)
         self.check("advance_origin", 64, 2, lambda y, n: y + 1 if y + 1 < n else 0)
 
+    def test_reflow_and_timing(self):
+        self.check("reflow_extent", 16, 3, max)
+        self.check("frame_delay", 32, 2, lambda gap, elapsed: max(0, gap - elapsed))
+        start = self.lib.ratty_layout_erase_start
+        start.argtypes = [ctypes.c_uint16, ctypes.c_bool]
+        start.restype = ctypes.c_uint16
+        end = self.lib.ratty_layout_erase_end
+        end.argtypes = [ctypes.c_uint16, ctypes.c_uint16, ctypes.c_bool]
+        end.restype = ctypes.c_uint16
+        rng = random.Random(7501)
+        for i in range(8192):
+            points = [0, 1, 65534, 65535, rng.getrandbits(16)]
+            index = points[i % 5]
+            columns = points[i // 5 % 5] if i < 50 else rng.getrandbits(16)
+            split = bool(i // 25 % 2)
+            self.assertEqual(start(index, split), max(0, index - split))
+            self.assertEqual(end(index, columns, split), min(columns, index + split))
+
     def test_animation(self):
         frame = self.lib.ratty_layout_next_frame
         frame.argtypes = [ctypes.c_uint32, ctypes.c_uint32, ctypes.c_bool]

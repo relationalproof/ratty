@@ -30,6 +30,12 @@ uint32_t ratty_layout_source_span(uint32_t requested, uint32_t available);
 uint32_t ratty_layout_next_frame(uint32_t current, uint32_t count, bool repeat);
 bool ratty_layout_can_append_damage(uint64_t used);
 
+// Erase spans use an exclusive end. Cursor extents use one-based columns.
+uint16_t ratty_layout_erase_start(uint16_t start, bool tail);
+uint16_t ratty_layout_erase_end(uint16_t end, uint16_t columns, bool head);
+uint16_t ratty_layout_reflow_extent(uint16_t content, uint16_t active, uint16_t saved);
+uint32_t ratty_layout_frame_delay(uint32_t gap, uint32_t elapsed);
+
 #ifdef __cplusplus
 }
 #endif
