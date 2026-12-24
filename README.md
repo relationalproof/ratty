@@ -17,7 +17,7 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
 - Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.15.0 expands the [public reference adapter](COMPATIBILITY.md) to 193 of 214 libghostty-vt functions (90.2%).** New checks cover word selection, cursor key overrides, and image layers. [AnTT contracts](TESTING.md#native-rattle) verify row order during a reflow append and the replacement of both cells of a widened glyph. [Experimental hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) embed Rattle layout code in the rustc implementation on Linux x86-64, Windows x86-64, and Apple Silicon.
+**v0.15.0 expands the [public reference adapter](COMPATIBILITY.md) to 208 of 214 libghostty-vt functions (97.2%).** New checks cover word selection, cursor key overrides, and image layers. [AnTT contracts](TESTING.md#native-rattle) verify row order during a reflow append and the replacement of both cells of a widened glyph. [Experimental hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) embed Rattle layout code in the rustc implementation on Linux x86-64, Windows x86-64, and Apple Silicon.
 
 Download [ABI 1](BINDINGS.md) for Linux x86-64, Linux ARM64, Apple Silicon macOS, or Windows x86-64. Try the [WebAssembly terminal](BINDINGS.md#webassembly-and-webgl-2) in a browser or run a shell with the [interactive GTK terminal](BINDINGS.md#interactive-desktop-terminal).
 

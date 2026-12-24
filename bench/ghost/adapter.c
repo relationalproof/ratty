@@ -620,6 +620,105 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
   uint8_t buf[32768];
   size_t n = 0;
   switch (data[0]) {
+  case 'i': {
+    const char *json = ghostty_type_json();
+    append_bytes(out, (const uint8_t *)json, strlen(json));
+    return;
+  }
+  case 'B': {
+    if (len < 3)
+      abort();
+    GhosttyTerminalWriteStop stop;
+    ghostty_sized_init(&stop, sizeof stop);
+    p->out = out;
+    CHECK(ghostty_terminal_vt_write_until(p->t, data + 2, len - 2, data[1], &stop));
+    p->refresh_mouse = true;
+    word(p, stop.consumed);
+    word(p, stop.reached);
+    p->out = NULL;
+    return;
+  }
+  case 'b': {
+    if (len != 2)
+      abort();
+    GhosttyTerminalScrollViewport view = {.tag = GHOSTTY_TERMINAL_SCROLL_VIEWPORT_ROW,
+                                          .value.row = data[1]};
+    if (data[1] == 255)
+      view.tag = GHOSTTY_TERMINAL_SCROLL_VIEWPORT_BOTTOM;
+    CHECK(ghostty_terminal_scroll_viewport(p->t, view));
+    GhosttyTerminalScrollbar scroll;
+    CHECK(ghostty_terminal_get(p->t, GHOSTTY_TERMINAL_DATA_SCROLLBAR, &scroll));
+    p->out = out;
+    word(p, scroll.total);
+    word(p, scroll.offset);
+    word(p, scroll.len);
+    p->out = NULL;
+    return;
+  }
+  case 'C': {
+    if (len != 2 || data[1] > 1)
+      abort();
+    uint64_t token;
+    GhosttyTerminalCompressionResult state;
+    CHECK(ghostty_terminal_compression_activity(p->t, &token));
+    CHECK(ghostty_terminal_compress(p->t, data[1], &state));
+    append_bytes(out, (const uint8_t *)&token, sizeof token);
+    buf[0] = state;
+    append_bytes(out, buf, 1);
+    return;
+  }
+  case 't': {
+    if (len != 5)
+      abort();
+    GhosttyKittyGraphics graphics;
+    CHECK(ghostty_terminal_get(p->t, GHOSTTY_TERMINAL_DATA_KITTY_GRAPHICS, &graphics));
+    uint32_t now;
+    memcpy(&now, data + 1, sizeof now);
+    uint64_t next;
+    GhosttyResult rc = ghostty_kitty_graphics_animation_tick(graphics, now, &next);
+    if (rc == GHOSTTY_NO_VALUE)
+      return;
+    CHECK(rc);
+    append_bytes(out, (const uint8_t *)&next, sizeof next);
+    return;
+  }
+  case 'f':
+    if (len != 2 || data[1] > 1)
+      abort();
+    if (mode(p, GHOSTTY_MODE_REPORT_COLOR_SCHEME))
+      CHECK(ghostty_color_scheme_report_encode(data[1], buf, sizeof buf, &n));
+    break;
+  case 'x': {
+    const GhosttyColorX11Entry *names = ghostty_color_x11_names();
+    size_t count = ghostty_color_x11_name_count();
+    p->out = out;
+    word(p, count);
+    for (size_t i = 0; i < count; ++i) {
+      string(p, names[i].name);
+      ghostty_color_rgb_get(&names[i].color, buf, buf + 1, buf + 2);
+      append_bytes(out, buf, 3);
+    }
+    p->out = NULL;
+    return;
+  }
+  case 'p': {
+    GhosttyColorRgb base[256], palette[256];
+    ghostty_color_palette_default(base);
+    if (len != 2 || data[1] > 2)
+      abort();
+    if (data[1])
+      ghostty_color_palette_generate(base, NULL, &base[15], &base[0], data[1] == 2, palette);
+    for (size_t i = 0; i < 256; ++i) {
+      GhosttyColorRgb *color = data[1] ? &palette[i] : &base[i];
+      ghostty_color_rgb_get(color, buf, buf + 1, buf + 2);
+      append_bytes(out, buf, 3);
+      double metrics[] = {ghostty_color_luminance(color),
+                          ghostty_color_perceived_luminance(color),
+                          ghostty_color_contrast(color, &base[0])};
+      append_bytes(out, (const uint8_t *)metrics, sizeof metrics);
+    }
+    return;
+  }
   case 'v': {
     const GhosttyBuildInfo keys[] = {GHOSTTY_BUILD_INFO_VERSION_MAJOR,
                                      GHOSTTY_BUILD_INFO_VERSION_MINOR,

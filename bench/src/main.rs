@@ -351,6 +351,11 @@ impl Engine {
                 }
             }
             b'P' => out.extend(self.0.encode_paste(&data[1..])),
+            b'f' => out.extend_from_slice(self.0.encode_color_scheme(data[1] != 0)),
+            b't' => {
+                let ms = u32::from_le_bytes(data[1..5].try_into().unwrap());
+                out.push(self.0.tick_images(ms) as u8);
+            }
             b'F' => out.extend_from_slice(self.0.encode_focus(data[1] != 0)),
             b'K' => {
                 let cp = u32::from_le_bytes(data[6..10].try_into().unwrap());

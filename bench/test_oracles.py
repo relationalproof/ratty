@@ -1,4 +1,5 @@
 """Compare terminal behavior with independent libghostty-vt helpers."""
+import json
 import struct
 import unittest
 
@@ -54,6 +55,136 @@ class Oracles(unittest.TestCase):
             self.assertEqual(b(b"e\x00\x00", host_input=True)[2], b"")
             extended = a(bytes([97, 0, 1, 3, 1]), host_input=True)[2]
             self.assertEqual(b(b"j\x01\x01", host_input=True)[2], extended)
+
+    def test_color_scheme(self):
+        with session("ratty") as a, session("ghostty") as b:
+            for op in [b"x", b"\x1b[?2031h", b"\x1b[?2031s\x1b[?2031l", b"\x1b[?2031r", b"\x1bc"]:
+                self.assertEqual(a(op)[2], b(op)[2])
+                for scheme in [0, 1]:
+                    request = bytes([ord("f"), scheme])
+                    self.assertEqual(a(request, host_input=True)[2], b(request, host_input=True)[2])
+
+    def test_palette_metrics(self):
+        def linear(c):
+            value = c / 255
+            return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+        with session("ratty") as a, session("ghostty") as b:
+            palettes = []
+            for variant in range(3):
+                data = b(bytes([ord("p"), variant]), host_input=True)[2]
+                palette = list(struct.iter_unpack("<3B3d", data))
+                self.assertEqual(len(palette), 256)
+                palettes.append(palette)
+                for r, g, blue, luminance, perceived, contrast in palette:
+                    expected = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(blue)
+                    self.assertAlmostEqual(luminance, expected)
+                    self.assertAlmostEqual(perceived, (0.299*r + 0.587*g + 0.114*blue) / 255)
+                    low, high = sorted((expected, palette[0][3]))
+                    self.assertAlmostEqual(contrast, (high + 0.05) / (low + 0.05))
+                self.compare_rgb(a, b, [entry[:3] for entry in palette])
+            for generated in palettes[1:]:
+                self.assertEqual(generated[:16], palettes[0][:16])
+            self.assertEqual(palettes[1][232:], palettes[2][232:][::-1])
+
+    def compare_rgb(self, a, b, colors):
+        # Feed the reference RGB values as truecolor SGR in bounded rows.
+        for start in range(0, len(colors), 80):
+            group = colors[start:start + 80]
+            text = b"\r" + b"".join(b"\x1b[38;2;%d;%d;%dmX" % rgb for rgb in group)
+            frame = a(text)[2]
+            self.assertEqual(frame, b(text)[2])
+            cells = decode(frame)["cells"]
+            self.assertEqual([cell[2] for cell in cells[:len(group)]],
+                             [0x1000000 | (r << 16) | (g << 8) | blue for r, g, blue in group])
+
+    def test_x11_catalog(self):
+        with session("ratty") as a, session("ghostty") as b:
+            data = b(b"x", host_input=True)[2]
+            count, = struct.unpack_from("<I", data)
+            self.assertGreater(count, 700)
+            offset = 4
+            colors = []
+            for _ in range(count):
+                length, = struct.unpack_from("<I", data, offset)
+                offset += 4
+                name = data[offset:offset + length]
+                offset += length
+                rgb = data[offset:offset + 3]
+                offset += 3
+                self.assertTrue(name)
+                self.assertEqual(b(b"c0=" + name, host_input=True)[2], b"\0" + rgb, name)
+                colors.append(tuple(rgb))
+            self.assertEqual(offset, len(data))
+            self.compare_rgb(a, b, colors)
+
+    def test_write_boundaries(self):
+        with session("ratty") as a, session("ghostty") as b:
+            metadata = json.loads(b(b"i", host_input=True)[2])
+            self.assertEqual(metadata["library_version"], "1.0.0")
+            self.assertEqual(metadata["abi"]["endian"], "little")
+            flags = metadata["types"]["GhosttyTerminalBoundary"]["values"]
+            for kind, prefix, body in [("OSC", b"\x1b]", b"7400;hello"), ("APC", b"\x1b_", b"test"),
+                                       ("DCS", b"\x1bP", b"xx")]:
+                remaining = b"pre" + prefix + body + b"\x1b\\post"
+                for boundary in ["START", "END"]:
+                    mask = flags[kind + "_" + boundary]
+                    response = b(bytes([ord("B"), mask]) + remaining, host_input=True)[2]
+                    consumed, reached = struct.unpack("<II", response)
+                    self.assertEqual(reached, mask)
+                    self.assertTrue(0 < consumed < len(remaining))
+                    a(remaining[:consumed])
+                    remaining = remaining[consumed:]
+                # A stop on ESC leaves the second ST byte for the next write.
+                self.assertIn(remaining, (b"\\post", b"post"))
+                self.assertEqual(a(remaining)[2], b(remaining)[2])
+
+    def test_compressed_scrollback(self):
+        with session("ratty", 1000) as a, session("ghostty", 1000) as b:
+            def compress(mode):
+                return struct.unpack("<QB", b(bytes([ord("C"), mode]), host_input=True)[2])
+
+            token, _ = compress(0)
+            text = b"".join(b"row %04d\r\n" % n for n in range(800))
+            self.assertEqual(a(text)[2], b(text)[2])
+            updated, state = compress(0)
+            self.assertNotEqual(updated, token)
+            self.assertIn(state, (1, 2))
+            self.assertEqual(compress(1), (updated, 2))
+            for offset in [0, 20, 254]:
+                label = b(bytes([ord("b"), offset]), host_input=True)[2]
+                self.assertEqual(struct.unpack("<3I", label), (801, offset, 26))
+                visible = decode(b(b"\x1b[0m")[2])["cells"]
+                self.assertEqual("".join(cell[0] for cell in visible[:8]), f"row {offset:04d}")
+            bottom = b(b"b\xff", host_input=True)[2]
+            self.assertEqual(struct.unpack("<3I", bottom), (801, 775, 26))
+            self.assertEqual(a(b"\x1b[0m")[2], b(b"\x1b[0m")[2])
+
+    def test_animation_clock(self):
+        from test_graphics import image, packet
+
+        for gap in [0, 40]:
+            with session("ratty") as a, session("ghostty") as b:
+                for engine in (a, b):
+                    image(engine, 0)
+                for step in [(96, 26, 10, 21), packet("a=t,i=7,s=1,v=1", b"abcd"),
+                             packet("a=f,i=7,s=1,v=1,z=10", b"xyz\xff"),
+                             packet(f"a=a,i=7,r=1,z={gap},s=3,v=1")]:
+                    self.assertEqual(a(step)[2], b(step)[2])
+                self.assertEqual(b(b"t" + struct.pack("<I", 900), host_input=True)[2], b"")
+                self.assertEqual(a(b"t" + struct.pack("<I", 100), host_input=True)[2], b"\0")
+                place = packet("a=p,i=7,C=1")
+                self.assertEqual(a(place)[2], b(place)[2])
+                previous = 1000
+                for now in [1000, 1039, 1040, 1049, 1050, 1090, 2000, 2009, 2010]:
+                    before = image(a, 7)
+                    changed = a(b"t" + struct.pack("<I", now - previous), host_input=True)[2]
+                    due, = struct.unpack("<Q", b(b"t" + struct.pack("<I", now), host_input=True)[2])
+                    self.assertGreater(due, now)
+                    current = image(a, 7)
+                    self.assertEqual(current, image(b, 7), (gap, now))
+                    self.assertEqual(changed, bytes([before != current]))
+                    previous = now
 
     def test_version(self):
         with session("ghostty") as b:
