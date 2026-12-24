@@ -50,11 +50,15 @@ printf '\033_Ga=T,i=7,f=24,s=1,v=1;/wAA\033\\' | "$replay" --image-limit 4096 --
 "$replay" --restore --snapshot < build/red.bin | cmp build/red.bin -
 ```
 
-## Image versions 1 through 4
+## Image versions 1 through 5
 
-`SNAPSHOT_VERSION` is the highest supported version. Terminals with the built-in image engine disabled still emit version 1. Version 2 adds cell pins and both image stores, including decoded frames, placement commands, ID counters, animation state, and incomplete transfers. A nondefault Sixel palette selects version 3. It adds 256 RGB triples after the image stores. Restoring version 2 initializes the default registers. Restore accepts all four formats.
+`SNAPSHOT_VERSION` is the highest supported version. Terminals with the built-in image engine disabled still emit version 1. Version 2 adds cell pins and both image stores, including decoded frames, placement commands, ID counters, animation state, and incomplete transfers. A nondefault Sixel palette selects version 3. It adds 256 RGB triples after the image stores. Restoring version 2 initializes the default registers. Restore accepts all five formats.
 
 Version 4 preserves completed Kitty loops. It uses the version 3 layout, including the palette, followed by a little-endian u32 counter for every stored image in bank and image order before the checksum. The loop field in each image holds the configured limit. Earlier snapshots supply zero completed loops and use the saved remaining budget as their limit. They cannot recover prior loop counts. Version 4 is required only when a stored counter is nonzero, even for unlimited playback because a later command can set a finite limit. A playback state command resets the counter. A limit change alone preserves it.
+
+Version 5 appends placement identities after the version 4 counters. For each screen in bank order, store the next automatic placement ID, then two u32 values per stored placement in insertion order. The first is the placement's automatic ID. The second is the selected parent's automatic ID. Named entries use zero in the corresponding field. The original commands retain the named placement and parent IDs. All fields are little-endian. Decoding rejects duplicate placement keys, inconsistent namespaces, and missing parents.
+
+When automatic IDs form a dense sequence starting at zero and no child needs a nonzero automatic parent ID, the existing versions preserve the same state. Deletion, eviction, or a clear can leave a gap that requires version 5. Earlier images have no record of deleted IDs. Ratty assigns surviving unnamed Kitty placements consecutive numbers in insertion order and resumes each screen's sequence after the last survivor. Sixel entries never consume a Kitty ID.
 
 Retained renderer surfaces belong to the host and can be rebuilt from the terminal. A large terminal can exceed the 128 MiB snapshot ceiling even when each screen is within its own pixel budget. Handle `TooLarge` before discarding the live terminal.
 

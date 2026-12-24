@@ -17,7 +17,7 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
 - Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.19.0 fixes Kitty frame deletion during playback.** [Animation tests](bench/test_oracles.py) compare images and timer deadlines at 7,608 checkpoints, including concurrent playback across snapshot restores. The [CPU compositor](GRAPHICS.md) now advances through a scaled source row with integer additions. ABI 1 and [snapshot versions 1 through 4](SNAPSHOT.md#migrating-between-releases) remain compatible.
+**v0.20.0 tracks unnamed Kitty placements across deletion and screen switches.** [Placement tests](bench/test_oracles.py) compare replies, images, and placement IDs with libghostty-vt at 222 restored checkpoints. Ratty scans compact rows in bulk during resize and reuses blank rows without clearing them twice. The [paired benchmark](bench/README.md#focused-performance-checks) reports empty and populated height cycles separately.
 
 [Unicode checks](TESTING.md#unicode-conformance) match libghostty-vt 1.0.0 on all 1,112,064 standalone scalar widths and replay 766 segmentation vectors in both display modes at three cursor positions. The probes also compare 1,308 interrupted Unicode sequences before and after a Ratty restore. [AnTT](TESTING.md#native-rattle) checks 49 function contracts. The [hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) use 24 native Rattle operations on Linux x86-64, Windows x86-64, and Apple Silicon.
 
@@ -142,9 +142,13 @@ Use `ratty_vt::codepoint_width(ch)` for a single Unicode scalar. Read the result
 
 Terminal display also depends on mode 2027, cell width, and available storage. For example, the Unicode Prepend rule joins U+0600 and ASCII A in the boundary API. The terminal stores Latin-1 characters in separate cells after Prepend to match libghostty-vt. See [Unicode verification](TESTING.md#unicode-conformance) for the boundary tests and display limits.
 
+## Changes for v0.19.0 callers
+
+The maximum snapshot reader version is now **5**. Automatic Kitty placement IDs can be nonzero and can overlap named IDs. Use an explicit nonzero `p` to address a placement by ID. [Negotiate the destination version](SNAPSHOT.md#migrating-between-releases) before transferring sessions. A deletion can raise the required version even if the screen is empty. The public ABI 1 symbol list is unchanged.
+
 ## Changes for v0.17.0 callers
 
-ABI 1 keeps its 23 symbols. The [snapshot reader](SNAPSHOT.md#migrating-between-releases) accepts versions 1 through 4. A session with completed Kitty loops needs version 4. Negotiate the destination reader version before migration. A tick can change the required version even if the visible pixels stay the same.
+ABI 1 keeps its 23 symbols. The [snapshot reader](SNAPSHOT.md#migrating-between-releases) accepts versions 1 through 5. A session with completed Kitty loops needs at least version 4. Negotiate the destination reader version before migration. A tick can change the required version even if the visible pixels stay the same.
 
 ## Changes for v0.12.0 callers
 
@@ -170,7 +174,7 @@ Use [`ImageSurface`](GRAPHICS.md#incremental-repainting) to retain an image laye
 
 ### Changes for v0.5.0 callers
 
-Handle `KittyOperation::Alias` in exhaustive matches or use `clipboard::Transactions` to assemble authorized writes. Raw graphics delivery remains available. Choose `set_image_limit(bytes)` to let Ratty decode and store images. The reader accepts snapshot versions 1 through 4.
+Handle `KittyOperation::Alias` in exhaustive matches or use `clipboard::Transactions` to assemble authorized writes. Raw graphics delivery remains available. Choose `set_image_limit(bytes)` to let Ratty decode and store images. The reader accepts snapshot versions 1 through 5.
 
 ### Changes for v0.4.0 callers
 

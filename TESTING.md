@@ -6,11 +6,13 @@ After the [quick start](README.md#quick-start), run `./check.sh` to check the na
 
 | Suite | Checks |
 | --- | --- |
-| [Cursor and pointer model](experiments/wrap/src/lib.rt) | Twenty-one tests cover the right margin, width one, the largest u16 width, pointer bounds, resize, wide tails, margins, stack depth, image crops, and scrollback pulls. |
-| [VT library](vt/src/tests.rs) | 151 tests exercise snapshots, [decoders, placement, and compositing](vt/src/graphics/tests.rs), horizontal margins, selection, search, links, clipboard, prompts, tabs, keyboard and mouse encoding, focus, paste, compact cell visits, wide runs and their split points, cursor origin, line editing, paged eviction, device and mode queries, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. Another test checks wide pairs, cursor bounds, history, and row lengths after 2,000 interleaved resizes and edits. |
+| [Cursor and pointer model](experiments/wrap/src/lib.rt) | Twenty-two tests cover the right margin, width one, the largest u16 width, pointer bounds, resize, wide tails, margins, stack depth, image crops, and scrollback pulls. |
+| [VT library](vt/src/tests.rs) | 158 tests exercise snapshots, [decoders, placement, and compositing](vt/src/graphics/tests.rs), horizontal margins, selection, search, links, clipboard, prompts, tabs, keyboard and mouse encoding, focus, paste, compact cell visits, wide runs and their split points, cursor origin, line editing, paged eviction, device and mode queries, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. Another test checks wide pairs, cursor bounds, history, and row lengths after 2,000 interleaved resizes and edits. |
 | [Replay integration](tests/replay.py) | Fifteen tests cover replay checkpoints across versions 1 through 3, resize before input, mode 2048 reports at EOF, the public consumer, invalid arguments, Linux I/O errors, binary output, chunk sizes, and OSC 7501. They replay 139 terminal-facing fixtures from two initial states, including the whitespace query. Six reply-direction fixtures belong to the program side. |
 
-Forty-seven total functions have explicit postconditions. `placement_offset` proves that an offset stays inside a nonempty cell. `select_frame` preserves a valid index for invalid requests and converts valid one-based requests to zero-based indices. `restart_clock` recognizes both transitions out of the stopped state. AnTT rejected mutations that returned zero on overflow, excluded the last frame, or missed the transition to playing.
+Forty-nine total functions have explicit postconditions. `next_placement` proves the exact increment and rollover to zero. `placement_rank` proves that named IDs sort before automatic IDs even at the u32 boundary. Changing the rollover to one or letting the two ranges overlap caused AnTT to reject the implementation.
+
+`placement_offset` proves that an offset stays inside a nonempty cell. `select_frame` preserves a valid index for invalid requests and converts valid one-based requests to zero-based indices. `restart_clock` recognizes both transitions out of the stopped state. AnTT rejected mutations that returned zero on overflow, excluded the last frame, or missed the transition to playing.
 
 `complete_loop` and `frame_elapsed` prove that animation counters saturate at the maximum u32 value. `loops_exhausted` proves that playback parks exactly when the configured limit is positive and the completed count has reached it. AnTT rejected mutations that skipped a loop increment, ignored elapsed time, or used a strict comparison at the limit.
 
@@ -28,10 +30,10 @@ During reflow, `retain_row` specifies the eviction batch and proves that retaine
 
 [ABI checkpoints](tests/abi_checkpoints.py) pass the middle of each stream through the Python binding. A native replay snapshot supplies the initial state. ABI 1 resizes the terminal, drains mode reports, accepts more input, and writes a second snapshot. The test compares this entire envelope and the final native dump against a native control. Inputs include compressed Kitty transfers and Sixel palette updates. Run `./check.sh --strict --fuzz` for 512 cases with seed 20261223. Scheduled and manual runs add 5,000 with the UTC date.
 
-To check an older Linux x86-64 ABI 1 package, extract the trusted library and run the following command with the current replay binary and bindings. The `--round-trip-only` check restores and reserializes each checkpoint through ABI 1 before feeding the remaining bytes to native replay. The v0.12.0 library preserved 5,000 checkpoints across all three formats with seed 20261224. The default check still compares processing new input. The older library differed in 34 of those sessions. Applying only the pending wrap fix for alternate screens to v0.12.0 resolved all 34 differences.
+To check an older Linux x86-64 ABI 1 package, extract the trusted library and run the following command with the current replay binary and bindings. The `--round-trip-only` check restores and reserializes each checkpoint through ABI 1 before feeding the remaining bytes to native replay. Use `--legacy-reader` only with a matching older library. A newer format must return `RATTY_VERSION`. The test counts these refusals separately and checks that the sender can continue from each refused image. With seed 20261224 the v0.19.0 library matched 4,892 round trips and correctly rejected 108 version 5 snapshots. The v0.12.0 library preserved 5,000 checkpoints across all three formats with seed 20261224. The default check still compares processing new input. The older library differed in 34 of those sessions. Applying only the pending wrap fix for alternate screens to v0.12.0 resolved all 34 differences.
 
 ```sh
-RATTY_LIBRARY=/path/to/libratty.so.1 python3 -B tests/abi_checkpoints.py --round-trip-only --cases 5000 --seed 20261224
+RATTY_LIBRARY=/path/to/libratty.so.1 python3 -B tests/abi_checkpoints.py --round-trip-only --legacy-reader 4 --cases 5000 --seed 20261224
 ```
 
 [Cross-platform exchanges](tests/exchange.py) send 97 replay snapshots per destination from Linux to Windows and macOS. The destination checks its own serialization against the received bytes, resizes the terminal, consumes additional input, and returns a second snapshot. Linux checks all returned bytes and compares both the final snapshot and styled cell dump against replay without the second checkpoint. See [the cross-build guide](CROSS.md#exchange-snapshots) for the commands.
@@ -141,7 +143,7 @@ To include native verification, run `./check.sh --coverage` with rustc supportin
 | --- | ---: | ---: |
 | Lines | 99% | 99.88% |
 | Functions | 100% | 100% |
-| Regions | 97% | 99.12% |
+| Regions | 97% | 99.09% |
 
 LLVM instruments the shared VT and replay sources plus a line-preserving copy of the cursor and pointer model with proof annotations removed. It excludes the OSC dependency, test code, toolchain, and external libraries. Install the zlib development package (`zlib1g-dev` on Ubuntu) for the [host adapter](tools/zip.rs). Native builds test the Rattle zlib implementation directly. This measures the Rust compatibility build. Rattle machine code, AnTT proofs, and branch coverage have no LLVM percentage here.
 
