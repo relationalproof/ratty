@@ -1179,7 +1179,7 @@ fn height_cycles_reuse_only_unneeded_history_capacity() {
     t.feed(b"header\x1b[42m\x1b[J");
     assert!(t.resize(8, 2));
     assert_eq!(t.spare.len(), 3);
-    let recycled = t.spare.last().unwrap().cells.codes.as_ptr();
+    let recycled = t.spare.last().unwrap().row.cells.codes.as_ptr();
     assert!(t.resize(8, 6));
     assert_eq!(t.grid[2].cells.codes.as_ptr(), recycled);
     assert!(t.spare.is_empty());
@@ -1190,6 +1190,35 @@ fn height_cycles_reuse_only_unneeded_history_capacity() {
     t.feed(b"\r\n1\r\n2\r\n3\r\n4");
     assert!(t.resize(6, 1));
     assert!(t.history.len() + t.spare.len() <= 3);
+}
+
+#[test]
+fn height_growth_resets_evicted_rows_and_reuses_trimmed_blanks() {
+    let mut t = Terminal::with_history_pages(8, 2, 4, 4).unwrap();
+    t.feed(b"A\r\nB\r\nC\r\nD\r\nE\r\nF\r\nG");
+    assert_eq!(t.spare.len(), 3);
+    assert!(t.spare.iter().all(|slot| !slot.blank));
+    // Moving the cursor off the last row grows below it, leaving history in place.
+    t.feed(b"\x1b[H");
+    assert!(t.resize(8, 6));
+    assert_eq!(t.plain_text(), "F\nG\n\n\n\n");
+    assert!(t.resize(8, 2));
+    assert!(t.spare.iter().all(|slot| slot.blank));
+    assert!(t.resize(8, 5));
+    assert!(t.viewport()[2..].iter().all(|r| r.cells.is_plain_blank() && !r.wrapped));
+}
+
+#[test]
+fn height_trim_keeps_a_nonblank_cell_at_every_compact_offset() {
+    for width in [1, 7, 8, 9, 31, 32, 33, 96] {
+        for x in 0..width {
+            let mut t = Terminal::new(width, 3, 3).unwrap();
+            t.feed(format!("\x1b[3;{}HZ\x1b[H", x + 1).as_bytes());
+            assert!(t.resize(width, 2));
+            assert_eq!(t.viewport()[1].cells[x as usize].text, "Z");
+            assert_eq!(t.history().len(), 1);
+        }
+    }
 }
 
 #[test]

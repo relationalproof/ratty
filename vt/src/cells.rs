@@ -57,7 +57,9 @@ impl Cells {
                 c.kind == CellKind::Blank && c.annotation.pin == 0 && c.annotation.anchor == 0
             })
         } else {
-            self.codes.iter().all(|code| code & 0xffffff == 0)
+            // Empty rows dominate height changes. Combine the cell bits
+            // before masking so the compiler can scan several columns at once.
+            self.codes.iter().fold(0, |bits, code| bits | code) & 0xffffff == 0
         }
     }
 

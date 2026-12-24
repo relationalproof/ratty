@@ -1,5 +1,5 @@
 //! Rebuild physical rows without converting the screen to plain text.
-use super::{Cell, CellKind, Color, Cursor, Event, Grid, Row, Terminal};
+use super::{Cell, CellKind, Color, Cursor, Event, Grid, Row, SpareRow, Terminal};
 use std::collections::VecDeque;
 
 #[derive(Clone, Copy)]
@@ -96,7 +96,7 @@ fn change_height(
     cursor: &mut Cursor,
     saved: Option<&mut Cursor>,
     size: Size,
-    spare: Option<&mut Vec<Row>>,
+    spare: Option<&mut Vec<SpareRow>>,
 ) {
     let rows = size.rows as usize;
     let old_rows = grid.rows.len();
@@ -121,7 +121,10 @@ fn change_height(
             pool.truncate(available);
             let reuse = (old_rows - retained).min(available - pool.len());
             if reuse != 0 {
-                pool.extend(grid.rows.drain(old_rows - reuse..));
+                pool.extend(grid.rows.drain(old_rows - reuse..).map(|row| {
+                    let blank = row.cells.palette.is_empty() && row.cells.expanded.get().is_none();
+                    SpareRow { row, blank }
+                }));
             }
         }
         if retained < old_rows {
@@ -169,12 +172,15 @@ fn change_height(
         }
         if pull < rows - old_rows {
             if let Some(pool) = spare {
-                while grid.rows.len() < rows {
-                    let Some(mut row) = pool.pop() else { break };
-                    row.cells.reset(Color::Default);
-                    row.wrapped = false;
-                    grid.rows.push(row);
-                }
+                let count = pool.len().min(rows - grid.rows.len());
+                grid.rows.extend(pool.drain(pool.len() - count..).rev().map(|slot| {
+                    let mut row = slot.row;
+                    if !slot.blank {
+                        row.cells.reset(Color::Default);
+                        row.wrapped = false;
+                    }
+                    row
+                }));
             }
             grid.rows.resize_with(rows, || Row::new(size.cols, Color::Default));
         }
@@ -201,7 +207,7 @@ fn rebuild(
     keep_saved: bool,
     size: Size,
     reflow: bool,
-    spare: Option<&mut Vec<Row>>,
+    spare: Option<&mut Vec<SpareRow>>,
 ) {
     if grid.rows[0].cells.width() == size.cols as usize {
         change_height(grid, history, cursor, keep_saved.then_some(saved), size, spare);

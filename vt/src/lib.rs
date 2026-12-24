@@ -109,6 +109,14 @@ pub struct Row {
     pub wrapped: bool,
 }
 
+// A compact unstyled row that passed the trim check is already blank.
+// Scrollback victims and styled or expanded rows need a reset before reuse.
+#[derive(Debug, PartialEq, Eq)]
+struct SpareRow {
+    row: Row,
+    blank: bool,
+}
+
 impl Row {
     fn new(cols: u16, bg: Color) -> Self {
         Self {
@@ -224,7 +232,7 @@ pub struct Terminal {
     history: VecDeque<Row>,
     budget: HistoryBudget,
     history_added: Option<usize>,
-    spare: Vec<Row>,
+    spare: Vec<SpareRow>,
     dirty: Vec<bool>,
 }
 
@@ -531,13 +539,15 @@ impl Terminal {
                 let capacity = limit as u64;
                 assert!(page > 0 && page <= capacity);
                 let (remaining, spare) = wrap::recycle_page(capacity, page);
-                self.spare.extend(self.history.drain(..spare as usize));
+                self.spare.extend(
+                    self.history.drain(..spare as usize).map(|row| SpareRow { row, blank: false }),
+                );
                 let last = self.history.pop_front().unwrap();
                 self.grid.continued = last.wrapped;
                 debug_assert_eq!(self.history.len() + 1, remaining as usize);
                 last
             } else {
-                self.spare.pop().unwrap_or_else(|| Row::new(self.cols, Color::Default))
+                self.spare.pop().map(|s| s.row).unwrap_or_else(|| Row::new(self.cols, Color::Default))
             };
             wrap::archive_row(&mut self.history, row, replacement);
             if let Some(count) = &mut self.history_added {
