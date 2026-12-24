@@ -9,7 +9,7 @@ The [cross-build workflow](.github/workflows/cross.yml) uses [RattleNative at c6
 
 ## Reproduce on Linux
 
-Start with an empty parent directory, the [native prerequisites](README.md#quick-start), Rustup, and a C toolchain. Run these commands from Ratty.
+Start with an empty parent directory, the [native prerequisites](README.md#quick-start), Rustup with a Linux x86-64 toolchain, Clang with the integrated assembler, GNU patch, and a C toolchain. Run these commands from Ratty.
 
 ```sh
 ./tools/bootstrap.sh
@@ -71,7 +71,31 @@ Use only the synthetic test fixtures from the same run. Real recordings may cont
 
 The stage-one compiler can emit baseline objects and MIR but cannot run a verdict. The cross-build requests these intermediate files without Bazel proof validation and uses the bootstrap link mode. The independent Linux workflow still checks Ratty's contracts, typing, and verdict. That verdict does not certify the two new backends.
 
-The AArch64 backend in this revision supports dynamic trait tables. Darwin uses the original standard library MIR, including the standard panic hook. Neither target requires a source patch.
+The AArch64 backend in this revision supports dynamic trait tables. Darwin uses the original standard library MIR, including the standard panic hook. The executable builds use the unmodified backend. Only the layout export driver uses the extension described below.
+
+## Experimental layout libraries
+
+The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll` and `ratty_layout.lib` for Windows x86-64, and `libratty_layout.dylib` for Apple Silicon. Use the [C header](experiments/layout/ratty_layout.h) with the matching library. The release archive `ratty-layout-experimental.tar.gz` contains all three targets. The five functions have no terminal handles, allocator, or dependencies on the ABI 1 library.
+
+| Export | Result |
+| --- | --- |
+| `ratty_layout_clamp_cursor` | A zero-based column bounded by the new width |
+| `ratty_layout_reflow_span` | The smaller of the remaining and free cell counts |
+| `ratty_layout_resize_row` | An absolute row mapped to the new viewport |
+| `ratty_layout_image_budget` | Unused image bytes, saturating at zero |
+| `ratty_layout_clipped_span` | Length remaining inside an extent from the requested start |
+
+A zero dimension or empty span returns zero. Compile the [C consumer](experiments/layout/smoke.c) on Linux after building from source.
+
+```sh
+cc experiments/layout/smoke.c -Lbuild/cross -lratty_layout -o build/layout-smoke
+LD_LIBRARY_PATH=build/cross build/layout-smoke
+python3 -B experiments/layout/test.py
+```
+
+The [Rattle export driver](experiments/layout/export.rt) reads the same `wrap.rto` and `wrap.rtm` used by replay. On x86-64 it resolves the stack guard to a local trap and rejects other relocations. The [AArch64 extension](experiments/layout/leaf.patch) runs only in the temporary compiler tree after replay and probe compilation. It returns one function after local branch resolution and rejects additional functions or external relocations. The [assembly bridge](experiments/layout/bridge.S) adapts the integer calling conventions and checks the nonempty grid preconditions. Clang assembles the bridge and Rust's bundled LLD links each library. The [linker stub](experiments/layout/libSystem.tbd) names the system library provided by macOS.
+
+Run the [loader checks](experiments/layout/test.py) from the checkout with the target library in `build/cross`. Use `python` on Windows. Each host compares 40,960 calls against independent integer calculations, including empty dimensions and unsigned limits. This experiment is restricted to the five pinned leaf functions. A compiler change requires a new review of registers, stack usage, and relocations. The Linux AnTT verdict covers source contracts only. These libraries have no stable ABI or unwind support.
 
 ## Native input comparison
 

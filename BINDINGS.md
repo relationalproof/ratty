@@ -7,13 +7,14 @@ The [portable workflow](.github/workflows/ports.yml) compiles the same VT source
 | `ratty-abi1-linux-x86_64.tar.gz` | Ubuntu 24.04 x86-64 | C, C++, Rust, Python, Go, PTY |
 | `ratty-abi1-linux-aarch64.tar.gz` | Ubuntu 24.04 ARM64 | Same native binding checks |
 | `ratty-abi1-macos-arm64.tar.gz` | macOS 26 Apple Silicon | Same native binding checks |
+| `ratty-abi1-windows-x86_64.tar.gz` | Windows Server 2025 x86-64 preview | C, Python, ConPTY |
 | `ratty-wasm.tar.gz` | WebAssembly, wasm32 | Node, Python exchange, Chrome with WebGL 2 |
 
-Download the [release](https://github.com/relationalproof/ratty/releases/tag/v0.10.0) for prebuilt libraries. The Rust, Python, and Go packages are source directories in the tagged checkout. All four bindings cover the 23 functions in ABI 1. The [RattleNative replay packages](CROSS.md) run as separate programs.
+Download the [release](https://github.com/relationalproof/ratty/releases/tag/v0.11.0) for prebuilt libraries. The Rust, Python, and Go packages are source directories in the tagged checkout. All four bindings cover the 23 functions in ABI 1. The [RattleNative replay packages](CROSS.md) run as separate programs.
 
-## Windows preview on main
+## Windows preview
 
-The [portable workflow](.github/workflows/ports.yml) publishes a `port-windows-2025` artifact with the tested DLL, import library, and header. The [Windows build guide](ABI.md#windows-x86-64-preview) describes the toolchain and C example. This artifact is separate from the v0.10.0 release. Set `RATTY_LIBRARY` to the absolute DLL path before launching Python.
+The [portable workflow](.github/workflows/ports.yml) publishes a `port-windows-2025` artifact with the tested DLL, import library, and header. The [Windows build guide](ABI.md#windows-x86-64-preview) describes the toolchain and C example. Set `RATTY_LIBRARY` to the absolute DLL path before launching Python.
 
 To repeat the Windows tests, use 64-bit CPython 3.11 or later from the checkout root in PowerShell. The pinned pywinpty wheels are used only by the live ConPTY test.
 

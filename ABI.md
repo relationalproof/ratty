@@ -1,6 +1,6 @@
 # Embedding Ratty from C and C++
 
-Ratty v0.10.0 supports ABI 1 on x86-64 Linux, ARM64 Linux, and Apple Silicon macOS. See the [bindings and release files](BINDINGS.md). The [header](abi/ratty.h) and [export list](abi/v1.symbols) define a separate Ratty interface. Applications using Ghostty handles must adapt their calls. The native Rattle library remains available as `//vt:ratty_vt`.
+Ratty v0.11.0 supports ABI 1 on x86-64 Linux, ARM64 Linux, and Apple Silicon macOS, with a preview for Windows x86-64. See the [bindings and release files](BINDINGS.md). The [header](abi/ratty.h) and [export list](abi/v1.symbols) define a separate Ratty interface. Applications using Ghostty handles must adapt their calls. The native Rattle library remains available as `//vt:ratty_vt`.
 
 ## Build and link
 
@@ -32,7 +32,7 @@ cc -I. example.c -L. -lratty -Wl,-rpath,@loader_path -o example
 
 ## Windows x86-64 preview
 
-The [Windows build](abi/windows.sh) cross-compiles the same VT sources on Linux with rustc, MinGW-w64, and the locked Rust inflater used by WebAssembly. It preserves panic unwinding for the ABI error boundary. The [RattleNative executables](CROSS.md) use a separate toolchain. The pinned Rattle linker produces executables and can import foreign functions. It does not emit Ratty's C DLL.
+The [Windows build](abi/windows.sh) cross-compiles the same VT sources on Linux with rustc, MinGW-w64, and the locked Rust inflater used by WebAssembly. It preserves panic unwinding for the ABI error boundary. The [RattleNative executables](CROSS.md) use a separate toolchain. The pinned Rattle linker produces executables and can import foreign functions. The [experimental layout DLL](CROSS.md#experimental-layout-libraries) exports five scalar operations and has no terminal handles.
 
 After `./tools/bootstrap.sh --coverage-only`, install `gcc-mingw-w64-x86-64` and `llvm` on Ubuntu. Use the same Rust version as above.
 
