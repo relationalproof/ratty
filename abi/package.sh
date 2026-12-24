@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 source abi/platform.sh
 cp ABI.md LICENSE UNICODE-LICENSE.txt abi/example.c abi/v1.symbols "$abi_dir/"
+# Bash 3.2 treats empty arrays as unset under nounset on macOS.
 files=(ABI.md LICENSE UNICODE-LICENSE.txt example.c v1.symbols ratty.h "$library")
 if [[ ${RATTY_ABI_BACKEND:-rustc} == rattle ]]; then
     cp ../rattle/rattle/NOTICE "$abi_dir/RATTLE-NOTICE"
