@@ -22,7 +22,7 @@ CLASSES = ["Other", "CR", "LF", "Control", "Extend", "ZWJ", "SpacingMark", "Prep
            "Regional_Indicator", "L", "V", "T", "LV", "LVT"]
 
 
-def records(name):
+def records(name, *, categories=False):
     path = CACHE / Path(name).name
     if not path.exists():
         path.write_bytes(urlopen(BASE + name, timeout=30).read())
@@ -30,9 +30,9 @@ def records(name):
     if sha256(raw).hexdigest() != FILES[name]:
         raise ValueError(f"Unexpected Unicode data in {path}")
     for line in raw.decode().splitlines():
-        data = line.partition("#")[0].strip()
-        if data:
-            yield data
+        data, _, comment = line.partition("#")
+        if data.strip():
+            yield (data.strip(), comment.split()[0]) if categories else data.strip()
 
 
 props = bytearray(0x110000)
@@ -64,6 +64,15 @@ for i in range(1, len(props)):
             lines.append(f"    (0x{start:x}, 0x{i-1:x}, {props[start]}),")
         start = i
 assert props[-1] == 0
+lines.append("];")
+# Spacing marks, modifier letters, and skin tones can extend a cluster
+# while occupying their own cells when grapheme clustering is disabled.
+lines.append("pub(super) static SPACING_EXTEND: &[(u32, u32)] = &[")
+for record, category in records("auxiliary/GraphemeBreakProperty.txt", categories=True):
+    span, prop = map(str.strip, record.split(";"))
+    if prop == "Extend" and category in ("Mc", "Lm", "Sk"):
+        bounds = span.split("..")
+        lines.append(f"    (0x{int(bounds[0], 16):x}, 0x{int(bounds[-1], 16):x}),")
 lines.append("];")
 lines.append("pub(super) static MODIFIER_BASES: &[(u32, u32)] = &[")
 for record in records("emoji/emoji-data.txt"):

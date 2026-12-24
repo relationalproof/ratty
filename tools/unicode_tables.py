@@ -1,4 +1,4 @@
-"""Build the assigned wide and fullwidth ranges from Unicode 17.0."""
+"""Build the terminal width profile on top of Unicode 17.0."""
 from hashlib import sha256
 from pathlib import Path
 from urllib.request import urlopen
@@ -13,17 +13,32 @@ data = path.read_bytes()
 if sha256(data).hexdigest() != "ea7ce50f3444a050333448dffef1cadd9325af55cbb764b4a2280faf52170a33":
     raise ValueError("Unexpected Unicode width data")
 
-ranges = []
+# The reference also assigns two cells to regional indicators, long
+# dashes, and these additional ranges outside Unicode 17 W and F.
+ranges = [
+    (0x2e3a, 0x2e3b), (0x18cd6, 0x18cda), (0x18d1f, 0x18d20),
+    (0x18e00, 0x19191), (0x191a0, 0x191d2), (0x1b123, 0x1b128),
+    (0x1b168, 0x1b168), (0x1f1ae, 0x1f1ae), (0x1f1e6, 0x1f1ff),
+    (0x1f6d9, 0x1f6d9), (0x1f7da, 0x1f7da), (0x1fa8b, 0x1fa8d),
+    (0x1facc, 0x1facc), (0x1fadd, 0x1fadd), (0x1faeb, 0x1faeb),
+    (0x1faf9, 0x1fafa),
+]
 for line in data.decode().splitlines():
-    fields, _, comment = line.partition("#")
+    fields = line.partition("#")[0]
     if not fields.strip():
         continue
     span, width = map(str.strip, fields.split(";"))
-    if width not in ("W", "F") or comment.split()[0] == "Cn":
+    if width not in ("W", "F"):
         continue
     bounds = span.split("..")
     start, end = int(bounds[0], 16), int(bounds[-1], 16)
-    if ranges and ranges[-1][1] + 1 == start:
+    ranges.append((start, end))
+
+ordered = sorted(ranges)
+ranges = []
+for start, end in ordered:
+    if ranges and start <= ranges[-1][1] + 1:
+        end = max(end, ranges[-1][1])
         start = ranges.pop()[0]
     ranges.append((start, end))
 

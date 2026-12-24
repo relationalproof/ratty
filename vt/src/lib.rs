@@ -11,6 +11,7 @@ pub use clipboard::{Clipboard, ClipboardQuery, KittyClipboard, KittyOperation};
 #[cfg(test)]
 mod breaks;
 mod glyph;
+pub use glyph::codepoint_width;
 mod grapheme;
 pub mod graphics;
 mod history;

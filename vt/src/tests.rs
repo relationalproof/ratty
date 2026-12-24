@@ -2797,3 +2797,41 @@ fn color_scheme_reporting_tracks_negotiation() {
     t.feed(b"\x1bc");
     assert_eq!(t.encode_color_scheme(true), b"");
 }
+
+#[test]
+fn standalone_width_and_legacy_attachments() {
+    for (text, width) in [
+        ("\r\n\u{300}\u{115f}\u{1161}\u{3164}\u{ffa0}\u{1ade}", 0),
+        ("a\u{ad}\u{9be}\u{ff9e}\u{fff9}\u{13430}", 1),
+        ("界🇹🏽\u{2e3a}\u{1f1ae}\u{3fffd}", 2),
+    ] {
+        for ch in text.chars() {
+            assert_eq!(codepoint_width(ch), width);
+        }
+    }
+    let mut t = Terminal::new(8, 2, 0).unwrap();
+    t.feed("\x1b[?2027l❤️⌚︎1️⃣각".as_bytes());
+    let cells = &t.viewport()[0].cells;
+    assert_eq!(cells[0].text, "❤️");
+    assert_eq!(cells[0].kind, CellKind::Single);
+    assert_eq!(cells[1].text, "⌚︎");
+    assert_eq!(cells[1].kind, CellKind::Wide);
+    assert_eq!(cells[3].text, "1\u{20e3}");
+    assert_eq!(cells[4].text, "각");
+    assert_eq!(t.cursor().x, 6);
+    t.feed("\x1b[?2027h❤️".as_bytes());
+    assert!(t.cursor().pending);
+    assert_eq!(t.viewport()[0].cells[7].kind, CellKind::Tail);
+}
+
+#[test]
+fn restoring_cluster_mode_rebuilds_legacy_context() {
+    let mut t = Terminal::new(4, 2, 0).unwrap();
+    t.feed("\x1b[?2027s\x1b[?2027la\u{200b}\x1b[?2027r\u{301}".as_bytes());
+    assert_eq!(t.viewport()[0].cells[0].text, "a\u{200b}\u{301}");
+    t.feed("\x1b[?2027l☝️👩️".as_bytes());
+    assert_eq!(t.viewport()[0].cells[1].text, "☝");
+    assert_eq!(t.viewport()[0].cells[2].text, "👩");
+    t.feed("\u{301}".repeat(100).as_bytes());
+    assert_eq!(t.viewport()[0].cells[2].text.len(), 128);
+}

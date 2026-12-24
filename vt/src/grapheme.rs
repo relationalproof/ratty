@@ -40,7 +40,17 @@ impl GraphemeState {
 
     /// Return true when a boundary precedes this scalar, including at start.
     pub fn push(&mut self, ch: char) -> bool {
+        self.push_properties(properties(ch))
+    }
+
+    // Legacy cells can contain format controls attached while DEC 2027
+    // was off. Treat them as ordinary bases when rebuilding display context.
+    pub(super) fn push_cell(&mut self, ch: char) {
         let p = properties(ch);
+        self.push_properties(if p & 15 == CONTROL { OTHER } else { p });
+    }
+
+    fn push_properties(&mut self, p: u8) -> bool {
         let class = p & 15;
         let boundary = match (self.previous, class) {
             (CR, LF) => false,

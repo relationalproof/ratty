@@ -10,8 +10,30 @@ fn contains(ranges: &[(u32, u32)], ch: char) -> bool {
     i < ranges.len() && ranges[i].0 <= cp
 }
 
-fn regional(c: char) -> bool {
-    (0x1f1e6..=0x1f1ff).contains(&(c as u32))
+fn zero_width(ch: char, class: u8) -> bool {
+    match class {
+        EXTEND => !contains(SPACING_EXTEND, ch),
+        CONTROL => !matches!(ch as u32, 0xad | 0xfff9..=0xfffb | 0x13430..=0x1343f),
+        CR | LF | ZWJ | V | T => true,
+        // Hangul fillers and additional zero-width positions in the
+        // reference profile outside the Unicode 17 combining ranges.
+        _ => matches!(ch as u32,
+            0x115f | 0x3164 | 0xffa0 | 0x05c8..=0x05c9 | 0x0b53..=0x0b54
+            | 0x1ade..=0x1adf | 0x1aec..=0x1af0 | 0x10ecb..=0x10ecf
+            | 0x10ef0..=0x10ef9 | 0x11df0 | 0x1d127..=0x1d128 | 0x1d25b..=0x1d25c),
+    }
+}
+
+/// Return the standalone terminal width of a scalar in cells. A grapheme
+/// containing this scalar can have a different width on the screen.
+pub fn codepoint_width(ch: char) -> u8 {
+    if zero_width(ch, properties(ch) & 15) {
+        0
+    } else if contains(tables::WIDE, ch) {
+        2
+    } else {
+        1
+    }
 }
 
 // These wide ranges contain no combining or spacing marks.
@@ -60,19 +82,21 @@ impl Terminal {
             return false;
         }
         let class = properties(ch) & 15;
-        if class == CONTROL {
-            return true;
-        }
-        // The display profile renders an unattached emoji modifier as a
-        // wide glyph. UAX #29 still classifies the scalar as Extend.
-        let modifier = ('\u{1f3fb}'..='\u{1f3ff}').contains(&ch);
-        let zero = !modifier && matches!(class, EXTEND | ZWJ);
         let enabled = self.modes.contains(&2027);
+        // Grapheme break properties and standalone display widths differ.
+        // Some extending scalars occupy a cell, while Hangul medial and
+        // trailing Jamo are zero-width even outside a syllable.
+        let zero = zero_width(ch, class);
+        if enabled && class == CONTROL {
+            return zero;
+        }
+        let modifier = ('\u{1f3fb}'..='\u{1f3ff}').contains(&ch);
         if !enabled && !zero {
             return false;
         }
         let y = self.cursor.y as usize;
-        let end = self.cursor.x as usize + self.cursor.pending as usize;
+        let pending = self.cursor.pending && (enabled || self.autowrap);
+        let end = self.cursor.x as usize + pending as usize;
         if end == 0 {
             return zero;
         }
@@ -86,6 +110,23 @@ impl Terminal {
         if matches!(base.kind, CellKind::Blank | CellKind::Padding) {
             return zero;
         }
+        let selector = matches!(ch, '\u{fe0e}' | '\u{fe0f}');
+        if !enabled {
+            // Legacy width attaches zero-width scalars without remeasuring
+            // the cell. Only pictographs outside the modifier-base class
+            // accept a presentation selector in this mode.
+            if selector {
+                let first = base.text.chars().next().unwrap();
+                if properties(first) & 16 == 0 || contains(MODIFIER_BASES, first) {
+                    return true;
+                }
+            }
+            if base.text.len() + ch.len_utf8() <= 128 {
+                row.cells[x].text.push(ch);
+                self.dirty[y] = true;
+            }
+            return true;
+        }
         if modifier && !contains(MODIFIER_BASES, base.text.chars().last().unwrap()) {
             return false;
         }
@@ -93,12 +134,11 @@ impl Terminal {
         // edits, and resize. The storage limit bounds the amount of work.
         let mut state = GraphemeState::new();
         for c in base.text.chars() {
-            state.push(c);
+            state.push_cell(c);
         }
         if state.push(ch) {
-            return false;
+            return zero;
         }
-        let selector = matches!(ch, '\u{fe0e}' | '\u{fe0f}');
         if selector {
             let previous = base.text.chars().last().unwrap() as u32;
             if VARIANTS.binary_search(&previous).is_err() {
@@ -204,7 +244,7 @@ impl Terminal {
         if ch.is_control() || self.join(ch) {
             return;
         }
-        let wide = !ch.is_ascii() && (regional(ch) || contains(tables::WIDE, ch));
+        let wide = !ch.is_ascii() && contains(tables::WIDE, ch);
         let c = self.cursor;
         if wide && self.cols == 1 {
             self.print_scalar('�', false);
