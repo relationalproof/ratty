@@ -423,6 +423,16 @@ static bool read_text(void *ctx, GhosttyString mime, GhosttyWriter writer) {
          writer.write(writer.userdata, text->ptr, text->len);
 }
 
+static void selection_points(Probe *p, const GhosttySelection *selection) {
+  for (int j = 0; j < 2; ++j) {
+    GhosttyPointCoordinate pt;
+    CHECK(ghostty_terminal_point_from_grid_ref(p->t, j ? &selection->end : &selection->start,
+                                              GHOSTTY_POINT_TAG_SCREEN, &pt));
+    word(p, pt.x);
+    word(p, pt.y);
+  }
+}
+
 // Exercise incremental search independently of the blocking count query.
 // Walk past both ends with scrolling disabled so later probes see the same grid.
 static void search_ranges(Probe *p, GhosttySearch search) {
@@ -452,13 +462,7 @@ static void search_ranges(Probe *p, GhosttySearch search) {
       if (written != 2 || index >= count)
         abort();
       word(p, index);
-      for (int j = 0; j < 2; ++j) {
-        GhosttyPointCoordinate pt;
-        CHECK(ghostty_terminal_point_from_grid_ref(p->t, j ? &match.end : &match.start,
-                                                  GHOSTTY_POINT_TAG_SCREEN, &pt));
-        word(p, pt.x);
-        word(p, pt.y);
-      }
+      selection_points(p, &match);
     }
   }
 }
@@ -613,6 +617,28 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     ghostty_search_free(search);
     n = (size_t)snprintf((char *)buf, sizeof buf, "%zu", count);
     break;
+  }
+  case 'A': {
+    GhosttySelection selection;
+    GhosttyResult result;
+    if (len == 1) {
+      result = ghostty_terminal_select_all(p->t, &selection);
+    } else if (len == 3) {
+      GhosttyTerminalSelectLineOptions options = GHOSTTY_INIT_SIZED(GhosttyTerminalSelectLineOptions);
+      GhosttyPoint point = {.tag = GHOSTTY_POINT_TAG_SCREEN,
+                            .value.coordinate = {data[1], data[2]}};
+      CHECK(ghostty_terminal_grid_ref(p->t, point, &options.ref));
+      result = ghostty_terminal_select_line(p->t, &options, &selection);
+    } else {
+      abort();
+    }
+    if (result == GHOSTTY_NO_VALUE)
+      return;
+    CHECK(result);
+    p->out = out;
+    selection_points(p, &selection);
+    p->out = NULL;
+    return;
   }
   case 'O':
   case 'T': {

@@ -91,6 +91,8 @@
     "ghostty_terminal_paste",
     "ghostty_terminal_point_from_grid_ref",
     "ghostty_terminal_resize",
+    "ghostty_terminal_select_all",
+    "ghostty_terminal_select_line",
     "ghostty_terminal_selection_contains",
     "ghostty_terminal_selection_equal",
     "ghostty_terminal_selection_order",

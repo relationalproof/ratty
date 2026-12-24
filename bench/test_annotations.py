@@ -1,7 +1,7 @@
 """Compare clipboard callbacks, cell annotations, selections, and search."""
 import unittest
 
-from probes import session
+from probes import decode, session
 
 
 class Annotations(unittest.TestCase):
@@ -55,6 +55,22 @@ class Annotations(unittest.TestCase):
                 for rect in [0, 1]:
                     request = bytes([84, x, y, x2, y2, rect])
                     self.assertEqual(a(request, host_input=True)[2], b(request, host_input=True)[2], request)
+
+    def test_logical_selection(self):
+        with session("ratty", 1000) as a, session("ghostty", 1000) as b:
+            cols = 8
+            for command in [(8, 3), b"    ", " abc界e\u0301f  \r\n".encode(),
+                            "   \r\nxyz\r\n  界".encode(), (5, 3), (10, 3),
+                            b"\x1b[?1049h  abc", b"\x1b[?1049l", b"\x1bc"]:
+                if isinstance(command, tuple):
+                    cols = command[0]
+                frame = a(command)[2]
+                self.assertTrue(frame == b(command)[2], command)
+                rows = decode(frame, cols=cols, rows=3)["history"] + 3
+                requests = [b"A"] + [bytes([65, x, y]) for y in range(rows) for x in range(cols)]
+                for request in requests:
+                    self.assertEqual(a(request, host_input=True)[2],
+                                     b(request, host_input=True)[2], (command, request))
 
     def test_selection_geometry(self):
         with session("ratty", 1000) as a, session("ghostty", 1000) as b:

@@ -143,6 +143,13 @@ impl Engine {
         }
     }
 
+    fn selection_points(out: &mut Vec<u8>, selection: Selection) {
+        for point in [selection.start, selection.end] {
+            out.extend_from_slice(&(point.column as u32).to_le_bytes());
+            out.extend_from_slice(&(point.row as u32).to_le_bytes());
+        }
+    }
+
     fn input(&mut self, data: &[u8], out: &mut Vec<u8>) {
         match data[0] {
             b'U' => {
@@ -251,10 +258,7 @@ impl Engine {
                         let index = if reverse { count - 1 - i % count } else { i % count };
                         let hit = hits[count - 1 - index];
                         out.extend_from_slice(&(index as u32).to_le_bytes());
-                        for point in [hit.start, hit.end] {
-                            out.extend_from_slice(&(point.column as u32).to_le_bytes());
-                            out.extend_from_slice(&(point.row as u32).to_le_bytes());
-                        }
+                        Self::selection_points(out, hit);
                     }
                 }
             }
@@ -262,6 +266,19 @@ impl Engine {
                 let needle = std::str::from_utf8(&data[1..]).unwrap();
                 let count = self.0.search(needle, usize::MAX).len();
                 out.extend_from_slice(count.to_string().as_bytes());
+            }
+            b'A' => {
+                let range = if data.len() == 1 {
+                    self.0.select_all()
+                } else {
+                    self.0.select_line(TextPoint {
+                        column: data[1] as u16,
+                        row: data[2] as usize,
+                    })
+                };
+                if let Some(selection) = range {
+                    Self::selection_points(out, selection);
+                }
             }
             b'T' | b'O' => {
                 let point = |i: usize| TextPoint {
