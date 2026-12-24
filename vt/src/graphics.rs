@@ -143,55 +143,51 @@ fn scaled(pixels: u32, numerator: u32, denominator: u32) -> u32 {
 
 fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Draw {
     let (cw, ch) = metrics(t);
-    let (x, y) = (c.get(b'x').min(img.width), c.get(b'y').min(img.height));
-    let w = if x == img.width {
+    // Decode the placement once per draw. Walking backward preserves
+    // Command::get's first-match behavior for a restored command.
+    let mut d = Draw::default();
+    for &(key, value) in c.0.iter().rev() {
+        let n = value as u32;
+        match key {
+            b'x' => d.source_x = n.min(img.width),
+            b'y' => d.source_y = n.min(img.height),
+            b'w' => d.source_width = n,
+            b'h' => d.source_height = n,
+            b'X' => d.offset_x = n.min(cw - 1),
+            b'Y' => d.offset_y = n.min(ch - 1),
+            b'c' => d.columns = n,
+            b'r' => d.rows = n,
+            b'U' => d.virtual_image = n == 1,
+            b'p' => d.placement = n,
+            b'z' => d.z = n as i32,
+            _ => {}
+        }
+    }
+    d.source_width = if d.source_x == img.width {
         0
     } else {
-        wrap::source_span(c.get(b'w'), img.width - x)
+        wrap::source_span(d.source_width, img.width - d.source_x)
     };
-    let h = if y == img.height {
+    d.source_height = if d.source_y == img.height {
         0
     } else {
-        wrap::source_span(c.get(b'h'), img.height - y)
+        wrap::source_span(d.source_height, img.height - d.source_y)
     };
-    let ox = c.get(b'X').min(cw - 1);
-    let oy = c.get(b'Y').min(ch - 1);
-    let (cols, rows) = (c.get(b'c'), c.get(b'r'));
-    let mut width = cols.saturating_mul(cw).saturating_sub(ox);
-    let mut height = rows.saturating_mul(ch).saturating_sub(oy);
-    if cols == 0 && rows == 0 {
-        width = w;
-        height = h;
-    } else if cols == 0 {
-        width = scaled(height, w, h);
-    } else if rows == 0 {
-        height = scaled(width, h, w);
-    }
-    let fixed = cols > 0 && rows > 0;
-    Draw {
-        virtual_image: c.get(b'U') == 1,
-        placement: c.get(b'p'),
-        z: c.get(b'z') as i32,
-        columns: if fixed {
-            cols
+    d.width = d.columns.saturating_mul(cw).saturating_sub(d.offset_x);
+    d.height = d.rows.saturating_mul(ch).saturating_sub(d.offset_y);
+    if d.columns == 0 || d.rows == 0 {
+        if d.columns == 0 && d.rows == 0 {
+            d.width = d.source_width;
+            d.height = d.source_height;
+        } else if d.columns == 0 {
+            d.width = scaled(d.height, d.source_width, d.source_height);
         } else {
-            width.saturating_add(ox).div_ceil(cw)
-        },
-        rows: if fixed {
-            rows
-        } else {
-            height.saturating_add(oy).div_ceil(ch)
-        },
-        offset_x: ox,
-        offset_y: oy,
-        width,
-        height,
-        source_x: x,
-        source_y: y,
-        source_width: w,
-        source_height: h,
-        ..Draw::default()
+            d.height = scaled(d.width, d.source_height, d.source_width);
+        }
+        d.columns = d.width.saturating_add(d.offset_x).div_ceil(cw);
+        d.rows = d.height.saturating_add(d.offset_y).div_ceil(ch);
     }
+    d
 }
 
 impl Bank {
@@ -264,10 +260,11 @@ impl Bank {
             }
         }
         for (p, d) in self.placements.iter().zip(&mut draws) {
+            let max_depth = if relative { 8 } else { 0 };
             let mut location = position(p.pin);
             let mut cmd = &p.cmd;
             let (mut dx, mut dy) = (0i64, 0i64);
-            for _ in 0..8 {
+            for _ in 0..max_depth {
                 let key = (cmd.get(b'P'), cmd.get(b'Q'));
                 if key.0 == 0 {
                     break;
