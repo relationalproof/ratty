@@ -1,10 +1,11 @@
 """Alternate two native Ratty builds on one CPU, checking identical outputs."""
 import argparse
 from hashlib import sha256
+from math import ceil
 import json
 import os
 from pathlib import Path
-from statistics import median
+from statistics import median, quantiles
 from unittest.mock import patch
 
 import resize_bench
@@ -12,6 +13,26 @@ import resize_bench
 from graphics_bench import SCENES, scene
 from measure import MIB, workloads
 from probes import ENGINES, ROOT, run
+
+
+def height_transitions(sizes, trials):
+    """Summarize each step of a repeated resize cycle after warm-up."""
+    result = []
+    for index, size in enumerate(sizes):
+        # Each trial is paired before aggregating. Pooling observations across
+        # releases or directions would mix distinct sources of latency.
+        timings = {role: [sorted(t[role]["height_ns"][index::len(sizes)]) for t in trials]
+                   for role in ("current", "previous")}
+        step = dict(before=sizes[index - 1], after=size)
+        for name, percentile in (("p50", median), ("p95", lambda values: values[ceil(0.95 * len(values)) - 1])):
+            current = [percentile(v) for v in timings["current"]]
+            previous = [percentile(v) for v in timings["previous"]]
+            changes = [100 * (new / old - 1) for new, old in zip(current, previous, strict=True)]
+            q1, mid, q3 = quantiles(changes, n=4, method="inclusive")
+            step[name] = dict(current_ns=median(current), previous_ns=median(previous),
+                              change_pct=mid, q1_pct=q1, q3_pct=q3)
+        result.append(step)
+    return result
 
 
 def focused(versions, pairs):
@@ -43,6 +64,7 @@ def focused(versions, pairs):
                    static_p50=change(lambda t: t["static_ns"]["p50"]),
                    static_p95=change(lambda t: t["static_ns"]["p95"]))
     return dict(change_pct=changes, trials=trials, static_sha256=outputs.pop(),
+                height_transitions=height_transitions(sizes, trials),
                 height_sha256=result["sha256"], sizes=sizes)
 
 

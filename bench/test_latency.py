@@ -4,7 +4,7 @@ import unittest
 
 from latency import KEYS, measure, streams
 from probes import ENGINES, decode, session
-from paired import focused
+from paired import focused, height_transitions
 from raster import Canvas, rgb
 
 
@@ -23,6 +23,21 @@ class TestFrames(unittest.TestCase):
             for role in ("previous", "current"):
                 self.assertEqual(len(trial[role]["height_ns"]), 93)
                 self.assertGreater(trial[role]["static_ns"]["p95"], 0)
+
+    def test_height_percentiles_keep_directions_and_pairs_separate(self):
+        sizes = [(96, 16), (96, 40), (96, 26)]
+        trials = []
+        for scale in (1, 2):
+            current = [v for i in range(1, 32) for v in (i * scale, 5, 20)]
+            previous = [v for i in range(1, 32) for v in (i, 10, 20)]
+            trials.append(dict(current=dict(height_ns=current), previous=dict(height_ns=previous)))
+        shrink, grow, restore = height_transitions(sizes, trials)
+        self.assertEqual((shrink["before"], shrink["after"]), (sizes[-1], sizes[0]))
+        self.assertEqual(shrink["p50"]["previous_ns"], 16)
+        self.assertEqual(shrink["p95"], dict(current_ns=45, previous_ns=30, change_pct=50,
+                                            q1_pct=25, q3_pct=75))
+        self.assertEqual(grow["p50"]["change_pct"], -50)
+        self.assertEqual(restore["p95"]["change_pct"], 0)
 
     def test_incremental_paint_matches_fresh_canvas(self):
         blocks = [b"\x1b[1;3;31;44mHello", b"\x1b[2;5H", "界e\u0301".encode(),
