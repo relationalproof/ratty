@@ -19,7 +19,7 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 
 **v0.19.0 fixes Kitty frame deletion during playback.** [Animation tests](bench/test_oracles.py) compare images and timer deadlines at 7,608 checkpoints, including concurrent playback across snapshot restores. The [CPU compositor](GRAPHICS.md) now advances through a scaled source row with integer additions. ABI 1 and [snapshot versions 1 through 4](SNAPSHOT.md#migrating-between-releases) remain compatible.
 
-[Unicode checks](TESTING.md#unicode-conformance) match libghostty-vt 1.0.0 on all 1,112,064 standalone scalar widths and replay 766 segmentation vectors in both display modes at three cursor positions. The probes also compare 1,308 interrupted Unicode sequences before and after a Ratty restore. [AnTT](TESTING.md#native-rattle) checks 47 function contracts. The [hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) use 22 native Rattle operations on Linux x86-64, Windows x86-64, and Apple Silicon.
+[Unicode checks](TESTING.md#unicode-conformance) match libghostty-vt 1.0.0 on all 1,112,064 standalone scalar widths and replay 766 segmentation vectors in both display modes at three cursor positions. The probes also compare 1,308 interrupted Unicode sequences before and after a Ratty restore. [AnTT](TESTING.md#native-rattle) checks 49 function contracts. The [hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) use 24 native Rattle operations on Linux x86-64, Windows x86-64, and Apple Silicon.
 
 The [public reference adapter](COMPATIBILITY.md) calls 208 of 214 libghostty-vt functions (97.2%). This measures API coverage. The feature matrix describes the behavior tested for each feature and the remaining limits.
 

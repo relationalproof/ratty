@@ -157,6 +157,12 @@ BODY("select_frame.bin")
 ENTRY restart_clock
 BODY("restart_clock.bin")
 
+ENTRY next_placement
+BODY("next_placement.bin")
+
+ENTRY placement_rank
+BODY("placement_rank.bin")
+
 9:
 EMPTY
 ret

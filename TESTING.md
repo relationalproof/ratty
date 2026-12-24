@@ -34,7 +34,7 @@ To check an older Linux x86-64 ABI 1 package, extract the trusted library and ru
 RATTY_LIBRARY=/path/to/libratty.so.1 python3 -B tests/abi_checkpoints.py --round-trip-only --cases 5000 --seed 20261224
 ```
 
-[Cross-platform exchanges](tests/exchange.py) send 96 replay snapshots per destination from Linux to Windows and macOS. The destination checks its own serialization against the received bytes, resizes the terminal, consumes additional input, and returns a second snapshot. Linux checks all returned bytes and compares both the final snapshot and styled cell dump against replay without the second checkpoint. See [the cross-build guide](CROSS.md#exchange-snapshots) for the commands.
+[Cross-platform exchanges](tests/exchange.py) send 97 replay snapshots per destination from Linux to Windows and macOS. The destination checks its own serialization against the received bytes, resizes the terminal, consumes additional input, and returns a second snapshot. Linux checks all returned bytes and compares both the final snapshot and styled cell dump against replay without the second checkpoint. See [the cross-build guide](CROSS.md#exchange-snapshots) for the commands.
 
 [Native tests](vt/src/tests.rs) restore between bytes of UTF-8, OSC, CSI, DCS, and APC streams. They check queued events, both screens, history, and resize after restoration. Tests also truncate and mutate images, recomputing checksums to exercise the inner decoder. [Replay tests](tests/replay.py) resume in separate processes at every split of a mixed stream and check the [version 1 fixture](tests/fixtures/replay-v1.hex).
 
@@ -76,7 +76,7 @@ RATTY_GRAPHICS_SEED=20261222 RATTY_GRAPHICS_CASES=1000 python3 -B bench/test_gra
 
 The [hosted Rattle workflow](.github/workflows/native.yml) runs ABI 1 checks on Linux x86-64 with `RATTY_ABI_BACKEND=rattle`, including calls on foreign threads and 5,000 cross-process snapshot handoffs. See the [reproduction steps](ABI.md#hosted-rattle-on-linux-x86-64).
 
-Run `./abi/check.sh` after the [host prerequisites](ABI.md#build-and-link). It verifies all 23 exported names, checks C struct layouts, exercises the shared library with the three v0.7.0 snapshot fixtures, and builds and runs the example as C and C++. The [strict job](check.sh) also runs [the ctypes adapter](bench/abi_input.py) against libghostty-vt for the same 138,120 input events as the native probe. The two counts are separate executions of one corpus. The shared source coverage table excludes the C glue and ABI layer.
+Run `./abi/check.sh` after the [host prerequisites](ABI.md#build-and-link). It verifies all 23 exported names, checks C struct layouts, exercises the shared library with the five fixtures for versions 1 through 5, and builds and runs the example as C and C++. The [strict job](check.sh) also runs [the ctypes adapter](bench/abi_input.py) against libghostty-vt for the same 138,120 input events as the native probe. The two counts are separate executions of one corpus. The shared source coverage table excludes the C glue and ABI layer.
 
 ## Host input comparisons
 

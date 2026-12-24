@@ -36,6 +36,9 @@ int main(void) {
   assert(ratty_layout_complete_loop(UINT32_MAX) == UINT32_MAX);
   assert(!ratty_layout_loops_exhausted(UINT32_MAX, 0));
   assert(ratty_layout_loops_exhausted(3, 3));
+  assert(ratty_layout_next_placement(UINT32_MAX) == 0);
+  assert(ratty_layout_placement_rank(0, UINT32_MAX) == UINT64_C(8589934591));
+  assert(ratty_layout_placement_rank(UINT32_MAX, 0) < ratty_layout_placement_rank(0, 0));
   assert(ratty_layout_placement_offset(UINT32_MAX, 8) == 7);
   assert(ratty_layout_select_frame(1, 3, 3) == 2);
   assert(ratty_layout_select_frame(1, 4, 3) == 1);

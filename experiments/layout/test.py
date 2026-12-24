@@ -64,6 +64,9 @@ class Layout(unittest.TestCase):
         self.check("frame_elapsed", 32, 2, lambda previous, delta: min(top, previous + delta))
 
     def test_placement_and_playback_requests(self):
+        self.check("next_placement", 32, 1, lambda current: (current + 1) % 2**32)
+        self.check("placement_rank", 32, 2, lambda named, internal: named or 2**32 + internal,
+                   ctypes.c_uint64)
         self.check("placement_offset", 32, 2, lambda offset, cell: max(0, min(offset, cell - 1)))
         self.check("select_frame", 32, 3, lambda current, frame, count:
                    frame - 1 if 1 <= frame <= count else current)
