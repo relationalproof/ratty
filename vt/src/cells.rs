@@ -147,19 +147,19 @@ impl Cells {
 
     /// Erase a nonempty compact range and both halves of any split pair.
     /// Fall back to the expanded path when a new palette slot is unavailable.
-    pub(super) fn erase(&mut self, mut start: usize, mut end: usize, bg: Color) -> bool {
+    pub(super) fn erase(&mut self, start: usize, end: usize, bg: Color) -> bool {
         let Some(blank) = self.tag(Style {
             bg,
             ..Style::plain()
         }) else {
             return false;
         };
-        if self.codes[start] & TAIL != 0 {
-            start -= 1;
-        }
-        if self.codes[end - 1] & WIDE != 0 {
-            end += 1;
-        }
+        let start = wrap::erase_start(start as u16, self.codes[start] & TAIL != 0) as usize;
+        let end = wrap::erase_end(
+            end as u16,
+            self.codes.len() as u16,
+            self.codes[end - 1] & WIDE != 0,
+        ) as usize;
         self.codes[start..end].fill(blank);
         true
     }

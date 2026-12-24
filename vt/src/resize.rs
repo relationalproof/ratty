@@ -134,13 +134,16 @@ fn change_height(
                 // discard the entire old history and part of the viewport.
                 if first > size.limit {
                     let drop = (first - size.limit).div_ceil(size.page) * size.page;
-                    let skip = drop.saturating_sub(previous);
+                    assert!(drop <= first);
+                    let (retired, skipped) =
+                        wrap::height_eviction(previous as u64, moved as u64, drop as u64);
+                    let skip = skipped as usize;
                     grid.continued = if skip == 0 {
                         history[drop - 1].wrapped
                     } else {
                         grid.rows[skip - 1].wrapped
                     };
-                    let count = drop.min(previous);
+                    let count = retired as usize;
                     assert!(count <= history.len());
                     wrap::evict_rows(history, count);
                     history.extend(grid.rows.drain(..moved).skip(skip));
@@ -278,19 +281,22 @@ fn rebuild(
             out.append(row);
             continue;
         }
-        let mut end = if row.wrapped {
+        let content = if row.wrapped {
             old_cols
         } else {
             row.cells.content_len()
         };
         // A cursor in empty space is a real position, including the first
         // blank just past the last printed character.
-        if y == active {
-            end = end.max(cursor.x as usize + 1);
-        }
-        if y == saved_row {
-            end = end.max(saved.x as usize + 1);
-        }
+        let end = if y == active || y == saved_row {
+            wrap::reflow_extent(
+                content as u16,
+                if y == active { cursor.x + 1 } else { 0 },
+                if y == saved_row { saved.x + 1 } else { 0 },
+            ) as usize
+        } else {
+            content
+        };
         // Reuse a complete hard line when neither edge needs wrapping.
         if out.x == 0 && !row.wrapped && end <= cols {
             if y == active {
