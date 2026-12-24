@@ -11,7 +11,7 @@ from replay import ROOT, run
 
 sys.path.insert(0, str(ROOT / "bindings/python"))
 os.environ.setdefault("RATTY_LIBRARY", str(ROOT / "build/abi/libratty.so.1"))
-from ratty import Terminal, pty_replies
+from ratty import READER_VERSION, Terminal, pty_replies
 
 # Keep OSC 7501 out of the generated stream. The CLI owns its status counter.
 OPERATIONS = ATOMS + [
@@ -42,11 +42,16 @@ def main():
     parser.add_argument("--cases", type=int, default=512)
     parser.add_argument("--round-trip-only", action="store_true",
                         help="Check snapshot exchange without asking the ABI to interpret new VT bytes.")
+    parser.add_argument("--legacy-reader", type=int, choices=range(1, 5),
+                        help="Require a specific older reader and verify its rejections separately.")
     args = parser.parse_args()
+    if args.legacy_reader is not None and (not args.round_trip_only or READER_VERSION != args.legacy_reader):
+        parser.error("--legacy-reader requires --round-trip-only and a matching ABI reader")
     if args.cases < 1:
         parser.error("Expected a positive case count")
     rng = Random(args.seed)
     versions = Counter()
+    rejected = Counter()
     for index in range(args.cases):
         data = b"".join(rng.choices(OPERATIONS, k=45))
         cols, rows = rng.randint(1, 16), rng.randint(1, 8)
@@ -57,6 +62,20 @@ def main():
         try:
             frame = run(data[:start], "--snapshot", "--image-limit", limit, *dims)
             if args.round_trip_only:
+                required = struct.unpack_from("<H", frame, HEADER.size + 8)[0]
+                if args.legacy_reader is not None and required > READER_VERSION:
+                    try:
+                        with Terminal.restore(frame[HEADER.size:]):
+                            raise AssertionError("The old reader accepted a newer format")
+                    except ValueError as error:
+                        if str(error) != "Ratty status 2":
+                            raise
+                    # The sender must still be able to finish the session.
+                    resumed = run(frame + data[start:], "--restore", "--dump")
+                    if resumed != run(data, "--dump", "--image-limit", limit, *dims):
+                        raise AssertionError("Resuming after a version rejection changed the dump")
+                    rejected[required] += 1
+                    continue
                 # Isolate wire compatibility from fixes to VT behavior between releases.
                 with Terminal.restore(frame[HEADER.size:]) as term:
                     image = term.snapshot(1 << 20)
@@ -80,7 +99,9 @@ def main():
             print(f"seed={args.seed} {index=} {dims=} {limit=} {size=} {start=} {stop=} hex={data.hex()}")
             raise
     kind = "ABI round trips" if args.round_trip_only else "ABI checkpoints"
-    print(f"{args.cases} {kind} matched (seed {args.seed}, versions {dict(versions)})")
+    if rejected:
+        print(f"{sum(rejected.values())} expected version rejections (versions {dict(rejected)})")
+    print(f"{sum(versions.values())} {kind} matched (seed {args.seed}, versions {dict(versions)})")
 
 
 if __name__ == "__main__":
