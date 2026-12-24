@@ -26,6 +26,9 @@ if [[ -n ${hybrid_object:-} ]]; then
     test -s "$hybrid_object" || { echo "Build $hybrid_object with tools/cross.sh first" >&2; exit 1; }
     cp experiments/layout/hybrid.rs "$out/"
     wrap_source=$out/hybrid.rs
+    # Xcode nm reads embedded LLVM bitcode before native symbols. The host
+    # and Rust LLVM versions can differ, and this build does not use LTO.
+    common+=(-C embed-bitcode=no)
 fi
 rustc "${common[@]}" "${profile[@]}" --crate-name wrap --crate-type rlib "$wrap_source" -o "$out/libwrap.rlib"
 if [[ ${wasm:-false} == true || ${windows:-false} == true ]]; then
