@@ -2782,3 +2782,18 @@ fn word_selection_stops_at_unowned_spacers() {
     assert_eq!(t.select_word(at(0, 3)), None);
     assert_eq!(t.select_word(at(1, 3)), None);
 }
+
+#[test]
+fn color_scheme_reporting_tracks_negotiation() {
+    let mut t = Terminal::new(8, 3, 0).unwrap();
+    assert_eq!(t.encode_color_scheme(true), b"");
+    t.feed(b"\x1b[?2031h");
+    assert_eq!(t.encode_color_scheme(false), b"\x1b[?997;2n");
+    assert_eq!(t.encode_color_scheme(true), b"\x1b[?997;1n");
+    t.feed(b"\x1b[?2031s\x1b[?2031l");
+    assert_eq!(t.encode_color_scheme(false), b"");
+    t.feed(b"\x1b[?2031r");
+    assert_eq!(t.encode_color_scheme(true), b"\x1b[?997;1n");
+    t.feed(b"\x1bc");
+    assert_eq!(t.encode_color_scheme(true), b"");
+}

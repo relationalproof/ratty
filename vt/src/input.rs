@@ -20,6 +20,17 @@ pub const CAPS_LOCK: u8 = 16;
 pub const NUM_LOCK: u8 = 32;
 
 impl Terminal {
+    /// Report a host theme change only when DEC mode 2031 is enabled.
+    pub fn encode_color_scheme(&self, dark: bool) -> &'static [u8] {
+        if !self.modes.contains(&2031) {
+            b""
+        } else if dark {
+            b"\x1b[?997;1n"
+        } else {
+            b"\x1b[?997;2n"
+        }
+    }
+
     pub fn encode_focus(&self, focused: bool) -> &'static [u8] {
         if !self.modes.contains(&1004) {
             b""
