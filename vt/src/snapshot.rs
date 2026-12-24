@@ -6,7 +6,7 @@ use parser::State;
 use std::sync::Arc;
 
 use graphics::kitty::{Command, Engine, Image, Placement};
-pub const SNAPSHOT_VERSION: u16 = 3;
+pub const SNAPSHOT_VERSION: u16 = 4;
 const MAGIC: &[u8] = b"RATTYVT\0";
 const LIMIT: usize = 128 << 20;
 
@@ -534,6 +534,9 @@ impl Terminal {
     pub fn snapshot_version(&self) -> u16 {
         match &self.rasters {
             None => 1,
+            Some(engine) if engine.banks.iter().any(|bank| {
+                bank.images.iter().any(|image| image.completed != 0)
+            }) => 4,
             Some(engine) if engine.sixel == graphics::SixelDecoder::default() => 2,
             Some(_) => 3,
         }
@@ -613,6 +616,13 @@ impl Terminal {
             if version >= 3 {
                 for color in &e.sixel.0 {
                     w.data.extend_from_slice(&color[..3]);
+                }
+            }
+            if version >= 4 {
+                for bank in &e.banks {
+                    for image in &bank.images {
+                        w.number(image.completed);
+                    }
                 }
             }
         }
@@ -815,6 +825,13 @@ impl Reader<'_> {
                     color[..3].copy_from_slice(self.take(3)?);
                 }
             }
+            if version >= 4 {
+                for bank in &mut engine.banks {
+                    for image in &mut bank.images {
+                        image.completed = self.number()?;
+                    }
+                }
+            }
             Some(Box::new(engine))
         } else {
             None
@@ -981,6 +998,7 @@ impl Reader<'_> {
                     elapsed,
                     state,
                     loops,
+                    completed: 0,
                 });
             }
             let count = self.word()?;

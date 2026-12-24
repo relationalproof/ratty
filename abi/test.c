@@ -47,15 +47,22 @@ static void migrate(unsigned version) {
     OK(ratty_v1_events(t, &b));
     const char *tail = version == 3 ? "\0\6\6\0\0\0\x1b[2;4R" : "\0\6\6\0\0\0\x1b[1;3R";
     assert(b.len >= 12 && !memcmp(b.data + b.len - 12, tail, 12));
-    data[8] = 4;
+    if (version == 4) {
+        uint8_t changed = 0;
+        OK(ratty_v1_tick(t, 10, &changed));
+        assert(changed);
+        OK(ratty_v1_tick(t, 10, &changed));
+        assert(!changed);
+    }
+    data[8] = 5;
     Ratty *old = t;
     assert(ratty_v1_restore(data, n, &t) == RATTY_VERSION && old == t);
     ratty_v1_free(t);
 }
 
 int main(void) {
-    assert(ratty_abi_version() == RATTY_ABI_VERSION && ratty_v1_reader_version() == 3);
-    for (unsigned v = 1; v <= 3; ++v)
+    assert(ratty_abi_version() == RATTY_ABI_VERSION && ratty_v1_reader_version() == 4);
+    for (unsigned v = 1; v <= 4; ++v)
         migrate(v);
     Ratty *t = NULL;
     RattyBytes b;

@@ -5,5 +5,8 @@ const Terminal = await loadRatty(readFileSync("build/wasm/ratty.wasm"));
 const terminal = Terminal.restore(readFileSync(0));
 terminal.feed(Uint8Array.of(0x95, 0x8c));
 terminal.feed("\x1b[");
+if (terminal.state().snapshotVersion === 4 && !terminal.tick(10)) {
+  throw new Error("Expected the second frame");
+}
 process.stdout.write(terminal.snapshot(65536));
 terminal.close();

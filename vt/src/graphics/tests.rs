@@ -805,3 +805,31 @@ fn schedule_the_earliest_placed_animation() {
     send(&mut t, "a=a,i=2,s=1");
     assert_eq!(t.tick_images_with_delay(7), (false, None));
 }
+
+#[test]
+fn persist_completed_loops_until_a_playback_state_command() {
+    let mut t = term(128);
+    send(&mut t, "a=T,i=7,C=1,s=1,v=1;AQIDBA==");
+    send(&mut t, "a=f,i=7,s=1,v=1,z=10;/////w==");
+    send(&mut t, "a=a,i=7,r=1,z=10,s=3,v=3");
+    assert_eq!(t.snapshot_version(), 2);
+    assert!(t.tick_images(10));
+    assert!(t.tick_images(10));
+    assert_eq!(t.snapshot_version(), 4);
+    assert_eq!(t.snapshot_for_reader(3, 65536), Err(crate::SnapshotError::UnsupportedVersion));
+    let bytes = t.snapshot_for_reader(4, 65536).unwrap();
+    let mut t = Terminal::restore(&bytes).unwrap();
+    assert_eq!(t.snapshot().unwrap(), bytes);
+    assert!(t.tick_images(10));
+    assert_eq!(t.tick_images_with_delay(10), (false, None));
+    restore(&mut t);
+    send(&mut t, "a=a,i=7,c=1");
+    assert_eq!(t.tick_images_with_delay(0), (false, None));
+    send(&mut t, "a=a,i=7,v=4");
+    assert_eq!(t.tick_images_with_delay(0), (false, Some(10)));
+    assert!(t.tick_images(10));
+    assert_eq!(t.tick_images_with_delay(10), (false, None));
+    send(&mut t, "a=a,i=7,s=3");
+    assert_eq!(t.snapshot_version(), 2);
+    assert_eq!(t.tick_images_with_delay(0), (true, Some(10)));
+}

@@ -137,6 +137,9 @@ impl Image {
             if self.state == 1 && next != 1 {
                 self.elapsed = 0;
             }
+            // A state command restarts the loop counter even when the
+            // requested state matches the current one. A limit alone does not.
+            self.completed = 0;
             self.state = next;
         }
         if c.get(b'v') != 0 {
@@ -160,7 +163,10 @@ impl Image {
         if self.frames.iter().all(|frame| frame.1 == 0) {
             return (false, None);
         }
-        self.elapsed = self.elapsed.saturating_add(ms);
+        if wrap::loops_exhausted(self.completed, self.loops) {
+            return (false, None);
+        }
+        self.elapsed = wrap::frame_elapsed(self.elapsed, ms);
         let delay = wrap::frame_delay(self.frames[self.current].1, self.elapsed);
         if delay != 0 {
             return (false, Some(delay));
@@ -171,15 +177,15 @@ impl Image {
         let mut index = self.current as u32;
         for _ in 0..count {
             assert!(index < count);
-            let next = wrap::next_frame(index, count, self.state != 2 && self.loops != 1);
+            let next = wrap::next_frame(index, count, self.state != 2);
             if next == index {
-                if self.state != 2 {
-                    self.state = 1;
-                }
                 return (false, None);
             }
-            if next == 0 && self.loops > 1 {
-                self.loops -= 1;
+            if next == 0 {
+                self.completed = wrap::complete_loop(self.completed);
+                if wrap::loops_exhausted(self.completed, self.loops) {
+                    return (false, None);
+                }
             }
             if self.frames[next as usize].1 != 0 {
                 let changed = self.current != next as usize;

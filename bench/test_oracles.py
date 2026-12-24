@@ -192,8 +192,12 @@ class Oracles(unittest.TestCase):
         from test_graphics import image, packet
 
         controls = ("", "s=1", "c=2", "s=1,c=1", "r=2,z=-1", "s=2", "c=3", "v=2")
-        for case in product((2, 3), (1, 2, 3), (0, 10), controls):
-            state, loops, gap, control = case
+        # Apply commands both during the first loop and after finite
+        # animations have exhausted their budget. Restore before each change.
+        late = ("s=3", "s=2", "s=1,c=1", "v=1", "v=2", "v=4", "c=1", "s=3,v=2")
+        changes = [(1015, cmd) for cmd in controls] + [(1075, cmd) for cmd in late]
+        for case in product((2, 3), (1, 2, 3), (0, 10), changes):
+            state, loops, gap, (at, control) = case
             with session("ratty") as a, session("ghostty") as b:
                 for engine in (a, b):
                     image(engine, 0)
@@ -214,13 +218,14 @@ class Oracles(unittest.TestCase):
                     self.assertEqual(image(a, 7), image(b, 7), (case, now, elapsed))
                     previous = now
 
-                for now in range(1000, 1100, 5):
+                for now in range(1000, 1140, 5):
                     check(now)
                     # Account for elapsed time before changing playback state.
-                    change = control if now == 1015 else ""
-                    if now == 1035 and "s=1" in control:
+                    change = control if now == at else ""
+                    if now == at + 20 and "s=1" in control:
                         change = "s=3"
                     if change:
+                        a(b"V", host_input=True)
                         data = packet("a=a,i=7," + change)
                         self.assertEqual(a(data)[2], b(data)[2], case)
                         check(now)

@@ -125,6 +125,7 @@ pub(crate) struct Image {
     pub elapsed: u32,
     pub state: u8,
     pub loops: u32,
+    pub completed: u32,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -220,6 +221,7 @@ impl Bank {
             elapsed: 0,
             state: 1,
             loops: 0,
+            completed: 0,
         });
         id
     }

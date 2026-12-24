@@ -10,7 +10,7 @@ fn check_bytes(out: MaybeUninit<Bytes>, expected: &[u8]) {
 
 fn main() {
     assert_eq!(ratty_abi_version(), 1);
-    assert_eq!(ratty_v1_reader_version(), 3);
+    assert_eq!(ratty_v1_reader_version(), 4);
     assert_eq!(std::mem::size_of::<State>(), 64);
     assert_eq!(std::mem::size_of::<Cell>(), 40);
     assert_eq!(std::mem::size_of::<Frame>(), 40);

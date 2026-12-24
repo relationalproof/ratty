@@ -33,7 +33,7 @@ Omit `--cpu 4` to use the first CPU allowed by the current process. Ratty uses R
 
 ## Compatibility in v0.17.0
 
-[Width and animation checks](test_oracles.py) compare all 1,112,064 standalone scalar widths, 6,812 display frames, and 144 DEC 2027 transitions. The animation test varies playback state, loop count, frame duration, and control messages across 96 scenarios. At 2,028 checkpoints it compares both the image and the remaining time until the next update. It uses a simulated clock so the result is independent of host speed.
+[Width and animation checks](test_oracles.py) compare all 1,112,064 standalone scalar widths, 6,812 display frames, and 144 DEC 2027 transitions. The animation test varies playback state, loop count, frame duration, and control messages across 192 scenarios, restoring a snapshot before each control change. At 5,592 checkpoints it compares both the image and the remaining time until the next update. It uses a simulated clock so the result is independent of host speed.
 
 [Independent helpers](test_oracles.py) compare window titles, palette and RGB attributes, mode and size reports, and hard reset with the reference API. They also compare visible placements with three image layers, override cursor key mode for individual encoders, and check output selection and endpoint adjustment. Twelve screen switch cases vary the primary and alternate pending wrap flags independently for modes 47, 1047, and 1049.
 

@@ -140,13 +140,17 @@ Use `ratty_vt::codepoint_width(ch)` for a single Unicode scalar. Read the result
 
 Terminal display also depends on mode 2027, cell width, and available storage. For example, the Unicode Prepend rule joins U+0600 and ASCII A in the boundary API. The terminal stores Latin-1 characters in separate cells after Prepend to match libghostty-vt. See [Unicode verification](TESTING.md#unicode-conformance) for the boundary tests and display limits.
 
+## Changes for v0.17.0 callers
+
+ABI 1 keeps its 23 symbols. The [snapshot reader](SNAPSHOT.md#migrating-between-releases) accepts versions 1 through 4. A session with completed Kitty loops needs version 4. Negotiate the destination reader version before migration. A tick can change the required version even if the visible pixels stay the same.
+
 ## Changes for v0.12.0 callers
 
-The C header and snapshot versions are unchanged. Use `Cells::compact_snapshot()` to retain a compact row and `matches_compact` to check a later frame without expanding either row. Compare wrap flags separately. A screen switch can now carry a pending wrap to the next printable character. See the [host guide](HOST.md) for primary screen access and tracking history additions.
+The C header remains compatible. Use `Cells::compact_snapshot()` to retain a compact row and `matches_compact` to check a later frame without expanding either row. Compare wrap flags separately. A screen switch can now carry a pending wrap to the next printable character. See the [host guide](HOST.md) for primary screen access and tracking history additions.
 
 ## Changes for v0.9.0 callers
 
-ABI 1 keeps its 23 symbols and snapshot reader version 3. Individual cell reads now preserve compact rows. Native callers can use `row.cells.read(x, &mut buffer)` with a four-byte UTF-8 buffer. All four language bindings retain their original feed, resize, text, events, and snapshot calls. See the [API guide](BINDINGS.md#binding-operations) for additions.
+ABI 1 keeps its 23 symbols and reads older snapshots. Individual cell reads now preserve compact rows. Native callers can use `row.cells.read(x, &mut buffer)` with a four-byte UTF-8 buffer. All four language bindings retain their original feed, resize, text, events, and snapshot calls. See the [API guide](BINDINGS.md#binding-operations) for additions.
 
 ## Changes for v0.8.0 callers
 
