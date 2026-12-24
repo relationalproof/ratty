@@ -17,7 +17,7 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
 - Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.12.0 adds an experimental [Linux x86-64 shared library built with Rattle](ABI.md#hosted-rattle-on-linux-x86-64) with all 23 ABI 1 exports.** The [public adapter](COMPATIBILITY.md) uses 129 of 214 libghostty-vt functions (60.3%). New checks cover tracked selection endpoints, three formatter outputs, and mouse tracking resets. Renderers can compare compact rows with `Cells::matches_compact` to reuse an identical cell payload without expanding either row. The [AnTT contracts](TESTING.md#native-rattle) now cover reflow padding and page eviction.
+**v0.13.0 runs all 23 ABI 1 implementations in [native Rattle test executables](CROSS.md) on Windows x86-64 and Apple Silicon.** The [public adapter](COMPATIBILITY.md) uses 150 of 214 libghostty-vt functions (70.1%). The new checks cover independent OSC and SGR parsers, terminal reports, and delayed wrap when switching screens. The [AnTT contracts](TESTING.md#native-rattle) now cover ordered column translation and scrollback page recycling.
 
 Download [ABI 1](BINDINGS.md) for Linux x86-64, Linux ARM64, Apple Silicon macOS, or Windows x86-64. Try the [WebAssembly terminal](BINDINGS.md#webassembly-and-webgl-2) in a browser or run a shell with the [interactive GTK terminal](BINDINGS.md#interactive-desktop-terminal).
 
@@ -28,7 +28,7 @@ The native API has a [documented core](ABI.md#compatibility-contract). Ratty mat
 Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
-git clone --branch v0.12.0 https://github.com/relationalproof/ratty.git
+git clone --branch v0.13.0 https://github.com/relationalproof/ratty.git
 cd ratty
 ./tools/bootstrap.sh
 ./check.sh
@@ -54,7 +54,7 @@ The replay command takes optional positional arguments in order, with defaults o
 A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
 
 ```starlark
-bazel_dep(name = "ratty", version = "0.12.0")
+bazel_dep(name = "ratty", version = "0.13.0")
 bazel_dep(name = "rattle")
 bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "ratty", path = "../ratty")
@@ -135,6 +135,10 @@ The host updates the kernel PTY size and writes each reply to the master once. T
 `GraphemeState::new()` starts a Unicode 17.0 default extended grapheme stream. Pass each decoded scalar to `push(ch)`. A true result marks a break before that scalar. Retain the state across input chunks. The end of the stream always closes the last cluster. The segmenter uses constant space.
 
 Terminal display also depends on mode 2027, cell width, and available storage. For example, the Unicode Prepend rule joins U+0600 and ASCII A in the boundary API. The terminal stores Latin-1 characters in separate cells after Prepend to match libghostty-vt. See [Unicode verification](TESTING.md#unicode-conformance) for the boundary tests and display limits.
+
+## Changes for v0.12.0 callers
+
+The C header and snapshot versions are unchanged. Use `Cells::compact_snapshot()` to retain a compact row and `matches_compact` to check a later frame without expanding either row. Compare wrap flags separately. A screen switch can now carry a pending wrap to the next printable character. See the [host guide](HOST.md) for primary screen access and tracking history additions.
 
 ## Changes for v0.9.0 callers
 

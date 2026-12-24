@@ -15,6 +15,7 @@ python3 -B bench/test_migration.py
 python3 -B bench/test_substitution.py
 python3 -B bench/inventory.py
 python3 -B bench/test_annotations.py
+python3 -B bench/test_oracles.py
 python3 -B bench/test_graphics.py
 python3 -B bench/test_sixel.py
 python3 -B bench/test_pty.py
@@ -30,7 +31,11 @@ python3 -B bench/measure.py --runs 21 --cpu 4 --history 1000 --chunk 64 --json b
 
 Omit `--cpu 4` to use the first CPU allowed by the current process. Ratty uses Rattle 5584ef617 with whole-program O3 and fallback disabled. Ghostty uses Zig ReleaseFast, SIMD enabled, and the baseline x86-64 Linux GNU CPU target. Both probes use the same Rust driver. The C adapter sets the same host profile as Ratty, including mode 2027, VT220 attributes with ANSI color and firmware 10, and pixel size reports after the first resize. It reads the viewport through the render state, the rightmost column directly from the grid to catch stale cached spacers, and history through grid references.
 
-## Compatibility in v0.12.0
+## Compatibility in v0.13.0
+
+[Independent helpers](test_oracles.py) compare window titles, palette and RGB attributes, mode and size reports, and hard reset with the reference API. Twelve screen switch cases vary the primary and alternate pending wrap flags independently for modes 47, 1047, and 1049.
+
+The interactive probe retains compact cell payloads for at most 128 viewport rows and 8,192 cells. It compares every code and palette before reuse and emits the current wrap flag on every frame. Expanded cells and history do not enter this cache. Resize clears the cache. The probe leaves terminal damage flags intact. The new `blank` resize workload varies the height of a mostly empty screen. The original `height` workload continues to transfer rows between a populated history and the viewport.
 
 Run `python3 -B bench/test_annotations.py` after building both probes. The suite follows selection endpoints into history and across reflow, checks plain and styled rows, and verifies motion coalescing before and after an explicit reset. The reference adapter requires the buffered, allocated, and streamed selection bytes to agree. [The inventory](../COMPATIBILITY.md) counts the distinct public reference functions used by the adapter independently of the number of matching cases.
 
