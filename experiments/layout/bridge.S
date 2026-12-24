@@ -160,6 +160,9 @@ BODY("restart_clock.bin")
 ENTRY next_placement
 BODY("next_placement.bin")
 
+ENTRY trim_floor
+BODY("trim_floor.bin")
+
 ENTRY placement_rank
 BODY("placement_rank.bin")
 

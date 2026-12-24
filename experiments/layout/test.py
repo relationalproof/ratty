@@ -31,6 +31,7 @@ class Layout(unittest.TestCase):
     def test_grid(self):
         self.check("clamp_cursor", 16, 2, lambda x, cols: max(0, min(x, cols - 1)))
         self.check("reflow_span", 16, 2, min)
+        self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 
     def test_coordinates(self):
