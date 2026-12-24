@@ -50,7 +50,7 @@ The destination jobs run fourteen replay tests covering exit codes, plain text, 
 
 ## Exchange snapshots
 
-Use a Linux x86-64 checkout built with `./check.sh` as the sender. The [exchange driver](tests/exchange.py) generates 90 byte splits and five additional cases for retained history, OSC status, multi-packet Kitty, compressed RGB, and a custom Sixel palette. It checks snapshots across versions 1 through 3, including the replay envelope.
+Use a Linux x86-64 checkout built with `./check.sh` as the sender. The [exchange driver](tests/exchange.py) generates 90 byte splits and six additional cases for retained history, OSC status, multi-packet Kitty, compressed RGB, a custom Sixel palette, and an animation after one completed loop. It checks snapshots across versions 1 through 4, including the replay envelope.
 
 ```sh
 python3 -B tests/exchange.py send build/exchange

@@ -1,5 +1,6 @@
 """Exchange replay snapshots between native builds, including parser and image state."""
 import argparse
+import struct
 from pathlib import Path
 
 from replay import run
@@ -16,6 +17,10 @@ def cases():
     yield "kitty", 2, b"\x1b_Ga=T,i=7,f=24,s=2,v=1,m=1;/wAA\x1b\\", b"\x1b_Gm=0;AP8A\x1b", b"\\"
     yield "zlib", 2, b"\x1b_Ga=T,i=7,f=24,s=2,v=1,o=z;eJz7", b"z8DA8J8BAAf+Af8=\x1b\\", b"Z"
     yield "sixel", 3, b"\x1bPq#1;2;0;100;0~\x1b\\", b"\x1bPq#1!", b"2~\x1b\\"
+    # Replay has no clock. Start from a live animation after one loop,
+    # then finish the split UTF-8 scalar and a control across hosts.
+    image = (Path(__file__).parent / "fixtures/terminal-v4.bin").read_bytes()
+    yield "loops", 4, struct.pack("<IBQ", len(image), 0, 0) + image, b"\x95\x8c\x1b_Ga=a,i=7,v=", b"4;\x1b\\"
 
 
 def same(name, actual, expected):
@@ -30,7 +35,11 @@ def exchange(action, directory):
         start = directory / f"{name}.start"
         reply = directory / f"{name}.reply"
         flags = [] if version == 1 else ["--image-limit", 65536]
-        first = run(prefix, "--snapshot", *flags, 8, 3, 1, 5)
+        if version == 4:
+            first = run(prefix, "--restore", "--snapshot")
+            same(name + " initial encoding", first, prefix)
+        else:
+            first = run(prefix, "--snapshot", *flags, 8, 3, 1, 5)
         same(name + " version", first[21:23], version.to_bytes(2, "little"))
         if action == "send":
             start.write_bytes(first)
@@ -53,7 +62,7 @@ def exchange(action, directory):
              run(first + body + tail, *args, "--dump"))
         if name in ("kitty", "zlib") and bytes.fromhex("ff0000ff00ff00ff") not in final:
             raise AssertionError(f"{name} lost the decoded red and green pixels")
-    print(f"{action}: {count} replay snapshots across versions 1, 2, and 3")
+    print(f"{action}: {count} replay snapshots across versions 1 through 4")
 
 
 if __name__ == "__main__":
