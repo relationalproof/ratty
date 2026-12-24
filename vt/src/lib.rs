@@ -532,7 +532,7 @@ impl Terminal {
             } else {
                 self.spare.pop().unwrap_or_else(|| Row::new(self.cols, Color::Default))
             };
-            self.history.push_back(std::mem::replace(row, replacement));
+            wrap::archive_row(&mut self.history, row, replacement);
             if let Some(count) = &mut self.history_added {
                 *count += 1;
             }

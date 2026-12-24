@@ -107,7 +107,7 @@ impl Cells {
         } else if !src.palette.is_empty() && self.palette != src.palette {
             return false;
         }
-        self.codes[x..x + count].copy_from_slice(codes);
+        wrap::copy_codes(&mut self.codes[x..x + count], codes);
         true
     }
 

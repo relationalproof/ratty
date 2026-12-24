@@ -544,3 +544,38 @@ fn scroll_transitions() {
     assert_eq!(advance_origin(2, 4), 3);
     assert_eq!(advance_origin(3, 4), 0);
 }
+
+/// Preserve every packed code in a compact reflow run, including style bits.
+#[inline]
+#[total]
+pub fn copy_codes(target: &mut [u32], source: &[u32])
+    requires same_length { length target.old ≡ length source.now }
+    ensures contents { target.new ≡ source.now }
+{
+    target.copy_from_slice(source);
+}
+
+/// Transfer the exact displaced row to the back without disturbing older rows.
+#[inline]
+#[total]
+pub fn archive_row<T>(history: &mut std::collections::VecDeque<T>, row: &mut T, replacement: T)
+    ensures appended { history.new ≡ history.old ++ [ row.old ] }
+    ensures recycled { row.new ≡ replacement }
+{
+    history.push_back(std::mem::replace(row, replacement));
+}
+
+#[test]
+fn transfer_contents() {
+    let mut codes = [7, 8, 9, 10];
+    copy_codes(&mut codes[1..3], &[0x01000061, 0xffffffff]);
+    assert_eq!(codes, [7, 0x01000061, 0xffffffff, 10]);
+    copy_codes(&mut [], &[]);
+    let mut history = std::collections::VecDeque::new();
+    let mut row = 11;
+    archive_row(&mut history, &mut row, 12);
+    archive_row(&mut history, &mut row, 13);
+    assert_eq!(history.pop_front(), Some(11));
+    assert_eq!(history.pop_front(), Some(12));
+    assert_eq!(row, 13);
+}
