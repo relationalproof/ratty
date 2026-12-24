@@ -148,14 +148,20 @@ impl Image {
     }
 
     pub(super) fn delete_frame(&mut self, n: usize) {
-        let index = if n == 0 { self.current } else { n - 1 };
-        if index < self.frames.len() && self.frames.len() > 1 {
-            self.frames.remove(index);
-            if self.current > index {
-                self.current -= 1;
-            }
+        let count = self.frames.len();
+        if count <= 1 {
+            return;
+        }
+        let index = n.clamp(1, count) - 1;
+        self.frames.remove(index);
+        // Ghostty stores the root separately. Its removal index is relative
+        // to the extra frames, with slot zero also used for root promotion.
+        let slot = index.saturating_sub(1);
+        if self.current >= self.frames.len() || self.current == slot {
             self.current = self.current.min(self.frames.len() - 1);
             self.elapsed = 0;
+        } else if slot < self.current {
+            self.current -= 1;
         }
     }
 

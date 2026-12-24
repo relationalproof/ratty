@@ -380,6 +380,23 @@ fn animation_frames_compose_pause_and_resume() {
 }
 
 #[test]
+fn deleting_frames_preserves_or_restarts_the_display_interval() {
+    for (frame, pixel, delay) in [(0, 2, 9), (1, 2, 9), (2, 1, 9), (3, 2, 13), (99, 2, 13)] {
+        let mut t = term(16);
+        send(&mut t, "a=T,C=1,i=7,s=1,v=1;AQAA/w==");
+        send(&mut t, "a=f,i=7,s=1,v=1,z=13;AgAA/w==");
+        send(&mut t, "a=f,i=7,s=1,v=1,z=13;AwAA/w==");
+        send(&mut t, "a=a,i=7,s=3,r=1,z=13");
+        assert!(t.tick_images(13));
+        assert!(!t.tick_images(4));
+        restore(&mut t);
+        send(&mut t, &format!("a=d,d=f,i=7,r={frame}"));
+        assert_eq!(t.image(7).unwrap().pixels()[0], pixel);
+        assert_eq!(t.tick_images_with_delay(0), (false, Some(delay)));
+    }
+}
+
+#[test]
 fn virtual_placement_inherits_columns_and_high_id() {
     let mut t = term(64);
     t.resize_with_pixels(8, 4, 1, 1);

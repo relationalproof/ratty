@@ -230,6 +230,41 @@ class Oracles(unittest.TestCase):
                         self.assertEqual(a(data)[2], b(data)[2], case)
                         check(now)
 
+    def test_concurrent_animations(self):
+        from itertools import product
+        from test_graphics import image, packet
+
+        edits = ("a=a,c=1", "a=a,c=2", "a=a,c=4", "a=a,s=1", "a=a,s=3", "a=a,r=2,z=-1",
+                 "a=d,d=f,r=0", "a=d,d=f,r=1", "a=d,d=f,r=2", "a=d,d=f,r=3", "a=d,d=f,r=99",
+                 "a=f,s=1,v=1,z=11")
+        for case in product((2, 3), (1, 2, 3), (7, 13), edits):
+            state, loops, gap, edit = case
+            with session("ratty") as a, session("ghostty") as b:
+                for engine in (a, b):
+                    image(engine, 0)
+                    engine((8, 4, 10, 21))
+                for ident, ms, s, v in ((7, gap, state, loops), (8, 10, 3, 2)):
+                    for op in (packet(f"a=T,i={ident},p={ident},C=1,s=1,v=1", b"aaa\xff"),
+                               packet(f"a=f,i={ident},s=1,v=1,z={ms}", b"bbb\xff"),
+                               packet(f"a=f,i={ident},s=1,v=1,z={ms}", b"ccc\xff"),
+                               packet(f"a=a,i={ident},r=1,z={ms},s={s},v={v}")):
+                        self.assertEqual(a(op)[2], b(op)[2], case)
+                previous = 0
+                # Sample immediately before and after the edit, then cross
+                # both deadlines with irregular updates from the same host.
+                for now in (0, 3, 10, 14, 17, 17, 20, 24, 30, 43, 47, 63, 80, 95):
+                    if previous == now == 17:
+                        a(b"V", host_input=True)
+                        op = packet(edit + ",i=7", b"ddd\xff" if edit.startswith("a=f") else None)
+                        self.assertEqual(a(op)[2], b(op)[2], case)
+                    delay = a(b"y" + struct.pack("<I", now - previous), host_input=True)[2]
+                    due = b(b"t" + struct.pack("<I", 1000 + now), host_input=True)[2]
+                    expected = struct.pack("<I", struct.unpack("<Q", due)[0] - 1000 - now) if due else b""
+                    self.assertEqual(delay, expected, (case, previous, now))
+                    for ident in (7, 8):
+                        self.assertEqual(image(a, ident), image(b, ident), (case, previous, now, ident))
+                    previous = now
+
     def test_version(self):
         with session("ghostty") as b:
             version = b(b"v", host_input=True)[2]
