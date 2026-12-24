@@ -13,9 +13,25 @@ _ratty_layout_\name:
 #define SECOND cbz w1, 9f
 #define THIRD cbz x2, 9f
 #define EMPTY mov x0, #0
-#define WIDE add w9, w0, #1 ; cmp w9, w1 ; b.hs 9f
-#define ORIGIN cmp x0, x1 ; b.hs 9f
-#define FRAME cmp w0, w1 ; b.hs 9f ; cmp w2, #0 ; cset w2, ne
+// Darwin treats a semicolon as the start of a comment. Keep each
+// instruction on its own line so the assembler emits every guard.
+.macro WIDE
+uxth w9, w0
+uxth w10, w1
+add w9, w9, #1
+cmp w9, w10
+b.hs 9f
+.endm
+.macro ORIGIN
+cmp x0, x1
+b.hs 9f
+.endm
+.macro FRAME
+cmp w0, w1
+b.hs 9f
+cmp w2, #0
+cset w2, ne
+.endm
 #else
 // Rattle's baseline calling convention passes these arguments in RDI,
 // RSI, and RDX. R15 holds the stack limit. Each frame fits in one page.

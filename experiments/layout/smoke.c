@@ -16,11 +16,14 @@ int main(void) {
   assert(ratty_layout_height_pull(&rows, UINT64_MAX, 255) == 9 && rows == 0);
   assert(ratty_layout_height_pull(0, 5, 1) == 0);
   assert(ratty_layout_report_cell(39, 40) == 40);
+  assert(ratty_layout_wide_tail(0, 0) == 0);
   assert(ratty_layout_wide_tail(38, 40) == 39);
   assert(ratty_layout_wide_tail(UINT16_MAX, 40) == 0);
+  assert(ratty_layout_advance_origin(0, 0) == 0);
   assert(ratty_layout_advance_origin(1, 3) == 2);
   assert(ratty_layout_advance_origin(UINT64_MAX, 3) == 0);
   assert(ratty_layout_source_span(0, 65536) == 65536);
+  assert(ratty_layout_next_frame(0, 0, false) == 0);
   assert(ratty_layout_next_frame(1, 2, true) == 0);
   assert(ratty_layout_next_frame(1, 2, false) == 1);
   assert(ratty_layout_can_append_damage(63));
