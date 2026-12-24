@@ -424,11 +424,12 @@ impl Engine {
         // including after a resize, and always read current wrap flags.
         let cached = (rows as usize).min(8192 / cols as usize).min(128);
         self.5.resize_with(cached, Vec::new);
-        for y in self.0.take_dirty_rows() {
-            if let Some(payload) = self.5.get_mut(y as usize) {
+        let cache = &mut self.5;
+        self.0.visit_dirty_rows(|y| {
+            if let Some(payload) = cache.get_mut(y as usize) {
                 payload.clear();
             }
-        }
+        });
         let mut previous = None;
         let mut empty = None;
         for (index, row) in self.0.viewport().iter().chain(self.0.history().iter()).enumerate() {

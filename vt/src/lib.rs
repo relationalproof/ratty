@@ -354,13 +354,19 @@ impl Terminal {
     /// Row damage only. Renderers track cursor changes independently.
     pub fn take_dirty_rows(&mut self) -> Vec<u16> {
         let mut rows = Vec::new();
-        for y in 0..self.rows {
-            if self.dirty[y as usize] {
-                rows.push(y);
-                self.dirty[y as usize] = false;
+        self.visit_dirty_rows(|y| rows.push(y));
+        rows
+    }
+
+    /// Consume row damage from top to bottom without allocating a list.
+    /// The callback receives each changed row once, including after a resize.
+    pub fn visit_dirty_rows(&mut self, mut visit: impl FnMut(u16)) {
+        for (index, dirty) in self.dirty.iter_mut().enumerate() {
+            if *dirty {
+                visit(index as u16);
+                *dirty = false;
             }
         }
-        rows
     }
 
     /// Preserve physical line breaks and omit trailing spaces on each row.

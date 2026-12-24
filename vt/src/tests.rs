@@ -2835,3 +2835,20 @@ fn restoring_cluster_mode_rebuilds_legacy_context() {
     t.feed("\u{301}".repeat(100).as_bytes());
     assert_eq!(t.viewport()[0].cells[2].text.len(), 128);
 }
+
+#[test]
+fn visit_damage_once_in_display_order() {
+    let mut t = Terminal::new(10, 4, 0).unwrap();
+    let mut rows = Vec::new();
+    t.visit_dirty_rows(|y| rows.push(y));
+    assert_eq!(rows, vec![0, 1, 2, 3]);
+    t.feed(b"\x1b[4;1HX\x1b[2;2HY\x1b[2;3HZ");
+    rows.clear();
+    t.visit_dirty_rows(|y| rows.push(y));
+    assert_eq!(rows, vec![1, 3]);
+    assert!(t.take_dirty_rows().is_empty());
+    assert!(t.resize(10, 2));
+    rows.clear();
+    t.visit_dirty_rows(|y| rows.push(y));
+    assert_eq!(rows, vec![0, 1]);
+}
