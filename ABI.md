@@ -30,6 +30,25 @@ cc -I. example.c -L. -lratty -Wl,-rpath,@loader_path -o example
 ./example
 ```
 
+## Hosted Rattle on Linux x86-64
+
+To compile all 23 C exports with Rattle, follow the [native prerequisites](README.md#quick-start). Use GNU binutils with the BFD linker. The binding tests also require Rust, Python, and Go.
+
+```sh
+./tools/bootstrap.sh
+./check.sh
+export RATTY_ABI_BACKEND=rattle
+./abi/check.sh
+./bindings/check.sh
+export RATTY_LIBRARY="$PWD/build/abi-rattle/libratty.so.1"
+python3 -B tests/abi_checkpoints.py --seed 7501 --cases 5000
+./abi/package.sh
+```
+
+The [Bazel target](abi/BUILD.bazel) joins a shared image to the same [ABI implementation](abi/lib.rs) and VT sources as the portable build. Load only the joined `//abi:libratty.so.1` or the copy in `build/abi-rattle`. It uses Rattle's allocator and zip library. The package is `build/ratty-abi1-rattle-linux-x86_64.tar.gz`. Unset `RATTY_ABI_BACKEND` and `RATTY_LIBRARY` to return to the default rustc build.
+
+Choose one implementation per process. Both share the ABI 1 SONAME. The Rattle library stays loaded for the lifetime of the process so foreign thread destructors can release runtime state. Never transfer a handle or borrowed pointer between library instances. Use a snapshot for that handoff. Calls must return on the entering thread and cannot run from a signal handler. The [upstream hosted linker](https://github.com/relationalproof/rattle/blob/5584ef617bb750a2ec46247d2822e75f1314264c/rattle/compiler/backend/abi/ffi/README.md) issues no verdict for joined libraries. The native VT tests and proof checks run separately. This backend is experimental.
+
 ## Windows x86-64 preview
 
 The [Windows build](abi/windows.sh) cross-compiles the same VT sources on Linux with rustc, MinGW-w64, and the locked Rust inflater used by WebAssembly. It preserves panic unwinding for the ABI error boundary. The [RattleNative executables](CROSS.md) use a separate toolchain. The pinned Rattle linker produces executables and can import foreign functions. The [experimental layout DLL](CROSS.md#experimental-layout-libraries) exports five scalar operations and has no terminal handles.

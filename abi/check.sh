@@ -21,3 +21,6 @@ for lang in c c++; do
         -Wl,-rpath,"$origin" -o "$out/example"
     test "$("$out/example")" = $'hello\nworld'
 done
+cc -std=c11 -pthread -Wall -Wextra -Werror -pedantic -I"$out" abi/threads.c -L"$out" -lratty \
+   -Wl,-rpath,"$origin" -o "$out/threads"
+"$out/threads"
