@@ -4,8 +4,10 @@ The [cross-build workflow](.github/workflows/cross.yml) uses [RattleNative at c6
 
 | Host | Output | Code generator |
 | --- | --- | --- |
-| Windows x86-64 | `ratty-replay.exe`, `ratty-probe.exe` | Rattle baseline objects and the Windows PE32+ linker |
-| Apple Silicon | `ratty-replay-macos-arm64`, `ratty-probe-macos-arm64` | Rattle MIR and the AArch64 Mach-O backend |
+| Windows x86-64 | `ratty-replay.exe`, `ratty-probe.exe`, `ratty-check.exe` | Rattle baseline objects and the Windows PE32+ linker |
+| Apple Silicon | `ratty-replay-macos-arm64`, `ratty-probe-macos-arm64`, `ratty-check-macos-arm64` | Rattle MIR and the AArch64 Mach-O backend |
+
+The [standalone ABI checks](abi/cross.rs) compile the [same implementation](abi/lib.rs) into each target executable. They call all 23 entry points and verify structure sizes, history cells, snapshot handoff, input bytes, and RGBA damage. The cross linker produces a standalone executable without a proof verdict. Calls originate inside that executable, so these checks cannot verify the external C calling convention or dynamic loading. The [portable build](BINDINGS.md) tests those separately using a C consumer. Hosted Rattle shared libraries remain Linux x86-64 only.
 
 ## Reproduce on Linux
 
@@ -23,10 +25,11 @@ The script generates the ABI assembly tables using AnTT, builds the two host com
 
 ## Run on the destination
 
-Copy the target executable and `parse.json` from `build/cross` into the same directory of a Ratty source checkout on the destination. On macOS, restore execute permission after extracting a CI artifact.
+Copy the target executables and `parse.json` from `build/cross` into the same directory of a Ratty source checkout on the destination. On macOS, restore execute permission after extracting a CI artifact.
 
 ```sh
-chmod +x build/cross/ratty-replay-macos-arm64
+chmod +x build/cross/ratty-*-macos-arm64
+build/cross/ratty-check-macos-arm64
 export RATTY_REPLAY=build/cross/ratty-replay-macos-arm64
 export RATTY_OSC_FIXTURES=build/cross/parse.json
 printf 'hello\r\nworld' | "$RATTY_REPLAY" 8 2
@@ -37,6 +40,7 @@ On Windows use PowerShell with Python 3.11 or later.
 
 ```powershell
 $env:PYTHONUTF8 = "1"
+build/cross/ratty-check.exe
 $env:RATTY_REPLAY = "build/cross/ratty-replay.exe"
 $env:RATTY_OSC_FIXTURES = "build/cross/parse.json"
 python -B tests/replay.py -v

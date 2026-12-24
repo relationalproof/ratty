@@ -57,6 +57,7 @@ jobs:
           path: |
             ratty/build/cross/ratty-replay*
             ratty/build/cross/ratty-probe*
+            ratty/build/cross/ratty-check*
             ratty/build/cross/*ratty_layout.*
             ratty/build/cross/parse.json
             ratty/build/cross/RATTLE-NOTICE
@@ -72,9 +73,11 @@ jobs:
           - os: windows-2025
             binary: ratty-replay.exe
             probe: ratty-probe.exe
+            check: ratty-check.exe
           - os: macos-26
             binary: ratty-replay-macos-arm64
             probe: ratty-probe-macos-arm64
+            check: ratty-check-macos-arm64
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -95,10 +98,12 @@ jobs:
           PYTHONUTF8: "1"
           RATTY_REPLAY: build/cross/${{ matrix.binary }}
           RATTY_PROBE: build/cross/${{ matrix.probe }}
+          RATTY_CHECK: build/cross/${{ matrix.check }}
           RATTY_OSC_FIXTURES: build/cross/parse.json
         run: |
           if [[ "$RUNNER_OS" == macOS ]]; then
-            chmod +x "$RATTY_REPLAY" "$RATTY_PROBE"
+            chmod +x "$RATTY_REPLAY" "$RATTY_PROBE" "$RATTY_CHECK"
+            codesign --verify "$RATTY_CHECK"
             codesign --verify build/cross/libratty_layout.dylib
             codesign --verify "$RATTY_PROBE"
             codesign --verify "$RATTY_REPLAY"
@@ -106,6 +111,7 @@ jobs:
           else
             interpreter=python
           fi
+          "$RATTY_CHECK"
           "$interpreter" -B experiments/layout/test.py -v
           "$interpreter" -B tests/replay.py -v
           "$interpreter" -B bench/cross_input.py --probe "$RATTY_PROBE"

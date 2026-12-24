@@ -1,5 +1,6 @@
-load("@rattle//bazel:rules.bzl", "rattle_exports", "rattle_join", "rattle_library")
+load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_exports", "rattle_join", "rattle_library")
 load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("//replay:cross.bzl", "cross_inputs")
 
 rattle_library(
     name = "ratty_abi",
@@ -44,4 +45,29 @@ rattle_join(
     name = "libratty.so.1",
     crate = ":hosted",
     image = ":image",
+)
+
+# Keep the checks in the same crate so they can inspect the private C fields.
+genrule(
+    name = "check_source",
+    srcs = ["lib.rs", "cross.rs"],
+    outs = ["check.rs"],
+    cmd = "cat $(SRCS) > $@",
+)
+
+rattle_binary(
+    name = "ratty_check",
+    srcs = ["check.rs"],
+    root = "check.rs",
+    tags = ["manual"],
+    deps = [
+        "//vt:ratty_vt",
+        "@rattle//library/std",
+    ],
+)
+
+cross_inputs(
+    name = "cross",
+    binary = ":ratty_check",
+    tags = ["manual"],
 )

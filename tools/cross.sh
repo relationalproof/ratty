@@ -57,8 +57,8 @@ ANTT_BIN=$(realpath "$ANTT_BIN")
 # The stage-one driver only emits baseline objects and MIR. Regenerate every
 # dependency with it so object version checks stay enabled during Windows linking.
 "${BAZEL:-../rattle/rattle/build/bazel}" build --override_module=rattle="$backend" \
-    --jobs="${BAZEL_JOBS:-4}" --run_validations=false //replay:cross //bench:cross
-for pair in replay:replay bench:probe; do
+    --jobs="${BAZEL_JOBS:-4}" --run_validations=false //replay:cross //bench:cross //abi:cross
+for pair in replay:replay bench:probe abi:check; do
     inputs=bazel-bin/${pair%:*}/cross
     name=${pair#*:}
     "$backend/build/rattle" link --target x86_64-windows --unproved --crate-name "ratty_$name" \
@@ -75,7 +75,7 @@ cp ../osc7501/LICENSE "$out/OSC7501-LICENSE"
     \( -iname 'license*' -o -iname 'copying*' -o -iname 'notice*' \) -print0 | \
     tar --null -czf "$out/rattle-licenses.tar.gz" --files-from=-)
 
-# Generate experimental C exports only after both executable builds. The
+# Generate experimental C exports only after all executable builds. The
 # isolated extension changes just the export driver's AArch64 backend.
 layout=$PWD/experiments/layout
 cp -L bazel-bin/replay/cross/wrap.rt{m,o} "$tree/"
