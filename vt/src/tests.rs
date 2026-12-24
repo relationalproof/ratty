@@ -2867,3 +2867,21 @@ fn indic_display_context_is_independent_of_unicode_boundaries() {
     assert_eq!(resumed.viewport()[1].cells[0].text, "a\u{94d}\u{308}त");
     assert_eq!(resumed.viewport()[1].cells[1].kind, CellKind::Tail);
 }
+
+#[test]
+fn height_cycles_preserve_last_row_columns_and_delayed_wraps() {
+    for width in [1, 2, 8] {
+        for count in [0, width - 1, width] {
+            let mut t = Terminal::new(width, 4, 100).unwrap();
+            t.feed(b"\r\n\r\n\r\n\r\n\r\n");
+            t.feed(&vec![b'x'; count as usize]);
+            let before = t.cursor();
+            for rows in [1, 6, 2, 4] {
+                assert!(t.resize(width, rows));
+                let c = t.cursor();
+                assert_eq!((c.x, c.y, c.pending), (before.x, rows - 1, before.pending));
+                assert_eq!(t.history().len() + rows as usize, 6);
+            }
+        }
+    }
+}

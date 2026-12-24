@@ -116,7 +116,7 @@ fn change_height(
         first += moved;
         // Share the existing scroll pool. Cache only trimmed rows and never
         // reserve more slots than the unused part of the history budget.
-        if let Some(pool) = spare {
+        if let Some(pool) = spare.filter(|pool| retained < old_rows || !pool.is_empty()) {
             let available = size.limit.saturating_sub(first);
             pool.truncate(available);
             let reuse = (old_rows - retained).min(available - pool.len());
@@ -124,7 +124,9 @@ fn change_height(
                 pool.extend(grid.rows.drain(old_rows - reuse..));
             }
         }
-        grid.rows.truncate(retained);
+        if retained < old_rows {
+            grid.rows.truncate(retained);
+        }
         if moved != 0 {
             if size.limit == 0 {
                 grid.continued = grid.rows[moved - 1].wrapped;
@@ -177,7 +179,14 @@ fn change_height(
             grid.rows.resize_with(rows, || Row::new(size.cols, Color::Default));
         }
     }
-    adjust(cursor, active, first, size);
+    // A cursor on the last retained row stays at the bottom when
+    // every new row came from history. No horizontal adjustment is
+    // needed for an ordinary in-bounds cursor at the same width.
+    if !cursor.pending && active + 1 == first + rows {
+        cursor.y = size.rows - 1;
+    } else {
+        adjust(cursor, active, first, size);
+    }
     if let Some(saved) = saved {
         adjust(saved, previous + saved.y as usize, first, size);
     }
