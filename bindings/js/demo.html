@@ -88,7 +88,17 @@ try {
   addEventListener("pagehide", event => { if (!event.persisted) t.close(); });
 } catch (error) {
   status.textContent = String(error);
+  document.body.dataset.tested = "failed";
   throw error;
+} finally {
+  // Only the loopback test runner requests an explicit completion signal.
+  if (location.hostname === "127.0.0.1" && location.search === "?test" && location.hash === "#report") {
+    const {tested, renderer} = document.body.dataset;
+    await fetch("./result", {
+      method: "POST",
+      body: JSON.stringify({tested, renderer, status: status.textContent}),
+    });
+  }
 }
 </script>
 </html>

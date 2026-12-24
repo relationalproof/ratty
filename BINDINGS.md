@@ -89,7 +89,7 @@ try {
 
 Use a Uint8Array for retryable input. The [bridge](bindings/js/ratty.mjs) reacquires memory views after Wasm calls and copies only damaged rectangles for `repaint(width, height)`. Each result has `x`, `y`, `width`, `height`, and tightly packed straight-alpha RGBA8 `pixels`. Call `dropSurface()` after losing a texture. A Wasm trap requires discarding the instance and all its sessions.
 
-[Node tests](bindings/js/test.mjs) check snapshot versions 1 to 3 and compressed images. The [cross-platform test](wasm/exchange.py) sends an incomplete UTF-8 scalar and queued response from Python to JavaScript, then returns an incomplete CSI to Python. The [browser test](wasm/browser.py) uses SwiftShader and reads pixels after a partial upload and erasure. It checks WebGL behavior without measuring physical GPU speed.
+[Node tests](bindings/js/test.mjs) check snapshot versions 1 to 3 and compressed images. The [cross-platform test](wasm/exchange.py) sends an incomplete UTF-8 scalar and queued response from Python to JavaScript, then returns an incomplete CSI to Python. The [browser test](wasm/browser.py) uses SwiftShader and reads pixels after a partial upload and erasure. The loopback server waits up to 60 seconds for the page to report its pixel comparisons, including the complete RGBA refresh. This checks WebGL behavior without measuring physical GPU speed.
 
 ## Binding operations
 
