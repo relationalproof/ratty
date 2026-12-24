@@ -162,15 +162,17 @@ fn change_height(
             grid.rows.reserve(rows - old_rows);
             grid.rows.splice(..0, history.drain(first..));
         }
-        if let Some(pool) = spare {
-            while grid.rows.len() < rows {
-                let Some(mut row) = pool.pop() else { break };
-                row.cells.reset(Color::Default);
-                row.wrapped = false;
-                grid.rows.push(row);
+        if pull < rows - old_rows {
+            if let Some(pool) = spare {
+                while grid.rows.len() < rows {
+                    let Some(mut row) = pool.pop() else { break };
+                    row.cells.reset(Color::Default);
+                    row.wrapped = false;
+                    grid.rows.push(row);
+                }
             }
+            grid.rows.resize_with(rows, || Row::new(size.cols, Color::Default));
         }
-        grid.rows.resize_with(rows, || Row::new(size.cols, Color::Default));
     }
     adjust(cursor, active, first, size);
     if let Some(saved) = saved {
@@ -427,8 +429,12 @@ impl Terminal {
     /// Reject invalid dimensions or insufficient event capacity without changing
     /// state. A host can drain events and retry after queue pressure.
     pub fn resize_with_pixels(&mut self, cols: u16, rows: u16, width: u32, height: u32) -> bool {
-        let sync = self.modes.contains(&2026);
-        let report = self.modes.contains(&2048);
+        let mut sync = false;
+        let mut report = false;
+        for &mode in &self.modes {
+            sync |= mode == 2026;
+            report |= mode == 2048;
+        }
         let budget = if cols == self.cols {
             self.budget
         } else {
