@@ -184,7 +184,14 @@ impl Bank {
         }
     }
 
-    fn insert(&mut self, mut id: u32, number: u32, bitmap: Bitmap, limit: usize) -> u32 {
+    fn insert(
+        &mut self,
+        mut id: u32,
+        number: u32,
+        bitmap: Bitmap,
+        root_gap: u32,
+        limit: usize,
+    ) -> u32 {
         if id == 0 {
             id = 1;
             while self.image(id).is_some() {
@@ -208,7 +215,7 @@ impl Bank {
         self.images.push(Image {
             id,
             number,
-            frames: vec![(bitmap, 0)],
+            frames: vec![(bitmap, root_gap)],
             current: 0,
             elapsed: 0,
             state: 1,
@@ -466,7 +473,7 @@ impl Bank {
             }
             self.next = id.wrapping_add(1);
         }
-        let id = self.insert(id, c.get(b'I'), img, limit);
+        let id = self.insert(id, c.get(b'I'), img, 0, limit);
         if c.get(b'I') != 0 {
             c.set(b'i', id as i64);
         }
@@ -645,7 +652,8 @@ impl Terminal {
             }
             Graphics::Sixel(data) => {
                 if let Some(bitmap) = engine.sixel.decode(&data, limit, false) {
-                    let id = bank.insert(0, 0, bitmap, limit);
+                    // Preserve the stored Sixel interval in version 2 and 3 snapshots.
+                    let id = bank.insert(0, 0, bitmap, 40, limit);
                     let _ = bank.place(self, id, Command::default());
                 }
             }

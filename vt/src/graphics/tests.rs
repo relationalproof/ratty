@@ -523,6 +523,8 @@ fn sixel_palette_checkpoint_and_pixel_aspect() {
     t.feed(b"\x1bP0;1q#4;2;100;0;0@\x1b\\");
     assert_eq!(t.snapshot().unwrap()[8], 3);
     restore(&mut t);
+    let bank = &t.rasters.as_ref().unwrap().banks[0];
+    assert_eq!(bank.image(1).unwrap().frames[0].1, 40);
     t.feed(b"\x1bP0;1q#4;2;0;100;0!300@\x1b\\\x1bP0;1q#4@\x1b\\");
     assert_eq!(t.image(2).unwrap().pixels(), [255, 0, 0, 255]);
     t.feed(b"\x1bc");
