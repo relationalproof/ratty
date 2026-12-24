@@ -128,12 +128,16 @@ impl Image {
             self.frames[n - 1].1 = (c.get(b'z') as i32).max(0) as u32;
         }
         let current = c.get(b'c') as usize;
-        if current > 0 && current <= self.frames.len() {
+        if current > 0 && current <= self.frames.len() && current - 1 != self.current {
             self.current = current - 1;
             self.elapsed = 0;
         }
         if (1..=3).contains(&c.get(b's')) {
-            self.state = c.get(b's') as u8;
+            let next = c.get(b's') as u8;
+            if self.state == 1 && next != 1 {
+                self.elapsed = 0;
+            }
+            self.state = next;
         }
         if c.get(b'v') != 0 {
             self.loops = c.get(b'v') - 1;
@@ -152,13 +156,14 @@ impl Image {
         }
     }
 
-    fn tick(&mut self, ms: u32) -> bool {
+    fn tick(&mut self, ms: u32) -> (bool, Option<u32>) {
         if self.frames.iter().all(|frame| frame.1 == 0) {
-            return false;
+            return (false, None);
         }
         self.elapsed = self.elapsed.saturating_add(ms);
-        if self.elapsed < self.frames[self.current].1 {
-            return false;
+        let delay = wrap::frame_delay(self.frames[self.current].1, self.elapsed);
+        if delay != 0 {
+            return (false, Some(delay));
         }
         // A late repaint starts a new display interval. Skip gapless frames
         // but never skip a visible frame just because the renderer was late.
@@ -171,7 +176,7 @@ impl Image {
                 if self.state != 2 {
                     self.state = 1;
                 }
-                return false;
+                return (false, None);
             }
             if next == 0 && self.loops > 1 {
                 self.loops -= 1;
@@ -180,20 +185,27 @@ impl Image {
                 let changed = self.current != next as usize;
                 self.current = next as usize;
                 self.elapsed = 0;
-                return changed;
+                return (changed, Some(self.frames[self.current].1));
             }
             index = next;
         }
-        false
+        (false, None)
     }
 }
 
 impl Terminal {
     /// Advance animation on the active screen. Return true when a frame changed.
     pub fn tick_images(&mut self, elapsed_ms: u32) -> bool {
+        self.tick_images_with_delay(elapsed_ms).0
+    }
+
+    /// Advance all placed animations once and return the earliest positive
+    /// delay in milliseconds. None means no timer is needed until new input.
+    pub fn tick_images_with_delay(&mut self, elapsed_ms: u32) -> (bool, Option<u32>) {
+        let mut earliest: Option<u32> = None;
         let active = self.is_alternate() as usize;
         let Some(engine) = self.rasters.as_mut() else {
-            return false;
+            return (false, None);
         };
         let mut changed = false;
         let bank = &mut engine.banks[active];
@@ -201,12 +213,16 @@ impl Terminal {
             if image.state != 1 && image.frames.len() > 1
                 && bank.placements.iter().any(|p| p.image == image.id)
             {
-                changed |= image.tick(elapsed_ms);
+                let (updated, delay) = image.tick(elapsed_ms);
+                changed |= updated;
+                if let Some(ms) = delay {
+                    earliest = Some(earliest.unwrap_or(ms).min(ms));
+                }
             }
         }
         if changed {
             self.dirty.fill(true);
         }
-        changed
+        (changed, earliest)
     }
 }

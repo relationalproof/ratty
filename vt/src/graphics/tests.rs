@@ -781,3 +781,27 @@ fn animation_waits_for_placement_and_skips_a_gapless_root() {
     assert!(!t.tick_images(300));
     assert_eq!(stopped, t.snapshot().unwrap());
 }
+
+#[test]
+fn schedule_the_earliest_placed_animation() {
+    let mut t = term(128);
+    assert_eq!(t.tick_images_with_delay(0), (false, None));
+    for (id, gap) in [(1, 30), (2, 20)] {
+        send(&mut t, &format!("a=T,i={id},C=1,s=1,v=1;AQIDBA=="));
+        send(&mut t, &format!("a=f,i={id},s=1,v=1,z=10;/////w=="));
+        send(&mut t, &format!("a=a,i={id},r=1,z={gap},s=3,v=1"));
+    }
+    assert_eq!(t.tick_images_with_delay(5), (false, Some(15)));
+    send(&mut t, "a=a,i=2,c=1");
+    assert_eq!(t.tick_images_with_delay(0), (false, Some(15)));
+    send(&mut t, "a=a,i=2,s=1");
+    assert_eq!(t.tick_images_with_delay(1), (false, Some(24)));
+    send(&mut t, "a=a,i=2,s=3");
+    assert_eq!(t.tick_images_with_delay(0), (false, Some(20)));
+    restore(&mut t);
+    assert_eq!(t.tick_images_with_delay(20), (true, Some(4)));
+    assert_eq!(t.tick_images_with_delay(4), (true, Some(6)));
+    send(&mut t, "a=a,i=1,s=1");
+    send(&mut t, "a=a,i=2,s=1");
+    assert_eq!(t.tick_images_with_delay(7), (false, None));
+}

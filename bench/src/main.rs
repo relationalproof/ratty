@@ -361,6 +361,12 @@ impl Engine {
                     }
                 }
             }
+            b'y' => {
+                let ms = u32::from_le_bytes(data[1..].try_into().unwrap());
+                if let Some(delay) = self.0.tick_images_with_delay(ms).1 {
+                    out.extend_from_slice(&delay.to_le_bytes());
+                }
+            }
             b't' => {
                 let ms = u32::from_le_bytes(data[1..5].try_into().unwrap());
                 out.push(self.0.tick_images(ms) as u8);

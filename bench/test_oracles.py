@@ -187,6 +187,44 @@ class Oracles(unittest.TestCase):
                     self.assertEqual(changed, bytes([before != current]))
                     previous = now
 
+    def test_animation_schedule(self):
+        from itertools import product
+        from test_graphics import image, packet
+
+        controls = ("", "s=1", "c=2", "s=1,c=1", "r=2,z=-1", "s=2", "c=3", "v=2")
+        for case in product((2, 3), (1, 2, 3), (0, 10), controls):
+            state, loops, gap, control = case
+            with session("ratty") as a, session("ghostty") as b:
+                for engine in (a, b):
+                    image(engine, 0)
+                for step in [(8, 4, 10, 21), packet("a=T,i=7,C=1,s=1,v=1", b"aaa\xff"),
+                             packet("a=f,i=7,s=1,v=1,z=10", b"bbb\xff"),
+                             packet("a=f,i=7,s=1,v=1,z=10", b"ccc\xff"),
+                             packet(f"a=a,i=7,r=1,z={gap},s={state},v={loops}")]:
+                    self.assertEqual(a(step)[2], b(step)[2], case)
+                previous = 1000
+
+                def check(now):
+                    nonlocal previous
+                    elapsed = now - previous
+                    delay = a(b"y" + struct.pack("<I", elapsed), host_input=True)[2]
+                    due = b(b"t" + struct.pack("<I", now), host_input=True)[2]
+                    expected = struct.pack("<I", struct.unpack("<Q", due)[0] - now) if due else b""
+                    self.assertEqual(delay, expected, (case, now, elapsed))
+                    self.assertEqual(image(a, 7), image(b, 7), (case, now, elapsed))
+                    previous = now
+
+                for now in range(1000, 1100, 5):
+                    check(now)
+                    # Account for elapsed time before changing playback state.
+                    change = control if now == 1015 else ""
+                    if now == 1035 and "s=1" in control:
+                        change = "s=3"
+                    if change:
+                        data = packet("a=a,i=7," + change)
+                        self.assertEqual(a(data)[2], b(data)[2], case)
+                        check(now)
+
     def test_version(self):
         with session("ghostty") as b:
             version = b(b"v", host_input=True)[2]
