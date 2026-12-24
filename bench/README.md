@@ -31,7 +31,9 @@ python3 -B bench/measure.py --runs 21 --cpu 4 --history 1000 --chunk 64 --json b
 
 Omit `--cpu 4` to use the first CPU allowed by the current process. Ratty uses Rattle 5584ef617 with whole-program O3 and fallback disabled. Ghostty uses Zig ReleaseFast, SIMD enabled, and the baseline x86-64 Linux GNU CPU target. Both probes use the same Rust driver. The C adapter sets the same host profile as Ratty, including mode 2027, VT220 attributes with ANSI color and firmware 10, and pixel size reports after the first resize. It reads the viewport through the render state, the rightmost column directly from the grid to catch stale cached spacers, and history through grid references.
 
-## Compatibility in v0.16.0
+## Compatibility in v0.17.0
+
+[Width and animation checks](test_oracles.py) compare all 1,112,064 standalone scalar widths, 6,812 display frames, and 144 DEC 2027 transitions. The animation test varies playback state, loop count, frame duration, and control messages across 96 scenarios. At 2,028 checkpoints it compares both the image and the remaining time until the next update. It uses a simulated clock so the result is independent of host speed.
 
 [Independent helpers](test_oracles.py) compare window titles, palette and RGB attributes, mode and size reports, and hard reset with the reference API. They also compare visible placements with three image layers, override cursor key mode for individual encoders, and check output selection and endpoint adjustment. Twelve screen switch cases vary the primary and alternate pending wrap flags independently for modes 47, 1047, and 1049.
 

@@ -8,7 +8,7 @@ Ratty owns the VT parser, viewport, history, modes, input encoders, and event qu
 2. Pass each output buffer to `feed`. Advance by the consumed byte count. Drain events before retrying an unconsumed suffix, including a zero-byte return.
 3. Send replies from the live PTY owner exactly once. Queue partial writes and preserve their order. A mirror must never duplicate them. The [reference host](bench/negotiation.py) demonstrates this with byte and time limits.
 4. Route titles, working directories, bells, progress, and program status to the correct pane. For OSC 7501, preserve IDs, kinds, progress, app names, titles, messages, clear scope, and the request terminator. See the [capability response](bench/src/main.rs). The host owns per-pane storage, prompt and exit handling, timestamps, read state, and notifications.
-5. Collect dirty rows and cursor changes. Use `Cells::visit` for sequential rendering to keep compact rows intact. Check the active screen after switching buffers.
+5. Collect dirty rows and cursor changes. Call `visit_dirty_rows(|y| ...)` to consume row indices in order without allocating a list, or `take_dirty_rows()` to collect them. Either call clears the row flags. Use `Cells::visit` for sequential rendering to keep compact rows intact. Check the active screen after switching buffers.
 
 ## Keeping a scroll position
 
