@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ./abi/build.sh
 source abi/platform.sh
-out=build/abi
+out=$abi_dir
 c++ -std=c++17 -Wall -Wextra -Werror -pedantic -x c++ -fsyntax-only "$out/ratty.h"
 cc -std=c11 -Wall -Wextra -Werror -pedantic -I"$out" abi/test.c -L"$out" -lratty \
    -Wl,-rpath,"$origin" -o "$out/test"

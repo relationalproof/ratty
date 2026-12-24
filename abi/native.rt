@@ -1,0 +1,3 @@
+// The hosted Rattle runtime needs an allocator when the entry point is C.
+#[global_allocator]
+static HEAP: std::alloc::Heap = std::alloc::Heap;

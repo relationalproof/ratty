@@ -16,3 +16,15 @@ case "$(uname -s)" in
         ;;
     *) echo "Expected Linux or macOS" >&2; exit 1 ;;
 esac
+
+# Keep the two ABI implementations in distinct directories so a test cannot
+# accidentally load a previous build with the same SONAME.
+case "${RATTY_ABI_BACKEND:-rustc}" in
+    rustc) abi_dir=build/abi ;;
+    rattle)
+        [[ $platform == linux-x86_64 ]] || { echo "Hosted Rattle requires Linux x86-64" >&2; exit 1; }
+        abi_dir=build/abi-rattle
+        platform=rattle-$platform
+        ;;
+    *) echo "Expected RATTY_ABI_BACKEND=rustc or rattle" >&2; exit 1 ;;
+esac
