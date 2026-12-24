@@ -165,7 +165,7 @@ Run `./check.sh --coverage --reference --frames` to add three optional tests wit
 
 ## Million-session endurance run
 
-After `./check.sh --strict --fuzz`, run `python3 -B bench/endurance.py --jobs 4` or enable **endurance** when dispatching the public compatibility workflow. The nightly suite still runs its independent 100,000-session check. The endurance run covers indices 0 through 999,999 of generator v1 with seed 7501, including the nightly fixed prefix. Do not add the two counts.
+Every scheduled compatibility run includes the million-session comparison. Pushes and pull requests keep the shorter suite. After `./check.sh --strict --fuzz`, run `python3 -B bench/endurance.py --jobs 4` or enable **endurance** when dispatching the public compatibility workflow. The nightly suite still runs its independent 100,000-session check. The endurance run covers indices 0 through 999,999 of generator v1 with seed 7501, including the nightly fixed prefix. Do not add the two counts.
 
 Each worker reuses a pair of probe processes, constructs a fresh terminal and applies the case's history and chunk settings before every session. The [driver](bench/src/driver.rs) reserves the little-endian length 0xfffffffe followed by two u32 values for this operation. The next normal frame confirms the new state. Each worker compares every operation and samples Linux private memory after 100 cases, at 10,000-case intervals, and at the end. The JSON report records half-open index ranges, both probe hashes, and measurements in KiB. Sampling captures allocator retention and the current workload. It cannot prove the absence of leaks.
 

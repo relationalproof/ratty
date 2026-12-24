@@ -120,7 +120,7 @@ python3 -B bench/fuzz.py --seed 7501 --cases 100000
 python3 -B bench/fuzz.py --interactive --seed 20261222 --cases 10000
 ```
 
-The fixed suite contains 3,371 cases. Routine fuzzing covers 8,192 VT sessions and 1,024 interactive sessions. The nightly command covers indices 0 through 99,999 for seed 7501, including the first 4,096 cases from that seed in routine CI. A second nightly command uses the UTC date as its seed for 10,000 interactive sessions. The example pins a specific date. Event counts, fixed cases, and sessions measure different things. Keep their totals separate.
+The fixed suite contains 3,371 cases. Routine fuzzing covers 8,192 VT sessions and 1,024 interactive sessions. The nightly command covers indices 0 through 99,999 for seed 7501, including the first 4,096 cases from that seed in routine CI. The scheduled [endurance run](TESTING.md#million-session-endurance-run) repeats that prefix on persistent probes and extends it through index 999,999. A separate nightly command uses the UTC date as its seed for 10,000 interactive sessions. The example pins a specific date. Event counts, fixed cases, and sessions measure different things. Keep their totals separate.
 
 For input differences, the log shows the group, mode setup, hex event, actual bytes, and expected bytes. Rerun `python3 -B bench/input_check.py` to repeat the same sequence, including prior pointer positions. Generated VT failures have [automatic reduction and replay](TESTING.md#deterministic-differential-fuzzing).
 

@@ -74,7 +74,7 @@ jobs:
           done
           python3 -B bench/regression.py build/throughput-*.json --json build/regression.json >> "$GITHUB_STEP_SUMMARY"
       - name: Run one million indexed sessions on persistent probes
-        if: inputs.endurance
+        if: github.event_name == 'schedule' || inputs.endurance
         run: python3 -B bench/endurance.py
       - name: Save compatibility results and replay files
         if: always()
