@@ -10,6 +10,16 @@ Ratty owns the VT parser, viewport, history, modes, input encoders, and event qu
 4. Route titles, working directories, bells, progress, and program status to the correct pane. For OSC 7501, preserve IDs, kinds, progress, app names, titles, messages, clear scope, and the request terminator. See the [capability response](bench/src/main.rs). The host owns per-pane storage, prompt and exit handling, timestamps, read state, and notifications.
 5. Collect dirty rows and cursor changes. Use `Cells::visit` for sequential rendering to keep compact rows intact. Check the active screen after switching buffers.
 
+## Keeping a scroll position
+
+Use `feed_with_history(bytes)` in place of `feed(bytes)` when tracking a viewport above the bottom. The first return value is the consumed prefix length. The second counts physical rows appended to primary history during that prefix, including delayed wraps and appends that evict a whole page. A disabled history budget, partial scrolling region or alternate screen contributes zero. A primary history clear, terminal reset or grid size change returns `None` for the prefix. A column change can reflow even the hidden primary screen, including when the same prefix restores the original width.
+
+For authorized image data, use `feed_with_images_and_history(bytes, sources)` on the call that consumes the packet terminator. The count includes scrolling caused by image placement.
+
+If the old offset was positive, add the reported count and clamp to the retained history length. Leave zero at the bottom and reset to zero on `None`. Retry only the unconsumed suffix after draining events. The count is local to the call and leaves the snapshot format unchanged.
+
+`primary_screen()` borrows the primary history and viewport even while an alternate screen is visible. Use `history()` and `viewport()` for the active screen. Neither query consumes dirty rows.
+
 ## Encoding input
 
 Keep input events in order with application output, resizes, and PTY replies. Encoding returns bytes directly. It does not enqueue a `PtyWrite` event. An empty result means the host has nothing to send. See the [example](README.md#encoding-host-input) and [feature matrix](COMPATIBILITY.md).

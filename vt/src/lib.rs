@@ -222,6 +222,7 @@ pub struct Terminal {
     grid: Grid,
     history: VecDeque<Row>,
     budget: HistoryBudget,
+    history_added: Option<usize>,
     spare: Vec<Row>,
     dirty: Vec<bool>,
 }
@@ -290,6 +291,7 @@ impl Terminal {
             cols,
             rows,
             budget,
+            history_added: None,
             spare: Vec::new(),
             cursor: Cursor {
                 x: 0,
@@ -315,6 +317,34 @@ impl Terminal {
     pub fn viewport(&self) -> &[Row] {
         &self.grid.rows
     }
+
+    /// Borrow primary history (oldest first) and the primary viewport, even
+    /// while the alternate screen is active. This does not consume damage.
+    pub fn primary_screen(&self) -> (&VecDeque<Row>, &[Row]) {
+        match &self.primary {
+            Some(screen) => (&screen.history, &screen.grid.rows),
+            None => (self.history(), self.viewport()),
+        }
+    }
+
+    /// Consume a prefix as in feed, reporting physical rows appended to primary
+    /// history even when earlier rows were evicted. A reset, primary history
+    /// clear or grid size change invalidates the anchor and returns None.
+    pub fn feed_with_history(&mut self, bytes: &[u8]) -> (usize, Option<usize>) {
+        self.feed_with_images_and_history(bytes, &[])
+    }
+
+    /// Like feed_with_history, with authorized image sources for this prefix.
+    pub fn feed_with_images_and_history(
+        &mut self,
+        bytes: &[u8],
+        sources: &[graphics::Source<'_>],
+    ) -> (usize, Option<usize>) {
+        self.history_added = Some(0);
+        let consumed = self.feed_with_images(bytes, sources);
+        (consumed, self.history_added.take())
+    }
+
     /// Oldest row first. The alternate buffer has no scrollback.
     pub fn history(&self) -> &VecDeque<Row> {
         &self.history
@@ -498,6 +528,9 @@ impl Terminal {
                 .pop()
                 .unwrap_or_else(|| Row::new(self.cols, Color::Default));
             self.history.push_back(std::mem::replace(row, replacement));
+            if let Some(count) = &mut self.history_added {
+                *count += 1;
+            }
         }
         row.cells.reset(self.style.bg);
         row.wrapped = false;

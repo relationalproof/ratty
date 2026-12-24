@@ -858,6 +858,7 @@ impl Reader<'_> {
             budget,
             primary,
             inactive_alt,
+            history_added: None,
             spare: Vec::new(),
         })
     }
