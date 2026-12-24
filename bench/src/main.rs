@@ -4,7 +4,7 @@ use driver::{COLS, ROWS, field};
 use osc7501::{Capabilities, Message};
 use ratty_vt::clipboard::{Action, Content, Transactions};
 use ratty_vt::input::*;
-use ratty_vt::{CellKind, Clipboard, Color, Event, Selection, Terminal, TextPoint};
+use ratty_vt::{CellKind, Clipboard, Color, Event, Selection, Style, Terminal, TextPoint};
 
 fn color(c: Color) -> u32 {
     match c {
@@ -320,9 +320,15 @@ impl Engine {
                 }
             }
             b'L' => {
-                let a = &self.0.viewport()[data[2] as usize].cells[data[1] as usize].annotation;
+                let rows = self.0.viewport();
+                let y = data[2] as usize;
+                let cell = &rows[y].cells[data[1] as usize];
+                let a = &cell.annotation;
                 out.push(a.semantic as u8);
                 out.push(self.0.cursor_at_prompt() as u8);
+                out.push((cell.style == Style::plain()) as u8);
+                out.push(rows[y].wrapped as u8);
+                out.push((y > 0 && rows[y - 1].wrapped) as u8);
                 if let Some(link) = &a.link {
                     out.extend_from_slice(link.uri.as_bytes());
                 }

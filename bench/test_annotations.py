@@ -135,6 +135,9 @@ class Annotations(unittest.TestCase):
                         self.assertEqual(a(request, host_input=True)[2],
                                          b(request, host_input=True)[2], (command, request))
 
+    def test_styled_wrap(self):
+        self.compare([(12, 3), b"normal\x1b[31;1mcolored\x1b[0mplain", b"\x1b[2J"])
+
     def test_links(self):
         self.compare(["\x1b]8;id=k;https://example.org/a;b\x1b\\界ab\x1b]8;;\x07!".encode(),
                       b"\x1b[3GZ", b"\x1b[4G\x1b[@", (12, 4), b"\x1b[2J"])

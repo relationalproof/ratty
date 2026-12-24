@@ -427,6 +427,18 @@ static bool mode(Probe *p, GhosttyMode id) {
   return setting.value;
 }
 
+// A formatter may split the same selection across arbitrary writer calls.
+static bool compare_chunk(void *ctx, const uint8_t *data, size_t len) {
+  GhosttyString *remaining = ctx;
+  if (!len)
+    return true;
+  if (len > remaining->len || memcmp(remaining->ptr, data, len))
+    abort();
+  remaining->ptr += len;
+  remaining->len -= len;
+  return true;
+}
+
 static bool read_text(void *ctx, GhosttyString mime, GhosttyWriter writer) {
   const GhosttyString *text = ctx;
   return mime.len == 10 && memcmp(mime.ptr, "text/plain", 10) == 0 &&
@@ -747,6 +759,21 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     CHECK(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_UNWRAP, &unwrap));
     CHECK(ghostty_formatter_set(formatter, GHOSTTY_FORMATTER_OPT_SELECTION, &sel));
     CHECK(ghostty_formatter_format_buf(formatter, buf, sizeof buf, &n));
+    bool actual;
+    CHECK(ghostty_formatter_get(formatter, GHOSTTY_FORMATTER_OPT_UNWRAP, &actual));
+    if (actual != unwrap)
+      abort();
+    uint8_t *copy;
+    size_t length;
+    CHECK(ghostty_formatter_format_alloc(formatter, NULL, &copy, &length));
+    if (length != n || (n && memcmp(copy, buf, n)))
+      abort();
+    ghostty_free(NULL, copy, length);
+    GhosttyString remaining = {buf, n};
+    GhosttyWriter writer = {.write = compare_chunk, .userdata = &remaining};
+    CHECK(ghostty_formatter_format(formatter, writer));
+    if (remaining.len)
+      abort();
     ghostty_formatter_free(formatter);
     break;
   }
@@ -761,12 +788,33 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
     bool prompt;
     CHECK(ghostty_terminal_grid_ref(p->t, pt, &ref));
     CHECK(ghostty_grid_ref_cell(&ref, &cell));
-    CHECK(ghostty_cell_get(cell, GHOSTTY_CELL_DATA_SEMANTIC_CONTENT, &semantic));
+    bool styled, wrapped, continuation;
+    size_t written;
+    GhosttyCellData cell_keys[] = {GHOSTTY_CELL_DATA_SEMANTIC_CONTENT,
+                                   GHOSTTY_CELL_DATA_HAS_STYLING};
+    void *cell_values[] = {&semantic, &styled};
+    CHECK(ghostty_cell_get_multi(cell, 2, cell_keys, cell_values, &written));
+    if (written != 2)
+      abort();
+    GhosttyStyle style;
+    ghostty_style_default(&style);
+    if (styled)
+      CHECK(ghostty_grid_ref_style(&ref, &style));
+    GhosttyRow row;
+    CHECK(ghostty_grid_ref_row(&ref, &row));
+    GhosttyRowData row_keys[] = {GHOSTTY_ROW_DATA_WRAP, GHOSTTY_ROW_DATA_WRAP_CONTINUATION};
+    void *row_values[] = {&wrapped, &continuation};
+    CHECK(ghostty_row_get_multi(row, 2, row_keys, row_values, &written));
+    if (written != 2)
+      abort();
     CHECK(ghostty_terminal_get(p->t, GHOSTTY_TERMINAL_DATA_CURSOR_AT_PROMPT, &prompt));
     buf[0] = semantic;
     buf[1] = prompt;
-    CHECK(ghostty_grid_ref_hyperlink_uri(&ref, buf + 2, sizeof buf - 2, &n));
-    n += 2;
+    buf[2] = ghostty_style_is_default(&style);
+    buf[3] = wrapped;
+    buf[4] = data[2] && continuation;
+    CHECK(ghostty_grid_ref_hyperlink_uri(&ref, buf + 5, sizeof buf - 5, &n));
+    n += 5;
     break;
   }
   case 'Y': {
