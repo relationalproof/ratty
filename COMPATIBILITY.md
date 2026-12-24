@@ -9,7 +9,7 @@ The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty exposes a native
 The [inventory script](bench/inventory.py) reads the installed public headers from the pinned reference build. Its [machine-readable inventory](bench/inventory.json) includes each external function name, every mode name and number, and the observed DECRQM states. The strict job checks the inventory for drift.
 
 - **Mode reports** matched for 43 of 43 mode declarations at 250 checkpoints. Each of four ANSI modes has initial, set, reset, and RIS checkpoints. Each of 39 DEC modes also has save and restore checkpoints. The test compares complete frames and reply bytes after each operation. Code 1 means set and code 2 means reset. Mode 3 stays reset without permission from mode 40. The clipboard test host enables reporting for 5522.
-- **Public API use** covers 129 of 214 distinct `GHOSTTY_API` functions (60.3%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. The selection checks use six selection operations plus coordinate conversion.
+- **Public API use** covers 133 of 214 distinct `GHOSTTY_API` functions (62.1%) by explicit call sites in the C adapter. This measures which reference functions the test harness uses. It excludes inline helpers, callback dispatch, and indirect calls. Header counts do not measure behavioral parity. The selection checks use six selection operations plus coordinate conversion.
 - **Behavioral results** use separate denominators for fixed streams, host events, generated sessions, and feature-specific checks. A matching mode report alone cannot establish implementation of all associated behavior.
 
 <details>
@@ -28,7 +28,7 @@ The [inventory script](bench/inventory.py) reads the installed public headers fr
 | key/encoder.h | 4 | 5 |
 | key/event.h | 16 | 16 |
 | kitty_graphics.h | 14 | 17 |
-| modes.h | 0 | 1 |
+| modes.h | 1 | 1 |
 | mouse/encoder.h | 6 | 6 |
 | mouse/event.h | 11 | 11 |
 | osc.h | 0 | 8 |
@@ -38,11 +38,11 @@ The [inventory script](bench/inventory.py) reads the installed public headers fr
 | search.h | 10 | 10 |
 | selection.h | 6 | 19 |
 | sgr.h | 0 | 9 |
-| size_report.h | 0 | 1 |
+| size_report.h | 1 | 1 |
 | snapshot.h | 8 | 12 |
 | style.h | 2 | 2 |
 | sys.h | 1 | 2 |
-| terminal.h | 12 | 18 |
+| terminal.h | 14 | 18 |
 | types.h | 0 | 2 |
 | unicode.h | 0 | 2 |
 | wasm.h | 0 | 5 |

@@ -427,7 +427,7 @@ static bool mode(Probe *p, GhosttyMode id) {
   return setting.value;
 }
 
-// A formatter may split the same selection across arbitrary writer calls.
+// A writer may split the same output across arbitrary writer calls.
 static bool compare_chunk(void *ctx, const uint8_t *data, size_t len) {
   GhosttyString *remaining = ctx;
   if (!len)
@@ -493,6 +493,24 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
   uint8_t buf[32768];
   size_t n = 0;
   switch (data[0]) {
+  case 'r':
+    p->out = out;
+    ghostty_terminal_reset(p->t);
+    p->refresh_mouse = true;
+    p->out = NULL;
+    return;
+  case 'q': {
+    if (len != 5)
+      abort();
+    GhosttyMode id = ghostty_mode_new(data[1] | data[2] << 8, data[3] != 0);
+    CHECK(ghostty_mode_report_encode(id, data[4], buf, sizeof buf, &n));
+    break;
+  }
+  case 'z':
+    if (len != 2)
+      abort();
+    CHECK(ghostty_size_report_encode(data[1], &p->size, buf, sizeof buf, &n));
+    break;
   case 'J': {
     // Opt in before writing the first byte of a migration test.
     size_t limit = 65536;
@@ -508,6 +526,11 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
       abort();
     CHECK(ghostty_terminal_continuation_buf(p->t, buf, sizeof buf, &n));
     if (n != size || (n && memcmp(buf, bytes, n)))
+      abort();
+    GhosttyString remaining = {buf, n};
+    GhosttyWriter writer = {.write = compare_chunk, .userdata = &remaining};
+    CHECK(ghostty_terminal_continuation_write(p->t, writer));
+    if (remaining.len)
       abort();
     if (n)
       append_bytes(out, buf, n);

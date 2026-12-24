@@ -32,6 +32,7 @@ if "$strict"; then
     python3 -B bench/test_migration.py
     python3 -B bench/test_substitution.py
     python3 -B bench/test_annotations.py
+    python3 -B bench/test_oracles.py
     RATTY_GRAPHICS_REPORT=build/graphics.json python3 -B bench/test_graphics.py
     cmp bench/graphics.json build/graphics.json
     python3 -B bench/test_sixel.py
