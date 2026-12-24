@@ -857,3 +857,30 @@ fn placement_and_playback_requests() {
     assert!(!restart_clock(2, 3));
     assert!(!restart_clock(1, 4));
 }
+
+/// Internal placement IDs start at zero and wrap at the end of the u32 range.
+#[total]
+pub fn next_placement(current: u32) -> u32
+    ensures step { current < 4294967295 → result ≡ current + 1 }
+    ensures wrap { current ≡ 4294967295 → result ≡ 0 }
+{
+    if current == u32::MAX { 0 } else { current + 1 }
+}
+
+/// Prefer named placements, then the lowest ID within the same namespace.
+#[total]
+pub fn placement_rank(named: u32, internal: u32) -> u64
+    ensures external { 0 < named → result ≡ named }
+    ensures automatic { named ≡ 0 → result ≡ 4294967296 + internal }
+    ensures separated { named ≡ 0 → 4294967295 < result }
+{
+    if named == 0 { 4294967296 + internal as u64 } else { named as u64 }
+}
+
+#[test]
+fn placement_namespaces() {
+    assert_eq!(next_placement(0), 1);
+    assert_eq!(next_placement(u32::MAX), 0);
+    assert!(placement_rank(u32::MAX, 0) < placement_rank(0, 0));
+    assert_eq!(placement_rank(0, u32::MAX), 8589934591);
+}
