@@ -1134,6 +1134,35 @@ fn ghostty_history_tracks_width_without_inflating_the_requested_limit() {
 }
 
 #[test]
+fn height_shrink_matches_page_eviction_across_both_buffers() {
+    for page in 1..=5 {
+        for prior in 0..=5 {
+            for height in 1..=8 {
+                let mut t = Terminal::with_history_pages(2, 9, 5, page).unwrap();
+                // Alternate soft and hard breaks to distinguish the last
+                // discarded row from its neighbors at the buffer boundary.
+                for i in 0..9 + prior {
+                    if i != 0 && i % 2 == 0 {
+                        t.feed(b"\r\n");
+                    }
+                    t.feed(&[b'A' + i, b'!']);
+                }
+                let mut expected: Vec<_> = t.history().iter().chain(t.viewport()).cloned().collect();
+                let mut continued = false;
+                while expected.len() > 5 + height {
+                    continued = expected[page - 1].wrapped;
+                    expected.drain(..page);
+                }
+                assert!(t.resize(2, height as u16));
+                assert_eq!(t.grid.continued, continued);
+                assert_eq!(t.history().len(), expected.len() - height);
+                assert!(t.history().iter().chain(t.viewport()).eq(expected.iter()));
+            }
+        }
+    }
+}
+
+#[test]
 fn height_cycles_reuse_only_unneeded_history_capacity() {
     let mut t = Terminal::with_history_pages(8, 6, 3, 1).unwrap();
     t.feed(b"header\x1b[42m\x1b[J");

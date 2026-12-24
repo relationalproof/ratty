@@ -13,6 +13,8 @@ def workloads():
     lines = b"".join(f"log {i:04d} ".encode() + b"abcdef" * 10 + b"\r\n" for i in range(600))
     widths = [(80, 26), (120, 26), (96, 26)]
     yield "height", lines, [(96, 16), (96, 40), (96, 26)]
+    full = b"".join(f"{i:04d}\r\n".encode() for i in range(1025))
+    yield "full", full, [(96, 16)]
     yield "blank", b"header", [(96, 16), (96, 40), (96, 26)]
     yield "lines", lines, widths
     yield "wrapped", b"0123456789abcdef" * 3000, widths
@@ -21,13 +23,18 @@ def workloads():
     yield "alternate", lines + b"\x1b[?1049h\x1b[H" + b"status\r\n" * 25, widths
 
 
-def measure(data, sizes, runs):
+def measure(data, sizes, runs, *, restart=False):
     times = {name: [] for name in ENGINES}
     with session("ratty", 1000) as a, session("ghostty", 1000) as b:
-        if a(data)[2] != b(data)[2]:
-            raise RuntimeError("Unequal initial frames")
         engines = [("ratty", a), ("ghostty", b)]
         for cycle in range(runs + 1):
+            # Refill before each full-history shrink so every sample crosses
+            # the eviction boundary. Exclude setup from the resize timings.
+            if cycle and restart:
+                a.restart(1000, 65536)
+                b.restart(1000, 65536)
+            if (not cycle or restart) and a(data)[2] != b(data)[2]:
+                raise RuntimeError("Unequal initial frames")
             for size in sizes:
                 frame = None
                 for name, exchange in engines:
@@ -42,7 +49,7 @@ def measure(data, sizes, runs):
         # outside the timed samples before discarding these terminals.
         if b"\x1b[?1049h" in data and a(b"\x1b[?1049l")[2] != b(b"\x1b[?1049l")[2]:
             raise RuntimeError("Unequal restored primary frames")
-    return dict(bytes=len(data), sha256=sha256(data).hexdigest(), sizes=sizes, ns=times,
+    return dict(restart=restart, bytes=len(data), sha256=sha256(data).hexdigest(), sizes=sizes, ns=times,
                 median_us={name: median(samples) / 1000 for name, samples in times.items()})
 
 
@@ -59,7 +66,7 @@ def main():
                if line.startswith("model name"))
     results = {}
     for name, data, sizes in workloads():
-        results[name] = measure(data, sizes, args.runs)
+        results[name] = measure(data, sizes, args.runs, restart=name == "full")
         print(name, results[name]["median_us"], flush=True)
     report = dict(cpu=cpu, logical_cpu=args.cpu, runs=args.runs, warmups=1, history=1000,
                   binaries={k: sha256(v.read_bytes()).hexdigest() for k, v in ENGINES.items()},

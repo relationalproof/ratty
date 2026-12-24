@@ -130,10 +130,20 @@ fn change_height(
                 grid.continued = grid.rows[moved - 1].wrapped;
                 grid.rows.drain(..moved);
             } else {
-                history.extend(grid.rows.drain(..moved));
-                while history.len() > size.limit {
-                    grid.continued = history[size.page - 1].wrapped;
-                    history.drain(..size.page);
+                // Evict whole pages before inserting rows. A large shrink can
+                // discard the entire old history and part of the viewport.
+                if first > size.limit {
+                    let drop = (first - size.limit).div_ceil(size.page) * size.page;
+                    let skip = drop.saturating_sub(previous);
+                    grid.continued = if skip == 0 {
+                        history[drop - 1].wrapped
+                    } else {
+                        grid.rows[skip - 1].wrapped
+                    };
+                    history.drain(..drop.min(previous));
+                    history.extend(grid.rows.drain(..moved).skip(skip));
+                } else {
+                    history.extend(grid.rows.drain(..moved));
                 }
             }
         }

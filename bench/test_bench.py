@@ -164,6 +164,15 @@ class TestProbes(unittest.TestCase):
         record = sample(b"X\r\n" * 1026, 64, 1, history=1000)
         self.assertEqual(record["retained_rows"], 523)
 
+    def test_height_at_capacity(self):
+        lines = b"".join(f"{i:04d}\r\n".encode() for i in range(1025))
+        with session("ratty", 1000) as a, session("ghostty", 1000) as b:
+            for step, rows, kept in [(lines, 26, 1000), ((96, 16), 16, 532),
+                                     ((96, 40), 40, 508), ((96, 26), 26, 522)]:
+                frame = a(step)[2]
+                self.assertEqual(frame, b(step)[2])
+                self.assertEqual(decode(frame, rows=rows)["history"], kept)
+
     def test_background_rows_during_resize(self):
         from geometry import compare_steps
 
@@ -180,7 +189,7 @@ class TestProbes(unittest.TestCase):
     def test_resize_workloads_match_and_exclude_warmup(self):
         for name, data, sizes in resize_bench.workloads():
             with self.subTest(name=name):
-                record = resize_bench.measure(data, sizes, 1)
+                record = resize_bench.measure(data, sizes, 1, restart=name == "full")
                 for engine in ENGINES:
                     self.assertEqual(len(record["ns"][engine]), len(sizes))
                     self.assertGreater(record["median_us"][engine], 0)
