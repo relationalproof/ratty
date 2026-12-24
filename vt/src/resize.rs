@@ -42,12 +42,18 @@ impl Layout {
 
     // Skip old margin padding. A wide pair moves together, with new padding
     // only if the destination has exactly one column left.
-    fn place(&mut self, cell: &Cell) {
+    fn place(&mut self, cell: &Cell) -> bool {
         let cols = self.size.cols as usize;
         if self.x == cols {
             self.push(true);
         }
-        if cell.kind == CellKind::Wide && self.x + 1 == cols && cols > 1 {
+        if cell.kind != CellKind::Wide {
+            return true;
+        }
+        let x = self.x as u16;
+        assert!(x < self.size.cols);
+        let (pad, head, retain) = wrap::wide_placement(x, self.size.cols);
+        if pad {
             self.current.cells[self.x] = Cell {
                 annotation: super::Annotation::default(),
                 kind: CellKind::Padding,
@@ -56,6 +62,8 @@ impl Layout {
             };
             self.push(true);
         }
+        self.x = head as usize;
+        retain
     }
 }
 
@@ -66,11 +74,9 @@ fn adjust(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
     assert!(size.rows > 0);
     c.y = wrap::resize_row(absolute as u64, first as u64, size.rows as u64) as u16;
     assert!(size.cols > 0);
-    c.x = wrap::clamp_cursor(c.x, size.cols);
-    if c.pending && c.x + 1 < size.cols {
-        c.x += 1;
-        c.pending = false;
-    }
+    let (x, pending) = wrap::resize_column(c.x, size.cols, c.pending);
+    c.x = x;
+    c.pending = pending;
 }
 
 // A height change only moves the boundary between history and the viewport.
@@ -275,7 +281,7 @@ fn rebuild(
             if cell.kind == CellKind::Padding || (cols == 1 && cell.kind == CellKind::Tail) {
                 continue;
             }
-            out.place(cell);
+            let retain = out.place(cell);
             if y == active && x == cx {
                 anchors[0] = out.count;
                 cursor.x = out.x as u16;
@@ -284,7 +290,7 @@ fn rebuild(
                 anchors[1] = out.count;
                 saved.x = out.x as u16;
             }
-            if !(cols == 1 && cell.kind == CellKind::Wide) {
+            if retain {
                 out.current.cells[out.x] = cell.clone();
             }
             out.x += 1;

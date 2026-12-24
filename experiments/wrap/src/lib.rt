@@ -188,6 +188,54 @@ pub fn resize_row(absolute: u64, first: u64, rows: u64) -> u64
     if offset < rows { offset } else { rows - 1 }
 }
 
+/// Widening can turn a delayed wrap into an ordinary cursor position.
+#[total]
+pub fn resize_column(x: u16, cols: u16, pending: bool) -> (u16, bool)
+    requires nonempty { 0 < cols }
+    ensures bounded { result.0 < cols }
+    ensures column { result.0 ≡ min (x + cond pending 1 0) (cols - 1) }
+    ensures delayed { result.1 ≡ (pending && leb (cols - 1) x) }
+    ensures edge { result.1 ≡ true → result.0 + 1 ≡ cols }
+{
+    if x >= cols - 1 {
+        (cols - 1, pending)
+    } else if pending {
+        (x + 1, false)
+    } else {
+        (x, false)
+    }
+}
+
+/// Return (pad and wrap, head column, retain the pair) for a wide glyph.
+#[total]
+pub fn wide_placement(x: u16, cols: u16) -> (bool, u16, bool)
+    requires in_row { x < cols }
+    ensures pad { result.0 ≡ (ltb 1 cols && eqb (x + 1) cols) }
+    ensures head { result.1 ≡ cond result.0 0 x }
+    ensures retain { result.2 ≡ ltb 1 cols }
+    ensures bounded { result.1 < cols }
+    ensures room { result.2 ≡ true → result.1 + 1 < cols }
+{
+    if cols == 1 {
+        (false, x, false)
+    } else if x == cols - 1 {
+        (true, 0, true)
+    } else {
+        (false, x, true)
+    }
+}
+
+#[test]
+fn resize_and_wide_reflow_edges() {
+    assert_eq!(resize_column(65535, 1, true), (0, true));
+    assert_eq!(resize_column(65534, 65535, false), (65534, false));
+    assert_eq!(resize_column(65533, 65535, true), (65534, false));
+    assert_eq!(resize_column(0, 2, false), (0, false));
+    assert_eq!(wide_placement(0, 1), (false, 0, false));
+    assert_eq!(wide_placement(0, 2), (false, 0, true));
+    assert_eq!(wide_placement(65534, 65535), (true, 0, true));
+}
+
 /// Bound a reflow copy by both rows and guarantee progress.
 #[total]
 pub fn reflow_span(remaining: u16, free: u16) -> u16
