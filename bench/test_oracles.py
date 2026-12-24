@@ -325,6 +325,30 @@ class Oracles(unittest.TestCase):
                         data = setup + text.encode() + b"!\x1b[6n"
                         self.assertEqual(a(data)[2], b(data)[2], (mode, col, ascii(text)))
 
+    def test_cluster_checkpoint_splits(self):
+        # Include splits inside UTF-8 scalars, between indicators, and on
+        # either side of joiners, variation selectors, and emoji tags.
+        samples = ("🇹🇼🇯🇵", "🇺🇸🇦", "क्‍ष", "क्षि", "각", "👩🏾‍💻", "👨‍👩‍👧‍👦", "🏳️‍🌈",
+                   "🤝🏽", "🫱🏻‍🫲🏿", "🏴\U000e0067\U000e0062\U000e007f", "☝️🏽", "1️⃣", "⌚︎",
+                   "❤️‍🔥", "a\u0301\u0327", "🧑‍🦯‍➡️", "👁️‍🗨️")
+        checked = 0
+        with session("ratty", chunk=1) as a, session("ghostty", chunk=1) as b:
+            b(b"Z", host_input=True)
+            for mode in (b"h", b"l"):
+                for col in (1, 95, 96):
+                    setup = b"\x1bc\x1b[1;%dH\x1b[?2027" % col + mode
+                    for text in samples:
+                        raw = text.encode()
+                        for split in range(1, len(raw)):
+                            case = (mode, col, ascii(text), split)
+                            prefix = setup + raw[:split]
+                            suffix = raw[split:] + b"!\x1b[6n"
+                            self.assertEqual(a(prefix)[2], b(prefix)[2], case)
+                            a(b"V", host_input=True)
+                            self.assertEqual(a(suffix)[2], b(suffix)[2], case)
+                            checked += 1
+        self.assertEqual(checked, 1308)
+
     def test_cluster_mode_transitions(self):
         for chunk in (1, 7, 16384):
             with session("ratty", chunk=chunk) as a, session("ghostty", chunk=chunk) as b:
