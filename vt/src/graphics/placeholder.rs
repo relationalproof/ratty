@@ -62,9 +62,6 @@ impl Terminal {
                 by_id.insert((d.image, 0), d.clone());
             }
         }
-        if by_id.is_empty() {
-            return result;
-        }
         for (y, row) in self.viewport().iter().enumerate() {
             let mut prev = None;
             let mut col = 0;
