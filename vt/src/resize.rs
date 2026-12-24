@@ -73,6 +73,10 @@ fn adjust(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
     }
     assert!(size.rows > 0);
     c.y = wrap::resize_row(absolute as u64, first as u64, size.rows as u64) as u16;
+    // An in-bounds column only needs adjustment if a wrap is pending.
+    if !c.pending && c.x < size.cols {
+        return;
+    }
     assert!(size.cols > 0);
     let (x, pending) = wrap::resize_column(c.x, size.cols, c.pending);
     c.x = x;
