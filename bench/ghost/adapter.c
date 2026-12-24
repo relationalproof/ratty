@@ -570,6 +570,56 @@ void probe_input(Probe *p, const uint8_t *data, size_t len, void *out) {
   uint8_t buf[32768];
   size_t n = 0;
   switch (data[0]) {
+  case 'v': {
+    const GhosttyBuildInfo keys[] = {GHOSTTY_BUILD_INFO_VERSION_MAJOR,
+                                     GHOSTTY_BUILD_INFO_VERSION_MINOR,
+                                     GHOSTTY_BUILD_INFO_VERSION_PATCH};
+    for (size_t i = 0; i < 3; ++i) {
+      size_t part;
+      CHECK(ghostty_build_info(keys[i], &part));
+      if (part > 255)
+        abort();
+      buf[i] = (uint8_t)part;
+    }
+    append_bytes(out, buf, 3);
+    const char *version = ghostty_version();
+    append_bytes(out, (const uint8_t *)version, strlen(version));
+    return;
+  }
+  case 'u': {
+    uint32_t scalars[128];
+    size_t count = (len - 1) / 4;
+    if (!count || count > 128 || len != 1 + 4 * count)
+      abort();
+    memcpy(scalars, data + 1, 4 * count);
+    buf[0] = ghostty_unicode_codepoint_width(scalars[0]);
+    buf[1] = ghostty_unicode_grapheme_width(scalars, count, &buf[2]);
+    append_bytes(out, buf, 3);
+    return;
+  }
+  case 'c': {
+    // Compare the config parser with the direct color parser, then use
+    // the resulting index and RGB channels in independent SGR sequences.
+    const char *entry = (const char *)data + 1;
+    const char *equal = memchr(entry, '=', len - 1);
+    if (!equal)
+      abort();
+    GhosttyColorRgb rgb, parsed;
+    CHECK(ghostty_color_parse_palette_entry(entry, len - 1, buf, &rgb));
+    const char *name = equal + 1;
+    size_t size = len - 1 - (name - entry);
+    CHECK(ghostty_color_parse(name, size, &parsed));
+    if (memcmp(&rgb, &parsed, sizeof rgb))
+      abort();
+    if (size && *name != '#') {
+      CHECK(ghostty_color_parse_x11(name, size, &parsed));
+      if (memcmp(&rgb, &parsed, sizeof rgb))
+        abort();
+    }
+    ghostty_color_rgb_get(&rgb, buf + 1, buf + 2, buf + 3);
+    append_bytes(out, buf, 4);
+    return;
+  }
   case 'd':
     if (len != 2)
       abort();

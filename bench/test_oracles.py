@@ -10,6 +10,40 @@ def event(tag, payload):
 
 
 class Oracles(unittest.TestCase):
+    def test_version(self):
+        with session("ghostty") as b:
+            version = b(b"v", host_input=True)[2]
+            self.assertEqual(version[:3], bytes([1, 0, 0]))
+            self.assertEqual(version[3:].split(b"-")[0], b"1.0.0")
+
+    def test_display_width(self):
+        with session("ratty", chunk=1) as a, session("ghostty", chunk=1) as b:
+            for glyph in ["a", "界", "e\u0301", "가", "☀️", "👩🏾‍💻", "🇹🇼", "🫪"]:
+                scalars = [ord(c) for c in glyph + "!"]
+                query = b"u" + struct.pack(f"<{len(scalars)}I", *scalars)
+                first, count, width = b(query, host_input=True)[2]
+                self.assertEqual(count, len(glyph), glyph)
+                for text, expected in [(glyph[0], first), (glyph, width)]:
+                    raw = b"\x1b[H\x1b[2J" + text.encode()
+                    frame = a(raw)[2]
+                    self.assertEqual(frame, b(raw)[2], glyph)
+                    self.assertEqual(decode(frame)["cursor"][0], expected, text)
+
+    def test_palette_entries(self):
+        with session("ratty") as a, session("ghostty") as b:
+            for entry, expected in [(b"0=#000000", [0, 0, 0, 0]),
+                                    (b"0xff=red", [255, 255, 0, 0]),
+                                    (b"0b101=#f34a72", [5, 243, 74, 114]),
+                                    (b"0o77=navy", [63, 0, 0, 128])]:
+                value = b(b"c" + entry, host_input=True)[2]
+                self.assertEqual(value, bytes(expected))
+                index, r, g, blue = value
+                raw = f"\x1b[H\x1b[38;5;{index};48;2;{r};{g};{blue}mX".encode()
+                frame = a(raw)[2]
+                self.assertEqual(frame, b(raw)[2])
+                rgb = (1 << 24) | int.from_bytes(value[1:], "big")
+                self.assertEqual(decode(frame)["cells"][0][2:4], (index, rgb))
+
     def test_dirty_rows(self):
         with session("ratty") as a, session("ghostty") as b:
             for cols, rows, text in [(8, 5, "a界e\u0301\r\n👩🏾‍💻\r\nlast"),

@@ -3,8 +3,13 @@
   "external_functions": 214,
   "adapter_references": [
     "ghostty_alloc",
+    "ghostty_build_info",
     "ghostty_cell_get",
     "ghostty_cell_get_multi",
+    "ghostty_color_parse",
+    "ghostty_color_parse_palette_entry",
+    "ghostty_color_parse_x11",
+    "ghostty_color_rgb_get",
     "ghostty_focus_encode",
     "ghostty_formatter_format",
     "ghostty_formatter_format_alloc",
@@ -165,7 +170,10 @@
     "ghostty_tracked_grid_ref_has_value",
     "ghostty_tracked_grid_ref_point",
     "ghostty_tracked_grid_ref_set",
-    "ghostty_tracked_grid_ref_snapshot"
+    "ghostty_tracked_grid_ref_snapshot",
+    "ghostty_unicode_codepoint_width",
+    "ghostty_unicode_grapheme_width",
+    "ghostty_version"
   ],
   "headers": {
     "vt/allocator.h": [
