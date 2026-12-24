@@ -19,7 +19,7 @@ class Layout(unittest.TestCase):
         function.argtypes = [scalar] * arity
         function.restype = result_type or scalar
         top = (1 << bits) - 1
-        edges = [0, 1, 2, top // 2, top // 2 + 1, top - 1, top]
+        edges = [0, 1, 2, 3, 4, top // 2, top // 2 + 1, top - 1, top]
         rng = random.Random(7501)
         for i in range(8192):
             if i < len(edges) ** arity:
@@ -62,6 +62,13 @@ class Layout(unittest.TestCase):
         self.check("loops_exhausted", 32, 2, lambda completed, limit: 0 < limit <= completed,
                    ctypes.c_bool)
         self.check("frame_elapsed", 32, 2, lambda previous, delta: min(top, previous + delta))
+
+    def test_placement_and_playback_requests(self):
+        self.check("placement_offset", 32, 2, lambda offset, cell: max(0, min(offset, cell - 1)))
+        self.check("select_frame", 32, 3, lambda current, frame, count:
+                   frame - 1 if 1 <= frame <= count else current)
+        self.check("restart_clock", 32, 2, lambda current, state: current == 1 and state in (2, 3),
+                   ctypes.c_bool)
 
     def test_animation(self):
         frame = self.lib.ratty_layout_next_frame

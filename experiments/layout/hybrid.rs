@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 19 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 22 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -45,6 +45,12 @@ unsafe extern "C" {
     pub safe fn loops_exhausted(completed: u32, limit: u32) -> bool;
     #[link_name = "ratty_layout_frame_elapsed"]
     pub safe fn frame_elapsed(previous: u32, delta: u32) -> u32;
+    #[link_name = "ratty_layout_placement_offset"]
+    pub safe fn placement_offset(requested: u32, cell: u32) -> u32;
+    #[link_name = "ratty_layout_select_frame"]
+    pub safe fn select_frame(current: u32, requested: u32, count: u32) -> u32;
+    #[link_name = "ratty_layout_restart_clock"]
+    pub safe fn restart_clock(current: u32, requested: u32) -> bool;
     #[link_name = "ratty_layout_frame_delay"]
     pub safe fn frame_delay(gap: u32, elapsed: u32) -> u32;
 }

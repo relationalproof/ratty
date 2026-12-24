@@ -37,6 +37,9 @@ uint16_t ratty_layout_reflow_extent(uint16_t content, uint16_t active, uint16_t 
 uint32_t ratty_layout_complete_loop(uint32_t completed);
 bool ratty_layout_loops_exhausted(uint32_t completed, uint32_t limit);
 uint32_t ratty_layout_frame_elapsed(uint32_t previous, uint32_t delta);
+uint32_t ratty_layout_placement_offset(uint32_t requested, uint32_t cell);
+uint32_t ratty_layout_select_frame(uint32_t current, uint32_t requested, uint32_t count);
+bool ratty_layout_restart_clock(uint32_t current, uint32_t requested);
 uint32_t ratty_layout_frame_delay(uint32_t gap, uint32_t elapsed);
 
 #ifdef __cplusplus

@@ -7,7 +7,8 @@ lld="$(rustc --print sysroot)/lib/rustlib/x86_64-unknown-linux-gnu/bin/rust-lld"
 exports=()
 for name in clamp_cursor reflow_span resize_row image_budget clipped_span history_limit height_pull \
     report_cell wide_tail advance_origin source_span next_frame can_append_damage \
-    erase_start erase_end reflow_extent frame_delay complete_loop loops_exhausted frame_elapsed; do
+    erase_start erase_end reflow_extent frame_delay complete_loop loops_exhausted frame_elapsed \
+    placement_offset select_frame restart_clock; do
     exports+=("/export:ratty_layout_$name")
     cp "$name.x86" "$name.bin"
 done

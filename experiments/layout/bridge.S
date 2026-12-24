@@ -148,6 +148,15 @@ BODY("loops_exhausted.bin")
 ENTRY frame_elapsed
 BODY("frame_elapsed.bin")
 
+ENTRY placement_offset
+BODY("placement_offset.bin")
+
+ENTRY select_frame
+BODY("select_frame.bin")
+
+ENTRY restart_clock
+BODY("restart_clock.bin")
+
 9:
 EMPTY
 ret
