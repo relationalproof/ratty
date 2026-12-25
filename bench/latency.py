@@ -47,14 +47,14 @@ def key_frame(master, key):
     return bytes(data)
 
 
-def trial(exchange, canvas, inputs, master=None):
+def trial(exchange, canvas, inputs, master=None, *, decoder=decode):
     samples = []
     row_cache = {}
     signatures = []
     if master is not None:
         initial = read_frame(master)
         raw = exchange(initial)[2]
-        canvas.paint(decode(raw, row_cache=row_cache, grouped=True))
+        canvas.paint(decoder(raw, row_cache=row_cache, grouped=True))
         signatures.append((sha256(initial).digest(), sha256(raw).digest(),
                            sha256(canvas.surface.get_data()).digest()))
     x = y = 0
@@ -62,7 +62,7 @@ def trial(exchange, canvas, inputs, master=None):
         start = perf_counter_ns()
         data = item if master is None else key_frame(master, item)
         feed, extract, raw = exchange(data)
-        view = decode(raw, row_cache=row_cache, grouped=True)
+        view = decoder(raw, row_cache=row_cache, grouped=True)
         before_paint = perf_counter_ns()
         canvas.paint(view)
         end = perf_counter_ns()
@@ -88,19 +88,20 @@ def trial(exchange, canvas, inputs, master=None):
     return samples, signatures
 
 
-def measure(inputs, runs, live=False):
+def measure(inputs, runs, live=False, *, decoders=None):
     samples = {name: [] for name in ENGINES}
     expected = None
     order = list(ENGINES)
     for _ in range(runs):
         for name in order:
+            decoder = decode if decoders is None else decoders[name]
             canvas = Canvas()
             with session(name) as exchange:
                 if live:
                     with editor("set noshowmode noruler laststatus=0", "startinsert") as master:
-                        times, captures = trial(exchange, canvas, inputs, master)
+                        times, captures = trial(exchange, canvas, inputs, master, decoder=decoder)
                 else:
-                    times, captures = trial(exchange, canvas, inputs)
+                    times, captures = trial(exchange, canvas, inputs, decoder=decoder)
             if expected is None:
                 expected = captures
             for i, (left, right) in enumerate(zip(expected, captures, strict=True)):

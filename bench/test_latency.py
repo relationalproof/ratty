@@ -27,6 +27,21 @@ class TestFrames(unittest.TestCase):
                 self.assertEqual(len(trial[role]["blank_ns"]), 93)
                 self.assertGreater(trial[role]["static_ns"]["p95"], 0)
 
+    def test_previous_decoder_follows_the_previous_binary(self):
+        from unittest.mock import Mock, patch
+        from version_pair import trial
+
+        baseline = Mock(wraps=decode)
+        for swap in (False, True):
+            baseline.reset_mock()
+            height = {field: {name: 0 for name in ENGINES} for field in ("ns", "median_us")}
+            with patch("version_pair.resize_bench.measure", return_value=height), \
+                    patch("version_pair.latency.measure", wraps=measure) as live:
+                trial(ENGINES["ratty"], ENGINES["ratty"], swap, baseline)
+            mapping = live.call_args.kwargs["decoders"]
+            self.assertIs(mapping["ghostty" if swap else "ratty"], baseline)
+            self.assertEqual(baseline.call_count, (len(KEYS) + 1) * 6)
+
     def test_version_ratios_preserve_pairing_and_reject_output_drift(self):
         from latency import METRICS
         from version_pair import summarize
