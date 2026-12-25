@@ -30,9 +30,10 @@ class TestProbes(unittest.TestCase):
                     matrix.replace("| 2/2 |", "| 1/2 |")):
             with self.assertRaises(ValueError):
                 behavior.check_matrix(features, bad)
-        trace = next(t for t in behavior.cases() if t[1] == behavior.GAP)
-        with patch.object(behavior, "observe", return_value=b"same"):
-            with self.assertRaisesRegex(ValueError, "Recheck"):
+        trace = next(t for t in behavior.cases() if t[1] == "kitty-before-metrics")
+        self.assertTrue(behavior.replay(*trace)["matched"])
+        with patch.object(behavior, "observe", side_effect=[b"a", b"a", b"left", b"right"]):
+            with self.assertRaisesRegex(ValueError, "step 2"):
                 behavior.replay(*trace)
         with patch.object(behavior, "observe", side_effect=[b"left", b"right"]):
             with self.assertRaisesRegex(ValueError, "step 1"):

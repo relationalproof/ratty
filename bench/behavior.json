@@ -13,9 +13,9 @@
     "Sixel": "bench/test_sixel.py"
   },
   "feature_count": 21,
-  "traces": 46,
-  "checkpoints": 477,
-  "matched": 45,
+  "traces": 52,
+  "checkpoints": 588,
+  "matched": 52,
   "features": {
     "Legacy keyboard": [
       {
@@ -331,59 +331,44 @@
       {
         "name": "kitty-before-metrics",
         "steps": 2,
-        "matched": false,
-        "sha256": "df2c60c4bb77f91e6f4a7ad2dc216c832df777547315e807603c5c287e20f60d",
-        "difference": {
-          "step": 2,
-          "ratty": [
-            1,
-            1,
-            "52474241",
-            [
-              [
-                0,
-                0,
-                1,
-                1,
-                1,
-                0,
-                0,
-                1,
-                1,
-                0,
-                0,
-                1,
-                1,
-                0,
-                0
-              ]
-            ]
-          ],
-          "ghostty": [
-            1,
-            1,
-            "52474241",
-            [
-              [
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-                0,
-                1,
-                1,
-                0,
-                0,
-                1,
-                1,
-                0,
-                0
-              ]
-            ]
-          ]
-        }
+        "matched": true,
+        "sha256": "bea97ea2aa92fc09c4af1945bbc56e98e4cb469445b2aab0a3284b46a696ff36"
+      },
+      {
+        "name": "kitty-deferred-columns",
+        "steps": 6,
+        "matched": true,
+        "sha256": "16e2ff7b8455edf04c1b76dfac27c4c4e79c4389c637061d1591312196261645"
+      },
+      {
+        "name": "kitty-deferred-rows",
+        "steps": 6,
+        "matched": true,
+        "sha256": "8d85f0ff616e083acf9ed7bc3a425535d3a704a11f152b15da9a562202930319"
+      },
+      {
+        "name": "kitty-deferred-rectangle",
+        "steps": 6,
+        "matched": true,
+        "sha256": "b2e27c965dd2ec9c7d2f6cbcbcb9b2fada3ddc3b26052883154f6df13dabe526"
+      },
+      {
+        "name": "kitty-deferred-offset",
+        "steps": 6,
+        "matched": true,
+        "sha256": "b562cbd70bb154f56f005379329e53372aab65d0d67235b2d724430bb2c4baf7"
+      },
+      {
+        "name": "kitty-deferred-virtual",
+        "steps": 6,
+        "matched": true,
+        "sha256": "7c163b4f5bcd600cf0f3e427ed03c070509dbbaed1c26ac0b76a26b57b102ed5"
+      },
+      {
+        "name": "kitty-offset-clamp",
+        "steps": 7,
+        "matched": true,
+        "sha256": "e1a5d036c9e7063bc17465d167fafdd2f17d76bdcf585f865b76cba94c34c8f9"
       }
     ]
   }

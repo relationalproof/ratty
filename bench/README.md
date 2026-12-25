@@ -50,7 +50,7 @@ python3 -B bench/behavior.py --json build/behavior.json
 diff -u bench/behavior.json build/behavior.json
 ```
 
-The JSON records the number of steps before repeating the trace at different chunk sizes. Each digest covers both outputs at every step in chunk order, Ratty first, each prefixed with its byte length as a little-endian u32. Image observations use JSON with width, height, RGBA hex, and sorted placement records. The known difference includes both observations. A changed observation, a new mismatch, or a resolved difference fails the check until reviewed. A changed feature row or trace count also requires updating the matrix. Inspect the differing step and rerun the affected trace before replacing a baseline.
+The JSON records the number of steps before repeating the trace at different chunk sizes. Each digest covers both outputs at every step in chunk order, Ratty first, each prefixed with its byte length as a little-endian u32. Image observations use JSON with width, height, RGBA hex, and sorted placement records. Any difference between engines stops the comparison at the first mismatching step. If both outputs change together, the digest check still fails until reviewed. A changed feature row or trace count also requires updating the matrix. Inspect the differing step and rerun the affected trace before replacing a baseline.
 
 ## Focused performance checks
 

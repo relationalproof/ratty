@@ -13,7 +13,6 @@ from test_graphics import image, packet
 CHUNKS = (1, 7, 16384)
 BASELINE = Path(__file__).with_suffix(".json")
 SEPARATE = {"Live PTY": "bench/test_tui.py", "Sixel": "bench/test_sixel.py"}
-GAP = "kitty-before-metrics"
 
 
 @dataclass(frozen=True)
@@ -83,7 +82,15 @@ def cases():
     yield "OSC 5522", "clipboard-invalid", [b"\x1b]5522;type=read;!\a"]
     transmit = packet("a=T,i=7,t=d,C=1,s=1,v=1", b"RGBA")
     yield "Kitty graphics", "kitty-placement", [(8, 4, 8, 16), transmit, "image"]
-    yield "Kitty graphics", GAP, [transmit, "image"]
+    yield "Kitty graphics", "kitty-before-metrics", [transmit, "image"]
+    for name, options in (("columns", "c=2"), ("rows", "r=3"), ("rectangle", "c=2,r=3"),
+                          ("offset", "X=12,Y=18"), ("virtual", "U=1,c=2,r=3")):
+        data = packet(f"a=T,i=7,s=3,v=2,{options}", b"RGBA" * 6)
+        yield "Kitty graphics", f"kitty-deferred-{name}", [
+            b"abc", data, "image", (96, 26, 8, 16), "image", b"\x1b[6n"]
+    yield "Kitty graphics", "kitty-offset-clamp", [
+        (8, 4, 2, 2), packet("a=T,i=7,s=1,v=1,c=2,r=1,X=3,Y=4", b"RGBA"),
+        "image", (8, 4, 8, 16), "image", (8, 4, 1, 1), "image"]
 
 
 def observe(engine, step):
@@ -100,8 +107,6 @@ def observe(engine, step):
 
 def replay(feature, name, steps):
     digest = sha256()
-    differences = []
-    detail = None
     for chunk in CHUNKS:
         with session("ratty", 128, chunk=chunk) as a, session("ghostty", 128, chunk=chunk) as b:
             if feature == "Kitty graphics":
@@ -111,19 +116,11 @@ def replay(feature, name, steps):
             for i, step in enumerate(steps, 1):
                 left, right = observe(a, step), observe(b, step)
                 if left != right:
-                    if (name, i, step) != (GAP, 2, "image"):
-                        raise ValueError(f"{name} differs at step {i}, chunk {chunk}")
-                    detail = dict(step=i, ratty=json.loads(left), ghostty=json.loads(right))
-                    differences.append(chunk)
+                    raise ValueError(f"{name} differs at step {i}, chunk {chunk}")
                 for result in (left, right):
                     digest.update(len(result).to_bytes(4, "little"))
                     digest.update(result)
-    if name == GAP and differences != list(CHUNKS):
-        raise ValueError(f"Recheck {GAP} before updating the baseline")
-    row = dict(name=name, steps=len(steps), matched=not differences, sha256=digest.hexdigest())
-    if differences:
-        row["difference"] = detail
-    return row
+    return dict(name=name, steps=len(steps), matched=True, sha256=digest.hexdigest())
 
 
 def check_matrix(features, matrix):

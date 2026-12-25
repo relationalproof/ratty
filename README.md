@@ -17,7 +17,7 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
 - Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.22.0 tracks hidden primary rows through height changes and delivers OSC events on ESC.** Both screens reuse bounded row storage during vertical resize. The [feature matrix](COMPATIBILITY.md#measuring-coverage) now links to [46 reproducible behavior traces](bench/README.md#feature-traces), including the known Kitty placement difference before pixel dimensions are available.
+**v0.23.0 resolves [Kitty placements](GRAPHICS.md) as pixel dimensions arrive and reuses row damage flags during vertical resize.** All 52 [named behavior traces](bench/README.md#feature-traces) match libghostty-vt 1.0.0. The [feature matrix](COMPATIBILITY.md#measuring-coverage) gives the tested scope and remaining limitations.
 
 [Unicode checks](TESTING.md#unicode-conformance) match libghostty-vt 1.0.0 on all 1,112,064 standalone scalar widths and replay 766 segmentation vectors in both display modes at three cursor positions. The probes also compare 1,308 interrupted Unicode sequences before and after a Ratty restore. [AnTT](TESTING.md#native-rattle) checks 52 function contracts. The [hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) use 27 native Rattle operations on Linux x86-64, Windows x86-64, and Apple Silicon.
 
