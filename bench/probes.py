@@ -102,6 +102,48 @@ def decode(frame, *, row_cache=None, cols=COLS, rows=ROWS, grouped=False):
         raise ValueError("Truncated frame") from exc
 
 
+def _cells(frame, pos, count, target):
+    for _ in range(count):
+        width, fg, bg, ul, flags, underline, length = CELL.unpack_from(frame, pos)
+        pos += CELL.size
+        end = pos + length
+        if end > len(frame):
+            raise ValueError("Truncated cell text")
+        text = frame[pos:end].decode()
+        target.append((text, width, fg, bg, ul, flags, underline))
+        pos = end
+    return pos
+
+
+def _cached_row(frame, pos, cols, cache, row):
+    # Cell headers include the text length. Match at the current offset so
+    # edits that grow or shrink an earlier glyph cannot shift a cache hit.
+    previous = cache.get(row)
+    if previous is not None and len(previous[1]) == cols:
+        raw, values, blocks = previous
+        if frame.startswith(raw, pos):
+            return pos + len(raw), values
+    else:
+        blocks = ()
+    start = pos
+    cells = []
+    updated = []
+    for index, first in enumerate(range(0, cols, 12)):
+        count = min(12, cols - first)
+        if blocks and frame.startswith(blocks[index], pos):
+            block = blocks[index]
+            cells.extend(values[first:first + count])
+            pos += len(block)
+        else:
+            offset = pos
+            pos = _cells(frame, pos, count, cells)
+            block = frame[offset:pos]
+        updated.append(block)
+    values = tuple(cells)
+    cache[row] = frame[start:pos], values, tuple(updated)
+    return pos, values
+
+
 def _decode(frame, row_cache, cols, rows, grouped):
     size, = struct.unpack_from("<I", frame)
     pos = size + 4
@@ -116,30 +158,18 @@ def _decode(frame, row_cache, cols, rows, grouped):
     for row in range(rows + history):
         wraps.append(frame[pos])
         pos += 1
-        # Cached entries contain one complete row of self-delimiting cells.
-        # Compare the exact bytes even when a change above moved this row.
-        start = pos
-        if row_cache is not None and row < rows and row in row_cache and len(row_cache[row][1]) == cols:
-            previous, values = row_cache[row]
-            if frame.startswith(previous, pos):
-                if grouped:
-                    cell_rows.append(values)
-                else:
-                    cells.extend(values)
-                pos += len(previous)
-                continue
-        target = [] if grouped and row < rows else cells
-        for _ in range(cols):
-            width, fg, bg, ul, flags, underline, length = CELL.unpack_from(frame, pos)
-            pos += CELL.size
-            text = frame[pos:pos + length].decode()
-            target.append((text, width, fg, bg, ul, flags, underline))
-            pos += length
-        if row < rows and pos <= len(frame):
+        if row < rows and row_cache is not None:
+            pos, values = _cached_row(frame, pos, cols, row_cache, row)
             if grouped:
-                cell_rows.append(tuple(target))
-            if row_cache is not None:
-                row_cache[row] = frame[start:pos], cell_rows[-1] if grouped else tuple(cells[-cols:])
+                cell_rows.append(values)
+            else:
+                cells.extend(values)
+        elif row < rows and grouped:
+            target = []
+            pos = _cells(frame, pos, cols, target)
+            cell_rows.append(tuple(target))
+        else:
+            pos = _cells(frame, pos, cols, cells)
     if pos != len(frame):
         raise ValueError("Invalid frame length")
     viewport = dict(cell_rows=cell_rows) if grouped else dict(cells=cells[:cols * rows])

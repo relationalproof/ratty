@@ -85,6 +85,40 @@ class TestFrames(unittest.TestCase):
                     self.assertNotEqual(previous, pixels(canvas))
                     previous = pixels(canvas)
 
+    def test_partial_row_cache_handles_variable_lengths_and_widths(self):
+        from probes import CELL, META
+
+        def frame(texts):
+            data = bytes(4) + META.pack(0, 0, 1, 0, 0, 0) + bytes(1)
+            for text in texts:
+                data += CELL.pack(1, 256, 256, 256, 0, 0, len(text)) + text
+            return data
+
+        cache = {}
+        texts = [b"x"] * 29
+        previous = None
+        for col, glyph in [(11, "e\u0301"), (12, "界"), (11, ""), (28, "❤️")]:
+            texts[col] = glyph.encode()
+            raw = frame(texts)
+            dims = dict(cols=len(texts), rows=1)
+            for cut in (1, len(texts[-1]) + 1):
+                with self.assertRaises(ValueError):
+                    decode(raw[:-cut], row_cache=cache, **dims)
+            view = decode(raw, row_cache=cache, grouped=True, **dims)
+            self.assertEqual(view, decode(raw, grouped=True, **dims))
+            self.assertEqual(decode(raw, row_cache=cache, **dims), decode(raw, **dims))
+            current = view["cell_rows"][0]
+            if previous:
+                self.assertIs(current[0 if col >= 12 else -1], previous[0 if col >= 12 else -1])
+                self.assertIsNot(current[col], previous[col])
+            previous = current
+        with self.assertRaises(UnicodeDecodeError):
+            decode(frame([b"\xff"] + texts[1:]), row_cache=cache, **dims)
+        for cols in (10, 29, 13):
+            raw = frame(texts[:cols])
+            self.assertEqual(decode(raw, row_cache=cache, rows=1, cols=cols),
+                             decode(raw, rows=1, cols=cols))
+
     def test_cached_viewport_preserves_history(self):
         for name in ENGINES:
             cache = {}
