@@ -4,6 +4,7 @@ use std::collections::VecDeque;
 
 #[derive(Clone, Copy)]
 struct Size {
+    old_cols: u16,
     cols: u16,
     rows: u16,
     limit: usize,
@@ -234,7 +235,7 @@ fn rebuild(
     size: Size,
     reflow: bool,
 ) {
-    if grid.rows[0].cells.width() == size.cols as usize {
+    if size.old_cols == size.cols {
         change_height(grid, history, cursor, keep_saved.then_some(saved), size);
     } else {
         grid.spare.clear();
@@ -251,7 +252,7 @@ fn change_width(
     reflow: bool,
 ) {
     let old_rows = grid.rows.len();
-    let old_cols = grid.rows[0].cells.width();
+    let old_cols = size.old_cols as usize;
     let cols = size.cols as usize;
     let rows = size.rows as usize;
     let (cx, sx) = (cursor.x as usize, saved.x as usize);
@@ -544,6 +545,7 @@ impl Terminal {
             // Reflow can move primary rows even when the alternate screen is active.
             self.history_added = None;
             let size = Size {
+                old_cols: self.cols,
                 cols,
                 rows,
                 limit: budget.limit(),

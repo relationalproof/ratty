@@ -54,10 +54,6 @@ impl Cells {
         })
     }
 
-    pub(super) fn width(&self) -> usize {
-        self.storage.codes.len()
-    }
-
     // A height reduction may discard background-only rows. Keep explicit
     // spaces and any tracked endpoint or image pin, even on an erased row.
     pub(super) fn trimmable(&self) -> bool {
