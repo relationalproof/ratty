@@ -14,6 +14,7 @@ python3 -B bench/test_migration.py
 ./abi/check.sh
 python3 -B bench/test_substitution.py
 python3 -B bench/inventory.py
+python3 -B bench/behavior.py
 python3 -B bench/test_annotations.py
 python3 -B bench/test_oracles.py
 python3 -B bench/test_graphics.py
@@ -38,6 +39,19 @@ rustup target add wasm32-unknown-unknown
 
 Omit `--cpu 4` to use the first CPU allowed by the current process. Ratty uses Rattle 5584ef617 with whole-program O3 and fallback disabled. Ghostty uses Zig ReleaseFast, SIMD enabled, and the baseline x86-64 Linux GNU CPU target. Both probes use the same Rust driver. The C adapter sets the same host profile as Ratty, including mode 2027, VT220 attributes with ANSI color and firmware 10, and pixel size reports after the first resize. It reads the viewport through the render state, the rightmost column directly from the grid to catch stale cached spacers, and history through grid references.
 
+## Feature traces
+
+[behavior.py](behavior.py) maps named examples to the [feature matrix](../COMPATIBILITY.md). Each example starts two fresh probes with a 128-row history budget. It compares every output frame, including ordered events and retained history, and each requested input encoding, annotation, selection, search result, restored state, or image. The session persistence examples resume the two engines from their respective snapshot formats. Each trace runs with feed chunk sizes 1, 7, and 16,384 bytes. The alternate scroll cases compare mode reports. Wheel translation belongs to the host.
+
+```sh
+python3 -B bench/behavior.py --case hidden-1049
+python3 -B bench/behavior.py --case kitty-before-metrics
+python3 -B bench/behavior.py --json build/behavior.json
+diff -u bench/behavior.json build/behavior.json
+```
+
+The JSON records the number of steps before repeating the trace at different chunk sizes. Each digest covers both outputs at every step in chunk order, Ratty first, each prefixed with its byte length as a little-endian u32. Image observations use JSON with width, height, RGBA hex, and sorted placement records. The known difference includes both observations. A changed observation, a new mismatch, or a resolved difference fails the check until reviewed. A changed feature row or trace count also requires updating the matrix. Inspect the differing step and rerun the affected trace before replacing a baseline.
+
 ## Focused performance checks
 
 Build the native probes in both checkouts. From the new checkout, run the following with an available logical CPU.
@@ -48,7 +62,21 @@ python3 -B bench/paired.py ../ratty-v0.19.0/bazel-bin/bench/ratty_probe --focus 
 
 Each pair alternates which release starts first. It compares two sets of 93 individual height changes at 96 columns. One starts with 575 history rows and the other with a header above blank rows. The driver then renders 61 static frames per engine after warm-up. Every height change must produce the same frame. Each incremental image must have zero damage and match a full repaint. The driver also checks image hashes across releases. The JSON includes raw resize timings, static incremental P50 and P95 per trial, binary digests, and the median of paired time ratios expressed as a percentage change. The `height_transitions` and `blank_transitions` arrays separate the 26-to-16, 16-to-40, and 40-to-26 row steps. Each step reports median P50 and nearest-rank P95 times over the trials. The percentage change and its lower and upper quartiles summarize the paired ratios for each percentile. Positive values indicate a slowdown. Repeat on an idle machine before interpreting sub-microsecond differences.
 
-## Compatibility in v0.21.0
+### Height changes on both screens
+
+[resize_pools.py](resize_pools.py) runs 31 measured cycles per pair after one warm-up cycle. It compares every frame, including the primary screen after leaving the alternate screen. Run all four cases against libghostty-vt. For v0.21.0, select the three cases with equivalent output. That release loses a history row in the hidden-primary case, so the full comparison stops with an error.
+
+```sh
+python3 -B bench/resize_pools.py --pairs 30 --cpu 4
+python3 -B bench/resize_pools.py --pairs 30 --cpu 4 --previous ../ratty-v0.21.0/bazel-bin/bench/ratty_probe \
+    --case primary --case alternate --case scrollback --json build/pools-previous.json
+```
+
+The JSON records raw samples in nanoseconds, per-transition percentiles and the median paired percentage change. Negative values mean Ratty took less time. The primary and alternate cases disable history. The scrollback and hidden-primary cases set a 1,000-row budget. Each screen without scrollback can retain up to 64 cleared rows totaling at most 16,384 compact cells. Width changes discard those rows. The cache is absent from snapshots.
+
+The strict job also runs [a counting allocator](allocations.rs) against the portable Rust build. For each case, three warm-up cycles precede 300 height changes. The job requires zero allocation calls during the measured loop and identical snapshots before and after. This check excludes startup, width changes, and snapshot creation.
+
+## Compatibility in v0.22.0
 
 [Width and animation checks](test_oracles.py) compare all 1,112,064 standalone scalar widths, 6,812 property and selector frames, 4,596 on-screen segmentation cases, 1,308 checkpoint splits, and 144 DEC 2027 transitions. The animation test varies playback state, loop count, frame duration, and control messages across 192 scenarios, restoring a snapshot before each control change. At 5,592 checkpoints it compares both the image and the remaining time until the next update. Another 144 schedules exercise two animations with different deadlines, including frame insertion and deletion during playback. They add 2,016 checkpoints for both images and their shared timer. Both tests use a simulated clock so the results are independent of host speed.
 
