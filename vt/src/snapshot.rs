@@ -692,6 +692,22 @@ impl Terminal {
         Self::restore_with_limit(image, LIMIT)
     }
 
+    /// Read a Ratty image with libghostty-vt 1.0.0's pending-wrap rule.
+    /// A tab can move the cursor off the last column while leaving a wrap
+    /// pending. This option discards that wrap on active and saved cursors.
+    /// Use restore_with_limit for uninterrupted Ratty behavior.
+    pub fn restore_with_ghostty_wrap(image: &[u8], limit: usize) -> Result<Self, SnapshotError> {
+        let mut t = Self::restore_with_limit(image, limit)?;
+        let last = t.cols - 1;
+        t.cursor.pending &= t.cursor.x == last;
+        t.saved.pending &= t.saved.x == last;
+        for screen in t.primary.iter_mut().chain(t.inactive_alt.as_deref_mut()) {
+            screen.cursor.pending &= screen.cursor.x == last;
+            screen.saved.pending &= screen.saved.x == last;
+        }
+        Ok(t)
+    }
+
     /// Reject inputs above the host's limit before processing the header.
     pub fn restore_with_limit(image: &[u8], limit: usize) -> Result<Self, SnapshotError> {
         if image.len() > limit.min(LIMIT) {

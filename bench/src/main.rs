@@ -240,9 +240,14 @@ impl Engine {
             }
             b'V' => {
                 let image = self.0.snapshot().unwrap();
-                self.0 = Terminal::restore(&image).unwrap();
+                self.0 = if data == b"V\x01" {
+                    Terminal::restore_with_ghostty_wrap(&image, image.len()).unwrap()
+                } else {
+                    let restored = Terminal::restore(&image).unwrap();
+                    assert_eq!(image, restored.snapshot().unwrap());
+                    restored
+                };
                 self.5.clear();
-                assert_eq!(image, self.0.snapshot().unwrap());
                 self.dump(out);
             }
             b'H' => {

@@ -3358,3 +3358,27 @@ fn displaced_repeat_register_negotiates_only_when_needed() {
         assert_eq!(Terminal::restore(&bad), Err(SnapshotError::Invalid));
     }
 }
+
+#[test]
+fn ghostty_wrap_restore_is_explicit_and_applies_to_both_screens() {
+    let mut t = Terminal::new(18, 3, 4).unwrap();
+    t.feed(b"\x1b[17GAB\x1b[Z\x1b7");
+    let first = t.snapshot().unwrap();
+    assert!(Terminal::restore(&first).unwrap().cursor.pending);
+    assert_eq!(Terminal::restore_with_ghostty_wrap(&first, 1), Err(SnapshotError::TooLarge));
+    let restored = Terminal::restore_with_ghostty_wrap(&first, first.len()).unwrap();
+    assert!(!restored.cursor.pending && !restored.saved.pending);
+    t.feed(b"\x1b[?47h\x1b[17GCD\x1b7");
+    let image = t.snapshot().unwrap();
+    let mut copy = Terminal::restore_with_ghostty_wrap(&image, image.len()).unwrap();
+    assert!(copy.cursor.pending && copy.saved.pending);
+    let primary = copy.primary.as_ref().unwrap();
+    assert!(!primary.cursor.pending && !primary.saved.pending);
+    copy.feed(b"\x1b[?47l\x1b8");
+    assert!(!copy.cursor.pending && !copy.saved.pending);
+    t.feed(b"\x1b[Z\x1b7\x1b[?47l");
+    let image = t.snapshot().unwrap();
+    let mut copy = Terminal::restore_with_ghostty_wrap(&image, image.len()).unwrap();
+    copy.feed(b"\x1b[?47h");
+    assert!(!copy.cursor.pending && !copy.saved.pending);
+}
