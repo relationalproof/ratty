@@ -19,6 +19,7 @@ class TestProbes(unittest.TestCase):
 
     def test_behavior_review(self):
         import behavior
+        import re
         import json
         from unittest.mock import patch
 
@@ -27,11 +28,13 @@ class TestProbes(unittest.TestCase):
         features = baseline["features"]
         self.assertEqual(behavior.check_matrix(features, matrix), baseline["excluded"])
         for bad in (matrix.replace("Legacy keyboard", "Unknown"), matrix + matrix,
-                    matrix.replace("| 2/2 |", "| 1/2 |")):
+                    re.sub(r"\| \d+/\d+ \|", "| 0/0 |", matrix, count=1)):
             with self.assertRaises(ValueError):
                 behavior.check_matrix(features, bad)
         trace = next(t for t in behavior.cases() if t[1] == "kitty-before-metrics")
         self.assertTrue(behavior.replay(*trace)["matched"])
+        with self.assertRaisesRegex(ValueError, "duplicate trace"):
+            behavior.report([trace, (trace[0], "renamed", trace[2])], matrix)
         with patch.object(behavior, "observe", side_effect=[b"a", b"a", b"left", b"right"]):
             with self.assertRaisesRegex(ValueError, "step 2"):
                 behavior.replay(*trace)

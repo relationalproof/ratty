@@ -13,9 +13,9 @@
     "Sixel": "bench/test_sixel.py"
   },
   "feature_count": 21,
-  "traces": 52,
-  "checkpoints": 588,
-  "matched": 52,
+  "traces": 128,
+  "checkpoints": 1566,
+  "matched": 127,
   "features": {
     "Legacy keyboard": [
       {
@@ -29,6 +29,24 @@
         "steps": 1,
         "matched": true,
         "sha256": "cd4290a4e54cc5ed341637b4eb186bae9caa717c89f411f97e785cbbdd2d70a6"
+      },
+      {
+        "name": "consumed-shift",
+        "steps": 2,
+        "matched": true,
+        "sha256": "4c42101f68ba00637ea1754430b439baecc00e2ae0b0529908f07bf03b6a10d4"
+      },
+      {
+        "name": "composition-commit",
+        "steps": 2,
+        "matched": true,
+        "sha256": "6398166a915aaceb53ea5bbed709203e20022b1bb217c705b9edfe715332f001"
+      },
+      {
+        "name": "release-filter",
+        "steps": 3,
+        "matched": true,
+        "sha256": "5660a9c0d73ce6b0732dd7679c663109195726e72bbae583e791fb3d203ccc0e"
       }
     ],
     "VT keyboard modes": [
@@ -43,6 +61,24 @@
         "steps": 4,
         "matched": true,
         "sha256": "66444fc63b9f2a051c46e2f1a7a6fd00c21b03f9c0bb4fba9a326e59c368aad2"
+      },
+      {
+        "name": "alt-escape",
+        "steps": 5,
+        "matched": true,
+        "sha256": "57400bd2ecb090b6085c732e0a88505f0b5c6e0d56a54d631b307c2927b8a099"
+      },
+      {
+        "name": "backarrow",
+        "steps": 5,
+        "matched": true,
+        "sha256": "46a42cfcfe60008dcfbbc26048025d291e2aa50924da08db5dae165603774e1a"
+      },
+      {
+        "name": "modify-other-keys",
+        "steps": 5,
+        "matched": true,
+        "sha256": "d06969905c29a50e21ae357957444cc3efe98dea9ffcb977502901d45edf1ceb"
       }
     ],
     "Kitty keyboard": [
@@ -57,6 +93,30 @@
         "steps": 4,
         "matched": true,
         "sha256": "c7f6bd65f75c4cc6e9f7f70cd51347ccad40c656910033e2a6f3a0c69b4ef58e"
+      },
+      {
+        "name": "flag-union-removal",
+        "steps": 5,
+        "matched": true,
+        "sha256": "e32095f4a35bc12604c51c8e5fbf5a53d408b53ada470193159905d4d65ad465"
+      },
+      {
+        "name": "stack-overflow",
+        "steps": 6,
+        "matched": true,
+        "sha256": "72837a7fc71b9683448bb636122855c2d9f73c76ab406385c0fcea47fc6fbb90"
+      },
+      {
+        "name": "keyboard-alt-screen",
+        "steps": 5,
+        "matched": true,
+        "sha256": "a46a964e0876493a19ffc2fca0441e0d2b26012b50ceccaa708dd10e0e52e0be"
+      },
+      {
+        "name": "associated-text",
+        "steps": 3,
+        "matched": true,
+        "sha256": "14e7be976293856171139d401f8080dc08ce9058da3e2f350b48d01978fe64fe"
       }
     ],
     "Mouse tracking": [
@@ -71,6 +131,24 @@
         "steps": 7,
         "matched": true,
         "sha256": "00fe638d1d4d58c3894012be863dccd8245b52544a3b53f83b64fe80fe04e81b"
+      },
+      {
+        "name": "x10-press-only",
+        "steps": 5,
+        "matched": true,
+        "sha256": "451b324c78a7de4fed9473d70e07abc67348b39a6ce98bc18e8c7cef1debefb0"
+      },
+      {
+        "name": "motion-without-button",
+        "steps": 7,
+        "matched": true,
+        "sha256": "2444175e6092c6a19111a64ba829f2b0b8293bd3acc4986dc593731938545a6a"
+      },
+      {
+        "name": "tracking-reset",
+        "steps": 5,
+        "matched": true,
+        "sha256": "a57860a00a1dd6d4d31952f0b7cd462e72f46690cea63ab046aa5883f9790ee3"
       }
     ],
     "Mouse wire format": [
@@ -97,6 +175,24 @@
         "steps": 4,
         "matched": true,
         "sha256": "77a9b7499cb5daa983321176e1369af0debff7f208de481787969ea3a412a118"
+      },
+      {
+        "name": "pixel-cell-switch",
+        "steps": 7,
+        "matched": true,
+        "sha256": "82155af098af99a7702764d8a1b15f4802d945de8532e42ee48e9153a26dbb05"
+      },
+      {
+        "name": "pixel-clipping",
+        "steps": 4,
+        "matched": true,
+        "sha256": "7d1d62ba8d10d0c2feb40d78b34e14dd4085e9700157d7ad07bc85c66de71ad6"
+      },
+      {
+        "name": "wheel-modifiers",
+        "steps": 4,
+        "matched": true,
+        "sha256": "db3ed5f6ce5995c9b5b756a8a48ce1be0c69eca0e23c1957b303682b3bfc7e2a"
       }
     ],
     "Alternate scroll": [
@@ -111,6 +207,12 @@
         "steps": 3,
         "matched": true,
         "sha256": "a380194447fafa3e44e8700b47d266796cfad8096d8a911960f8aec8b277da74"
+      },
+      {
+        "name": "scroll-save-restore",
+        "steps": 3,
+        "matched": true,
+        "sha256": "a6af031fdea95dd9b9469f6f7ff468d442a8b24732f713840ec9cc4aed45fafd"
       }
     ],
     "Paste and focus": [
@@ -125,6 +227,24 @@
         "steps": 5,
         "matched": true,
         "sha256": "055d4e869fb0506d5d569cb6134120638a417e2101dac9e16228cf749007dc08"
+      },
+      {
+        "name": "line-endings",
+        "steps": 5,
+        "matched": true,
+        "sha256": "4e2b12b4835086459c0a208b91b80dd4d2449e3298150b27621111a50a24a67b"
+      },
+      {
+        "name": "control-paste",
+        "steps": 3,
+        "matched": true,
+        "sha256": "81547c4adee8598e9adc84705f992848dd73fa4a04be1785031aba1509bb0b83"
+      },
+      {
+        "name": "independent-reports",
+        "steps": 6,
+        "matched": true,
+        "sha256": "ade615b0bf313018ba6747eba7a64634f6fd12b23d7104ad0a91f3a82046c344"
       }
     ],
     "Grid, cursor, editing, and SGR": [
@@ -139,6 +259,60 @@
         "steps": 2,
         "matched": true,
         "sha256": "b8f592604141dd18248090d9d0e8f89845974efc41aed38d837e4b5ce969a507"
+      },
+      {
+        "name": "save-attributes",
+        "steps": 3,
+        "matched": true,
+        "sha256": "f373aaa8db98d5a4353b55cda6505bf6123cdae5fc90267373cd451915773a02"
+      },
+      {
+        "name": "erase-wide-tail",
+        "steps": 4,
+        "matched": true,
+        "sha256": "f5b76e6a659d406ba3eca6e661886aa4cdcc510a88204bb37c33e7175557e198"
+      },
+      {
+        "name": "custom-tabs",
+        "steps": 4,
+        "matched": true,
+        "sha256": "a4c226eadc79eaf09bc0dbff1492a4931b460f61ae98889044c77f9aa74a4581"
+      },
+      {
+        "name": "tab-counts",
+        "steps": 7,
+        "matched": true,
+        "sha256": "03e998a6630e1ad5284f2d699ebfbb60f294c9f018a71c75a48591efdb97d4f7"
+      },
+      {
+        "name": "mixed-sgr-colors",
+        "steps": 2,
+        "matched": true,
+        "sha256": "2a6178289e749c175d63c6063433662fb22cc0cce46867c194e37c67277c3c39"
+      },
+      {
+        "name": "underline-fallback",
+        "steps": 5,
+        "matched": true,
+        "sha256": "ea04007719efea37cdcd57f37a51194d505b8ab812d69f80d805071a6d177f5d"
+      },
+      {
+        "name": "short-color-group",
+        "steps": 2,
+        "matched": true,
+        "sha256": "7d1c1a4b95f9dff3aad8d5d27fe6a5802d06ce3867865a12b007f4b926ebedf0"
+      },
+      {
+        "name": "reverse-index-margin",
+        "steps": 4,
+        "matched": true,
+        "sha256": "dd62b003581ab6f38ee2b06402699cf2689171daf7625974b0803c4f50a59b81"
+      },
+      {
+        "name": "underline-color",
+        "steps": 3,
+        "matched": true,
+        "sha256": "3039849e3ebb4bfcf820f615687580971864f893d669a90f2612a0ec7b5b3628"
       }
     ],
     "Screen switching": [
@@ -159,6 +333,18 @@
         "steps": 7,
         "matched": true,
         "sha256": "9e4358445d6934411527125a302148fc3f7ce8d740f909b0a6d8d9bfb38a5aab"
+      },
+      {
+        "name": "cursor-only-save",
+        "steps": 3,
+        "matched": true,
+        "sha256": "4097330fc088201fd13c915d17baee9e2312fc8c03fceab7b8526b5c47953fc1"
+      },
+      {
+        "name": "alternate-reentry",
+        "steps": 4,
+        "matched": true,
+        "sha256": "04f03059e87a5e70adbdba6d0e1502a3d4cc1a3118ec898032f2e53ba478bf01"
       }
     ],
     "Resize and history": [
@@ -173,6 +359,42 @@
         "steps": 4,
         "matched": true,
         "sha256": "dbf089e564d680b1e0afd2714cd0ad80b9b04030518e4ca7f92accf562c1d5ae"
+      },
+      {
+        "name": "height-across-words",
+        "steps": 6,
+        "matched": true,
+        "sha256": "2d20d3ba5268daf3cf30102fc835b4106d9eb8064f7f5d509dfc1fb36ff41e67"
+      },
+      {
+        "name": "wrapped-saved-cursor",
+        "steps": 5,
+        "matched": true,
+        "sha256": "b99f8f9ebe55e8664dadbd0ca39a7468a80038a959f225310558e4d79de828f8"
+      },
+      {
+        "name": "margin-padding",
+        "steps": 5,
+        "matched": true,
+        "sha256": "7b0d4f5ac4eda6d7c069d940d19fd48743547e57b80107b05c12c1b7461092cf"
+      },
+      {
+        "name": "page-eviction",
+        "steps": 4,
+        "matched": true,
+        "sha256": "6752fbf67a045d37a1b7366e9c059b3006c4f372d2d262464778a12c88e9a0b8"
+      },
+      {
+        "name": "trailing-background",
+        "steps": 5,
+        "matched": true,
+        "sha256": "a570f9cf0d44b084ab270e2bf32f3ff2a676c1921a251754e780999d80ac6523"
+      },
+      {
+        "name": "wrap-pending-widen",
+        "steps": 4,
+        "matched": true,
+        "sha256": "3cca6d839cfbf4d06d1118b6f3ed69cd74e922236901e7b785c42c8d087bf79e"
       }
     ],
     "Unicode": [
@@ -187,6 +409,48 @@
         "steps": 3,
         "matched": true,
         "sha256": "e3ae5e0034b401c6526c15b97149478222c66b9449be9c7a77039dac778706ac"
+      },
+      {
+        "name": "regional-pair",
+        "steps": 6,
+        "matched": true,
+        "sha256": "7464a3004b9e13b68e37817e72b60981c9bba30e75399c4625156a6a67e7076c"
+      },
+      {
+        "name": "keycap",
+        "steps": 5,
+        "matched": true,
+        "sha256": "e6f4a7586c08a8da8503b22eb7ea61b042d4a02810ca1213d4c9693e6260ab00"
+      },
+      {
+        "name": "indic-linker",
+        "steps": 5,
+        "matched": true,
+        "sha256": "9bf6322778b59fc6613cd0d263b04de244b5ae68041aa938d721826694c5f9b4"
+      },
+      {
+        "name": "hangul-jamo",
+        "steps": 5,
+        "matched": true,
+        "sha256": "7a8df8ae776d779ecfc58cece3845487411a58962030e28c3fb35e2a8c8a9494"
+      },
+      {
+        "name": "skin-tone",
+        "steps": 4,
+        "matched": true,
+        "sha256": "ba39e4a0b179e2844e25d8529104d29077c1b2474b8ac70704a81710bd134cfc"
+      },
+      {
+        "name": "prepend-mark",
+        "steps": 5,
+        "matched": true,
+        "sha256": "2830b8830811f43ce6476a21db06afd5b75c85b8e93ca7b63b1be8034afbdc4e"
+      },
+      {
+        "name": "grapheme-mode-resume",
+        "steps": 4,
+        "matched": true,
+        "sha256": "abbb3807bf189609d5d59a9f8f6d605c2ec79cc819c37ffa88736a85e197556b"
       }
     ],
     "Device and mode reports": [
@@ -201,6 +465,24 @@
         "steps": 2,
         "matched": true,
         "sha256": "eed4a9ae0342cce71b9ace84cc29e7f4a77f191f1b8ddc366b80c97d969ae60d"
+      },
+      {
+        "name": "resize-reports",
+        "steps": 6,
+        "matched": true,
+        "sha256": "415c45b271cc21bec7814a11d0599b9bc2f950058d43fce5c0602800c74cdacc"
+      },
+      {
+        "name": "status-margins",
+        "steps": 4,
+        "matched": true,
+        "sha256": "cb81d0599870b409a8f2cca7375e066ef62d3ffc5d7436b86568b2d80a7d99a1"
+      },
+      {
+        "name": "unknown-mode",
+        "steps": 2,
+        "matched": true,
+        "sha256": "2e7e992779da31fdb85a04f3e3a33246615fb7a0ed22a54cff61f3b0bc29c48e"
       }
     ],
     "ANSI and DEC transitions": [
@@ -215,6 +497,30 @@
         "steps": 3,
         "matched": true,
         "sha256": "f017579f5563a94ac81465513382548ed52fddfe0b5eb76355be3c7c5da3d8db"
+      },
+      {
+        "name": "sync-resize",
+        "steps": 4,
+        "matched": true,
+        "sha256": "587f22ff1a51733c4ff50951ed95ddc08d0a7f62c7f702908fe3f2bb171309ab"
+      },
+      {
+        "name": "autowrap-save",
+        "steps": 4,
+        "matched": true,
+        "sha256": "85498b1b4a80905f92730dc49478513da5132517a382323d45e003ba64e50ef0"
+      },
+      {
+        "name": "horizontal-origin",
+        "steps": 4,
+        "matched": true,
+        "sha256": "8165c72b791e41304ef44cf9eb97b4d1702965f65d9fda3b8a46e765a7e1ddb5"
+      },
+      {
+        "name": "cursor-visibility-reset",
+        "steps": 4,
+        "matched": true,
+        "sha256": "d417316664beab386021ed365353b7226fa9ffc72ce6b24f2332fc575e4751ad"
       }
     ],
     "OSC 8 and OSC 133": [
@@ -229,6 +535,18 @@
         "steps": 6,
         "matched": true,
         "sha256": "2bdbe4fd449290aabcd775f4ac5c136023a15a5e12e7d82b7366e831fd9a2fe6"
+      },
+      {
+        "name": "overwrite-link",
+        "steps": 5,
+        "matched": true,
+        "sha256": "377b5d73c3575664ac0df5e51cff4e767ddd4c9f55581221a8b6e704437a0f9d"
+      },
+      {
+        "name": "prompt-exit",
+        "steps": 5,
+        "matched": true,
+        "sha256": "e1679f70dc6b63262c6902d218ff05feada76e110876be637dbc6a5939feb4c5"
       }
     ],
     "OSC 52": [
@@ -243,6 +561,18 @@
         "steps": 2,
         "matched": true,
         "sha256": "cea21c51cd986151e61dad595d25b5aff5480b13aaead9085ef1290a3bce9c0d"
+      },
+      {
+        "name": "clipboard-clear",
+        "steps": 2,
+        "matched": true,
+        "sha256": "b0f9d91d0e4de82c425f451b1a0b9ad5b01436be6ac9b3f3da04b572d561ab2f"
+      },
+      {
+        "name": "clipboard-selectors",
+        "steps": 2,
+        "matched": true,
+        "sha256": "4644cefaf6c75ebfd63c53b242a7750722dc954f712bc0f7cb37bb3ab36cc627"
       }
     ],
     "Text extraction and selection": [
@@ -257,6 +587,30 @@
         "steps": 3,
         "matched": true,
         "sha256": "398987b5c3ef60b6cf7bf752cbb9498592813d91545491488b0f7ed0f2758654"
+      },
+      {
+        "name": "tracked-reflow",
+        "steps": 9,
+        "matched": true,
+        "sha256": "956e3dd3e2f45c63faba3d6ac9db741e98f7036cda814be564ece3a2ab803c96"
+      },
+      {
+        "name": "word-wide-boundary",
+        "steps": 4,
+        "matched": true,
+        "sha256": "6dba33a75c13de2e75a897958a3dd216bc475eb0e8cc4190c662e24c63729e05"
+      },
+      {
+        "name": "select-all-trim",
+        "steps": 6,
+        "matched": true,
+        "sha256": "4942316b85a3bbc9fbfc12a9da2fbc465c13f9fd2fde380eca8a40d6dcf368fe"
+      },
+      {
+        "name": "reverse-drag",
+        "steps": 4,
+        "matched": true,
+        "sha256": "34de8100684dcb416e6622f294ca757ede59b4acf3c5e4a282dc2dcebc0d986a"
       }
     ],
     "Search": [
@@ -271,6 +625,30 @@
         "steps": 4,
         "matched": true,
         "sha256": "322301effcf8b812fe1242469e1e0f5827cf9ca5dedcca806f898ccfa5431ee8"
+      },
+      {
+        "name": "overlapping-matches",
+        "steps": 3,
+        "matched": true,
+        "sha256": "63ca90966506e88460eb32251b56a2d0e6fe249a53e024709b89bb02ce300bbb"
+      },
+      {
+        "name": "case-fold",
+        "steps": 3,
+        "matched": true,
+        "sha256": "bb9cb8d1f6dd82fb64e1ecb04f3accaf2c3beae58bf43220ffcdee0df2982525"
+      },
+      {
+        "name": "search-alternate",
+        "steps": 6,
+        "matched": true,
+        "sha256": "38482231face3f68f804e8f9a197880446e129893d63d4145c4c7a4ed33853dd"
+      },
+      {
+        "name": "hard-break",
+        "steps": 4,
+        "matched": true,
+        "sha256": "65fed1bf49e895660ac0d899348604feaffa77940e114faef2ff94863f501c42"
       }
     ],
     "Control strings": [
@@ -291,6 +669,18 @@
         "steps": 2,
         "matched": true,
         "sha256": "84263d4b7b08783d09bc1bdca7eb1e0e7afabaa00e5927abefebd7f3ef6b4295"
+      },
+      {
+        "name": "cancel-title",
+        "steps": 3,
+        "matched": true,
+        "sha256": "89aaa165e2829c0d8aff920db67c175fc5ff652e9550e0df5ccb1eed18c5fac9"
+      },
+      {
+        "name": "ignored-strings",
+        "steps": 3,
+        "matched": true,
+        "sha256": "dd318626190b71881ab9edaa6a1bd65e7d95949d83678254bc925da24bd1f2cc"
       }
     ],
     "Session persistence": [
@@ -305,6 +695,52 @@
         "steps": 4,
         "matched": true,
         "sha256": "c21d6a05f5dfebebdc8112c803a51a2bd7f41e6a0ebc1238f6ec6ad72a1a590c"
+      },
+      {
+        "name": "restore-pending-wrap",
+        "steps": 4,
+        "matched": true,
+        "sha256": "4dbd9f89f474de38f920fe9bce914dc47251b4998722ba9a36131b9c4dc927cc"
+      },
+      {
+        "name": "restore-tab-wrap",
+        "steps": 6,
+        "matched": false,
+        "sha256": "3761613f13d1283d6aeef6e12e0139d138a5d86ca79c477dc7131e95ec98de56",
+        "different_steps": [
+          5,
+          6
+        ]
+      },
+      {
+        "name": "restore-osc-escape",
+        "steps": 3,
+        "matched": true,
+        "sha256": "c1a631112ee6984f69a7bbee0d086cfd0c74bfd602ae2ffa671b9d0154568bd8"
+      },
+      {
+        "name": "restore-dcs",
+        "steps": 3,
+        "matched": true,
+        "sha256": "777b3d848d936ec56ace0e1e1fb432e0a1c58ba63b024e1de40b1560d0eb0cfd"
+      },
+      {
+        "name": "restore-keyboard",
+        "steps": 4,
+        "matched": true,
+        "sha256": "0b98d64448cd82e3cf5b1b6214a8019aa83463444f172f49c5e451eb20d2a604"
+      },
+      {
+        "name": "restore-grapheme",
+        "steps": 5,
+        "matched": true,
+        "sha256": "a54ce01205aad108016df91533fb70e183f2abe480636e8ba49611e6744be829"
+      },
+      {
+        "name": "restore-margins",
+        "steps": 4,
+        "matched": true,
+        "sha256": "9c46760557f4d09a4ca1d850d6747fc3b8f4042dd354f8f5d5c546669b8d307f"
       }
     ],
     "OSC 5522": [
@@ -319,6 +755,18 @@
         "steps": 1,
         "matched": true,
         "sha256": "ef726ea81e97104ab991d74ac2a444031f295dfeeaaac87583ec96cb6b9fd0ed"
+      },
+      {
+        "name": "clipboard-alias",
+        "steps": 5,
+        "matched": true,
+        "sha256": "818e745ae61d2aefa511e0a6c55402058fd90a26e7bfde2578d84e3838909e27"
+      },
+      {
+        "name": "clipboard-primary",
+        "steps": 1,
+        "matched": true,
+        "sha256": "3d4309de5af56840082e2beac38e6da4c75a1c0d205779d59c7fe989865d4aad"
       }
     ],
     "Kitty graphics": [
@@ -369,6 +817,18 @@
         "steps": 7,
         "matched": true,
         "sha256": "e1a5d036c9e7063bc17465d167fafdd2f17d76bdcf585f865b76cba94c34c8f9"
+      },
+      {
+        "name": "kitty-place-twice",
+        "steps": 5,
+        "matched": true,
+        "sha256": "19ebbef8c1a93192f09cf324f596e68fe0d144b7ecdb00a647b19f0cd1f8b5b4"
+      },
+      {
+        "name": "kitty-replace-image",
+        "steps": 5,
+        "matched": true,
+        "sha256": "acb7a9ce308204c3d5d7225417f66deb0f489c72bb8eeab7b4aca63cff5d9e4d"
       }
     ]
   }

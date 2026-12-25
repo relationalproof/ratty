@@ -1,7 +1,7 @@
 """Swap the terminal engine at the probe boundary and resume each native snapshot."""
 import unittest
 
-from probes import session
+from probes import decode, session
 
 
 class Migration(unittest.TestCase):
@@ -11,6 +11,34 @@ class Migration(unittest.TestCase):
                 frame = a(step)[2]
                 self.assertEqual(frame, b(step)[2])
                 self.assertEqual(frame[4:], b(b"W", host_input=True)[2])
+
+    def test_restore_after_backward_tab(self):
+        from behavior import CHUNKS, cases, observe
+
+        steps = next(s for _, name, s in cases() if name == "restore-tab-wrap")
+        for chunk in CHUNKS:
+            with (self.subTest(chunk=chunk), session("ratty", 128, chunk=chunk) as a,
+                  session("ghostty", 128, chunk=chunk) as b,
+                  session("ratty", 128, chunk=chunk) as live_a,
+                  session("ghostty", 128, chunk=chunk) as live_b):
+                b(b"J", host_input=True)
+                for step in steps[:4]:
+                    frame = observe(live_a, step)
+                    for engine in (a, b, live_b):
+                        self.assertEqual(frame, observe(engine, step))
+                restored = observe(a, steps[4])
+                self.assertEqual(frame[4:], restored)
+                self.assertEqual(decode(frame, cols=18, rows=3)["pending"], 1)
+                # The reference snapshot normalizes only the pending flag.
+                normalized = bytearray(restored)
+                normalized[5] = 0
+                self.assertEqual(observe(b, steps[4]), normalized)
+                frame = observe(a, steps[5])
+                for engine in (live_a, live_b):
+                    self.assertEqual(frame, observe(engine, steps[5]))
+                other = observe(b, steps[5])
+                self.assertEqual(decode(frame, cols=18, rows=3)["cursor"], (1, 1, 1))
+                self.assertEqual(decode(other, cols=18, rows=3)["cursor"], (17, 0, 1))
 
     def test_resume(self):
         for prefix, suffix in [

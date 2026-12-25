@@ -50,7 +50,7 @@ python3 -B bench/behavior.py --json build/behavior.json
 diff -u bench/behavior.json build/behavior.json
 ```
 
-The JSON records the number of steps before repeating the trace at different chunk sizes. Each digest covers both outputs at every step in chunk order, Ratty first, each prefixed with its byte length as a little-endian u32. Image observations use JSON with width, height, RGBA hex, and sorted placement records. Any difference between engines stops the comparison at the first mismatching step. If both outputs change together, the digest check still fails until reviewed. A changed feature row or trace count also requires updating the matrix. Inspect the differing step and rerun the affected trace before replacing a baseline.
+The JSON records the number of steps before repeating the trace at different chunk sizes. Each digest covers both outputs at every step in chunk order, Ratty first, each prefixed with its byte length as a little-endian u32. Image observations use JSON with width, height, RGBA hex, and sorted placement records. The driver rejects duplicate names and identical step sequences. Every step must agree except steps 5 and 6 of `restore-tab-wrap`, which must differ at each chunk size. The report counts this trace as unmatched. [Migration controls](test_migration.py) require Ratty to preserve the pending wrap and match both uninterrupted engines. A change in either direction requires review. If both outputs change together, the digest check still fails until reviewed. A changed feature row or trace count also requires updating the matrix. Inspect the differing step and rerun the affected trace before replacing a baseline.
 
 ## Focused performance checks
 
