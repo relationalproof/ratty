@@ -17,7 +17,7 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
 - Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.25.0 batches ASCII scrolling with retained history and preserves pending wrap when clearing history.** Of 224 [named behavior traces](bench/README.md#feature-traces), 222 match libghostty-vt 1.0.0. The [feature matrix](COMPATIBILITY.md#measuring-coverage) documents the two differences involving a pending wrap after restoring a session and a repeat command after cursor movement.
+**v0.26.0 preserves the last printed character for REP across edits, cursor movement, and migration.** Of 320 [named behavior traces](bench/README.md#feature-traces), 319 match libghostty-vt 1.0.0. The [one difference](COMPATIBILITY.md#measuring-coverage) involves restoring a pending wrap after a backward tab. Native callers can opt into the reference restore rule.
 
 [Unicode checks](TESTING.md#unicode-conformance) match libghostty-vt 1.0.0 on all 1,112,064 standalone scalar widths and replay 766 segmentation vectors in both display modes at three cursor positions. The probes also compare 1,308 interrupted Unicode sequences before and after a Ratty restore. [AnTT](TESTING.md#native-rattle) checks 70 function contracts. The [hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) use 45 native Rattle operations on Linux x86-64, Windows x86-64, and Apple Silicon.
 
@@ -32,7 +32,7 @@ The native API has a [documented core](ABI.md#compatibility-contract). Ratty mat
 Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
-git clone --branch v0.25.0 https://github.com/relationalproof/ratty.git
+git clone --branch v0.26.0 https://github.com/relationalproof/ratty.git
 cd ratty
 ./tools/bootstrap.sh
 ./check.sh
@@ -58,7 +58,7 @@ The replay command takes optional positional arguments in order, with defaults o
 A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
 
 ```starlark
-bazel_dep(name = "ratty", version = "0.25.0")
+bazel_dep(name = "ratty", version = "0.26.0")
 bazel_dep(name = "rattle")
 bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "ratty", path = "../ratty")
@@ -141,6 +141,12 @@ Use `ratty_vt::codepoint_width(ch)` for a single Unicode scalar. Read the result
 `GraphemeState::new()` starts a Unicode 17.0 default extended grapheme stream. Pass each decoded scalar to `push(ch)`. A true result marks a break before that scalar. Retain the state across input chunks. The end of the stream always closes the last cluster. The segmenter uses constant space.
 
 Terminal display also depends on mode 2027, cell width, and available storage. For example, the Unicode Prepend rule joins U+0600 and ASCII A in the boundary API. The terminal stores Latin-1 characters in separate cells after Prepend to match libghostty-vt. See [Unicode verification](TESTING.md#unicode-conformance) for the boundary tests and display limits.
+
+## Changes for v0.25.0 callers
+
+ABI 1 retains all 23 symbols. Negotiate [snapshot version 6](SNAPSHOT.md#migrating-between-releases) before transferring a session. The writer selects an older format when the cursor and cells are enough to recover the last printed base scalar. If the destination cannot accept the session, keep the source running.
+
+The default restore preserves the next wrap as if the session had continued uninterrupted. Use `Terminal::restore_with_ghostty_wrap(image, limit)` to clear pending wraps away from the last column on restore. This option accepts Ratty snapshots only.
 
 ## Changes for v0.20.0 callers
 

@@ -77,7 +77,7 @@ The JSON records raw samples in nanoseconds, per-transition percentiles and the 
 
 The strict job also runs [a counting allocator](allocations.rs) against the portable Rust build. For each case, three warm-up cycles precede 300 height changes. The job requires zero allocation calls during the measured loop and identical snapshots before and after. This check excludes startup, width changes, and snapshot creation.
 
-## Compatibility in v0.25.0
+## Compatibility in v0.26.0
 
 [Width and animation checks](test_oracles.py) compare all 1,112,064 standalone scalar widths, 6,812 property and selector frames, 4,596 on-screen segmentation cases, 1,308 checkpoint splits, and 144 DEC 2027 transitions. The animation test varies playback state, loop count, frame duration, and control messages across 192 scenarios, restoring a snapshot before each control change. At 5,592 checkpoints it compares both the image and the remaining time until the next update. Another 144 schedules exercise two animations with different deadlines, including frame insertion and deletion during playback. They add 2,016 checkpoints for both images and their shared timer. Both tests use a simulated clock so the results are independent of host speed.
 
@@ -249,7 +249,7 @@ Use a native probe from the previous checkout as the baseline. The following exa
 
 ```sh
 for cpu in 11 1 10; do
-    python3 -B bench/version_pair.py ../ratty-v0.24.0/bazel-bin/bench/ratty_probe \
+    python3 -B bench/version_pair.py ../ratty-v0.25.0/bazel-bin/bench/ratty_probe \
         --pairs 10 --cpu "$cpu" --json "build/live-$cpu.json"
 done
 ```
