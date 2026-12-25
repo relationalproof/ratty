@@ -3445,3 +3445,26 @@ fn isolated_visibility_matches_mode_lists_at_all_splits() {
         }
     }
 }
+
+#[test]
+fn erase_visits_exactly_the_requested_rows() {
+    for y in [0, 1, 2] {
+        for op in [b'J', b'K'] {
+            for mode in 0..=2 {
+                let mut t = Terminal::new(3, 3, 0).unwrap();
+                t.feed(b"abcdefghi");
+                t.feed(&[27, b'[', b'1' + y, b';', b'2', b'H']);
+                t.take_dirty_rows();
+                t.feed(&[27, b'[', b'0' + mode, op]);
+                let mut changed = Vec::new();
+                for row in 0..3 {
+                    if row == y || (op == b'J' && (mode == 2
+                        || (mode == 0 && row > y) || (mode == 1 && row < y))) {
+                        changed.push(row as u16);
+                    }
+                }
+                assert_eq!(t.take_dirty_rows(), changed);
+            }
+        }
+    }
+}

@@ -904,11 +904,11 @@ impl Terminal {
             }
             b'J' | b'K' if args[0] <= 2 => {
                 let mode = args[0];
-                for y in 0..self.rows {
-                    if y != c.y && (op == b'K' || (mode == 0 && y < c.y) || (mode == 1 && y > c.y))
-                    {
-                        continue;
-                    }
+                // EL always visits one row. ED visits a contiguous range
+                // that includes the cursor row in either direction.
+                let first = if op == b'K' || mode == 0 { c.y } else { 0 };
+                let stop = if op == b'K' || mode == 1 { c.y + 1 } else { self.rows };
+                for y in first..stop {
                     let start = if y == c.y && mode == 0 { c.x } else { 0 };
                     let end = if y == c.y && mode == 1 {
                         c.x + 1
