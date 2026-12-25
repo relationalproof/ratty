@@ -3242,3 +3242,17 @@ fn layout_bounds_match_wide_arithmetic_on_all_builds() {
         assert_eq!(wrap::damage_shift(bit), 63u16.saturating_sub(bit));
     }
 }
+
+#[test]
+fn history_erase_keeps_delayed_wrap_through_resize() {
+    let mut t = Terminal::new(5, 3, 128).unwrap();
+    t.feed(&b"abcde".repeat(8));
+    assert!(!t.history().is_empty());
+    assert_eq!(t.feed_with_history(b"\x1b[3J"), (4, None));
+    assert!(t.history().is_empty());
+    assert!(t.cursor().pending);
+    assert!(t.resize(10, 4));
+    assert_eq!((t.cursor().x, t.cursor().y), (5, 1));
+    t.feed(b"!");
+    assert_eq!(t.plain_text(), "abcdeabcde\nabcde!\n\n");
+}

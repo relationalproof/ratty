@@ -929,6 +929,9 @@ impl Terminal {
                     self.history_added = None;
                     self.grid.spare.clear();
                 }
+                // ED 3 discards history without moving the live cursor.
+                self.prune_images(false);
+                return;
             }
             b'n' if args[0] == 6 && i == 0 => return self.report_position(false),
             b'n' if args[0] == 5 && i == 0 => {
@@ -938,8 +941,8 @@ impl Terminal {
             _ => return,
         }
         c.pending = wrap::after_csi(c.pending, op).unwrap_or(false);
-        if op == b'J' && (args[0] == 2 || args[0] == 3) {
-            self.prune_images(args[0] == 2);
+        if op == b'J' && args[0] == 2 {
+            self.prune_images(true);
         }
     }
 }
