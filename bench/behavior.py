@@ -486,9 +486,18 @@ def check_matrix(features, matrix):
         expected = "Host" if status == "Host" else "Separate"
         if name in features:
             group = features[name]
-            expected = f"{sum(t['matched'] for t in group)}/{len(group)}"
+            matches = sum(t["matched"] for t in group)
+            if status == "Matched" and matches != len(group):
+                raise ValueError(f"{name} has unmatched traces")
+            expected = f"{matches}/{len(group)}"
         if score != expected:
             raise ValueError(f"{name} should report {expected} in COMPATIBILITY.md")
+    traces = [trace for group in features.values() for trace in group]
+    matched = sum(t["matched"] for t in traces)
+    checks = sum(t["steps"] for t in traces) * len(CHUNKS)
+    headline = f"**{matched} of {len(traces)} named traces match** across {len(features)} feature rows"
+    if headline not in matrix or f"makes {checks:,} comparisons." not in matrix:
+        raise ValueError("Review trace and comparison totals in COMPATIBILITY.md")
     return excluded
 
 

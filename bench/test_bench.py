@@ -34,6 +34,9 @@ class TestProbes(unittest.TestCase):
         features = baseline["features"]
         self.assertEqual(behavior.check_matrix(features, matrix), baseline["excluded"])
         for bad in (matrix.replace("Legacy keyboard", "Unknown"), matrix + matrix,
+                    matrix.replace("Session persistence | Partial", "Session persistence | Matched"),
+                    matrix.replace("named traces match", "named traces differ"),
+                    re.sub(r"makes [\d,]+ comparisons", "makes 0 comparisons", matrix),
                     re.sub(r"\| \d+/\d+ \|", "| 0/0 |", matrix, count=1)):
             with self.assertRaises(ValueError):
                 behavior.check_matrix(features, bad)
@@ -47,6 +50,20 @@ class TestProbes(unittest.TestCase):
         with patch.object(behavior, "observe", side_effect=[b"left", b"right"]):
             with self.assertRaisesRegex(ValueError, "step 1"):
                 behavior.replay(*trace)
+
+    def test_repeat_after_motion_difference(self):
+        from behavior import CHUNKS, cases, observe
+        from probes import decode, session
+
+        steps = next(s for _, n, s in cases() if n == "repeat-after-motion")
+        for chunk in CHUNKS:
+            for name, text in [("ratty", ""), ("ghostty", "cc")]:
+                with self.subTest(engine=name, chunk=chunk), session(name, 128, chunk=chunk) as engine:
+                    for step in steps:
+                        frame = observe(engine, step)
+                    view = decode(frame)
+                    self.assertEqual(view["cursor"], (len(text), 1, 1))
+                    self.assertEqual("".join(cell[0] for cell in view["cells"]), "abc" + text)
 
     def test_resize_pools(self):
         import resize_pools
