@@ -23,7 +23,7 @@ jobs:
         with:
           path: ratty
           persist-credentials: false
-      - name: Prepare OSC fixtures and matching LLVM tools
+      - name: Check the macOS retry decision offline\n        run: python3 -B tools/test_retry_macos.py\n      - name: Prepare OSC fixtures and matching LLVM tools
         run: |
           ./tools/bootstrap.sh --coverage-only
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component llvm-tools-preview

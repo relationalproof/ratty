@@ -73,6 +73,10 @@ python3 -B tests/exchange.py check build/from-macos
 
 Use only the synthetic test fixtures from the same run. Real recordings may contain private terminal data.
 
+## Retry a missing macOS runner
+
+Run `python3 -B tools/retry_macos.py RUN_ID` with an authenticated GitHub CLI to inspect a failed Native cross builds or Portable builds run. The [helper](tools/retry_macos.py) checks the job conclusions and the hosted runner acquisition error. A queue delay notice alone is insufficient. Add `--retry` to request one rerun of the failed jobs. Verify the final status and returned snapshots on the same commit before publishing. Run `python3 -B tools/test_retry_macos.py` for the offline checks.
+
 ## Trust and portability limits
 
 The stage-one compiler can emit baseline objects and MIR but cannot run a verdict. The cross-build requests these intermediate files without Bazel proof validation and uses the bootstrap link mode. The independent Linux workflow still checks Ratty's contracts, typing, and verdict. That verdict does not certify the two new backends.
