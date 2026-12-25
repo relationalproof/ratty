@@ -59,7 +59,8 @@ if [[ -n ${hybrid_object:-} ]]; then
     for name in reflow_span resize_row history_limit height_pull image_budget clipped_span \
         report_cell wide_tail advance_origin source_span next_frame can_append_damage \
         erase_start erase_end reflow_extent frame_delay complete_loop loops_exhausted frame_elapsed \
-        placement_offset select_frame restart_clock next_placement placement_rank trim_floor height_boundary spare_slots; do
+        placement_offset select_frame restart_clock next_placement placement_rank trim_floor height_boundary spare_slots \
+        reflow_advance damage_span placement_end; do
         grep -q "ratty_layout_${name}$" "$out/undefined"
     done
     flags+=(-C "link-arg=$hybrid_object")

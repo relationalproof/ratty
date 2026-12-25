@@ -34,6 +34,9 @@ class Layout(unittest.TestCase):
         self.check("height_boundary", 32, 3, lambda n, kept, rows: n + max(0, kept - rows),
                    ctypes.c_uint64)
         self.check("spare_slots", 64, 3, lambda cap, n, used: max(0, cap - n - used))
+        self.check("reflow_advance", 16, 3, lambda start, n, end: min(end, start + n))
+        self.check("damage_span", 16, 2, lambda rows, base: min(64, max(0, rows - base)))
+        self.check("placement_end", 32, 2, lambda pixels, offset: min(0xffffffff, pixels + offset))
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 

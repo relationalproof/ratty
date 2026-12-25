@@ -166,6 +166,15 @@ BODY("height_boundary.bin")
 ENTRY spare_slots
 BODY("spare_slots.bin")
 
+ENTRY reflow_advance
+BODY("reflow_advance.bin")
+
+ENTRY damage_span
+BODY("damage_span.bin")
+
+ENTRY placement_end
+BODY("placement_end.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 
