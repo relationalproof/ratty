@@ -211,6 +211,26 @@ fn invalid_extended_colors_do_not_leak_attributes() {
 }
 
 #[test]
+fn osc_dispatches_once_at_escape_across_snapshots() {
+    let mut t = Terminal::new(8, 3, 0).unwrap();
+    t.feed(b"\x1b]2;title\x1b");
+    let mut restored = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    assert_eq!(restored.take_events(), vec![Event::Title("title".into())]);
+    restored.feed(b"\\X\x1b]2;next\x1b[2;1HY");
+    assert_eq!(restored.take_events(), vec![Event::Title("next".into())]);
+    assert_eq!(restored.plain_text(), "X\nY\n");
+
+    // Older writers checkpointed between ESC and the final backslash.
+    let mut old = Terminal::new(8, 3, 0).unwrap();
+    old.feed(b"\x1b]2;pending");
+    old.parser.state = parser::State::OscEsc;
+    let mut resumed = Terminal::restore(&old.snapshot().unwrap()).unwrap();
+    assert!(resumed.take_events().is_empty());
+    resumed.feed(b"\\");
+    assert_eq!(resumed.take_events(), vec![Event::Title("pending".into())]);
+}
+
+#[test]
 fn program_status_preserves_scope_and_terminator() {
     let mut t = Terminal::new(3, 1, 0).unwrap();
     t.feed(b"\x1b]7501; ? \x07\x1b]7501; ? \x1b\\\x1b]7501;?\x1b\\");
@@ -269,7 +289,7 @@ fn relative_motion_and_parser_recovery() {
     t.feed(b"\x1bDX\x1bEY");
     assert_eq!(t.history().len(), 2);
     assert_eq!(t.plain_text(), " 4\n  X\nY");
-    t.feed(b"\x1b[3J\x1b]2;abort\x1b[H\x1b(B\x1b[?42h\x1b[99zZ");
+    t.feed(b"\x1b[3J\x1b]2;abort\x18\x1b[H\x1b(B\x1b[?42h\x1b[99zZ");
     assert!(t.history().is_empty());
     assert!(t.take_events().is_empty());
     assert_eq!(t.plain_text(), "Z4\n  X\nY");

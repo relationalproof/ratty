@@ -392,6 +392,7 @@ impl Terminal {
                 };
                 return;
             }
+            // Snapshots through v0.21.0 may still have an undispatched OSC.
             OscEsc if b == b'\\' => {
                 self.finish_osc(true);
                 return;
@@ -400,7 +401,12 @@ impl Terminal {
             Osc => {
                 match b {
                     7 => self.finish_osc(false),
-                    27 => self.parser.state = OscEsc,
+                    27 => {
+                        // The reference delivers OSC on ESC. Leave the parser
+                        // ready for a final backslash or the next escape.
+                        self.finish_osc(true);
+                        self.parser.state = Esc;
+                    }
                     _ => self.parser.collect(b, OSC_LIMIT),
                 }
                 return;
