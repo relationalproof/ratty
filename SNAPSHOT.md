@@ -54,9 +54,9 @@ printf '\033_Ga=T,i=7,f=24,s=1,v=1;/wAA\033\\' | "$replay" --image-limit 4096 --
 "$replay" --restore --snapshot < build/red.bin | cmp build/red.bin -
 ```
 
-## Image versions 1 through 5
+## Image versions 1 through 6
 
-`SNAPSHOT_VERSION` is the highest supported version. Terminals with the built-in image engine disabled still emit version 1. Version 2 adds cell pins and both image stores, including decoded frames, placement commands, ID counters, animation state, and incomplete transfers. A nondefault Sixel palette selects version 3. It adds 256 RGB triples after the image stores. Restoring version 2 initializes the default registers. Restore accepts all five formats.
+`SNAPSHOT_VERSION` is the highest supported version. Text-only sessions emit version 1 when the REP register can be inferred from the cursor. Version 2 adds cell pins and both image stores, including decoded frames, placement commands, ID counters, animation state, and incomplete transfers. A nondefault Sixel palette selects version 3. It adds 256 RGB triples after the image stores. Restoring version 2 initializes the default registers. Restore accepts all six formats.
 
 Version 4 preserves completed Kitty loops. It uses the version 3 layout, including the palette, followed by a little-endian u32 counter for every stored image in bank and image order before the checksum. The loop field in each image holds the configured limit. Earlier snapshots supply zero completed loops and use the saved remaining budget as their limit. They cannot recover prior loop counts. Version 4 is required only when a stored counter is nonzero, even for unlimited playback because a later command can set a finite limit. A playback state command resets the counter. A limit change alone preserves it.
 
@@ -64,11 +64,17 @@ Version 5 appends placement identities after the version 4 counters. For each sc
 
 When automatic IDs form a dense sequence starting at zero and no child needs a nonzero automatic parent ID, the existing versions preserve the same state. Deletion, eviction, or a clear can leave a gap that requires version 5. Earlier images have no record of deleted IDs. Ratty assigns surviving unnamed Kitty placements consecutive numbers in insertion order and resumes each screen's sequence after the last survivor. Sixel entries never consume a Kitty ID.
 
+Version 6 preserves the last printed base scalar for REP after an edit, a screen switch or a cursor movement. Immediately after the version field, read a little-endian u16 base version (1 through 5) and a little-endian u32 scalar. Zero means there is no previous character. Nonzero values must be valid Unicode scalars outside the control ranges. The body then follows the base layout, starting with the column count. One checksum covers the entire header and body.
+
+Versions 1 through 5 recover the previous character from the cell before the cursor, or the current cell with a pending wrap. A wide tail refers to its head. Blank and padding cells have no base. The writer keeps this older encoding whenever the inferred value is exact. An older reader cannot receive a displaced value. Keep the original terminal running if negotiation fails.
+
+By default, restore preserves pending wrap after a backward tab. Native hosts that need the libghostty-vt 1.0.0 restore rule can call `Terminal::restore_with_ghostty_wrap(image, limit)`. It accepts Ratty images and clears pending wrap on active and saved cursors away from the last column on either screen. This changes where the next printable character appears.
+
 Retained renderer surfaces belong to the host and can be rebuilt from the terminal. A large terminal can exceed the 128 MiB snapshot ceiling even when each screen is within its own pixel budget. Handle `TooLarge` before discarding the live terminal.
 
 The library format starts with the eight bytes `RATTYVT\0` and a little-endian u16 version. The [codec](vt/src/snapshot.rs) defines the wire layout. Integer fields use little-endian order. Byte strings have u32 lengths. A screen can mix compact rows with local style palettes and expanded rows with annotated graphemes. Consecutive equal link values can reuse the preceding link definition. The last eight bytes contain an FNV-1a checksum over all preceding image bytes. It detects accidental corruption and provides no authentication. The CLI counters are outside this checksum.
 
-`SnapshotError::UnsupportedVersion` identifies an unknown format. `Invalid` covers malformed data and checksum failures. `TooLarge` indicates an encoded size limit. All five versions are specific to Ratty. Ghostty snapshot data is unsupported. A [fixed replay fixture](tests/fixtures/replay-v1.hex) tests both encoding and decoding. Future incompatible changes require a new version and an explicit migration decision.
+`SnapshotError::UnsupportedVersion` identifies an unknown format. `Invalid` covers malformed data and checksum failures. `TooLarge` indicates an encoded size limit. All six versions are specific to Ratty. Ghostty snapshot data is unsupported. A [fixed replay fixture](tests/fixtures/replay-v1.hex) tests both encoding and decoding. Future incompatible changes require a new version and an explicit migration decision.
 
 ## Migrating between releases
 
