@@ -242,6 +242,19 @@ The table shows microseconds. Each new entry is the median of three run-level st
 
 Ratty's median full and incremental image times were 184.02 and 20.24 µs for movement, and 885.94 and 51.77 µs for overlap. All three trials measured a 4,556 KiB private memory increase with 4 MiB of decoded images. The [graphics comparison](#image-compositor-and-memory) checks the same scenes and pixel hashes as v0.7.0.
 
+### Live release comparison
+
+Use a native probe from the previous checkout as the baseline. The following example rotates through three logical CPUs. Adjust the CPU list for the host.
+
+```sh
+for cpu in 11 1 10; do
+    python3 -B bench/version_pair.py ../ratty-v0.23.0/bazel-bin/bench/ratty_probe \
+        --pairs 10 --cpu "$cpu" --json "build/live-$cpu.json"
+done
+```
+
+The default is four pairs. Choose a positive even count to balance the starting order. Every pair compares all 93 height changes and runs six live Neovim sessions per build. The test verifies matching input, frame, and pixel digests across trials. The `summary_us` values are median trial statistics. For `change_pct`, the driver first divides the current time by the previous time in each pair, then converts the median ratio to a percentage change. Positive values indicate longer times. Height uses median latency. Feed, frame extraction, painting, and total time use P95. Total time includes Neovim and host scheduling and ends after offscreen painting.
+
 ### Direct release comparison
 
 Measure the two Ratty builds on the same core to reduce the effect of comparing different days. Build the v0.7.0 probe in a sibling checkout with its pinned dependencies. From the v0.8.0 checkout, after building the probes and installing the frame dependencies, run the following command.

@@ -27,6 +27,26 @@ class TestFrames(unittest.TestCase):
                 self.assertEqual(len(trial[role]["blank_ns"]), 93)
                 self.assertGreater(trial[role]["static_ns"]["p95"], 0)
 
+    def test_version_ratios_preserve_pairing_and_reject_output_drift(self):
+        from latency import METRICS
+        from version_pair import summarize
+
+        trials = []
+        for old, new in [(10, 20), (100, 100)]:
+            height = dict(sha256="resize", median_us=dict(previous=old, current=new))
+            times = {role: {name: dict(p95=value * 1000) for name in METRICS}
+                     for role, value in height["median_us"].items()}
+            live = dict(input_sha256="input", frames_sha256="frames", pixels_sha256="pixels",
+                        summary_ns=times)
+            trials.append(dict(height=height, neovim=live))
+        summary, changes = summarize(trials)
+        self.assertEqual(summary["current"]["neovim_extract_p95"], 60)
+        self.assertEqual(summary["previous"]["height"], 55)
+        self.assertEqual(changes, dict.fromkeys(["height", *(f"neovim_{m}_p95" for m in METRICS)], 50))
+        trials[1]["neovim"]["pixels_sha256"] = "different"
+        with self.assertRaisesRegex(ValueError, "Output changed"):
+            summarize(trials)
+
     def test_height_percentiles_keep_directions_and_pairs_separate(self):
         sizes = [(96, 16), (96, 40), (96, 26)]
         trials = []
