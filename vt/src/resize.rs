@@ -611,8 +611,11 @@ impl Terminal {
             self.right_margin = cols - 1;
             self.top = 0;
             self.bottom = rows - 1;
-            self.dirty.clear();
-            self.dirty.resize(rows as usize, true);
+            let slots = super::damage_slots(rows);
+            if self.dirty.len() != slots {
+                self.dirty.resize(slots, true);
+            }
+            self.dirty.fill(true);
         }
     }
 

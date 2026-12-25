@@ -19,6 +19,25 @@ fn dimensions_and_damage() {
 }
 
 #[test]
+fn damage_flags_follow_only_visible_rows_across_resizes() {
+    let mut t = Terminal::new(8, 3, 16).unwrap();
+    for rows in [64, 1, 63, 65, 66, 2, 64] {
+        assert!(t.resize(8, rows));
+        let bytes = t.snapshot().unwrap();
+        let mut copy = Terminal::restore(&bytes).unwrap();
+        assert_eq!(copy.snapshot().unwrap(), bytes);
+        for term in [&mut t, &mut copy] {
+            let expected: Vec<u16> = (0..rows).collect();
+            assert_eq!(term.take_dirty_rows(), expected);
+            assert!(term.take_dirty_rows().is_empty());
+            term.feed(b"\x1b[HX");
+            assert_eq!(term.take_dirty_rows(), vec![0]);
+        }
+        assert_eq!(t.snapshot().unwrap(), copy.snapshot().unwrap());
+    }
+}
+
+#[test]
 fn delayed_wrap_and_eviction() {
     let mut t = Terminal::new(1, 1, 1).unwrap();
     t.feed(b"A");

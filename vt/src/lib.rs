@@ -61,6 +61,12 @@ pub enum Graphics {
 
 const MAX_CELLS: usize = 1_048_576;
 
+// Reuse initialized damage flags across common height changes. Only
+// the visible prefix participates in notifications and snapshots.
+fn damage_slots(rows: u16) -> usize {
+    (rows as usize).max(64)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cursor {
     /// Coordinates are zero-based, including when a wrap is pending.
@@ -310,7 +316,7 @@ impl Terminal {
             },
             grid: Grid::new(cols, rows),
             history: VecDeque::new(),
-            dirty: vec![true; rows as usize],
+            dirty: vec![true; damage_slots(rows)],
         })
     }
 
@@ -369,7 +375,7 @@ impl Terminal {
     /// Consume row damage from top to bottom without allocating a list.
     /// The callback receives each changed row once, including after a resize.
     pub fn visit_dirty_rows(&mut self, mut visit: impl FnMut(u16)) {
-        for (index, dirty) in self.dirty.iter_mut().enumerate() {
+        for (index, dirty) in self.dirty[..self.rows as usize].iter_mut().enumerate() {
             if *dirty {
                 visit(index as u16);
                 *dirty = false;

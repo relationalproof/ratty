@@ -598,7 +598,7 @@ impl Terminal {
         w.word(self.input.tracking);
         w.word(self.input.format);
         w.flag(self.input.modify_other);
-        for &b in self.tabs.iter().chain(&self.dirty) {
+        for &b in self.tabs.iter().chain(&self.dirty[..self.rows as usize]) {
             w.flag(b);
         }
         w.byte(self.parser.state as u8);
@@ -758,10 +758,11 @@ impl Reader<'_> {
         for _ in 0..cols {
             tabs.push(self.flag()?);
         }
-        let mut dirty = Vec::new();
+        let mut dirty = Vec::with_capacity(super::damage_slots(rows));
         for _ in 0..rows {
             dirty.push(self.flag()?);
         }
+        dirty.resize(super::damage_slots(rows), true);
         let state = *[
             State::Ground,
             State::Esc,
