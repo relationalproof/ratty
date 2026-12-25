@@ -3222,3 +3222,23 @@ fn bulk_scrollback_matches_single_bytes_across_evictions() {
         }
     }
 }
+
+#[test]
+fn layout_bounds_match_wide_arithmetic_on_all_builds() {
+    for a in [0u64, 1, 4, 65, u64::MAX] {
+        for b in [0u64, 3, 64, u64::MAX] {
+            assert_eq!(wrap::reflow_top(a, b), a.saturating_sub(b));
+            assert_eq!(wrap::reflow_skip(a, b), a.saturating_sub(b).saturating_sub(1));
+            for limit in [0u64, 3, 4, 69, u64::MAX] {
+                let fits = a as u128 + 4 + b as u128 <= limit as u128;
+                assert_eq!(wrap::snapshot_fits(a, b, limit), fits);
+            }
+        }
+    }
+    for version in [0, 1, 5, 6, u16::MAX] {
+        assert_eq!(wrap::snapshot_supported(version, 5), (1..=5).contains(&version));
+    }
+    for bit in [0, 1, 62, 63, 64, u16::MAX] {
+        assert_eq!(wrap::damage_shift(bit), 63u16.saturating_sub(bit));
+    }
+}

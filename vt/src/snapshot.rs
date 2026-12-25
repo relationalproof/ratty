@@ -553,7 +553,7 @@ impl Terminal {
         limit: usize,
     ) -> Result<Vec<u8>, SnapshotError> {
         let version = self.snapshot_version();
-        if version > max_version {
+        if !wrap::snapshot_supported(version, max_version) {
             return Err(SnapshotError::UnsupportedVersion);
         }
         let mut w = Writer {
@@ -664,7 +664,7 @@ impl Terminal {
             return Err(SnapshotError::Invalid);
         }
         let version = u16::from_le_bytes([image[8], image[9]]);
-        if !(1..=SNAPSHOT_VERSION).contains(&version) {
+        if !wrap::snapshot_supported(version, SNAPSHOT_VERSION) {
             return Err(SnapshotError::UnsupportedVersion);
         }
         let (frame, sum) = image.split_at(image.len() - 8);
@@ -950,7 +950,11 @@ impl Writer {
                 self.number(img.loops);
                 for (bitmap, gap) in &img.frames {
                     self.number(*gap);
-                    if self.data.len() + bitmap.pixels().len() > self.limit {
+                    if !wrap::snapshot_fits(
+                        self.data.len() as u64,
+                        bitmap.pixels().len() as u64,
+                        self.limit as u64,
+                    ) {
                         return Err(SnapshotError::TooLarge);
                     }
                     self.bytes(bitmap.pixels());

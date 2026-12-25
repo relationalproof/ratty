@@ -315,12 +315,12 @@ fn change_width(
     // A narrower grid uses the new height during wrapping. A wider grid
     // unwraps at the old height before applying the vertical resize.
     let height = if cols < old_cols { rows } else { old_rows };
-    let old_top = (history_len + last + 1).saturating_sub(height);
+    let old_top = wrap::reflow_top((history_len + last + 1) as u64, height as u64);
     let before = history
         .iter()
         .chain(grid.rows.iter())
         .take(active)
-        .skip(old_top.saturating_sub(1))
+        .skip(wrap::reflow_skip(old_top, 0) as usize)
         .filter(|r| r.wrapped)
         .count()
         + (old_top == 0 && grid.continued) as usize;
@@ -426,13 +426,13 @@ fn change_width(
 
     let mut minimum = rows;
     if reflow {
-        let top = out.count.saturating_sub(height);
+        let top = wrap::reflow_top(out.count as u64, height as u64) as usize;
         let start = out.count - out.lines.len();
         let after = out
             .lines
             .iter()
             .take(anchors[0].saturating_sub(start))
-            .skip(top.saturating_sub(1).saturating_sub(start))
+            .skip(wrap::reflow_skip(top as u64, start as u64) as usize)
             .filter(|r| r.wrapped)
             .count()
             + (top == start && out.continued) as usize;

@@ -63,7 +63,7 @@ impl Damage {
         let first = top as usize / 64;
         let last = bottom as usize / 64;
         let low = u64::MAX << (top % 64);
-        let high = u64::MAX >> (63 - bottom % 64);
+        let high = u64::MAX >> wrap::damage_shift(bottom % 64);
         if first == last {
             *self.word(first) |= low & high;
         } else {
