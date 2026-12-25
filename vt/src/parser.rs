@@ -87,7 +87,7 @@ fn triple(input: &[u8]) -> Option<char> {
     }
     let cp =
         ((input[0] as u32 & 15) << 12) | ((input[1] as u32 & 63) << 6) | (input[2] as u32 & 63);
-    if cp < 0x800 {
+    if !wrap::triple_scalar(cp) {
         return None;
     }
     char::from_u32(cp)

@@ -237,7 +237,7 @@ impl<'a> Reader<'a> {
     }
     fn bytes(&mut self, max: usize) -> Option<&'a [u8]> {
         let n = self.number()? as usize;
-        if n > max {
+        if !wrap::snapshot_field(n as u64, max as u64, self.data.len() as u64) {
             return None;
         }
         self.take(n)
@@ -261,7 +261,7 @@ impl<'a> Reader<'a> {
             flags: self.word()?,
             underline: self.byte()?,
         };
-        (style.flags <= 511 && style.underline <= 5).then_some(style)
+        wrap::snapshot_style(style.flags, style.underline as u16).then_some(style)
     }
     fn cursor(&mut self, cols: u16, rows: u16) -> Option<Cursor> {
         let c = Cursor {
@@ -678,11 +678,11 @@ impl Terminal {
                 }
             }
         }
-        let sum = checksum(&w.data);
-        w.data.extend_from_slice(&sum.to_le_bytes());
-        if w.data.len() > w.limit {
+        if !wrap::snapshot_footer(w.data.len() as u64, w.limit as u64) {
             return Err(SnapshotError::TooLarge);
         }
+        let sum = checksum(&w.data);
+        w.data.extend_from_slice(&sum.to_le_bytes());
         Ok(w.data)
     }
 
@@ -737,10 +737,12 @@ impl Terminal {
                 return Err(SnapshotError::Invalid);
             }
             let cp = reader.number().ok_or(SnapshotError::Invalid)?;
-            let previous = match char::from_u32(cp) {
-                Some('\0') => None,
-                Some(ch) if !ch.is_control() => Some(ch),
-                _ => return Err(SnapshotError::Invalid),
+            let previous = if cp == 0 {
+                None
+            } else if wrap::repeat_scalar(cp) {
+                Some(char::from_u32(cp).ok_or(SnapshotError::Invalid)?)
+            } else {
+                return Err(SnapshotError::Invalid);
             };
             reader.raster = base >= 2;
             let mut term = reader.terminal(base).ok_or(SnapshotError::Invalid)?;
@@ -770,10 +772,7 @@ impl Reader<'_> {
         let origin = self.flag()?;
         let left_margin = self.word()?;
         let right_margin = self.word()?;
-        if right_margin >= cols
-            || left_margin > right_margin
-            || (left_margin == right_margin && cols > 1)
-        {
+        if !wrap::snapshot_columns(left_margin, right_margin, cols) {
             return None;
         }
         let top = self.word()?;

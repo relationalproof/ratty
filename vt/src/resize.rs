@@ -374,7 +374,7 @@ fn change_width(
             content
         };
         // Reuse a complete hard line when neither edge needs wrapping.
-        if out.x == 0 && !row.wrapped && end <= cols {
+        if !row.wrapped && wrap::reflow_inline(out.x as u16, end as u16, size.cols) {
             if y == active {
                 anchors[0] = out.count;
             }
@@ -391,7 +391,7 @@ fn change_width(
                 out.push(true);
             }
             let remaining = (end - offset) as u16;
-            let free = (cols - out.x) as u16;
+            let free = wrap::reflow_free(size.cols, out.x as u16);
             assert!(remaining > 0 && free > 0);
             let n = wrap::reflow_span(remaining, free) as usize;
             if !out.current.cells.copy_run(out.x, &row.cells, offset, n) {
@@ -465,9 +465,11 @@ fn change_width(
             after as u64,
         ) as usize;
         if anchors[0] >= top {
-            let total = wrap::reflow_floor(
-                out.count as u64, height as u64, (anchors[0] + 1 + spare) as u64,
+            // Both the original cell budget and the physical height fit in u32.
+            let extent = wrap::reflow_target(
+                u32::try_from(anchors[0]).unwrap(), u32::try_from(spare).unwrap(),
             );
+            let total = wrap::reflow_floor(out.count as u64, height as u64, extent);
             let count = out.count as u64;
             let height = height as u16;
             assert!(total >= count && total >= height as u64);

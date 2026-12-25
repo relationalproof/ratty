@@ -3,8 +3,9 @@ use super::properties::*;
 
 pub(super) fn properties(ch: char) -> u8 {
     let cp = ch as u32;
-    if (0xac00..=0xd7a3).contains(&cp) {
-        return if (cp - 0xac00) % 28 == 0 { LV } else { LVT };
+    let syllable = wrap::hangul_index(cp);
+    if syllable != 0 {
+        return if (syllable - 1) % 28 == 0 { LV } else { LVT };
     }
     let i = PROPS.partition_point(|&(_, hi, _)| hi < cp);
     if i < PROPS.len() && PROPS[i].0 <= cp {

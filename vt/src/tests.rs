@@ -3537,3 +3537,39 @@ fn bottom_anchored_resize_preserves_right_edge_wrap_across_eviction() {
         assert_eq!(t.grid.continued, control.grid.continued);
     }
 }
+
+#[test]
+fn scalar_contracts_match_the_standard_library_and_hangul_ranges() {
+    for cp in 0..=0x110000u32 {
+        let ch = char::from_u32(cp);
+        assert_eq!(wrap::triple_scalar(cp), ch.is_some_and(|c| c.len_utf8() == 3));
+        assert_eq!(wrap::repeat_scalar(cp), ch.is_some_and(|c| !c.is_control()));
+        let index = if (0xac00..=0xd7a3).contains(&cp) { cp - 0xac00 + 1 } else { 0 };
+        assert_eq!(wrap::hangul_index(cp), index);
+    }
+}
+
+#[test]
+fn snapshot_and_reflow_contracts_match_widened_arithmetic() {
+    for a in [0u16, 1, 2, 5, 6, 511, 512, u16::MAX] {
+        for b in [0u16, 1, 2, 5, 6, 511, 512, u16::MAX] {
+            assert_eq!(wrap::snapshot_style(a, b), a <= 511 && b <= 5);
+            assert_eq!(wrap::reflow_free(a, b), a.saturating_sub(b));
+            for n in [0, 1, 2, 5, 512, u16::MAX] {
+                assert_eq!(wrap::snapshot_columns(a, b, n),
+                           a <= b && b < n && (n == 1 || a != b));
+                assert_eq!(wrap::reflow_inline(a, b, n), a == 0 && b <= n);
+            }
+        }
+    }
+    for a in [0u64, 1, 7, 8, 100, u64::MAX - 8, u64::MAX] {
+        for b in [0u64, 1, 7, 8, 100, u64::MAX] {
+            assert_eq!(wrap::snapshot_footer(a, b), a as u128 + 8 <= b as u128);
+            assert_eq!(wrap::reflow_target(a as u32, b as u32),
+                       a as u32 as u64 + b as u32 as u64 + 1);
+            for n in [0, 1, 8, u64::MAX] {
+                assert_eq!(wrap::snapshot_field(a, b, n), a <= b.min(n));
+            }
+        }
+    }
+}
