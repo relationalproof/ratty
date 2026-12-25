@@ -655,6 +655,30 @@ impl Terminal {
         }
     }
 
+    // REP immediately after text uses the adjoining base scalar. Resolve
+    // the source once before the first copy can wrap or scroll it away.
+    fn repeat_adjacent(&mut self, count: u16) {
+        let end = self.cursor.x as usize + self.cursor.pending as usize;
+        if end == 0 {
+            return;
+        }
+        let cells = &self.grid[self.cursor.y as usize].cells;
+        let mut buf = [0; 4];
+        let (kind, text, _) = cells.read(end - 1, &mut buf).unwrap();
+        let base = if kind == super::CellKind::Tail && end >= 2 {
+            cells.read(end - 2, &mut buf).unwrap().1
+        } else if kind == super::CellKind::Single || kind == super::CellKind::Wide {
+            text
+        } else {
+            return;
+        };
+        if let Some(ch) = base.chars().next() {
+            for _ in 0..count {
+                self.print(ch);
+            }
+        }
+    }
+
     fn report_position(&mut self, private: bool) {
         let offset = if self.origin { self.top } else { 0 };
         let y = self.cursor.y.saturating_sub(offset) + 1;
@@ -745,6 +769,7 @@ impl Terminal {
                 self.tabs[self.cursor.x as usize] = false;
                 return;
             }
+            b'b' if i == 0 => return self.repeat_adjacent(n),
             b'D' => return self.left(n),
             b'L' | b'M' => {
                 if (self.top..=self.bottom).contains(&self.cursor.y)

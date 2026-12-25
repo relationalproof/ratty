@@ -3256,3 +3256,23 @@ fn history_erase_keeps_delayed_wrap_through_resize() {
     t.feed(b"!");
     assert_eq!(t.plain_text(), "abcdeabcde\nabcde!\n\n");
 }
+
+#[test]
+fn repeat_adjacent_scalar_with_wrap_and_split_snapshot() {
+    let mut t = Terminal::new(6, 3, 5).unwrap();
+    t.feed(b"\x1b[3b\x1b[4G\x1b[b\rab\x1b[7b");
+    assert_eq!(t.plain_text(), "abbbbb\nbbb\n");
+    assert!(t.viewport()[0].wrapped);
+    t.feed(b"\x1b[31m\x1b[0b\x1b[2;3b");
+    assert_eq!(t.cursor().x, 4);
+    assert_eq!(t.viewport()[1].cells[3].style.fg, Color::Indexed(1));
+    t.feed("\r\n界\x1b[2".as_bytes());
+    let mut resumed = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    t.feed(b"b\x1b[b");
+    resumed.feed(b"b\x1b[b");
+    assert_eq!(t, resumed);
+    assert_eq!(t.plain_text(), "bbbb\n界界界\n界");
+    assert_eq!(t.history().len(), 1);
+    t.feed("\x1bce\u{301}\x1b[2b".as_bytes());
+    assert_eq!(t.plain_text(), "e\u{301}ee\n\n");
+}
