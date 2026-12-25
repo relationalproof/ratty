@@ -3468,3 +3468,23 @@ fn erase_visits_exactly_the_requested_rows() {
         }
     }
 }
+
+#[test]
+fn legacy_snapshot_without_a_repeat_source_keeps_it_empty_after_motion() {
+    let mut t = Terminal::new(8, 2, 0).unwrap();
+    t.feed(b"ABC\r");
+    // A version 1 writer had no REP register to save at column zero.
+    t.previous_char = None;
+    let legacy = t.snapshot_for_reader(1, 4096).unwrap();
+    let mut moved = Terminal::restore(&legacy).unwrap();
+    moved.feed(b"\x1b[3C");
+    let image = moved.snapshot().unwrap();
+    assert_eq!(&image[8..16], &[6, 0, 1, 0, 0, 0, 0, 0]);
+    let mut resumed = Terminal::restore(&image).unwrap();
+    assert_eq!(resumed.snapshot().unwrap(), image);
+    resumed.feed(b"\x1b[2b");
+    assert_eq!(resumed.plain_text(), "ABC\n");
+    resumed.feed(b"D\x1b[b");
+    assert_eq!(resumed.plain_text(), "ABCDD\n");
+    assert_eq!(resumed.snapshot_version(), 1);
+}
