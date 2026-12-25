@@ -7,7 +7,7 @@ After the [quick start](README.md#quick-start), run `./check.sh` to check the na
 | Suite | Checks |
 | --- | --- |
 | [Cursor and pointer model](experiments/wrap/src/lib.rt) | Twenty-five tests cover the right margin, width one, the largest u16 width, pointer bounds, resize, wide tails, margins, stack depth, image crops, and scrollback pulls. |
-| [VT library](vt/src/tests.rs) | 171 tests exercise snapshots, [decoders, placement, and compositing](vt/src/graphics/tests.rs), horizontal margins, selection, search, links, clipboard, prompts, tabs, keyboard and mouse encoding, focus, paste, compact cell visits, wide runs and their split points, cursor origin, line editing, paged eviction, device and mode queries, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. Another test checks wide pairs, cursor bounds, history, and row lengths after 2,000 interleaved resizes and edits. |
+| [VT library](vt/src/tests.rs) | 172 tests exercise snapshots, [decoders, placement, and compositing](vt/src/graphics/tests.rs), horizontal margins, selection, search, links, clipboard, prompts, tabs, keyboard and mouse encoding, focus, paste, compact cell visits, wide runs and their split points, cursor origin, line editing, paged eviction, device and mode queries, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. Another test checks wide pairs, cursor bounds, history, and row lengths after 2,000 interleaved resizes and edits. |
 | [Replay integration](tests/replay.py) | Fifteen tests cover replay checkpoints across versions 1 through 3, resize before input, mode 2048 reports at EOF, the public consumer, invalid arguments, Linux I/O errors, binary output, chunk sizes, and OSC 7501. They replay 139 terminal-facing fixtures from two initial states, including the whitespace query. Six reply-direction fixtures belong to the program side. |
 
 Fifty-five total functions have explicit postconditions. `reflow_advance` proves progress and the exact clipped source position. `damage_span` bounds the visible part of a row mask to 64 bits. `placement_end` includes the pixel offset without unsigned overflow. In separate builds, returning an unchanged source position, allowing 65 bits, and returning zero on overflow each failed the corresponding proof. The VT tests compare damage ranges against individual flags up to 65,535 rows and restore a partial scroll across word boundaries.
@@ -151,7 +151,7 @@ To include native verification, run `./check.sh --coverage` with rustc supportin
 | --- | ---: | ---: |
 | Lines | 99% | 99.88% |
 | Functions | 100% | 100% |
-| Regions | 97% | 99.09% |
+| Regions | 97% | 99.11% |
 
 LLVM instruments the shared VT and replay sources plus a line-preserving copy of the cursor and pointer model with proof annotations removed. It excludes the OSC dependency, test code, toolchain, and external libraries. Install the zlib development package (`zlib1g-dev` on Ubuntu) for the [host adapter](tools/zip.rs). Native builds test the Rattle zlib implementation directly. This measures the Rust compatibility build. Rattle machine code, AnTT proofs, and branch coverage have no LLVM percentage here.
 

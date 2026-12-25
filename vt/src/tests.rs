@@ -1612,6 +1612,8 @@ fn keyboard_legacy_and_keypad() {
     assert_eq!(send(&t, Key::ENTER, "", ALT), b"\x1b\r");
     assert_eq!(send(&t, Key::BACKSPACE, "", CTRL), b"\x08");
     t.feed(b"\x1b[?1;67h\x1b=");
+    assert_eq!(send(&t, Key::BACKSPACE, "", 0), b"\x08");
+    assert_eq!(send(&t, Key::BACKSPACE, "", ALT), b"\x1b\x7f");
     assert_eq!(send(&t, Key::ARROW_UP, "", 0), b"\x1bOA");
     assert_eq!(send(&t, Key::BACKSPACE, "", CTRL), b"\x7f");
     assert_eq!(send(&t, Key::NUMPAD_2, "", 0), b"2");
@@ -1620,6 +1622,7 @@ fn keyboard_legacy_and_keypad() {
     assert_eq!(send(&t, Key::NUMPAD_ENTER, "", CTRL), b"\x1bO5M");
     t.feed(b"\x1b[>4;2m");
     assert_eq!(send(&t, Key::A, "A", SHIFT), b"\x1b[27;2;65~");
+    assert_eq!(send(&t, Key::A, "!", SHIFT), b"!");
     assert_eq!(send(&t, Key::ENTER, "", SHIFT), b"\x1b[27;2;13~");
     assert_eq!(send(&t, Key::BACKSPACE, "X", 0), b"");
     assert_eq!(send(&t, Key::ESCAPE, "e", 0), b"e");
@@ -3142,7 +3145,33 @@ fn sgr_subparameters_keep_color_and_underline_groups_separate() {
     }
     let mut t = Terminal::new(4, 2, 0).unwrap();
     t.feed(b"\x1b[38:2:1:2;3mA\x1b[0;4:6;58:5:8mB");
+    t.feed(b"\x1b[0;1:2:3;32mC\x1b[0;48:2::4:5:6;38:5:1mD");
+    assert_eq!(t.viewport()[0].cells[2].style, Style {
+        fg: Color::Indexed(2),
+        ..Style::plain()
+    });
+    assert_eq!(t.viewport()[0].cells[3].style.bg, Color::Rgb(4, 5, 6));
     assert_eq!(t.viewport()[0].cells[0].style.flags, Style::ITALIC);
     assert_eq!(t.viewport()[0].cells[1].style.underline, 1);
     assert_eq!(t.viewport()[0].cells[1].style.underline_color, Color::Indexed(8));
+}
+
+#[test]
+fn native_and_portable_layout_calls_accept_boundary_inputs() {
+    // Exercise the Rust call sites in hybrid builds as well as the model.
+    for end in [0, 1, 63, 64, 65, u16::MAX] {
+        for start in [0, 1, 64, 128, u16::MAX] {
+            let span = end.saturating_sub(start).min(64);
+            assert_eq!(wrap::damage_span(end, start), span);
+            for count in [0, 1, 64, u16::MAX] {
+                let next = start.saturating_add(count).min(end);
+                assert_eq!(wrap::reflow_advance(start, count, end), next);
+            }
+        }
+    }
+    for pixels in [0, 1, 65535, u32::MAX] {
+        for offset in [0, 1, 255, u32::MAX] {
+            assert_eq!(wrap::placement_end(pixels, offset), pixels.saturating_add(offset));
+        }
+    }
 }
