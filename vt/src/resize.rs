@@ -199,7 +199,9 @@ fn change_height(
         if pull < rows - old_rows {
             if !grid.spare.is_empty() {
                 let pool = &mut grid.spare;
-                let count = pool.len().min(rows - grid.rows.len());
+                let count = wrap::pool_reuse(
+                    pool.len() as u64, grid.rows.len() as u64, rows as u64,
+                ) as usize;
                 grid.rows.extend(pool.drain(pool.len() - count..).rev().map(|slot| {
                     let mut row = slot.row;
                     if !slot.blank {
@@ -305,7 +307,9 @@ fn change_width(
     }
     let mut out = Layout {
         size,
-        lines: VecDeque::with_capacity((history_len + last + 1).min(size.limit + rows)),
+        lines: VecDeque::with_capacity(wrap::reflow_capacity(
+            (history_len + last + 1) as u64, size.limit as u64, rows as u64,
+        ) as usize),
         count: 0,
         continued: grid.continued && !reflow,
         x: 0,
@@ -444,7 +448,9 @@ fn change_width(
             after as u64,
         ) as usize;
         if anchors[0] >= top {
-            let total = out.count.max(height).max(anchors[0] + 1 + spare) as u64;
+            let total = wrap::reflow_floor(
+                out.count as u64, height as u64, (anchors[0] + 1 + spare) as u64,
+            );
             let count = out.count as u64;
             let height = height as u16;
             assert!(total >= count && total >= height as u64);
@@ -502,7 +508,9 @@ impl Terminal {
         } else {
             self.budget.resized(cols)
         };
-        if !budget.fits(cols, rows) || self.events.len() + sync as usize + report as usize > 256 {
+        if !budget.fits(cols, rows)
+            || !wrap::queue_fits(self.events.len() as u64, sync as u64 + report as u64)
+        {
             return false;
         }
         self.reshape(cols, rows, budget);

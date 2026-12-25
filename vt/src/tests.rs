@@ -3382,3 +3382,30 @@ fn ghostty_wrap_restore_is_explicit_and_applies_to_both_screens() {
     copy.feed(b"\x1b[?47h");
     assert!(!copy.cursor.pending && !copy.saved.pending);
 }
+
+#[test]
+fn storage_contracts_match_widened_arithmetic() {
+    for a in [0u64, 1, 255, 256, 1023, 1024, 134217728, u64::MAX] {
+        assert_eq!(wrap::snapshot_limit(a), a.min(128 << 20));
+        for b in [0u64, 1, 256, 1024, 1025, u64::MAX] {
+            let sum = a as u128 + b as u128;
+            assert_eq!(wrap::queue_fits(a, b), sum <= 256);
+            assert_eq!(wrap::snapshot_frame(a, b), a < b && b <= 1024);
+            for c in [0u64, 1, 16, 256, u64::MAX] {
+                assert_eq!(wrap::history_fits(a, b, c), sum <= c as u128);
+                assert_eq!(wrap::pool_reuse(a, b, c), a.min(c.saturating_sub(b)));
+                assert_eq!(wrap::reflow_capacity(c, a, b), c.min(a.saturating_add(b)));
+                assert_eq!(wrap::reflow_floor(a, b, c), a.max(b).max(c));
+            }
+        }
+    }
+    for x in [0u16, 1, 17, 65534, 65535] {
+        for cols in [0u16, 1, 18, 65535] {
+            for flag in [0u16, 1, 7, 65535] {
+                assert_eq!(wrap::snapshot_margins(x, flag, cols), x <= flag && flag < cols);
+                assert_eq!(wrap::repeat_source(x, flag), x as u32 + (flag != 0) as u32);
+                assert_eq!(wrap::restore_wrap(x, cols, flag), flag != 0 && x as u32 + 1 == cols as u32);
+            }
+        }
+    }
+}

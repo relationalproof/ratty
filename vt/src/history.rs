@@ -52,6 +52,6 @@ impl HistoryBudget {
         self.page_rows > 0
             && cols > 0
             && rows > 0
-            && self.limit().saturating_add(rows as usize) <= MAX_CELLS / cols as usize
+            && wrap::history_fits(self.limit() as u64, rows as u64, (MAX_CELLS / cols as usize) as u64)
     }
 }

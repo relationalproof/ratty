@@ -535,7 +535,7 @@ impl Terminal {
     // Earlier formats inferred REP from the cell at the cursor boundary.
     // Reuse their exact bytes only when that inference is lossless.
     fn adjacent_char(&self) -> Option<char> {
-        let end = self.cursor.x as usize + self.cursor.pending as usize;
+        let end = wrap::repeat_source(self.cursor.x, self.cursor.pending as u16) as usize;
         if end == 0 {
             return None;
         }
@@ -584,7 +584,7 @@ impl Terminal {
             return Err(SnapshotError::UnsupportedVersion);
         }
         let mut w = Writer {
-            limit: limit.min(LIMIT),
+            limit: wrap::snapshot_limit(limit as u64) as usize,
             raster: self.rasters.is_some(),
             ..Writer::default()
         };
@@ -698,19 +698,21 @@ impl Terminal {
     /// Use restore_with_limit for uninterrupted Ratty behavior.
     pub fn restore_with_ghostty_wrap(image: &[u8], limit: usize) -> Result<Self, SnapshotError> {
         let mut t = Self::restore_with_limit(image, limit)?;
-        let last = t.cols - 1;
-        t.cursor.pending &= t.cursor.x == last;
-        t.saved.pending &= t.saved.x == last;
+        let normalize = |c: &mut Cursor| {
+            c.pending = wrap::restore_wrap(c.x, t.cols, c.pending as u16);
+        };
+        normalize(&mut t.cursor);
+        normalize(&mut t.saved);
         for screen in t.primary.iter_mut().chain(t.inactive_alt.as_deref_mut()) {
-            screen.cursor.pending &= screen.cursor.x == last;
-            screen.saved.pending &= screen.saved.x == last;
+            normalize(&mut screen.cursor);
+            normalize(&mut screen.saved);
         }
         Ok(t)
     }
 
     /// Reject inputs above the host's limit before processing the header.
     pub fn restore_with_limit(image: &[u8], limit: usize) -> Result<Self, SnapshotError> {
-        if image.len() > limit.min(LIMIT) {
+        if image.len() > wrap::snapshot_limit(limit as u64) as usize {
             return Err(SnapshotError::TooLarge);
         }
         if image.len() < 18 || !image.starts_with(MAGIC) {
@@ -777,7 +779,7 @@ impl Reader<'_> {
         let top = self.word()?;
         let bottom = self.word()?;
         let cursor_shape = self.byte()?;
-        if top > bottom || bottom >= rows || !(1..=6).contains(&cursor_shape) {
+        if !wrap::snapshot_margins(top, bottom, rows) || !(1..=6).contains(&cursor_shape) {
             return None;
         }
         let style = self.style()?;
@@ -876,7 +878,7 @@ impl Reader<'_> {
         };
         let mut events = Vec::new();
         let count = self.word()?;
-        if count > 256 {
+        if !wrap::queue_fits(count as u64, 0) {
             return None;
         }
         for _ in 0..count {
@@ -1090,7 +1092,7 @@ impl Reader<'_> {
                 let len = self.word()? as usize;
                 let current = self.word()? as usize;
                 let state = self.byte()?;
-                if current >= len || len > 1024 || !(1..=3).contains(&state) {
+                if !wrap::snapshot_frame(current as u64, len as u64) || !(1..=3).contains(&state) {
                     return None;
                 }
                 let elapsed = self.number()?;
