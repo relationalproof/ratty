@@ -48,6 +48,10 @@ def cases():
             f"\x1b[{rows};1Hlast\x1b[4:3;58:2::1:".encode()
         ), b"2:3mX\x1b[6n"
 
+    yield "ascii-pages", 1, b"ascii\r\n" * 260, b"\x1b[3J\x1b[4:", b"3mX\x1b[6n"
+    yield "repeat", 1, b"abcd\x1b[2", b"b\xe7\x95\x8c\x1b[", b"2b\x1b[6n"
+    yield "query-end", 1, b"\x1bP+q5463;", b"524742\x1a\x1bP$q", b"m\x18Z"
+
 
 def same(name, actual, expected):
     if actual != expected:
