@@ -224,7 +224,13 @@ fn osc_dispatches_once_at_escape_across_snapshots() {
     let mut old = Terminal::new(8, 3, 0).unwrap();
     old.feed(b"\x1b]2;pending");
     old.parser.state = parser::State::OscEsc;
-    let mut resumed = Terminal::restore(&old.snapshot().unwrap()).unwrap();
+    let pending = old.snapshot().unwrap();
+    let mut interrupted = Terminal::restore(&pending).unwrap();
+    interrupted.feed(b"[2;1HY");
+    assert!(interrupted.take_events().is_empty());
+    assert_eq!(interrupted.plain_text(), "\nY\n");
+
+    let mut resumed = Terminal::restore(&pending).unwrap();
     assert!(resumed.take_events().is_empty());
     resumed.feed(b"\\");
     assert_eq!(resumed.take_events(), vec![Event::Title("pending".into())]);
