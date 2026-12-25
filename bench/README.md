@@ -44,13 +44,14 @@ Omit `--cpu 4` to use the first CPU allowed by the current process. Ratty uses R
 [behavior.py](behavior.py) maps named examples to the [feature matrix](../COMPATIBILITY.md). Each example starts two fresh probes with a 128-row history budget. It compares every output frame, including ordered events and retained history, and each requested input encoding, annotation, selection, search result, restored state, or image. The session persistence examples resume the two engines from their respective snapshot formats. Each trace runs with feed chunk sizes 1, 7, and 16,384 bytes. The alternate scroll cases compare mode reports. Wheel translation belongs to the host.
 
 ```sh
+python3 -B bench/behavior.py --case repeat-after-motion
 python3 -B bench/behavior.py --case hidden-1049
 python3 -B bench/behavior.py --case kitty-before-metrics
 python3 -B bench/behavior.py --json build/behavior.json
 diff -u bench/behavior.json build/behavior.json
 ```
 
-The JSON records the number of steps before repeating the trace at different chunk sizes. Each digest covers both outputs at every step in chunk order, Ratty first, each prefixed with its byte length as a little-endian u32. Image observations use JSON with width, height, RGBA hex, and sorted placement records. The driver rejects duplicate names and identical step sequences. Every step must agree except steps 5 and 6 of `restore-tab-wrap`, which must differ at each chunk size. The report counts this trace as unmatched. [Migration controls](test_migration.py) require Ratty to preserve the pending wrap and match both uninterrupted engines. A change in either direction requires review. If both outputs change together, the digest check still fails until reviewed. A changed feature row or trace count also requires updating the matrix. Inspect the differing step and rerun the affected trace before replacing a baseline.
+The JSON records the number of steps before repeating the trace at different chunk sizes. Each digest covers both outputs at every step in chunk order, Ratty first, each prefixed with its byte length as a little-endian u32. Image observations use JSON with width, height, RGBA hex, and sorted placement records. The driver rejects duplicate names and identical step sequences. The driver requires a difference at steps 5 and 6 of `restore-tab-wrap` and step 3 of `repeat-after-motion` at each chunk size. All other steps must agree. These two traces count as unmatched. Ratty reads the adjacent base scalar for REP. The reference remembers the last printed scalar after the cursor moves. [Migration controls](test_migration.py) require Ratty to preserve the pending wrap and match both uninterrupted engines. A change in either direction requires review. If both outputs change together, the digest check still fails until reviewed. A changed feature row or trace count also requires updating the matrix. Inspect the differing step and rerun the affected trace before replacing a baseline.
 
 ## Focused performance checks
 
@@ -76,7 +77,7 @@ The JSON records raw samples in nanoseconds, per-transition percentiles and the 
 
 The strict job also runs [a counting allocator](allocations.rs) against the portable Rust build. For each case, three warm-up cycles precede 300 height changes. The job requires zero allocation calls during the measured loop and identical snapshots before and after. This check excludes startup, width changes, and snapshot creation.
 
-## Compatibility in v0.24.0
+## Compatibility in v0.25.0
 
 [Width and animation checks](test_oracles.py) compare all 1,112,064 standalone scalar widths, 6,812 property and selector frames, 4,596 on-screen segmentation cases, 1,308 checkpoint splits, and 144 DEC 2027 transitions. The animation test varies playback state, loop count, frame duration, and control messages across 192 scenarios, restoring a snapshot before each control change. At 5,592 checkpoints it compares both the image and the remaining time until the next update. Another 144 schedules exercise two animations with different deadlines, including frame insertion and deletion during playback. They add 2,016 checkpoints for both images and their shared timer. Both tests use a simulated clock so the results are independent of host speed.
 
@@ -248,7 +249,7 @@ Use a native probe from the previous checkout as the baseline. The following exa
 
 ```sh
 for cpu in 11 1 10; do
-    python3 -B bench/version_pair.py ../ratty-v0.23.0/bazel-bin/bench/ratty_probe \
+    python3 -B bench/version_pair.py ../ratty-v0.24.0/bazel-bin/bench/ratty_probe \
         --pairs 10 --cpu "$cpu" --json "build/live-$cpu.json"
 done
 ```
