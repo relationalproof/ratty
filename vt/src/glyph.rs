@@ -237,6 +237,7 @@ impl Terminal {
                 .wide(c.x as usize, ch, self.style)
         {
             self.dirty.mark(c.y as usize);
+            self.previous_char = Some(ch);
             self.cursor.pending = c.x + 2 == self.cols;
             self.cursor.x = (c.x + 2).min(self.cols - 1);
             return;
@@ -244,6 +245,8 @@ impl Terminal {
         if ch.is_control() || self.join(ch) {
             return;
         }
+        // Joined marks leave the last printable base unchanged.
+        self.previous_char = Some(ch);
         let wide = !ch.is_ascii() && contains(tables::WIDE, ch);
         let c = self.cursor;
         if wide && self.cols == 1 {

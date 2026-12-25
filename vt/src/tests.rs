@@ -2687,6 +2687,10 @@ fn negotiate_snapshot_version_without_losing_state() {
     );
     let mut t = Terminal::restore(&t.snapshot_for_reader(2, 4096).unwrap()).unwrap();
     t.feed(b"\x1bPq#1;2;0;100;0~\x1b\\");
+    // A Sixel moved the cursor away from the wide character.
+    assert_eq!(t.snapshot_version(), 6);
+    assert_eq!(Terminal::restore(&t.snapshot().unwrap()).unwrap(), t);
+    t.feed(b"Z");
     assert_eq!(t.snapshot_version(), 3);
     let image = t.snapshot().unwrap();
     assert_eq!(
@@ -3297,5 +3301,60 @@ fn canceled_queries_dispatch_once_and_respect_queue_capacity() {
             Event::PtyWrite(b"\x1bP1+r524742=38\x1b\\".to_vec()),
             Event::PtyWrite(b"\x1bP1$r0m\x1b\\".to_vec()),
         ]);
+    }
+}
+
+#[test]
+fn repeat_register_survives_edits_and_screen_changes() {
+    for (text, base) in [
+        ("abcdef", "f"), ("一二三", "三"), ("e\u{301}", "e"),
+        ("👩\u{200d}💻", "👩"), ("line\r\nrow\r\nend", "d"),
+    ] {
+        let data = format!("\x1b[?2027h{text}\x1b[2J\x1b[H\x1b[2b");
+        for split in 0..=data.len() {
+            let mut t = Terminal::new(8, 2, 5).unwrap();
+            t.feed(&data.as_bytes()[..split]);
+            let mut resumed = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+            t.feed(&data.as_bytes()[split..]);
+            resumed.feed(&data.as_bytes()[split..]);
+            assert_eq!(resumed, t);
+            assert_eq!(t.plain_text(), format!("{base}{base}\n"));
+        }
+    }
+    let mut t = Terminal::new(8, 2, 1).unwrap();
+    t.feed(b"A\x1b[?1049hB\x1b[?1049l\x1b[2b");
+    assert_eq!(t.plain_text(), "ABB\n");
+    t.feed(b"\x1bc\x1b[2b");
+    assert_eq!(t.plain_text(), "\n");
+    assert_eq!(t.previous_char, None);
+}
+
+#[test]
+fn displaced_repeat_register_negotiates_only_when_needed() {
+    let mut t = Terminal::new(8, 2, 4).unwrap();
+    t.feed(b"ab\x1b[2;1H\x1b[2");
+    assert_eq!(t.snapshot_version(), 6);
+    assert_eq!(t.snapshot_for_reader(5, 0), Err(SnapshotError::UnsupportedVersion));
+    let image = t.snapshot().unwrap();
+    assert_eq!(&image[8..16], &[6, 0, 1, 0, b'b', 0, 0, 0]);
+    assert_eq!(t.snapshot_with_limit(image.len() - 1), Err(SnapshotError::TooLarge));
+    let mut resumed = Terminal::restore_with_limit(&image, image.len()).unwrap();
+    assert_eq!(resumed.snapshot().unwrap(), image);
+    resumed.feed(b"b");
+    assert_eq!(resumed.plain_text(), "ab\nbb");
+    assert_eq!(resumed.snapshot_version(), 1);
+    let body = &image[..image.len() - 8];
+    for end in 10..=16 {
+        let mut short = body[..end].to_vec();
+        short.extend_from_slice(&snapshot::checksum(&body[..end]).to_le_bytes());
+        assert_eq!(Terminal::restore(&short), Err(SnapshotError::Invalid));
+    }
+    for (base, cp) in [(0u16, 65u32), (6, 65), (1, 7), (1, 0xd800), (1, 0x110000)] {
+        let mut bad = body.to_vec();
+        bad[10..12].copy_from_slice(&base.to_le_bytes());
+        bad[12..16].copy_from_slice(&cp.to_le_bytes());
+        let sum = snapshot::checksum(&bad);
+        bad.extend_from_slice(&sum.to_le_bytes());
+        assert_eq!(Terminal::restore(&bad), Err(SnapshotError::Invalid));
     }
 }

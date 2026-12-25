@@ -6,7 +6,7 @@ use parser::State;
 use std::sync::Arc;
 
 use graphics::kitty::{Command, Engine, Image, Placement};
-pub const SNAPSHOT_VERSION: u16 = 5;
+pub const SNAPSHOT_VERSION: u16 = 6;
 const MAGIC: &[u8] = b"RATTYVT\0";
 const LIMIT: usize = 128 << 20;
 
@@ -532,8 +532,35 @@ impl Terminal {
         self.snapshot_for_reader(SNAPSHOT_VERSION, limit)
     }
 
+    // Earlier formats inferred REP from the cell at the cursor boundary.
+    // Reuse their exact bytes only when that inference is lossless.
+    fn adjacent_char(&self) -> Option<char> {
+        let end = self.cursor.x as usize + self.cursor.pending as usize;
+        if end == 0 {
+            return None;
+        }
+        let cells = &self.grid[self.cursor.y as usize].cells;
+        let mut buf = [0; 4];
+        let (kind, text, _) = cells.read(end - 1, &mut buf).unwrap();
+        let base = if kind == super::CellKind::Tail && end >= 2 {
+            cells.read(end - 2, &mut buf).unwrap().1
+        } else if kind == super::CellKind::Single || kind == super::CellKind::Wide {
+            text
+        } else {
+            return None;
+        };
+        base.chars().next()
+    }
+
     /// The oldest wire format that preserves the current state.
     pub fn snapshot_version(&self) -> u16 {
+        if self.previous_char != self.adjacent_char() {
+            return 6;
+        }
+        self.base_version()
+    }
+
+    fn base_version(&self) -> u16 {
         match &self.rasters {
             None => 1,
             Some(engine) if engine.banks.iter().any(|bank| bank.needs_placement_ids()) => 5,
@@ -563,6 +590,16 @@ impl Terminal {
         };
         w.data.extend_from_slice(MAGIC);
         w.word(version);
+        // Version 6 prefixes a version 1 through 5 body. A displaced
+        // character alone never forces the image stores into the snapshot.
+        let version = if version == 6 {
+            let base = self.base_version();
+            w.word(base);
+            w.number(self.previous_char.unwrap_or('\0') as u32);
+            base
+        } else {
+            version
+        };
         w.word(self.cols);
         w.word(self.rows);
         w.number(self.budget.lines as u32);
@@ -676,7 +713,25 @@ impl Terminal {
             raster: version >= 2,
             last: None,
         };
-        reader.terminal(version).ok_or(SnapshotError::Invalid)
+        if version == 6 {
+            let base = reader.word().ok_or(SnapshotError::Invalid)?;
+            if !(1..=5).contains(&base) {
+                return Err(SnapshotError::Invalid);
+            }
+            let cp = reader.number().ok_or(SnapshotError::Invalid)?;
+            let previous = match char::from_u32(cp) {
+                Some('\0') => None,
+                Some(ch) if !ch.is_control() => Some(ch),
+                _ => return Err(SnapshotError::Invalid),
+            };
+            reader.raster = base >= 2;
+            let mut term = reader.terminal(base).ok_or(SnapshotError::Invalid)?;
+            term.previous_char = previous;
+            return Ok(term);
+        }
+        let mut term = reader.terminal(version).ok_or(SnapshotError::Invalid)?;
+        term.previous_char = term.adjacent_char();
+        Ok(term)
     }
 }
 
@@ -913,6 +968,7 @@ impl Reader<'_> {
             budget,
             primary,
             inactive_alt,
+            previous_char: None,
             history_added: None,
         })
     }

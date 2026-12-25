@@ -112,6 +112,7 @@ impl Terminal {
             self.cursor.pending = x + n == self.cols as usize;
             self.cursor.x = ((x + n) as u16).min(self.cols - 1);
         }
+        self.previous_char = Some(bytes[n - 1] as char);
         if self.cursor.y + 1 == self.rows
             && self.top == 0
             && self.bottom == self.cursor.y
@@ -166,6 +167,7 @@ impl Terminal {
             i = start + n;
         }
         if i != 0 {
+            self.previous_char = Some(bytes[i - 1] as char);
             self.dirty.reset(self.rows);
         }
         i
@@ -197,6 +199,7 @@ impl Terminal {
                 self.dirty.mark(y);
                 self.cursor.pending = end == self.cols;
                 self.cursor.x = end.min(self.cols - 1);
+                self.previous_char = triple(&bytes[3 * (n - 1)..]);
                 return 3 * n;
             }
         }
@@ -660,30 +663,6 @@ impl Terminal {
         }
     }
 
-    // REP immediately after text uses the adjoining base scalar. Resolve
-    // the source once before the first copy can wrap or scroll it away.
-    fn repeat_adjacent(&mut self, count: u16) {
-        let end = self.cursor.x as usize + self.cursor.pending as usize;
-        if end == 0 {
-            return;
-        }
-        let cells = &self.grid[self.cursor.y as usize].cells;
-        let mut buf = [0; 4];
-        let (kind, text, _) = cells.read(end - 1, &mut buf).unwrap();
-        let base = if kind == super::CellKind::Tail && end >= 2 {
-            cells.read(end - 2, &mut buf).unwrap().1
-        } else if kind == super::CellKind::Single || kind == super::CellKind::Wide {
-            text
-        } else {
-            return;
-        };
-        if let Some(ch) = base.chars().next() {
-            for _ in 0..count {
-                self.print(ch);
-            }
-        }
-    }
-
     fn report_position(&mut self, private: bool) {
         let offset = if self.origin { self.top } else { 0 };
         let y = self.cursor.y.saturating_sub(offset) + 1;
@@ -774,7 +753,14 @@ impl Terminal {
                 self.tabs[self.cursor.x as usize] = false;
                 return;
             }
-            b'b' if i == 0 => return self.repeat_adjacent(n),
+            b'b' if i == 0 => {
+                if let Some(ch) = self.previous_char {
+                    for _ in 0..n {
+                        self.print(ch);
+                    }
+                }
+                return;
+            },
             b'D' => return self.left(n),
             b'L' | b'M' => {
                 if (self.top..=self.bottom).contains(&self.cursor.y)
