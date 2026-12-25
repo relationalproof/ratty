@@ -64,19 +64,19 @@ Each pair alternates which release starts first. It compares two sets of 93 indi
 
 ### Height changes on both screens
 
-[resize_pools.py](resize_pools.py) runs 31 measured cycles per pair after one warm-up cycle. It compares every frame, including the primary screen after leaving the alternate screen. Run all four cases against libghostty-vt. For v0.21.0, select the three cases with equivalent output. That release loses a history row in the hidden-primary case, so the full comparison stops with an error.
+[resize_pools.py](resize_pools.py) runs 31 measured cycles per pair after one warm-up cycle. It compares every frame, including the primary screen after leaving the alternate screen. Run all four cases against libghostty-vt and v0.22.0. For v0.21.0, select the three cases with equivalent output. That release loses a history row in the hidden-primary case, so the full comparison stops with an error.
 
 ```sh
 python3 -B bench/resize_pools.py --pairs 30 --cpu 4
-python3 -B bench/resize_pools.py --pairs 30 --cpu 4 --previous ../ratty-v0.21.0/bazel-bin/bench/ratty_probe \
-    --case primary --case alternate --case scrollback --json build/pools-previous.json
+python3 -B bench/resize_pools.py --pairs 30 --cpu 4 --previous ../ratty-v0.22.0/bazel-bin/bench/ratty_probe \
+    --json build/pools-previous.json
 ```
 
 The JSON records raw samples in nanoseconds, per-transition percentiles and the median paired percentage change. Negative values mean Ratty took less time. The primary and alternate cases disable history. The scrollback and hidden-primary cases set a 1,000-row budget. Each screen without scrollback can retain up to 64 cleared rows totaling at most 16,384 compact cells. Width changes discard those rows. The cache is absent from snapshots.
 
 The strict job also runs [a counting allocator](allocations.rs) against the portable Rust build. For each case, three warm-up cycles precede 300 height changes. The job requires zero allocation calls during the measured loop and identical snapshots before and after. This check excludes startup, width changes, and snapshot creation.
 
-## Compatibility in v0.22.0
+## Compatibility in v0.23.0
 
 [Width and animation checks](test_oracles.py) compare all 1,112,064 standalone scalar widths, 6,812 property and selector frames, 4,596 on-screen segmentation cases, 1,308 checkpoint splits, and 144 DEC 2027 transitions. The animation test varies playback state, loop count, frame duration, and control messages across 192 scenarios, restoring a snapshot before each control change. At 5,592 checkpoints it compares both the image and the remaining time until the next update. Another 144 schedules exercise two animations with different deadlines, including frame insertion and deletion during playback. They add 2,016 checkpoints for both images and their shared timer. Both tests use a simulated clock so the results are independent of host speed.
 
