@@ -904,3 +904,41 @@ fn blank_suffix_never_trims_the_cursor_row() {
     assert_eq!(trim_floor(2, 2), 3);
     assert_eq!(trim_floor(0, u16::MAX), 65536);
 }
+
+/// Count rows before the viewport after trimming its bottom and moving
+/// the remaining prefix into history. Eviction happens after this step.
+#[total]
+pub fn height_boundary(history: u32, retained: u32, rows: u32) -> u64
+    ensures prefix { history ≤ result }
+    ensures exact { result ≡ history + (retained - rows) }
+    ensures conserved { rows ≤ retained → result + rows ≡ history + retained }
+    ensures growth { retained ≤ rows → result ≡ history }
+{
+    let moved = if retained > rows { retained - rows } else { 0 };
+    history as u64 + moved as u64
+}
+
+/// Unused cache slots after accounting for stored history and pooled rows.
+/// Subtract in stages so even oversized inputs cannot wrap their sum.
+#[total]
+pub fn spare_slots(limit: u64, history: u64, pooled: u64) -> u64
+    ensures bounded { result ≤ limit }
+    ensures exact { result ≡ limit - (history + pooled) }
+    ensures full { limit ≤ history + pooled → result ≡ 0 }
+    ensures conserved { history + pooled ≤ limit → history + pooled + result ≡ limit }
+{
+    let remaining = if history < limit { limit - history } else { 0 };
+    if pooled < remaining { remaining - pooled } else { 0 }
+}
+
+#[test]
+fn account_for_history_before_recycling_rows() {
+    assert_eq!(height_boundary(3, 6, 4), 5);
+    assert_eq!(height_boundary(3, 1, 4), 3);
+    assert_eq!(height_boundary(u32::MAX, u32::MAX, 0), 8589934590);
+    assert_eq!(spare_slots(64, 0, 9), 55);
+    assert_eq!(spare_slots(1000, 980, 10), 10);
+    assert_eq!(spare_slots(1000, 980, 20), 0);
+    assert_eq!(spare_slots(1000, 1001, 20), 0);
+    assert_eq!(spare_slots(u64::MAX, u64::MAX - 1, u64::MAX), 0);
+}

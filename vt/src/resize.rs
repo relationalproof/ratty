@@ -106,12 +106,12 @@ fn recycled_blank(mut row: Row, trimmed: bool) -> Option<SpareRow> {
 
 fn shrink_without_history(grid: &mut Grid, cols: u16, retained: usize, moved: usize) {
     let pool = &mut grid.spare;
-    let capacity = 64.min(16384 / cols as usize);
-    let free = capacity - pool.len();
+    let capacity = 64.min(16384 / cols as u64);
+    let free = wrap::spare_slots(capacity, 0, pool.len() as u64) as usize;
     pool.extend(grid.rows.drain(retained..).take(free).filter_map(|row| recycled_blank(row, true)));
     if moved != 0 {
         grid.continued = grid.rows[moved - 1].wrapped;
-        let free = capacity - pool.len();
+        let free = wrap::spare_slots(capacity, 0, pool.len() as u64) as usize;
         pool.extend(grid.rows.drain(..moved).take(free).filter_map(|row| recycled_blank(row, false)));
     }
 }
@@ -140,16 +140,17 @@ fn change_height(
             }
             retained -= 1;
         }
-        let moved = retained - rows;
-        first += moved;
+        // MAX_CELLS bounds the history count. Both heights fit in u16.
+        first = wrap::height_boundary(previous as u32, retained as u32, rows as u32) as usize;
+        let moved = first - previous;
         if size.limit == 0 {
             shrink_without_history(grid, size.cols, retained, moved);
         } else if retained < old_rows || !grid.spare.is_empty() {
             // A screen with scrollback shares its unused history budget.
             let pool = &mut grid.spare;
-            let available = size.limit.saturating_sub(first);
-            pool.truncate(available);
-            let reuse = (old_rows - retained).min(available - pool.len());
+            let free = wrap::spare_slots(size.limit as u64, first as u64, pool.len() as u64);
+            pool.truncate(size.limit.saturating_sub(first));
+            let reuse = (old_rows - retained).min(free as usize);
             if reuse != 0 {
                 pool.extend(grid.rows.drain(old_rows - reuse..).map(|row| {
                     let blank = row.cells.storage.palette.is_empty()
