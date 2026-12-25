@@ -707,6 +707,13 @@ impl Terminal {
                 _ => return,
             }
         }
+        // SGR changes only the style. Keep pending wrap intact and skip
+        // cursor addressing and margin calculations for color-heavy output.
+        if op == b'm' {
+            let end = if data.last() == Some(&b':') { i } else { i + 1 };
+            self.style.apply(&args[..end], colons);
+            return;
+        }
         if op == b't' && i == 0 {
             return self.size_report(args[0]);
         }
@@ -922,10 +929,6 @@ impl Terminal {
             b'n' if args[0] == 5 && i == 0 => {
                 self.events.push(Event::PtyWrite(b"\x1b[0n".to_vec()));
                 return;
-            }
-            b'm' => {
-                let end = if data.last() == Some(&b':') { i } else { i + 1 };
-                self.style.apply(&args[..end], colons);
             }
             _ => return,
         }

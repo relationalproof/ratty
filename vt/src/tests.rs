@@ -3175,3 +3175,22 @@ fn native_and_portable_layout_calls_accept_boundary_inputs() {
         }
     }
 }
+
+#[test]
+fn sgr_preserves_pending_wrap_for_whole_and_split_sequences() {
+    for pending in [false, true] {
+        for data in [b"\x1b[0m".as_slice(), b"\x1b[38;2;1;2;3m", b"\x1b[48:2::1:2:3m"] {
+            for split in 0..=data.len() {
+                let mut t = Terminal::new(3, 2, 0).unwrap();
+                t.feed(if pending { b"abc" } else { b"a" });
+                let before = t.cursor();
+                t.feed(&data[..split]);
+                t.feed(&data[split..]);
+                assert_eq!(t.cursor(), before);
+                assert_eq!(Some(t.cursor().pending), wrap::after_csi(pending, b'm'));
+                t.feed(b"X");
+                assert_eq!(t.cursor().y, pending as u16);
+            }
+        }
+    }
+}

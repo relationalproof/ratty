@@ -42,7 +42,7 @@ impl Style {
         while i < params.len() {
             // A set bit joins this field to the next one. Keep malformed
             // subparameters inside their group so later attributes still apply.
-            let group = (colons >> i).trailing_ones() as usize;
+            let group = if colons == 0 { 0 } else { (colons >> i).trailing_ones() as usize };
             let p = params[i];
             i += 1;
             if group > params.len() - i {
