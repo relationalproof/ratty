@@ -129,6 +129,21 @@ fn change_height(
     let rows = size.rows as usize;
     let old_rows = grid.rows.len();
     let previous = history.len();
+    // A bottom-anchored resize can move just the viewport boundary when
+    // the new prefix fits in history and neither cursor needs adjustment.
+    if cursor.y as usize + 1 == old_rows && !cursor.pending && saved.is_none() {
+        if rows > old_rows && rows - old_rows <= previous {
+            let start = previous - (rows - old_rows);
+            grid.rows.splice(..0, history.drain(start..));
+            cursor.y = size.rows - 1;
+            return;
+        }
+        if rows < old_rows && grid.spare.is_empty() && old_rows - rows <= size.limit - previous {
+            history.extend(grid.rows.drain(..old_rows - rows));
+            cursor.y = size.rows - 1;
+            return;
+        }
+    }
     let mut first = previous;
     let active = previous + cursor.y as usize;
     if rows < old_rows {

@@ -3409,3 +3409,19 @@ fn storage_contracts_match_widened_arithmetic() {
         }
     }
 }
+
+#[test]
+fn direct_height_transfer_matches_saved_cursor_path() {
+    let mut t = Terminal::with_history_pages(9, 12, 90, 7).unwrap();
+    t.feed(&"a界bc\r\n".repeat(65).into_bytes());
+    let mut control = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    control.feed(b"\x1b7");
+    for rows in [7, 13, 4, 60, 23, 2, 12] {
+        assert!(t.resize(9, rows));
+        assert!(control.resize(9, rows));
+        assert_eq!(t.cursor(), control.cursor());
+        assert_eq!(t.viewport(), control.viewport());
+        assert_eq!(t.history(), control.history());
+        assert_eq!(t.take_dirty_rows(), control.take_dirty_rows());
+    }
+}
