@@ -193,13 +193,13 @@ impl Terminal {
                 .map_while(triple)
                 .take_while(|&ch| super::glyph::simple_wide(ch));
             let chars = std::iter::once(first).chain(rest);
-            let n = self.grid[y].cells.wide_run(x, chars, self.style);
+            let (n, last) = self.grid[y].cells.wide_run(x, chars, self.style);
             if n != 0 {
                 let end = (x + 2 * n) as u16;
                 self.dirty.mark(y);
                 self.cursor.pending = end == self.cols;
                 self.cursor.x = end.min(self.cols - 1);
-                self.previous_char = triple(&bytes[3 * (n - 1)..]);
+                self.previous_char = last;
                 return 3 * n;
             }
         }

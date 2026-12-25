@@ -3488,3 +3488,15 @@ fn legacy_snapshot_without_a_repeat_source_keeps_it_empty_after_motion() {
     assert_eq!(resumed.plain_text(), "ABCDD\n");
     assert_eq!(resumed.snapshot_version(), 1);
 }
+
+#[test]
+fn wide_run_reports_only_the_committed_repeat_source() {
+    let mut t = Terminal::new(6, 2, 0).unwrap();
+    t.feed("abc界".as_bytes());
+    let cells = &mut t.grid[0].cells;
+    let result = cells.wide_run(0, "甲乙丙".chars(), Style::plain());
+    assert_eq!(result, (1, Some('甲')));
+    assert_eq!(cells.wide_run(2, "乙".chars(), Style::plain()), (0, None));
+    t.feed("\r甲乙丙\r\n\x1b[2b".as_bytes());
+    assert_eq!(t.plain_text(), "甲乙丙\n丙丙");
+}

@@ -200,40 +200,44 @@ impl Cells {
     /// Accept a non-combining full-width character when the previous cell
     /// cannot end in a linker and no existing pair would be split.
     pub(super) fn wide(&mut self, x: usize, ch: char, style: Style) -> bool {
-        self.wide_run(x, std::iter::once(ch), style) == 1
+        self.wide_run(x, std::iter::once(ch), style).0 == 1
     }
 
     /// Commit only the prefix that fits intact. A pair may be overwritten
     /// in full. Stop before either edge would split a preexisting pair.
+    /// Return the last committed scalar for REP. The iterator may have
+    /// yielded one extra character before a split pair stopped the run.
     pub(super) fn wide_run(
         &mut self,
         x: usize,
         chars: impl Iterator<Item = char>,
         style: Style,
-    ) -> usize {
+    ) -> (usize, Option<char>) {
         // A Hangul leading Jamo can join a following precomposed syllable.
         if x >= 2
             && self.storage.codes[x - 1] & TAIL != 0
             && matches!(self.storage.codes[x-2] & 0x1fffff, 0x1100..=0x115f | 0xa960..=0xa97c)
         {
-            return 0;
+            return (0, None);
         }
         if x > 0 && self.storage.codes[x - 1] & 0x1fffff > 127 {
-            return 0;
+            return (0, None);
         }
         let Some(tag) = self.tag(style) else {
-            return 0;
+            return (0, None);
         };
         let mut n = 0;
+        let mut last = None;
         for (pair, ch) in self.storage.codes[x..].chunks_exact_mut(2).zip(chars) {
             if pair[0] & TAIL != 0 || pair[1] & WIDE != 0 {
                 break;
             }
             pair[0] = tag | WIDE | ch as u32;
             pair[1] = tag | TAIL;
+            last = Some(ch);
             n += 1;
         }
-        n
+        (n, last)
     }
 
     /// Copy a compact row for later comparison with `matches_compact`.
