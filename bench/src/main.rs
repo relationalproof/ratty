@@ -433,63 +433,64 @@ impl Engine {
         let mut previous = None;
         let mut empty = None;
         for (index, row) in self.0.viewport().iter().chain(self.0.history().iter()).enumerate() {
-            out.push(row.wrapped as u8);
-            if let Some(payload) = self.5.get(index) {
+            if let Some(payload) = self.5.get_mut(index) {
                 if !payload.is_empty() {
                     let start = out.len();
+                    payload[0] = row.wrapped as u8;
                     out.extend_from_slice(payload);
-                    previous = Some((&row.cells, start, out.len()));
+                    previous = Some((&row.cells, start + 1, out.len()));
                     continue;
                 }
             }
-            if let Some((cells, start, end)) = previous {
-                if row.cells.matches_compact(cells) {
-                    out.extend_from_within(start..end);
-                    continue;
-                }
-            }
+            out.push(row.wrapped as u8);
             let start = out.len();
-            if row.cells.is_plain_blank() {
-                if let Some(start) = empty {
-                    out.extend_from_within(start..start + cols as usize * 20);
-                    continue;
-                }
-                empty = Some(start);
-            }
-            row.cells.visit_runs(|count, kind, text, s| {
-                let text = if kind == CellKind::Blank {
-                    b"".as_slice()
+            let repeated = previous.and_then(|(cells, from, to)| {
+                row.cells.matches_compact(cells).then_some(from..to)
+            }).or_else(|| {
+                if row.cells.is_plain_blank() {
+                    empty.replace(start).map(|from| from..from + cols as usize * 20)
                 } else {
-                    text.as_bytes()
-                };
-                let mut header = [0u8; 20];
-                header[0] = match kind {
-                    CellKind::Blank | CellKind::Single => 0,
-                    CellKind::Wide => 1,
-                    CellKind::Tail => 2,
-                    CellKind::Padding => 3,
-                };
-                header[1..5].copy_from_slice(&color(s.fg).to_le_bytes());
-                header[5..9].copy_from_slice(&color(s.bg).to_le_bytes());
-                header[9..13].copy_from_slice(&color(s.underline_color).to_le_bytes());
-                header[13..15].copy_from_slice(&s.flags.to_le_bytes());
-                header[15] = s.underline;
-                header[16..].copy_from_slice(&(text.len() as u32).to_le_bytes());
-                let start = out.len();
-                out.extend_from_slice(&header);
-                out.extend_from_slice(text);
-                // Double the initialized span until the entire run is present.
-                let mut written = 1;
-                while written < count {
-                    let extra = written.min(count - written);
-                    out.extend_from_within(start..start + extra * (header.len() + text.len()));
-                    written += extra;
+                    None
                 }
             });
+            if let Some(range) = repeated {
+                out.extend_from_within(range);
+            } else {
+                row.cells.visit_runs(|count, kind, text, s| {
+                    let text = if kind == CellKind::Blank {
+                        b"".as_slice()
+                    } else {
+                        text.as_bytes()
+                    };
+                    let mut header = [0u8; 20];
+                    header[0] = match kind {
+                        CellKind::Blank | CellKind::Single => 0,
+                        CellKind::Wide => 1,
+                        CellKind::Tail => 2,
+                        CellKind::Padding => 3,
+                    };
+                    header[1..5].copy_from_slice(&color(s.fg).to_le_bytes());
+                    header[5..9].copy_from_slice(&color(s.bg).to_le_bytes());
+                    header[9..13].copy_from_slice(&color(s.underline_color).to_le_bytes());
+                    header[13..15].copy_from_slice(&s.flags.to_le_bytes());
+                    header[15] = s.underline;
+                    header[16..].copy_from_slice(&(text.len() as u32).to_le_bytes());
+                    let start = out.len();
+                    out.extend_from_slice(&header);
+                    out.extend_from_slice(text);
+                    // Double the initialized span until the entire run is present.
+                    let mut written = 1;
+                    while written < count {
+                        let extra = written.min(count - written);
+                        out.extend_from_within(start..start + extra * (header.len() + text.len()));
+                        written += extra;
+                    }
+                });
+            }
             if let Some(slot) = self.5.get_mut(index) {
                 // Avoid retaining unbounded grapheme payloads across frames.
                 if out.len() - start <= 24 * cols as usize {
-                    slot.extend_from_slice(&out[start..]);
+                    slot.extend_from_slice(&out[start - 1..]);
                 }
             }
             previous = Some((&row.cells, start, out.len()));

@@ -17,6 +17,12 @@ class TestProbes(unittest.TestCase):
                         b"\x1b[3;1Hnext\r\nrow", b"\x1bc", b"reset"]:
                 self.assertEqual(a(raw)[2], b(raw)[2], raw)
 
+    def test_cached_duplicate_rows_change_independently(self):
+        with session("ratty") as a, session("ghostty") as b:
+            for raw in [(8, 6), b"abcdefghabcdefgh", b"i", b"\x1b[1;1HX", b"\x1b[5;1HY",
+                        b"\x1b[4;1HZ", b"\x1b[2J", b"\x1b[6;2HQ", (8, 3), (8, 6)]:
+                self.assertEqual(a(raw)[2], b(raw)[2], raw)
+
     def test_behavior_review(self):
         import behavior
         import re
