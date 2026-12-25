@@ -234,7 +234,7 @@ impl Terminal {
                     && b == b'c'
                     && self.modes.contains(&2026))
                 || (!self.events.is_empty()
-                    && b == 27
+                    && matches!(b, 24 | 26 | 27)
                     && self.parser.state == State::Dcs
                     && self.parser.payload.starts_with(b"+q")
                     && self.parser.payload.len() / 5 + self.events.len() > 256)
@@ -317,6 +317,11 @@ impl Terminal {
             }
         }
         if b == 24 || b == 26 {
+            // CAN and SUB end a DCS query just like ESC. Never deliver
+            // canceled graphics packets to the host or image decoder.
+            if self.parser.state == Dcs && self.parser.payload.len() <= OSC_LIMIT {
+                self.finish_dcs();
+            }
             self.parser.state = Ground;
             self.parser.payload.clear();
             return;

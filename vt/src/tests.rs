@@ -604,7 +604,7 @@ fn terminfo_capabilities() {
     assert_eq!(t.take_events().len(), 7);
     t.feed(b"\x1bP+q5463;");
     t.feed(&[b'a'; 4096]);
-    t.feed(b"\x1b\\\x1bP+q5463\x18");
+    t.feed(b"\x1b\\");
     assert!(t.take_events().is_empty());
 }
 
@@ -3275,4 +3275,27 @@ fn repeat_adjacent_scalar_with_wrap_and_split_snapshot() {
     assert_eq!(t.history().len(), 1);
     t.feed("\x1bce\u{301}\x1b[2b".as_bytes());
     assert_eq!(t.plain_text(), "e\u{301}ee\n\n");
+}
+
+#[test]
+fn canceled_queries_dispatch_once_and_respect_queue_capacity() {
+    for end in [24, 26] {
+        let mut t = Terminal::new(5, 2, 0).unwrap();
+        t.set_graphics_host(true);
+        t.feed(&[7; 255]);
+        t.feed(b"\x1bP+q5463;524742");
+        assert_eq!(t.feed(&[end]), 0);
+        assert_eq!(t.take_events().len(), 255);
+        assert_eq!(t.feed(&[end]), 1);
+        t.feed(b"\x1bP$qm");
+        t.feed(&[end]);
+        t.feed(b"\x1bPq~");
+        t.feed(&[end, b'X']);
+        assert_eq!(t.plain_text(), "X\n");
+        assert_eq!(t.take_events(), vec![
+            Event::PtyWrite(b"\x1bP1+r5463\x1b\\".to_vec()),
+            Event::PtyWrite(b"\x1bP1+r524742=38\x1b\\".to_vec()),
+            Event::PtyWrite(b"\x1bP1$r0m\x1b\\".to_vec()),
+        ]);
+    }
 }
