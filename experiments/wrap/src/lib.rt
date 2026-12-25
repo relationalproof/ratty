@@ -1062,3 +1062,131 @@ fn snapshot_negotiation_and_payload_bounds() {
     assert!(!snapshot_fits(u64::MAX, 0, u64::MAX));
     assert!(!snapshot_fits(1, u64::MAX, u64::MAX));
 }
+
+/// Reject oversized budgets before adding the viewport to history.
+#[total]
+pub fn history_fits(lines: u64, rows: u64, capacity: u64) -> bool
+    ensures combined { result ≡ true ↔ lines + rows ≤ capacity }
+    ensures excess { capacity < lines → result ≡ false }
+{
+    lines <= capacity && rows <= capacity - lines
+}
+
+/// A height increase reuses at most the unfilled suffix of the viewport.
+#[total]
+pub fn pool_reuse(ready: u64, present: u64, target: u64) -> u64
+    ensures reused { result ≡ min ready (target - present) }
+    ensures available { result ≤ ready }
+    ensures growth { present ≤ target → present + result ≤ target }
+{
+    let missing = if present < target { target - present } else { 0 };
+    if ready < missing { ready } else { missing }
+}
+
+/// Limit the initial row reservation to the source and destination budgets.
+#[total]
+pub fn reflow_capacity(source: u64, history: u64, rows: u64) -> u64
+    ensures allocation { result ≡ min source (history + rows) }
+    ensures bounded { result ≤ source }
+{
+    if source <= history || source - history <= rows { source } else { history + rows }
+}
+
+/// Keep emitted rows, the viewport, and the cursor's trailing space.
+#[total]
+pub fn reflow_floor(emitted: u64, height: u64, extent: u64) -> u64
+    ensures minimum { result ≡ max (max emitted height) extent }
+    ensures retained { emitted ≤ result }
+    ensures visible { extent ≤ result }
+{
+    let keep = if emitted > height { emitted } else { height };
+    if keep > extent { keep } else { extent }
+}
+
+/// The host can lower the 128 MiB ceiling on encoded terminal images.
+#[total]
+pub fn snapshot_limit(requested: u64) -> u64
+    ensures capped { result ≡ min 134217728 requested }
+    ensures host { result ≤ requested }
+{
+    if requested < 134217728 { requested } else { 134217728 }
+}
+
+/// Validate an inclusive vertical scroll region before restoring its cursor.
+#[total]
+pub fn snapshot_margins(top: u16, bottom: u16, rows: u16) -> bool
+    ensures interval { result ≡ true ↔ top ≤ bottom × bottom < rows }
+    ensures nonempty { result ≡ true → 0 < rows }
+{
+    top <= bottom && bottom < rows
+}
+
+/// A restored animation has a valid current frame and a bounded frame count.
+#[total]
+pub fn snapshot_frame(index: u64, count: u64) -> bool
+    ensures frames { result ≡ true ↔ index < count × count ≤ 1024 }
+    ensures valid { result ≡ true → index < 1024 }
+{
+    index < count && count <= 1024
+}
+
+/// Reserve event slots before a resize can enqueue reports.
+#[total]
+pub fn queue_fits(used: u64, added: u64) -> bool
+    ensures slots { result ≡ true ↔ used + added ≤ 256 }
+    ensures full { 256 ≤ used → 0 < added → result ≡ false }
+{
+    used <= 256 && added <= 256 - used
+}
+
+/// The one-based REP source is zero when no preceding cell exists.
+#[total]
+pub fn repeat_source(x: u16, pending: u16) -> u32
+    ensures adjacent { pending ≡ 0 → result ≡ x }
+    ensures delayed { 0 < pending → result ≡ x + 1 }
+    ensures widened { result ≤ 65536 }
+{
+    if pending == 0 { x as u32 } else { x as u32 + 1 }
+}
+
+/// The reference restore policy retains a delayed wrap only at the right edge.
+#[total]
+pub fn restore_wrap(x: u16, cols: u16, pending: u16) -> bool
+    ensures edge { result ≡ true ↔ 0 < pending × x + 1 ≡ cols }
+    ensures inside { result ≡ true → x < cols }
+{
+    pending > 0 && x as u32 + 1 == cols as u32
+}
+
+#[test]
+fn retained_history_and_reflow_storage() {
+    assert!(history_fits(72, 8, 80));
+    assert!(!history_fits(u64::MAX, 1, u64::MAX));
+    assert_eq!(pool_reuse(12, 8, 16), 8);
+    assert_eq!(pool_reuse(2, 16, 8), 0);
+    assert_eq!(reflow_capacity(120, 10, 20), 30);
+    assert_eq!(reflow_capacity(12, 10, u64::MAX), 12);
+    assert_eq!(reflow_floor(4, 9, 13), 13);
+}
+
+#[test]
+fn reader_and_resize_limits() {
+    assert_eq!(snapshot_limit(u64::MAX), 134217728);
+    assert_eq!(snapshot_limit(72), 72);
+    assert!(snapshot_margins(0, 0, 1));
+    assert!(!snapshot_margins(0, 1, 1));
+    assert!(snapshot_frame(1023, 1024));
+    assert!(!snapshot_frame(0, 1025));
+    assert!(queue_fits(255, 1));
+    assert!(!queue_fits(255, 2));
+    assert!(!queue_fits(u64::MAX, 1));
+}
+
+#[test]
+fn repeat_and_restore_boundaries() {
+    assert_eq!(repeat_source(0, 0), 0);
+    assert_eq!(repeat_source(u16::MAX, 1), 65536);
+    assert!(restore_wrap(17, 18, 1));
+    assert!(!restore_wrap(16, 18, 1));
+    assert!(!restore_wrap(u16::MAX, 0, 1));
+}
