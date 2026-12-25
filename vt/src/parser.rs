@@ -63,8 +63,11 @@ fn ascii_len(bytes: &[u8]) -> usize {
         let word = u64::from_le_bytes(bytes[i..i + 8].try_into().unwrap());
         let invalid =
             word | word.wrapping_sub(0x2020202020202020) | word.wrapping_add(0x0101010101010101);
-        if invalid & 0x8080808080808080 != 0 {
-            break;
+        // Carries and borrows can affect later lanes only. The first
+        // high bit in little-endian order identifies the exact boundary.
+        let mask = invalid & 0x8080808080808080;
+        if mask != 0 {
+            return i + mask.trailing_zeros() as usize / 8;
         }
         i += 8;
     }
@@ -113,7 +116,8 @@ impl Terminal {
             self.cursor.x = ((x + n) as u16).min(self.cols - 1);
         }
         self.previous_char = Some(bytes[n - 1] as char);
-        if self.cursor.y + 1 == self.rows
+        if n < bytes.len()
+            && self.cursor.y + 1 == self.rows
             && self.top == 0
             && self.bottom == self.cursor.y
             && self.style == super::Style::plain()
@@ -959,6 +963,20 @@ impl Terminal {
         c.pending = wrap::after_csi(c.pending, op).unwrap_or(false);
         if op == b'J' && args[0] == 2 {
             self.prune_images(true);
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn ascii_prefix_stops_at_the_first_invalid_lane() {
+    for pos in 0..24 {
+        for b in 0..=255 {
+            let mut input = [b' '; 32];
+            input[pos] = b;
+            input[pos + 1] = 0xff;
+            let expected = if (32..=126).contains(&b) { pos + 1 } else { pos };
+            assert_eq!(ascii_len(&input), expected);
         }
     }
 }
