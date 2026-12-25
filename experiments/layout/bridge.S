@@ -175,6 +175,21 @@ BODY("damage_span.bin")
 ENTRY placement_end
 BODY("placement_end.bin")
 
+ENTRY reflow_top
+BODY("reflow_top.bin")
+
+ENTRY reflow_skip
+BODY("reflow_skip.bin")
+
+ENTRY damage_shift
+BODY("damage_shift.bin")
+
+ENTRY snapshot_supported
+BODY("snapshot_supported.bin")
+
+ENTRY snapshot_fits
+BODY("snapshot_fits.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 

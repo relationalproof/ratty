@@ -46,6 +46,14 @@ int main(void) {
   assert(ratty_layout_damage_span(64, 64) == 0);
   assert(ratty_layout_placement_end(UINT32_MAX, 1) == UINT32_MAX);
   assert(ratty_layout_placement_end(7, 4) == 11);
+  assert(ratty_layout_reflow_top(18, 20) == 0);
+  assert(ratty_layout_reflow_skip(19, 7) == 11);
+  assert(ratty_layout_damage_shift(0) == 63);
+  assert(ratty_layout_damage_shift(UINT16_MAX) == 0);
+  assert(!ratty_layout_snapshot_supported(0, 5));
+  assert(ratty_layout_snapshot_supported(5, 5));
+  assert(!ratty_layout_snapshot_fits(UINT64_MAX, 1, UINT64_MAX));
+  assert(ratty_layout_snapshot_fits(2, 7, 13));
   assert(ratty_layout_trim_floor(1, UINT16_MAX) == 65536);
   assert(ratty_layout_trim_floor(19, 0) == 19);
   assert(ratty_layout_next_placement(UINT32_MAX) == 0);

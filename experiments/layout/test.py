@@ -37,6 +37,13 @@ class Layout(unittest.TestCase):
         self.check("reflow_advance", 16, 3, lambda start, n, end: min(end, start + n))
         self.check("damage_span", 16, 2, lambda rows, base: min(64, max(0, rows - base)))
         self.check("placement_end", 32, 2, lambda pixels, offset: min(0xffffffff, pixels + offset))
+        self.check("reflow_top", 64, 2, lambda total, height: max(0, total - height))
+        self.check("reflow_skip", 64, 2, lambda top, first: max(0, top - first - 1))
+        self.check("damage_shift", 16, 1, lambda bit: max(0, 63 - bit))
+        self.check("snapshot_supported", 16, 2, lambda version, ceiling: 0 < version <= ceiling,
+                   ctypes.c_bool)
+        self.check("snapshot_fits", 64, 3, lambda used, size, cap: used + 4 + size <= cap,
+                   ctypes.c_bool)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 

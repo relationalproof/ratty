@@ -42,6 +42,11 @@ uint64_t ratty_layout_spare_slots(uint64_t limit, uint64_t history, uint64_t poo
 uint16_t ratty_layout_reflow_advance(uint16_t offset, uint16_t count, uint16_t end);
 uint16_t ratty_layout_damage_span(uint16_t rows, uint16_t base);
 uint32_t ratty_layout_placement_end(uint32_t pixels, uint32_t offset);
+uint64_t ratty_layout_reflow_top(uint64_t total, uint64_t height);
+uint64_t ratty_layout_reflow_skip(uint64_t top, uint64_t first);
+uint16_t ratty_layout_damage_shift(uint16_t bit);
+bool ratty_layout_snapshot_supported(uint16_t version, uint16_t ceiling);
+bool ratty_layout_snapshot_fits(uint64_t used, uint64_t payload, uint64_t limit);
 uint32_t ratty_layout_trim_floor(uint16_t rows, uint16_t cursor);
 uint32_t ratty_layout_next_placement(uint32_t current);
 uint64_t ratty_layout_placement_rank(uint32_t named, uint32_t internal);

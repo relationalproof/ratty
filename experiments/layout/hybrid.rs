@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 30 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 35 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -55,6 +55,16 @@ unsafe extern "C" {
     pub safe fn damage_span(rows: u16, base: u16) -> u16;
     #[link_name = "ratty_layout_placement_end"]
     pub safe fn placement_end(pixels: u32, offset: u32) -> u32;
+    #[link_name = "ratty_layout_reflow_top"]
+    pub safe fn reflow_top(total: u64, height: u64) -> u64;
+    #[link_name = "ratty_layout_reflow_skip"]
+    pub safe fn reflow_skip(top: u64, first: u64) -> u64;
+    #[link_name = "ratty_layout_damage_shift"]
+    pub safe fn damage_shift(bit: u16) -> u16;
+    #[link_name = "ratty_layout_snapshot_supported"]
+    pub safe fn snapshot_supported(version: u16, ceiling: u16) -> bool;
+    #[link_name = "ratty_layout_snapshot_fits"]
+    pub safe fn snapshot_fits(used: u64, payload: u64, limit: u64) -> bool;
     #[link_name = "ratty_layout_trim_floor"]
     pub safe fn trim_floor(rows: u16, cursor: u16) -> u32;
     #[link_name = "ratty_layout_next_placement"]
