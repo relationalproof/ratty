@@ -3425,3 +3425,23 @@ fn direct_height_transfer_matches_saved_cursor_path() {
         assert_eq!(t.take_dirty_rows(), control.take_dirty_rows());
     }
 }
+
+#[test]
+fn isolated_visibility_matches_mode_lists_at_all_splits() {
+    for raw in [b"\x1b[?25l", b"\x1b[?25h"] {
+        let mut control = Terminal::new(3, 2, 0).unwrap();
+        let setup = if raw[5] == b'h' { b"abc\x1b[?25l" } else { b"abc\x1b[?25h" };
+        control.feed(setup);
+        control.feed(b"\x1b[?25;25");
+        control.feed(&raw[5..]);
+        for split in 0..=raw.len() {
+            let mut t = Terminal::new(3, 2, 0).unwrap();
+            t.feed(setup);
+            t.feed(&raw[..split]);
+            t.feed(&raw[split..]);
+            assert_eq!(t.cursor(), control.cursor());
+            assert!(t.cursor().pending);
+            assert_eq!(t.mode_enabled(true, 25), control.mode_enabled(true, 25));
+        }
+    }
+}

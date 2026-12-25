@@ -38,6 +38,12 @@ impl Terminal {
     }
 
     pub(super) fn mode(&mut self, on: bool) {
+        // Cursor visibility brackets many editor updates. Avoid moving the
+        // parser buffer and scanning a list for this single private mode.
+        if self.parser.payload == b"?25" {
+            self.cursor.visible = on;
+            return;
+        }
         let data = std::mem::take(&mut self.parser.payload);
         let private = data.starts_with(b"?");
         for part in data[private as usize..].split(|&b| b == b';').take(32) {
