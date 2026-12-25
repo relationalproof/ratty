@@ -527,33 +527,40 @@ impl Terminal {
             self.grid.continued = self.grid[self.bottom as usize].wrapped;
         }
         let bottom = self.grid.offset(self.bottom as usize);
-        let row = &mut self.grid.rows[bottom];
         if keep {
-            let replacement = if self.history.len() == limit {
-                // Use the last evicted row immediately and move the earlier
-                // rows to the spare pool in chronological order.
-                let page = self.budget.page_rows as u64;
-                let capacity = limit as u64;
-                assert!(page > 0 && page <= capacity);
-                let (remaining, spare) = wrap::recycle_page(capacity, page);
-                self.grid.spare.extend(
-                    self.history.drain(..spare as usize).map(|row| SpareRow { row, blank: false }),
-                );
-                let last = self.history.pop_front().unwrap();
-                self.grid.continued = last.wrapped;
-                debug_assert_eq!(self.history.len() + 1, remaining as usize);
-                last
-            } else {
-                self.grid.spare.pop().map(|s| s.row).unwrap_or_else(|| Row::new(self.cols, Color::Default))
-            };
-            wrap::archive_row(&mut self.history, row, replacement);
-            if let Some(count) = &mut self.history_added {
-                *count += 1;
-            }
+            self.archive_scrolled_row(bottom, limit);
         }
+        let row = &mut self.grid.rows[bottom];
         row.cells.reset(self.style.bg);
         row.wrapped = false;
         self.dirty.mark_range(self.top, self.bottom);
+    }
+
+    // The old top row now occupies the bottom slot. Preserve it before
+    // either the ordinary scroll or the ASCII writer fills the replacement.
+    fn archive_scrolled_row(&mut self, bottom: usize, limit: usize) {
+        let row = &mut self.grid.rows[bottom];
+        let replacement = if self.history.len() == limit {
+            // Use the last evicted row immediately and move the earlier
+            // rows to the spare pool in chronological order.
+            let page = self.budget.page_rows as u64;
+            let capacity = limit as u64;
+            assert!(page > 0 && page <= capacity);
+            let (remaining, spare) = wrap::recycle_page(capacity, page);
+            self.grid.spare.extend(
+                self.history.drain(..spare as usize).map(|row| SpareRow { row, blank: false }),
+            );
+            let last = self.history.pop_front().unwrap();
+            self.grid.continued = last.wrapped;
+            debug_assert_eq!(self.history.len() + 1, remaining as usize);
+            last
+        } else {
+            self.grid.spare.pop().map(|s| s.row).unwrap_or_else(|| Row::new(self.cols, Color::Default))
+        };
+        wrap::archive_row(&mut self.history, row, replacement);
+        if let Some(count) = &mut self.history_added {
+            *count += 1;
+        }
     }
 
     // IL, DL, RI, and SD discard displaced lines even when editing row zero.

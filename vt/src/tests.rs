@@ -3194,3 +3194,31 @@ fn sgr_preserves_pending_wrap_for_whole_and_split_sequences() {
         }
     }
 }
+
+#[test]
+fn bulk_scrollback_matches_single_bytes_across_evictions() {
+    for (width, height, limit, page) in [(1, 1, 1, 1), (2, 3, 3, 1), (8, 2, 8, 3), (16, 65, 3, 7)] {
+        let mut t = Terminal::with_history_pages(width, height, limit, page).unwrap();
+        t.feed("\x1b[42m中e\u{301}\x1b[0m\r\n".repeat(80).as_bytes());
+        let mut slow = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+        for input in [
+            b"abcdefghijk\r\nhello\r\nshort\r\n".repeat(100),
+            b"abcdefghijklmnopqrstuvwxyz".repeat(101),
+            b"\x1b[?1049hstatus\r\n".to_vec(),
+            b"alternate screen\r\n".repeat(70),
+            b"\x1b[?1049l\x1b[6n".to_vec(),
+        ] {
+            assert_eq!(t.take_dirty_rows(), slow.take_dirty_rows());
+            let (used, added) = t.feed_with_history(&input);
+            assert_eq!(used, input.len());
+            let mut total = 0;
+            for byte in input {
+                let (used, count) = slow.feed_with_history(&[byte]);
+                assert_eq!(used, 1);
+                total += count.unwrap();
+            }
+            assert_eq!(added, Some(total));
+            assert_eq!(t.snapshot().unwrap(), slow.snapshot().unwrap());
+        }
+    }
+}

@@ -112,8 +112,7 @@ impl Terminal {
             self.cursor.pending = x + n == self.cols as usize;
             self.cursor.x = ((x + n) as u16).min(self.cols - 1);
         }
-        if self.budget.lines == 0
-            && self.cursor.y + 1 == self.rows
+        if self.cursor.y + 1 == self.rows
             && self.top == 0
             && self.bottom == self.cursor.y
             && self.style == super::Style::plain()
@@ -124,11 +123,12 @@ impl Terminal {
         n
     }
 
-    // With no scrollback, each full-screen scroll recycles the top row.
+    // Recycle the top row directly or exchange it with scrollback.
     // Fill its printable prefix once and erase only the remaining columns.
     fn scroll_ascii(&mut self, bytes: &[u8]) -> usize {
         let cols = self.cols as usize;
         let y = self.bottom as usize;
+        let limit = if self.is_alternate() { 0 } else { self.budget.limit() };
         let mut i = 0;
         while i < bytes.len() {
             let crlf = bytes[i..].starts_with(b"\r\n");
@@ -143,9 +143,14 @@ impl Terminal {
             if !crlf {
                 self.grid[y].wrapped = true;
             }
+            let slot = self.grid.first;
             self.grid.scroll();
-            self.grid.continued = self.grid[y].wrapped;
-            let row = &mut self.grid[y];
+            if limit == 0 {
+                self.grid.continued = self.grid.rows[slot].wrapped;
+            } else {
+                self.archive_scrolled_row(slot, limit);
+            }
+            let row = &mut self.grid.rows[slot];
             row.wrapped = false;
             let cells = &mut row.cells.storage;
             if cells.expanded.get_mut().is_some() {
