@@ -3573,3 +3573,21 @@ fn snapshot_and_reflow_contracts_match_widened_arithmetic() {
         }
     }
 }
+
+#[test]
+fn recycled_rows_share_the_history_budget_after_resize_and_page_turnover() {
+    for page in [1, 3, 8, 13] {
+        let mut t = Terminal::with_history_pages(8, 6, 11, page).unwrap();
+        t.feed("a界e\u{301}\r\n".repeat(64).as_bytes());
+        for rows in [4, 10, 3, 7, 2, 9, 6] {
+            assert!(t.resize(8, rows));
+            let mut cold = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+            assert!(cold.grid.spare.is_empty());
+            for bytes in [b"01234567".as_slice(), b"\r\nrow", b"abcdefgh12345678", b"\r\n"] {
+                assert_eq!(t.feed_with_history(bytes), cold.feed_with_history(bytes));
+                assert!(t.grid.spare.len() + t.history.len() <= t.budget.limit());
+                assert_eq!(t.snapshot().unwrap(), cold.snapshot().unwrap());
+            }
+        }
+    }
+}
