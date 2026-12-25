@@ -51,19 +51,19 @@ class TestProbes(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "step 1"):
                 behavior.replay(*trace)
 
-    def test_repeat_after_motion_difference(self):
+    def test_repeat_after_motion(self):
         from behavior import CHUNKS, cases, observe
         from probes import decode, session
 
         steps = next(s for _, n, s in cases() if n == "repeat-after-motion")
         for chunk in CHUNKS:
-            for name, text in [("ratty", ""), ("ghostty", "cc")]:
+            for name in ("ratty", "ghostty"):
                 with self.subTest(engine=name, chunk=chunk), session(name, 128, chunk=chunk) as engine:
                     for step in steps:
                         frame = observe(engine, step)
                     view = decode(frame)
-                    self.assertEqual(view["cursor"], (len(text), 1, 1))
-                    self.assertEqual("".join(cell[0] for cell in view["cells"]), "abc" + text)
+                    self.assertEqual(view["cursor"], (2, 1, 1))
+                    self.assertEqual("".join(cell[0] for cell in view["cells"]), "abccc")
 
     def test_resize_pools(self):
         import resize_pools

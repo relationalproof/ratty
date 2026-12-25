@@ -13,9 +13,9 @@
     "Sixel": "bench/test_sixel.py"
   },
   "feature_count": 21,
-  "traces": 224,
-  "checkpoints": 2748,
-  "matched": 222,
+  "traces": 320,
+  "checkpoints": 4071,
+  "matched": 319,
   "features": {
     "Legacy keyboard": [
       {
@@ -127,6 +127,18 @@
         "steps": 5,
         "matched": true,
         "sha256": "1449678ade2155345f5b21f4df2b154838232e946c710f4994d75c9cfafce4c5"
+      },
+      {
+        "name": "legacy-after-kitty",
+        "steps": 4,
+        "matched": true,
+        "sha256": "804a9c18e583773135833fe3434e3da6f37848f0985d5735e59c327e28315807"
+      },
+      {
+        "name": "backspace-control-toggle",
+        "steps": 5,
+        "matched": true,
+        "sha256": "ffad1ead1b9358883cd75b415499cc35d1e56ee85842118528f8f82196a7cd33"
       }
     ],
     "Kitty keyboard": [
@@ -201,6 +213,24 @@
         "steps": 3,
         "matched": true,
         "sha256": "cd323f602323de4ba9ff9ef7886af579fbe1f715c5edefc46348215e819a2c39"
+      },
+      {
+        "name": "release-after-pop",
+        "steps": 4,
+        "matched": true,
+        "sha256": "7ad9fc0d7e80ab3c761c3ca701e63e6524cbdefeb0a64a9cc68c849c9ff2bb24"
+      },
+      {
+        "name": "alternate-stack-reset",
+        "steps": 4,
+        "matched": true,
+        "sha256": "28b410dc5723ea2f8acfd5e72987fdd11311f6fe8c64a2b3ec6e2d0d13beca3e"
+      },
+      {
+        "name": "repeated-arrow",
+        "steps": 4,
+        "matched": true,
+        "sha256": "e8b561caa74350fc1af01561842085fc7f55ffc2563378f0eaf37deb21af1419"
       }
     ],
     "Mouse tracking": [
@@ -257,6 +287,12 @@
         "steps": 5,
         "matched": true,
         "sha256": "51fcb0a3d341a84706d085c1ce14c5c6ac956a0e0072b84d830b955829590288"
+      },
+      {
+        "name": "drag-after-grow",
+        "steps": 6,
+        "matched": true,
+        "sha256": "a61cbfc07e4cb138dc912d5aeefb9bb6894fbcfce7af163fe0508e7b4ce582e7"
       }
     ],
     "Mouse wire format": [
@@ -325,6 +361,12 @@
         "steps": 4,
         "matched": true,
         "sha256": "44fdb5bb3a889010bce8f05ab907de611f1e37f06677da730401c71fdff820f4"
+      },
+      {
+        "name": "pixel-after-metrics",
+        "steps": 5,
+        "matched": true,
+        "sha256": "c666901a465a560368ae5741181710133b9234454a0d81ddde2224ae725f756d"
       }
     ],
     "Alternate scroll": [
@@ -407,6 +449,18 @@
         "steps": 3,
         "matched": true,
         "sha256": "5d296022f47b0667894e05134f3ef4a331e5806a8795c0011eee52a853b3dbde"
+      },
+      {
+        "name": "reports-after-resize",
+        "steps": 5,
+        "matched": true,
+        "sha256": "12746b0ca1f3896d10692bb1b039e0aadd4e3e5e41f542e2d997fa25abe4d433"
+      },
+      {
+        "name": "paste-after-mode-save",
+        "steps": 5,
+        "matched": true,
+        "sha256": "a24694dfda367d974bcd14d56245c340f1a2252ba2879828675098ae0b2de8e9"
       }
     ],
     "Grid, cursor, editing, and SGR": [
@@ -551,11 +605,140 @@
       {
         "name": "repeat-after-motion",
         "steps": 3,
-        "matched": false,
-        "sha256": "f0cc87060fd91bbddc5b8c1e51f0ed37ccae7b28a618cab47633316b86542e84",
-        "different_steps": [
-          3
-        ]
+        "matched": true,
+        "sha256": "ada924a93e1ed80738f963224bcff1dbfd5e119d1d6a51c5094b11093f2caec1"
+      },
+      {
+        "name": "repeat-carriage-return",
+        "steps": 5,
+        "matched": true,
+        "sha256": "2618eacd2b6ec00fd7589a6e797cc9b76247ad507b8311520469a1440505f197"
+      },
+      {
+        "name": "repeat-erase-line",
+        "steps": 5,
+        "matched": true,
+        "sha256": "40278c73b9f94a78ebca97b015f4d7f9bf8046687e3f832a387877fb11b3be72"
+      },
+      {
+        "name": "repeat-erase-screen",
+        "steps": 5,
+        "matched": true,
+        "sha256": "99a723f28f62f89f1beb0408610fdb77b853cccca7510a2a5ac61b8f469cf269"
+      },
+      {
+        "name": "repeat-position-restore",
+        "steps": 5,
+        "matched": true,
+        "sha256": "54cf1062a741c3e111181a2c5179fe1f5fec5c97e5098780c028cb9b5dde70e4"
+      },
+      {
+        "name": "repeat-tab",
+        "steps": 5,
+        "matched": true,
+        "sha256": "c06a3c54f37c7d427a70781a4f6f82752547c0b1df35139202be220a0ba07ca9"
+      },
+      {
+        "name": "repeat-after-line-feed",
+        "steps": 5,
+        "matched": true,
+        "sha256": "ac4ff10a5fbf2bf70ac6b15b8ef3de8cb2d7a18aa92cf82f69feba9f148273d5"
+      },
+      {
+        "name": "repeat-after-backspace",
+        "steps": 5,
+        "matched": true,
+        "sha256": "8d519db73ffe9777019145d8f8c5f131553c3738895f902a5584a5535753b950"
+      },
+      {
+        "name": "repeat-hard-reset",
+        "steps": 5,
+        "matched": true,
+        "sha256": "c39355f43b423a8cf248a461b23f481abebc313beb249499dc4b393dd5f37df9"
+      },
+      {
+        "name": "repeat-scroll",
+        "steps": 5,
+        "matched": true,
+        "sha256": "606a38d007fad3f6837d1ab0a7cbbe1ea881c28378f316314eb45924930b297c"
+      },
+      {
+        "name": "repeat-wide-motion",
+        "steps": 5,
+        "matched": true,
+        "sha256": "60cc9cdb7dd730fe452f188300ecda372da015939fa1c40fa1fe8b2da71e3f02"
+      },
+      {
+        "name": "repeat-emoji-join",
+        "steps": 5,
+        "matched": true,
+        "sha256": "8baeb07182840ab6fa2ec659561e6d90dde127f620572ee8b7b8a427e36fd0d9"
+      },
+      {
+        "name": "repeat-mark-motion",
+        "steps": 5,
+        "matched": true,
+        "sha256": "d94a6d1f86e53d6bbec80985529cec1ffdbf4eca05ffb872939905ffb72e7782"
+      },
+      {
+        "name": "repeat-insert-mode",
+        "steps": 5,
+        "matched": true,
+        "sha256": "59306ef0e83e51e338e7153b545ca5adb6c4ac7755e10123980e3012a15fd322"
+      },
+      {
+        "name": "repeat-disable-wrap",
+        "steps": 5,
+        "matched": true,
+        "sha256": "7c8d7c42b38db1030ea9917e7c9771d6e6324ec01fb687cbaddefe2a6811db54"
+      },
+      {
+        "name": "repeat-color-motion",
+        "steps": 5,
+        "matched": true,
+        "sha256": "0c200d995f16db73533346dd36e9ef534905bc9cf524460a989e55ac98b7b853"
+      },
+      {
+        "name": "repeat-alternate-entry",
+        "steps": 5,
+        "matched": true,
+        "sha256": "f6f559c0c3ae66dd7d8cfefc3592be7d903abdb63af5d44af388229fd90d552b"
+      },
+      {
+        "name": "repeat-alternate-return",
+        "steps": 5,
+        "matched": true,
+        "sha256": "ddad59fda1160c40f2867f896828f86176a8e64cdcf4930adc47e871070679d3"
+      },
+      {
+        "name": "repeat-retained-screen",
+        "steps": 5,
+        "matched": true,
+        "sha256": "b24022752337164a8556d131b99c542598c24abeeab50bc76b3fc9e8d7db7fe0"
+      },
+      {
+        "name": "repeat-parameter-count",
+        "steps": 3,
+        "matched": true,
+        "sha256": "954da42e5035c7b1ce1295e62c4ed1f94d40f78036f015cda995e55135fe5e3a"
+      },
+      {
+        "name": "repeat-explicit-space",
+        "steps": 3,
+        "matched": true,
+        "sha256": "a4f6dee7922c0050e2f2d9b09ba41ffadd65435581bcff0ef2fe4ab9c07a4239"
+      },
+      {
+        "name": "repeat-through-query",
+        "steps": 3,
+        "matched": true,
+        "sha256": "aebeaf8d082257afef17802ee4c5f29d58929927b80f85379105c908bbc03dfe"
+      },
+      {
+        "name": "repeat-clipped-wide",
+        "steps": 3,
+        "matched": true,
+        "sha256": "08c8f67f45a167f097c263791a5616e251e2659b4d525a3b4dfce74f5680b094"
       }
     ],
     "Screen switching": [
@@ -704,6 +887,114 @@
         "steps": 4,
         "matched": true,
         "sha256": "5686029cfacae41a446ec915517a843104f2e6cc5e2b1fb5cec53caaf0070671"
+      },
+      {
+        "name": "repeat-after-shrink",
+        "steps": 4,
+        "matched": true,
+        "sha256": "28a29d101ed4a553e5adbfe9cbb55d9b5b629289baf805dc5cc5cee1edefe4c9"
+      },
+      {
+        "name": "repeat-after-widen",
+        "steps": 4,
+        "matched": true,
+        "sha256": "867a32349357814ba0b016186ad9efbc4d19dd8eba3f3f460430e3982d5be84f"
+      },
+      {
+        "name": "height-bottom-anchor",
+        "steps": 6,
+        "matched": true,
+        "sha256": "a68b062bce4e6d14e90cb69bc4e4903d2213a2f08aab92360cc71e0d7fb1d8cc"
+      },
+      {
+        "name": "height-empty-history",
+        "steps": 6,
+        "matched": true,
+        "sha256": "62474cf2862ee50ec126a7f3d0ccbe24e49022f98a2e70e8d069a2ae2d10be34"
+      },
+      {
+        "name": "height-saved-bottom",
+        "steps": 6,
+        "matched": true,
+        "sha256": "217de7512baeca7526dbd40110c8cde0c1a09f27bf7eeb3da662a019456209ba"
+      },
+      {
+        "name": "height-non-bottom",
+        "steps": 6,
+        "matched": true,
+        "sha256": "c13e36169b041923b7b0ea3772ce07d0722451a94d0daf6c540f3fb6e314056a"
+      },
+      {
+        "name": "height-mixed-width",
+        "steps": 6,
+        "matched": true,
+        "sha256": "2a234d7019771dda78741c0ca337147c393bb402a8387b7b2bb9d353ea7757f5"
+      },
+      {
+        "name": "height-trailing-tabs",
+        "steps": 6,
+        "matched": true,
+        "sha256": "8fa6d6d2d6779ac0277a3eadaac78ac7fec063f40e07a9a5f33bee88d92ead4f"
+      },
+      {
+        "name": "height-erased-bottom",
+        "steps": 6,
+        "matched": true,
+        "sha256": "6a9ba42d11d4ccca70103b6c96c9a9a2e01f2faeda85df22291b5f5e67986386"
+      },
+      {
+        "name": "height-styled-lines",
+        "steps": 6,
+        "matched": true,
+        "sha256": "cd8ed5c84927cf312c4298b203d400a20ea008e27841b4d59424fa63fab87d72"
+      },
+      {
+        "name": "grow-past-history",
+        "steps": 5,
+        "matched": true,
+        "sha256": "50189fe379c687f4a228c8bc37130ebb4037adfe7f1784141d05727766910258"
+      },
+      {
+        "name": "reflow-after-clear",
+        "steps": 5,
+        "matched": true,
+        "sha256": "d928a85333cd3224520ba40cbad50e8ac04f5ab17ec763a464b04e0cfaa27d4c"
+      },
+      {
+        "name": "wrap-pending-height",
+        "steps": 5,
+        "matched": true,
+        "sha256": "3642b7a8b2ec0bb80288dbe0d3cd46ed8c8dc2d24cc0a2569fefeb30325aac61"
+      },
+      {
+        "name": "retained-combining",
+        "steps": 4,
+        "matched": true,
+        "sha256": "11494343eef69f91f637bf2521165812240faaaeee8016ee3001107010eea628"
+      },
+      {
+        "name": "row-mask-three-words",
+        "steps": 4,
+        "matched": true,
+        "sha256": "e2e4a3719ba388affca189fdf40705221cac8237380afacfd3accd10ce2a8474"
+      },
+      {
+        "name": "history-before-tab",
+        "steps": 4,
+        "matched": true,
+        "sha256": "f70e8e94d9e82ece488176227baf37d0bcded903fc5361150f6914a17b496d70"
+      },
+      {
+        "name": "log-with-rgb",
+        "steps": 4,
+        "matched": true,
+        "sha256": "83fde2cade627b097777ffe8fe15312338e60ca3eeadb0548705b95f0c45f14d"
+      },
+      {
+        "name": "reflow-empty-tail",
+        "steps": 4,
+        "matched": true,
+        "sha256": "b4ecc2703b1c74079add705b50bf8ae3ff359ea905f98aa0f365f8bc8a88b7f4"
       }
     ],
     "Unicode": [
@@ -926,6 +1217,54 @@
         "steps": 4,
         "matched": true,
         "sha256": "ce0e3db5c1cc7785ae01e2e86aca31f71bf167bbae04c1f18f801d06ff00cddd"
+      },
+      {
+        "name": "cursor-visibility-brackets",
+        "steps": 4,
+        "matched": true,
+        "sha256": "b263b7fbd751b09c9f2856e5ececfa74aac2c5b2d90a2996e53c2e53c62510c8"
+      },
+      {
+        "name": "cursor-visibility-list",
+        "steps": 3,
+        "matched": true,
+        "sha256": "3b288eecf0ea99fd77f84900330c503d876f4ed8571565d31ad249927c857375"
+      },
+      {
+        "name": "cursor-visibility-split",
+        "steps": 3,
+        "matched": true,
+        "sha256": "f0381c038dcaae77fd3e2c5a1af2a7b0e2f24a866a8c1d64159f91a4463f79b8"
+      },
+      {
+        "name": "visibility-wrap",
+        "steps": 3,
+        "matched": true,
+        "sha256": "bf243d9fe752d941254014c822a8639749f723f765b7e019197a1449c4c4c5b2"
+      },
+      {
+        "name": "sync-with-size-report",
+        "steps": 4,
+        "matched": true,
+        "sha256": "b3e82535585dae2ce2d78b3d1efed246a8658c5fd9764a8124f29124a6b92e2a"
+      },
+      {
+        "name": "insert-mode-reset",
+        "steps": 4,
+        "matched": true,
+        "sha256": "40d53339fcbc7e26557ac527d6cc79c05741cda83353e9d72aa6e019be6d76b3"
+      },
+      {
+        "name": "origin-mode-reset",
+        "steps": 4,
+        "matched": true,
+        "sha256": "2737a02c1ae74dc0cf27d5ff9e71be5bca2332f163591a6ce655364618e2c5c9"
+      },
+      {
+        "name": "save-cursor-flags",
+        "steps": 3,
+        "matched": true,
+        "sha256": "7fc7c12dad16e70f2f77f1179672d6d269eee61e2758fc76dd9ec829d9f85272"
       }
     ],
     "OSC 8 and OSC 133": [
@@ -1070,6 +1409,54 @@
         "steps": 5,
         "matched": true,
         "sha256": "621455db4f2b1c8b5f80dfc50c0e29c518bd6bceb047e7550a4dd88631c5862d"
+      },
+      {
+        "name": "drag-forward-box",
+        "steps": 4,
+        "matched": true,
+        "sha256": "8b501cd36d698c81c712c9e0bca9a8f176609d439f49ee7e3e397c45af12fd04"
+      },
+      {
+        "name": "drag-reverse-box",
+        "steps": 4,
+        "matched": true,
+        "sha256": "9d5fbf29ede7c46626223fa66834831c5b60d1abfe395b7c9bd073b831858373"
+      },
+      {
+        "name": "drag-reverse-lines",
+        "steps": 4,
+        "matched": true,
+        "sha256": "2d524a7e83ecf9318f6f8a6f08509f7339e8fb427b70ac5bb866220bd1482864"
+      },
+      {
+        "name": "drag-one-cell",
+        "steps": 4,
+        "matched": true,
+        "sha256": "a22ac7a284d4ca1ffd8b481fd24f6dd3d3c609ae3a878b3a078eb8c3956671df"
+      },
+      {
+        "name": "word-between-lines",
+        "steps": 4,
+        "matched": true,
+        "sha256": "b1c1cccc82283918ce7694bbbb17bd111a84077769510af51f38c91ba8711c70"
+      },
+      {
+        "name": "line-with-padding",
+        "steps": 4,
+        "matched": true,
+        "sha256": "c860e9e238b160af6f7bb796d902b500ba11ab86c6c4e0c1a8f187f11642da01"
+      },
+      {
+        "name": "selection-after-grow",
+        "steps": 5,
+        "matched": true,
+        "sha256": "b56b5f4d50f6c7c886e20efa75c5c87a3d94b22819f6c18052b45164ffdf4814"
+      },
+      {
+        "name": "selection-after-scroll",
+        "steps": 5,
+        "matched": true,
+        "sha256": "9284c6fe5895cf0b259503be268aa7880d820f6630728d14849109686592c06d"
       }
     ],
     "Search": [
@@ -1126,6 +1513,42 @@
         "steps": 7,
         "matched": true,
         "sha256": "8537df027541603884715280fafcb71b93fa77e0998b977d69fb7dfd60b29260"
+      },
+      {
+        "name": "case-repeat",
+        "steps": 3,
+        "matched": true,
+        "sha256": "963a08be9f7d968e05a1e125f717a54d8b8dad5aa0678d8b62145e34ca0a6b32"
+      },
+      {
+        "name": "styled-search",
+        "steps": 3,
+        "matched": true,
+        "sha256": "1fa1d6719864178d52a6d5a8600ba517888e1b5686c1c9e8bc30e242ce9f5f05"
+      },
+      {
+        "name": "emoji-search",
+        "steps": 2,
+        "matched": true,
+        "sha256": "4d7e8824f3e128d2ce74a6cfcf51976709013fa78c537264cfc082630d915e4e"
+      },
+      {
+        "name": "search-after-erase",
+        "steps": 4,
+        "matched": true,
+        "sha256": "4cde41db3f3f2f7c98ca2597845ec46f2597501886cd4a03609bd14c92f4e15b"
+      },
+      {
+        "name": "search-after-repeat-motion",
+        "steps": 3,
+        "matched": true,
+        "sha256": "aa71e89aa65e3f4d3f62b4d457d671a01817c9312a86b303825d207d1be1d458"
+      },
+      {
+        "name": "search-after-height-pull",
+        "steps": 5,
+        "matched": true,
+        "sha256": "e8694647304756cbe9ec4db9645aa536b9e98f825095d8c1ff047c7ced03194a"
       }
     ],
     "Control strings": [
@@ -1214,6 +1637,12 @@
         ]
       },
       {
+        "name": "restore-tab-wrap-ghostty",
+        "steps": 6,
+        "matched": true,
+        "sha256": "6b8f6b728193f649aa955d3466dc4270034cb03ec4cdf7381a42beb57d49dad5"
+      },
+      {
         "name": "restore-osc-escape",
         "steps": 3,
         "matched": true,
@@ -1278,6 +1707,150 @@
         "steps": 3,
         "matched": true,
         "sha256": "c79599c447731f08469afae9550067827e2ea83b97a55cef863c7b7bcfc2586e"
+      },
+      {
+        "name": "checkpoint-repeat-moved",
+        "steps": 5,
+        "matched": true,
+        "sha256": "0aca9c56dd37080afd8dd44b5ae40d49b9b48db70c5c047a83fae3405f53522e"
+      },
+      {
+        "name": "checkpoint-repeat-erased",
+        "steps": 5,
+        "matched": true,
+        "sha256": "9e4f2cce16e0bbd4b5f1e15d161b24025c697f855f78e7b9ccc17bb96f64afb2"
+      },
+      {
+        "name": "checkpoint-repeat-wide",
+        "steps": 5,
+        "matched": true,
+        "sha256": "94d446c101779f3c85952e62c4743abd27ecf74ba4387ed29c391d15b6c18586"
+      },
+      {
+        "name": "checkpoint-repeat-switched",
+        "steps": 5,
+        "matched": true,
+        "sha256": "99816be4134a9b467e8bc1c990534d7eff4becb712fb9b6f2e8cf769c20c7b42"
+      },
+      {
+        "name": "checkpoint-repeat-reset",
+        "steps": 5,
+        "matched": true,
+        "sha256": "cce47c6550774ea37d5ee8914cd2a07a2561c520e6529703f9d22c070931cb3a"
+      },
+      {
+        "name": "checkpoint-repeat-partial-scalar",
+        "steps": 5,
+        "matched": true,
+        "sha256": "c5439eecd31a1c068b3edcfdbd7024bb66a6940947f3c24b15521f7b13b53bbd"
+      },
+      {
+        "name": "checkpoint-saved-pen",
+        "steps": 5,
+        "matched": true,
+        "sha256": "05818b0f6fafa3ebbc97a7f3189b765930458037e96ff51e55f7a2d40ae82916"
+      },
+      {
+        "name": "checkpoint-tab-stops",
+        "steps": 5,
+        "matched": true,
+        "sha256": "f629762273e89ea6c25219eda672455b391b00867766dfeaea126e363ba4a417"
+      },
+      {
+        "name": "checkpoint-charset-reset",
+        "steps": 5,
+        "matched": true,
+        "sha256": "c6169107b050936cf34791e356f3fca94232a294df92e7b8754059dce1b0eda9"
+      },
+      {
+        "name": "checkpoint-mode-save",
+        "steps": 5,
+        "matched": true,
+        "sha256": "0d7f7a8276ffbf2a4395974e2df410b4ea8a5983c5c10f4f2971b46931546016"
+      },
+      {
+        "name": "checkpoint-multi-capability",
+        "steps": 5,
+        "matched": true,
+        "sha256": "7b047668c6fafaf7a412b83319e4377ce073eeb5d6fac2df09554cc2ae893f0c"
+      },
+      {
+        "name": "checkpoint-can-status",
+        "steps": 5,
+        "matched": true,
+        "sha256": "c3086eaf2a3be9cae79e5dc6a5e9fa2dcc0cec532add3bf3708e34aab58b78c7"
+      },
+      {
+        "name": "checkpoint-split-osc-link",
+        "steps": 5,
+        "matched": true,
+        "sha256": "5c56a364dcbba1c2e53736c20c05cc9df2df17d388dd46436ac24924648bf2bb"
+      },
+      {
+        "name": "checkpoint-partial-osc-status",
+        "steps": 5,
+        "matched": true,
+        "sha256": "86fc1363b3d667390399bf6de7ce77cc59babbf85a399cb07e456be19baa2e6d"
+      },
+      {
+        "name": "checkpoint-split-color",
+        "steps": 5,
+        "matched": true,
+        "sha256": "ff37101b366b47971a6bd22eea668e090527f7ccbee05b8389bfb14d16447c7b"
+      },
+      {
+        "name": "checkpoint-insert",
+        "steps": 5,
+        "matched": true,
+        "sha256": "99b4e9c8d0b7c52aa9354466eef35af1b8a9158468a69d71321e02ccf648f381"
+      },
+      {
+        "name": "checkpoint-no-autowrap",
+        "steps": 5,
+        "matched": true,
+        "sha256": "e71a53ba49bbbd77e9b9801bc6849c43115e16ba4c05d21a75cfcd56dc4ab22c"
+      },
+      {
+        "name": "checkpoint-wide-tail",
+        "steps": 5,
+        "matched": true,
+        "sha256": "81c3b337c10458891e364688788bf24c591b5ea6d66ab610b80896323db2f502"
+      },
+      {
+        "name": "restore-scroll-transfer",
+        "steps": 7,
+        "matched": true,
+        "sha256": "e2d5927b9356fadb64efee2f64e4ec0aaf94a0f24d321aa45f93720d91bd35fe"
+      },
+      {
+        "name": "restore-active-keypad",
+        "steps": 4,
+        "matched": true,
+        "sha256": "33a592cb3b3beeaee4f8ab87282dad9de0346e2aa7bc8b6dd258d7ac372b4792"
+      },
+      {
+        "name": "restore-keyboard-pop",
+        "steps": 5,
+        "matched": true,
+        "sha256": "024b96095528b2e7799dfeb94d915e4cc1573f83b5d8ace741f8cc5276f2ff0f"
+      },
+      {
+        "name": "restore-right-edge-policy",
+        "steps": 4,
+        "matched": true,
+        "sha256": "2a5ac28ec0079bb6f56407450d45da4dae619c889129057ea6335c19db724135"
+      },
+      {
+        "name": "restore-saved-wrap-policy",
+        "steps": 4,
+        "matched": true,
+        "sha256": "b0178901704715393cce043fa09ad1fd4cb5df3a857814561adacf67b5767da4"
+      },
+      {
+        "name": "restore-retained-wrap-policy",
+        "steps": 4,
+        "matched": true,
+        "sha256": "1d55ad594cb9b938210315d98275a1d966a6ebd5ce3eda0a59e9308c9c5b621b"
       }
     ],
     "OSC 5522": [

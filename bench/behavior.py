@@ -97,6 +97,10 @@ def cases():
     yield from input_boundaries()
     yield from display_boundaries()
     yield from host_boundaries()
+    yield from repeat_cases()
+    yield from persistence_cases()
+    yield from viewport_cases()
+    yield from interaction_cases()
 
 
 def input_transitions():
@@ -244,6 +248,8 @@ def host_transitions():
     yield persistence, "restore-pending-wrap", [(4, 3), b"abcd", restore, b"e\x1b[6n"]
     yield persistence, "restore-tab-wrap", [
         (18, 3), b"\x1b[17GAB\t", b"\x1b[I", b"\x1b[Z", restore, b"C\x1b[6n"]
+    yield persistence, "restore-tab-wrap-ghostty", [
+        (18, 3), b"\x1b[17GAB\t", b"\x1b[I", b"\x1b[Z", Host(b"V\1"), b"C\x1b[6n"]
     yield persistence, "restore-osc-escape", [b"\x1b]2;hello\x1b", restore, b"\\X"]
     yield persistence, "restore-dcs", [b"\x1b[32m\x1bP$q", restore, b"m\x1b\\"]
     yield persistence, "restore-keyboard", [
@@ -437,6 +443,157 @@ def host_boundaries():
         size, b"\x1b[3;2H", rgb, place, "image", b"\x1b[4;1H\n", "image"]
 
 
+def repeat_cases():
+    grid = "Grid, cursor, editing, and SGR"
+    # Force REP to depend on the printable scalar, even across erasure,
+    # scrolling, an attribute change, or a different active screen.
+    for name, setup, change in [
+        ("carriage-return", b"AB", b"\r"),
+        ("erase-line", b"xy", b"\x1b[2K"),
+        ("erase-screen", b"header", b"\x1b[2J\x1b[H"),
+        ("position-restore", b"x\x1b7yz", b"\x1b8"),
+        ("tab", b"text", b"\t"),
+        ("after-line-feed", b"one", b"\n"),
+        ("after-backspace", b"ab", b"\b"),
+        ("hard-reset", b"abc", b"\x1bc"),
+        ("scroll", b"x\r\ny\r\nz", b"\r\n"),
+        ("wide-motion", "甲乙丙".encode(), b"\r\n"),
+        ("emoji-join", "👩🏾\u200d💻".encode(), b"\r\n"),
+        ("mark-motion", "e\u0301".encode(), b"\x1b[2;2H"),
+        ("insert-mode", b"abcdef", b"\x1b[2G\x1b[4h"),
+        ("disable-wrap", b"start", b"\x1b[?7l\x1b[9G"),
+        ("color-motion", b"\x1b[31mred", b"\x1b[34m\r\n"),
+        ("alternate-entry", b"A", b"\x1b[?1049h"),
+        ("alternate-return", b"A\x1b[?1049hB", b"\x1b[?1049l"),
+        ("retained-screen", b"abc\x1b[?47hX", b"\x1b[?47l"),
+    ]:
+        yield grid, "repeat-" + name, [(9, 3), setup, change, b"\x1b[3b", b"\x1b[6n"]
+    yield grid, "repeat-parameter-count", [b"X", b"\x1b[2;4b", b"\x1b[1b"]
+    yield grid, "repeat-explicit-space", [b"ab c ", b"\r", b"\x1b[3b"]
+    yield grid, "repeat-through-query", [b"Z", b"\x1b[6n\x1b[5n", b"\x1b[b"]
+    yield grid, "repeat-clipped-wide", [(5, 2), "界".encode(), b"\x1b[3b"]
+    yield "Resize and history", "repeat-after-shrink", [(8, 3), b"ab\r\ncd\r\n", (4, 2), b"\x1b[2b"]
+    yield "Resize and history", "repeat-after-widen", [(3, 2), b"abcdef", (9, 3), b"\x1b[b"]
+
+
+def persistence_cases():
+    persist = "Session persistence"
+    restore = Host(b"V")
+    for name, first, second in [
+        ("repeat-moved", b"abc\x1b[2;1H", b"\x1b[2b"),
+        ("repeat-erased", b"lost\x1b[2J\x1b[H\x1b[", b"2b"),
+        ("repeat-wide", "甲乙\r\n".encode(), b"\x1b[2b"),
+        ("repeat-switched", b"a\x1b[?1049hb\x1b[?1049l", b"\x1b[b"),
+        ("repeat-reset", b"Z\x1bc", b"\x1b[2b"),
+        ("repeat-partial-scalar", b"A\r\n\xe7", b"\x95\x8c\x1b[b"),
+        ("saved-pen", b"\x1b[4:3;32mA\x1b7\x1b[0mB", b"\x1b8C"),
+        ("tab-stops", b"\x1b[3g\x1b[4G\x1bH\r", b"\tA"),
+        ("charset-reset", b"\x1b[31mX\x1b", b"cY"),
+        ("mode-save", b"\x1b[?25s\x1b[?25l", b"\x1b[?25r\x1b[?25$p"),
+        ("multi-capability", b"\x1bP+q5463;52", b"4742\x1b\\"),
+        ("can-status", b"\x1b[1m\x1bP$qm", b"\x18Z"),
+        ("split-osc-link", b"\x1b]8;id=m;https://exa", b"mple.org\aL\x1b]8;;\a"),
+        ("partial-osc-status", b"\x1b]7501;state=", b"done\a"),
+        ("split-color", b"\x1b[48;2;3;", b"4;5mZ"),
+        ("insert", b"abcd\r\x1b[4h", b"X\x1b[4lY"),
+        ("no-autowrap", b"\x1b[?7labcdefgh", b"XY"),
+        ("wide-tail", "123456界".encode(), b"Z"),
+    ]:
+        yield persist, "checkpoint-" + name, [(8, 3), first, restore, second, b"\x1b[6n"]
+    yield persist, "restore-scroll-transfer", [
+        (6, 3), b"row\r\n" * 15, (6, 6), restore, (6, 2), restore, (6, 5)]
+    yield persist, "restore-active-keypad", [b"\x1b[?1035l\x1b=", restore, Host(key(81)), b"\x1b>"]
+    yield persist, "restore-keyboard-pop", [
+        b"\x1b[>31u\x1b[>1u", restore, b"\x1b[<u", Host(key(20, 1, "A", 97)), b"\x1b[?u"]
+    yield persist, "restore-right-edge-policy", [(5, 2), b"12345", Host(b"V\1"), b"X"]
+    yield persist, "restore-saved-wrap-policy", [
+        (18, 3), b"\x1b[17GAB\x1b[Z\x1b7\r", Host(b"V\1"), b"\x1b8X"]
+    yield persist, "restore-retained-wrap-policy", [
+        (18, 3), b"\x1b[17GAB\x1b[Z\x1b[?1049h\x1b[Halt", Host(b"V\1"), b"\x1b[?1049lX"]
+
+
+def viewport_cases():
+    history = "Resize and history"
+    for name, setup, sizes in [
+        ("bottom-anchor", b"example\r\n" * 80, [16, 40, 26]),
+        ("empty-history", b"top", [1, 9, 3]),
+        ("saved-bottom", b"row\r\n" * 65 + b"\x1b7", [4, 32, 8]),
+        ("non-bottom", b"abc\r\n" * 30 + b"\x1b[2;3H", [6, 12, 3]),
+        ("mixed-width", "a界b\r\n".encode() * 30, [8, 20, 3]),
+        ("trailing-tabs", b"body\r\n" * 10 + b"\t", [4, 8, 2]),
+        ("erased-bottom", b"data\r\n" * 20 + b"\x1b[2J", [3, 9, 6]),
+        ("styled-lines", b"\x1b[35mrow\r\n" * 33, [6, 11, 5]),
+    ]:
+        yield history, "height-" + name, [(12, 8), setup, *((12, h) for h in sizes), b"\x1b[6n"]
+    yield history, "grow-past-history", [(5, 2), b"old\r\nmore\r\nlast", (5, 8), (5, 1), (5, 4)]
+    yield history, "reflow-after-clear", [(8, 4), b"1234567890" * 9, b"\x1b[3J", (5, 4), (10, 3)]
+    yield history, "wrap-pending-height", [(5, 3), b"a\r\nb\r\n12345", (5, 2), (5, 4), b"6"]
+    yield history, "retained-combining", [(6, 3), "abce\u0301defgh".encode() * 4, (4, 4), (9, 4)]
+    yield history, "row-mask-three-words", [(3, 130), b"\x1b[129;1HA\r\nB\r\nC", (3, 64), (3, 129)]
+    yield history, "history-before-tab", [(18, 4), b"old\r\n" * 10 + b"abc\tX", (9, 5), (18, 4)]
+    yield history, "log-with-rgb", [(10, 3), b"\x1b[38;2;1;2;3mlog\x1b[0m\r\n" * 30, (6, 5), (14, 3)]
+    yield history, "reflow-empty-tail", [(6, 4), b"abcde\r\n\r\nX", (3, 5), (12, 2)]
+    modes = "ANSI and DEC transitions"
+    yield modes, "cursor-visibility-brackets", [b"\x1b[?25l", b"X", b"\x1b[?25h", b"\x1b[?25$p"]
+    yield modes, "cursor-visibility-list", [b"\x1b[?25;7l", b"\x1b[?7$p\x1b[?25$p", b"\x1b[?7;25h"]
+    yield modes, "cursor-visibility-split", [b"\x1b[?2", b"5lX\x1b[?", b"25h"]
+    yield modes, "visibility-wrap", [(4, 2), b"word\x1b[?25l", b"\x1b[?25hX"]
+    yield modes, "sync-with-size-report", [
+        b"\x1b[?2048;2026h", (12, 6, 7, 14), b"\x1b[?2026$p", b"\x1b[?2048l"]
+    yield modes, "insert-mode-reset", [b"\x1b[4h", b"\x1bc", b"ab\rX", b"\x1b[4$p"]
+    yield modes, "origin-mode-reset", [(9, 5), b"\x1b[2;4r\x1b[?6h", b"\x1bc", b"\x1b[6n"]
+    yield modes, "save-cursor-flags", [b"\x1b[?7;25s", b"\x1b[?7;25l", b"\x1b[?25;7r\x1b[?7$p"]
+
+
+def interaction_cases():
+    selection = "Text extraction and selection"
+    for name, start, end, inside, rect, reverse in [
+        ("forward-box", (1, 0), (6, 2), (4, 1), 1, 0),
+        ("reverse-box", (6, 2), (1, 0), (0, 1), 1, 1),
+        ("reverse-lines", (5, 1), (2, 0), (7, 0), 0, 1),
+        ("one-cell", (2, 0), (2, 0), (2, 0), 0, 0),
+    ]:
+        yield selection, "drag-" + name, [
+            (8, 3), b"ABCDEFGH\r\nxy\r\nabcdefgh",
+            Host(bytes([79, *start, *end, rect, *inside, reverse])),
+            Host(bytes([84, *start, *end, rect]))]
+    yield selection, "word-between-lines", [
+        (10, 3), b"foo bar\r\nbaz qux", Host(b"w\1\0\5\1"), Host(b"w\5\1\1\0")]
+    yield selection, "line-with-padding", [
+        (5, 3), "abcd界xy".encode(), Host(b"A\3\0"), Host(b"A\1\1")]
+    yield selection, "selection-after-grow", [
+        (8, 3), b"alpha\r\nbeta", Host(b"a\1\0\2\1"), (8, 6), Host(b"a")]
+    yield selection, "selection-after-scroll", [
+        (8, 3), b"first\r\nsecond", Host(b"a\1\0\2\1"), b"\r\nlast\r\nend", Host(b"a")]
+    yield "Search", "case-repeat", [b"A\x1b[4b", Host(b"Saaa"), Host(b"HAA")]
+    yield "Search", "styled-search", [b"ab\x1b[31mcd\x1b[0mef", Host(b"Sbcde"), Host(b"Hbcde")]
+    yield "Search", "emoji-search", ["👩🏾\u200d💻 dev".encode(), Host("S👩🏾\u200d💻".encode())]
+    yield "Search", "search-after-erase", [b"alpha beta", Host(b"Sbeta"), b"\x1b[7G\x1b[K", Host(b"Sbeta")]
+    yield "Search", "search-after-repeat-motion", [b"AB\r\n\x1b[3b", Host(b"SBBB"), Host(b"HBB")]
+    yield "Search", "search-after-height-pull", [
+        (8, 3), b"needle\r\none\r\ntwo\r\nthree", Host(b"Hneedle"), (8, 6), Host(b"Sneedle")]
+    yield "Kitty keyboard", "release-after-pop", [
+        b"\x1b[>31u", Host(key(20, 0, "a", 97)), b"\x1b[<u", Host(key(20, action=0))]
+    yield "Kitty keyboard", "alternate-stack-reset", [
+        b"\x1b[>8u\x1b[?1049h\x1b[>31u", b"\x1bc", b"\x1b[?u", Host(key(78))]
+    yield "Kitty keyboard", "repeated-arrow", [
+        b"\x1b[>3u", *(Host(key(78, 3, action=action)) for action in (1, 2, 0))]
+    yield "VT keyboard modes", "legacy-after-kitty", [
+        b"\x1b[?1h\x1b[>8u", Host(key(78)), b"\x1b[<u", Host(key(78))]
+    yield "VT keyboard modes", "backspace-control-toggle", [
+        Host(key(53, 2)), b"\x1b[?67h", Host(key(53, 2)), b"\x1bc", Host(key(53, 2))]
+    yield "Paste and focus", "reports-after-resize", [
+        b"\x1b[?1004;2004h", (14, 5), Host(b"F\0"), Host(b"PX\nY"), Host(b"F\1")]
+    yield "Paste and focus", "paste-after-mode-save", [
+        b"\x1b[?2004h\x1b[?2004s", b"\x1b[?2004l", Host(b"PX"), b"\x1b[?2004r", Host(b"PX")]
+    yield "Mouse tracking", "drag-after-grow", [
+        (12, 3), b"\x1b[?1002;1006h", Host(mouse(0, 1, 1, 1)),
+        (12, 6), Host(mouse(2, 1, 10, 84, held=True)), Host(mouse(1, 1, 10, 84))]
+    yield "Mouse wire format", "pixel-after-metrics", [
+        (12, 3, 7, 14), b"\x1b[?1000;1016h", Host(mouse(0, 3, 42, 28)),
+        (12, 3, 10, 21), Host(mouse(1, 3, 42, 28))]
+
+
 def observe(engine, step):
     if isinstance(step, Host):
         return engine(step.request, host_input=True)[2]
@@ -454,9 +611,7 @@ def replay(feature, name, steps):
     # The reference drops a delayed wrap away from the right edge on restore.
     # Keep both divergent observations in the digest and require the same
     # positions at every chunk size. test_migration checks the live controls.
-    # REP reads the adjoining base in Ratty. The reference remembers the
-    # last printed scalar even after an intervening cursor motion.
-    expected = {"restore-tab-wrap": {5, 6}, "repeat-after-motion": {3}}.get(name, set())
+    expected = {5, 6} if name == "restore-tab-wrap" else set()
     for chunk in CHUNKS:
         with session("ratty", 128, chunk=chunk) as a, session("ghostty", 128, chunk=chunk) as b:
             if feature == "Kitty graphics":
