@@ -3099,3 +3099,19 @@ fn partial_scroll_damage_survives_a_checkpoint() {
     assert_eq!(copy.take_dirty_rows(), rows);
     assert_eq!(t.take_dirty_rows(), rows);
 }
+
+#[test]
+fn tabs_preserve_delayed_wrap_and_distinguish_zero_from_omission() {
+    let mut t = Terminal::new(18, 3, 0).unwrap();
+    t.feed(b"\x1b[10G\x1b[0I\x1b[0Z\x1b[2;1I\x1b[2;1Z");
+    assert_eq!(t.cursor.x, 9);
+    t.feed(b"\x1b[I");
+    assert_eq!(t.cursor.x, 16);
+    t.feed(b"AB\t\x1b[I\x1b[Z");
+    assert_eq!(t.cursor.x, 16);
+    assert!(t.cursor.pending);
+    let mut restored = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    restored.feed(b"C");
+    assert_eq!(restored.viewport()[1].cells[0].text, "C");
+    assert_eq!(restored.cursor.x, 1);
+}

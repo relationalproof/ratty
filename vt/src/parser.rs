@@ -424,7 +424,7 @@ impl Terminal {
                     return;
                 }
                 8 => self.left(1),
-                9 => self.tab(1, false),
+                9 => return self.tab(1, false),
                 10..=12 => {
                     if self.ansi & (1 << 20) != 0 {
                         self.cursor.x = self.home_column();
@@ -601,9 +601,9 @@ impl Terminal {
     }
 
     fn tab(&mut self, mut count: u16, back: bool) {
-        self.cursor.pending = false;
+        // HT, CHT, and CBT move the cursor without canceling a delayed wrap.
         let limit = if back {
-            if self.origin { self.home_column() } else { 0 }
+            if self.origin { self.home_column().min(self.cursor.x) } else { 0 }
         } else {
             self.right_margin.max(self.cursor.x)
         };
@@ -728,7 +728,12 @@ impl Terminal {
                 }
                 return;
             }
-            b'I' | b'Z' => return self.tab(n, op == b'Z'),
+            b'I' | b'Z' => {
+                if i == 0 {
+                    self.tab(if data.is_empty() { 1 } else { args[0] }, op == b'Z');
+                }
+                return;
+            }
             b'g' if args[0] == 3 => return self.tabs.fill(false),
             b'g' if args[0] == 0 => {
                 self.tabs[self.cursor.x as usize] = false;
