@@ -37,15 +37,32 @@ impl Style {
         }
     }
 
-    pub(super) fn apply(&mut self, params: &[u16], underline: &[Option<u8>]) {
+    pub(super) fn apply(&mut self, params: &[u16], colons: u32) {
         let mut i = 0;
         while i < params.len() {
+            // A set bit joins this field to the next one. Keep malformed
+            // subparameters inside their group so later attributes still apply.
+            let group = (colons >> i).trailing_ones() as usize;
             let p = params[i];
             i += 1;
+            if group > params.len() - i {
+                break;
+            }
+            if group != 0 && !matches!(p, 4 | 38 | 48 | 58) {
+                i += group;
+                continue;
+            }
             match p {
                 0 => *self = Self::plain(),
+                4 if group > 1 => i += group,
                 4 => {
-                    self.underline = underline[i - 1].unwrap_or(1);
+                    self.underline = if group == 0 {
+                        1
+                    } else {
+                        let variant = params[i];
+                        i += group;
+                        if variant <= 5 { variant as u8 } else { 1 }
+                    };
                     if self.underline == 0 {
                         self.flags &= !Self::UNDERLINE;
                     } else {
@@ -73,7 +90,17 @@ impl Style {
                 38 | 48 | 58 => {
                     // Do not interpret an incomplete color's components as attributes.
                     let tail = &params[i..];
-                    let color = if tail.starts_with(&[5]) && tail.len() >= 2 {
+                    let color = if group != 0 {
+                        i += group;
+                        match &tail[..group] {
+                            [5, index] => Color::Indexed(*index as u8),
+                            // The optional color space field can be empty.
+                            [2, r, g, b] | [2, _, r, g, b] => {
+                                Color::Rgb(*r as u8, *g as u8, *b as u8)
+                            }
+                            _ => continue,
+                        }
+                    } else if tail.starts_with(&[5]) && tail.len() >= 2 {
                         i += 2;
                         if tail[1] > 255 {
                             continue;

@@ -692,22 +692,16 @@ impl Terminal {
             _ => {}
         }
         let mut args = [0u16; 32];
-        let mut underline = [None; 32];
+        let mut colons = 0u32;
         let mut i = 0;
-        let mut input = data.iter();
-        while let Some(&b) = input.next() {
+        for &b in data {
             match b {
                 b';' if i + 1 < args.len() => i += 1,
-                b':' if op == b'm' && args[i] == 4 && underline[i].is_none() => {
-                    let Some(&kind) = input.next() else {
-                        return;
-                    };
-                    if !(b'0'..=b'5').contains(&kind) {
-                        return;
-                    }
-                    underline[i] = Some(kind - b'0');
+                b':' if op == b'm' && i + 1 < args.len() => {
+                    colons |= 1 << i;
+                    i += 1;
                 }
-                b'0'..=b'9' if underline[i].is_none() => {
+                b'0'..=b'9' => {
                     args[i] = args[i].saturating_mul(10).saturating_add((b - b'0') as u16)
                 }
                 _ => return,
@@ -929,7 +923,10 @@ impl Terminal {
                 self.events.push(Event::PtyWrite(b"\x1b[0n".to_vec()));
                 return;
             }
-            b'm' => self.style.apply(&args[..=i], &underline),
+            b'm' => {
+                let end = if data.last() == Some(&b':') { i } else { i + 1 };
+                self.style.apply(&args[..end], colons);
+            }
             _ => return,
         }
         c.pending = wrap::after_csi(c.pending, op).unwrap_or(false);

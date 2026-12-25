@@ -406,14 +406,16 @@ fn edit_across_wide_pairs_and_wrapped_padding() {
 fn independent_underline_and_overline() {
     let mut t = Terminal::new(4, 1, 0).unwrap();
     t.feed(b"\x1b[4:3;58;2;255;80;80;53mA\x1b[4:0;59;55mB\x1b[4:5mC");
-    t.feed(b"\x1b[4:7m\x1b[4:mD");
+    t.feed(b"\x1b[4:7m\x1b[4:m\x1b[4:1:3mD");
     let cells = &t.viewport()[0].cells;
     assert_eq!(cells[0].style.flags, Style::UNDERLINE | Style::OVERLINE);
     assert_eq!(cells[0].style.underline_color, Color::Rgb(255, 80, 80));
     assert_eq!(cells[0].style.underline, 3);
     assert_eq!(cells[1].style, Style::plain());
     assert_eq!(cells[2].style.underline, 5);
-    assert_eq!(cells[3].style, cells[2].style);
+    // An unknown variant selects a single underline. Incomplete and
+    // overlong groups leave that fallback in place.
+    assert_eq!(cells[3].style, Style { underline: 1, ..cells[2].style });
 }
 
 fn verify_pairs(row: &Row, cols: u16) {
@@ -3114,4 +3116,33 @@ fn tabs_preserve_delayed_wrap_and_distinguish_zero_from_omission() {
     restored.feed(b"C");
     assert_eq!(restored.viewport()[1].cells[0].text, "C");
     assert_eq!(restored.cursor.x, 1);
+}
+
+#[test]
+fn sgr_subparameters_keep_color_and_underline_groups_separate() {
+    let data = b"\x1b[1;4:3;38:2:1:2:3;48:5:4;58:2::5:6:7mX\x1b[59;24;38:2:0:8:9:10mY";
+    for split in 0..=data.len() {
+        let mut t = Terminal::new(4, 2, 0).unwrap();
+        t.feed(&data[..split]);
+        t.feed(&data[split..]);
+        let row = &t.viewport()[0].cells;
+        assert_eq!(row[0].style, Style {
+            fg: Color::Rgb(1, 2, 3),
+            bg: Color::Indexed(4),
+            flags: Style::BOLD | Style::UNDERLINE,
+            underline: 3,
+            underline_color: Color::Rgb(5, 6, 7),
+        });
+        assert_eq!(row[1].style, Style {
+            fg: Color::Rgb(8, 9, 10),
+            bg: Color::Indexed(4),
+            flags: Style::BOLD,
+            ..Style::plain()
+        });
+    }
+    let mut t = Terminal::new(4, 2, 0).unwrap();
+    t.feed(b"\x1b[38:2:1:2;3mA\x1b[0;4:6;58:5:8mB");
+    assert_eq!(t.viewport()[0].cells[0].style.flags, Style::ITALIC);
+    assert_eq!(t.viewport()[0].cells[1].style.underline, 1);
+    assert_eq!(t.viewport()[0].cells[1].style.underline_color, Color::Indexed(8));
 }
