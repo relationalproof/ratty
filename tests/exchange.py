@@ -43,6 +43,11 @@ def cases():
         cmd = f"\x1b_Ga=T,i=7,s=1,v=1,X=3,Y=4{options};/wAA/w==\x1b\\".encode()
         yield f"deferred-{name}", 2, b"ab" + cmd, b"Z\x1b[", b"6n"
 
+    for rows in (63, 64, 129):
+        yield f"damage-{rows}", 1, b"\x1b[64;130r\x1b[130;1H\n", (
+            f"\x1b[{rows};1Hlast\x1b[4:3;58:2::1:".encode()
+        ), b"2:3mX\x1b[6n"
+
 
 def same(name, actual, expected):
     if actual != expected:
@@ -62,7 +67,8 @@ def exchange(action, directory, abi=False):
             first = run(prefix, "--restore", "--snapshot")
             same(name + " initial encoding", first, prefix)
         else:
-            first = run(prefix, "--snapshot", *flags, 8, 3, 1, 5)
+            height = 130 if name.startswith("damage-") else 3
+            first = run(prefix, "--snapshot", *flags, 8, height, 1, 5)
         same(name + " version", first[21:23], version.to_bytes(2, "little"))
         if action == "send":
             start.write_bytes(first)
@@ -71,6 +77,8 @@ def exchange(action, directory, abi=False):
         size = (12, 4) if version > 1 else (5 + count % 6, 2 + count % 4)
         if name.startswith("hidden-"):
             size = (8, 6)
+        if name.startswith("damage-"):
+            size = (8, int(name.split("-")[1]))
         args = "--restore", "--resize", *size
         if action == "reply":
             received = start.read_bytes()
