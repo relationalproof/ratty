@@ -3518,3 +3518,22 @@ fn standalone_sgr_reset_preserves_pending_wrap_and_repeat() {
         }
     }
 }
+
+#[test]
+fn bottom_anchored_resize_preserves_right_edge_wrap_across_eviction() {
+    let mut t = Terminal::with_history_pages(6, 6, 24, 3).unwrap();
+    t.feed(&"ab界cd".repeat(35).into_bytes());
+    let mut control = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    control.feed(b"7");
+    for rows in [5, 12, 6, 10, 2, 20, 3, 6] {
+        for term in [&mut t, &mut control] {
+            assert!(term.resize(6, rows));
+            assert!(term.cursor.pending);
+            term.feed(b"ABCDEF");
+        }
+        assert_eq!(t.cursor(), control.cursor());
+        assert_eq!(t.viewport(), control.viewport());
+        assert_eq!(t.history(), control.history());
+        assert_eq!(t.grid.continued, control.grid.continued);
+    }
+}

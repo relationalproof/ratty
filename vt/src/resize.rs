@@ -131,7 +131,9 @@ fn change_height(
     let previous = history.len();
     // A bottom-anchored resize can move just the viewport boundary when
     // the new prefix fits in history and neither cursor needs adjustment.
-    if cursor.y as usize + 1 == old_rows && !cursor.pending && saved.is_none() {
+    if cursor.y as usize + 1 == old_rows && saved.is_none()
+        && (!cursor.pending || cursor.x + 1 == size.cols)
+    {
         if rows > old_rows && rows - old_rows <= previous {
             let start = previous - (rows - old_rows);
             grid.rows.splice(..0, history.drain(start..));
