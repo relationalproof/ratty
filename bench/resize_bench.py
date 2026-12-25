@@ -23,28 +23,30 @@ def workloads():
     yield "alternate", lines + b"\x1b[?1049h\x1b[H" + b"status\r\n" * 25, widths
 
 
-def measure(data, sizes, runs, *, restart=False):
-    times = {name: [] for name in ENGINES}
-    with session("ratty", 1000) as a, session("ghostty", 1000) as b:
-        engines = [("ratty", a), ("ghostty", b)]
+def measure(data, sizes, runs, *, restart=False, history=1000, engines=ENGINES):
+    times = {name: [] for name in engines}
+    first, second = engines
+    with (session(first, history, executable=engines[first]) as a,
+          session(second, history, executable=engines[second]) as b):
+        order = [(first, a), (second, b)]
         for cycle in range(runs + 1):
             # Refill before each full-history shrink so every sample crosses
             # the eviction boundary. Exclude setup from the resize timings.
             if cycle and restart:
-                a.restart(1000, 65536)
-                b.restart(1000, 65536)
+                a.restart(history, 65536)
+                b.restart(history, 65536)
             if (not cycle or restart) and a(data)[2] != b(data)[2]:
                 raise RuntimeError("Unequal initial frames")
             for size in sizes:
                 frame = None
-                for name, exchange in engines:
+                for name, exchange in order:
                     ns, _, result = exchange(size)
                     if frame is not None and frame != result:
                         raise RuntimeError(f"Unequal frames at {size} in cycle {cycle}")
                     if cycle:
                         times[name].append(ns)
                     frame = result
-                engines.reverse()
+                order.reverse()
         # The alternate frame hides primary reflow. Restore and compare it
         # outside the timed samples before discarding these terminals.
         if b"\x1b[?1049h" in data and a(b"\x1b[?1049l")[2] != b(b"\x1b[?1049l")[2]:

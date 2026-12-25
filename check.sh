@@ -28,6 +28,9 @@ if "$reference"; then python3 -B tests/reference.py; fi
 if "$coverage"; then tests/coverage.sh; fi
 if "$strict"; then
     ./abi/check.sh
+    rustc --edition 2024 -O -L build/abi --extern ratty_vt=build/abi/libratty_vt.rlib \
+        bench/allocations.rs -o build/abi/allocations
+    build/abi/allocations
     python3 -B bench/test_bench.py
     python3 -B bench/test_migration.py
     python3 -B bench/test_substitution.py

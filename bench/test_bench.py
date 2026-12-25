@@ -17,6 +17,18 @@ class TestProbes(unittest.TestCase):
                         b"\x1b[3;1Hnext\r\nrow", b"\x1bc", b"reset"]:
                 self.assertEqual(a(raw)[2], b(raw)[2], raw)
 
+    def test_resize_pools(self):
+        import resize_pools
+
+        for name, history, alternate in resize_pools.CASES:
+            with self.subTest(name=name):
+                result = resize_pools.compare(ENGINES["ghostty"], 2, history, alternate)
+                self.assertEqual([t["first"] for t in result["trials"]], ["previous", "current"])
+                self.assertEqual([t["after"] for t in result["transitions"]], resize_pools.SIZES)
+                for t in result["trials"]:
+                    for role in ("current", "previous"):
+                        self.assertEqual(len(t[role]["height_ns"]), 93)
+
     def test_soak_growth(self):
         from soak import growth
 
