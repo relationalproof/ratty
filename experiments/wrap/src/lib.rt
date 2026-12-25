@@ -1190,3 +1190,121 @@ fn repeat_and_restore_boundaries() {
     assert!(!restore_wrap(16, 18, 1));
     assert!(!restore_wrap(u16::MAX, 0, 1));
 }
+
+/// Valid three-byte UTF-8 payloads exclude overlong encodings and surrogates.
+#[total]
+pub fn triple_scalar(cp: u32) -> bool
+    ensures lower { cp < 55296 → (result ≡ true ↔ 2048 ≤ cp) }
+    ensures surrogate { 55296 ≤ cp → cp < 57344 → result ≡ false }
+    ensures upper { 57344 ≤ cp → (result ≡ true ↔ cp < 65536) }
+{
+    (cp >= 2048 && cp < 55296) || (cp >= 57344 && cp < 65536)
+}
+
+/// A one-based Hangul syllable index reserves zero for other characters.
+#[total]
+pub fn hangul_index(cp: u32) -> u32
+    ensures syllable { 0 < result ↔ 44032 ≤ cp × cp ≤ 55203 }
+    ensures inverse { 0 < result → result + 44031 ≡ cp }
+    ensures bounded { result ≤ 11172 }
+{
+    if cp >= 44032 && cp <= 55203 { cp - 44031 } else { 0 }
+}
+
+/// A nonempty REP register holds a Unicode scalar outside C0, DEL, and C1.
+#[total]
+pub fn repeat_scalar(cp: u32) -> bool
+    ensures ascii { cp < 160 → (result ≡ true ↔ 32 ≤ cp × cp < 127) }
+    ensures bmp { 160 ≤ cp → cp < 55296 → result ≡ true }
+    ensures excluded { 55296 ≤ cp → cp < 57344 → result ≡ false }
+    ensures planes { 57344 ≤ cp → (result ≡ true ↔ cp ≤ 1114111) }
+{
+    (cp >= 32 && cp < 127) || (cp >= 160 && cp < 55296) || (cp >= 57344 && cp <= 1114111)
+}
+
+/// A length-prefixed field must fit both the policy and the unread input.
+#[total]
+pub fn snapshot_field(len: u64, limit: u64, unread: u64) -> bool
+    ensures field { result ≡ true ↔ len ≤ limit × len ≤ unread }
+{
+    len <= limit && len <= unread
+}
+
+/// Reserve the trailing eight-byte checksum before hashing the body.
+#[total]
+pub fn snapshot_footer(body: u64, limit: u64) -> bool
+    ensures footer { result ≡ true ↔ body + 8 ≤ limit }
+{
+    body <= limit && 8 <= limit - body
+}
+
+/// A single-column screen is the only valid equal-margin case.
+#[total]
+pub fn snapshot_columns(left: u16, right: u16, cols: u16) -> bool
+    ensures single { cols ≡ 1 → (result ≡ true ↔ left ≡ 0 × right ≡ 0) }
+    ensures multi { 1 < cols → (result ≡ true ↔ left < right × right < cols) }
+    ensures empty { cols ≡ 0 → result ≡ false }
+{
+    right < cols && left <= right && (left < right || cols == 1)
+}
+
+/// Disallow unknown attribute flags and underline styles on restore.
+#[total]
+pub fn snapshot_style(flags: u16, underline: u16) -> bool
+    ensures style { result ≡ true ↔ flags < 512 × underline ≤ 5 }
+{
+    flags <= 511 && underline <= 5
+}
+
+/// The reflow scan never copies more than the unused destination width.
+#[total]
+pub fn reflow_free(cols: u16, offset: u16) -> u16
+    ensures space { result ≡ cols - offset }
+    ensures complete { offset ≤ cols → result + offset ≡ cols }
+{
+    if offset < cols { cols - offset } else { 0 }
+}
+
+/// Reuse a hard line only at a fresh destination with enough columns.
+#[total]
+pub fn reflow_inline(offset: u16, extent: u16, cols: u16) -> bool
+    ensures reuse { result ≡ true ↔ offset ≡ 0 × extent ≤ cols }
+    ensures capacity { result ≡ true → offset + extent ≤ cols }
+{
+    offset == 0 && extent <= cols
+}
+
+/// The final cursor row, a one-based extent, and spare rows define the floor.
+#[total]
+pub fn reflow_target(row: u32, spare: u32) -> u64
+    ensures trailing { result ≡ row + 1 + spare }
+    ensures above { row < result }
+{
+    row as u64 + 1 + spare as u64
+}
+
+#[test]
+fn unicode_scalar_boundaries() {
+    assert!(!triple_scalar(2047) && triple_scalar(2048));
+    assert!(!triple_scalar(55296) && !repeat_scalar(57343));
+    assert!(triple_scalar(57344) && !triple_scalar(65536));
+    assert!(repeat_scalar(126) && !repeat_scalar(127) && !repeat_scalar(159));
+    assert!(repeat_scalar(1114111) && !repeat_scalar(1114112));
+    assert!(hangul_index(44032) == 1 && hangul_index(55203) == 11172);
+    assert!(hangul_index(55204) == 0);
+}
+
+#[test]
+fn snapshot_reader_and_footer_limits() {
+    assert!(snapshot_field(4, 4, 4) && !snapshot_field(5, 6, 4));
+    assert!(snapshot_footer(0, 8) && !snapshot_footer(u64::MAX, u64::MAX));
+    assert!(snapshot_columns(0, 0, 1) && !snapshot_columns(0, 0, 2));
+    assert!(snapshot_style(511, 5) && !snapshot_style(512, 0));
+}
+
+#[test]
+fn reflow_destinations_and_retained_prefix() {
+    assert!(reflow_free(4, 3) == 1 && reflow_free(3, 4) == 0);
+    assert!(reflow_inline(0, 10, 10) && !reflow_inline(1, 5, 10));
+    assert!(reflow_target(u32::MAX, u32::MAX) == 8589934591);
+}
