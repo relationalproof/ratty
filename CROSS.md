@@ -1,13 +1,13 @@
 # Native Rattle cross builds
 
-The [cross-build workflow](.github/workflows/cross.yml) uses [RattleNative at c631f5de1](https://github.com/RattleNative/rattle/tree/c631f5de14b44e4c90ad1e6e8c276925e4547c88) to compile the [replay CLI](replay/src/main.rs) and [measurement probe](bench/src/main.rs) on x86-64 Linux. The executables include Ratty's VT core, Rattle zip, and the pinned OSC dependency. These experimental executables use Rattle throughout. The portable [ABI 1 libraries](ABI.md) and [JavaScript module](BINDINGS.md) use rustc. The separate [hosted Rattle library](ABI.md#hosted-rattle-on-linux-x86-64) builds all 23 ABI 1 exports on Linux x86-64 with the native workflow’s compiler pin.
+The [cross-build workflow](.github/workflows/cross.yml) uses [RattleNative at e63b872a8](https://github.com/RattleNative/rattle/tree/e63b872a87f055343b360f2e84e20b7d76402f64) to compile the [replay CLI](replay/src/main.rs) and [measurement probe](bench/src/main.rs) on x86-64 Linux. The executables include Ratty's VT core, Rattle zip, and the pinned OSC dependency. These experimental executables use Rattle throughout. The portable [ABI 1 libraries](ABI.md) and [JavaScript module](BINDINGS.md) use rustc. The separate [hosted Rattle library](ABI.md#hosted-rattle-on-linux-x86-64) builds all 23 ABI 1 exports on Linux x86-64 with the native workflow’s compiler pin.
 
 | Host | Output | Code generator |
 | --- | --- | --- |
 | Windows x86-64 | `ratty-replay.exe`, `ratty-probe.exe`, `ratty-check.exe` | Rattle baseline objects and the Windows PE32+ linker |
 | Apple Silicon | `ratty-replay-macos-arm64`, `ratty-probe-macos-arm64`, `ratty-check-macos-arm64` | Rattle MIR and the AArch64 Mach-O backend |
 
-The [standalone ABI checks](abi/cross.rs) compile the [same implementation](abi/lib.rs) into each target executable. They call all 23 entry points and verify structure sizes, history cells, snapshot handoff, input bytes, and RGBA damage. The cross linker produces a standalone executable without a proof verdict. Calls originate inside that executable, so these checks cannot verify the external C calling convention or dynamic loading. The [portable build](BINDINGS.md) tests those separately using a C consumer. Hosted Rattle shared libraries remain Linux x86-64 only.
+The [standalone ABI checks](abi/cross.rs) compile the [same implementation](abi/lib.rs) into each target executable. They call all 23 entry points and verify structure sizes, history cells, snapshot handoff, input bytes, and RGBA damage. The cross linker produces a standalone executable without a proof verdict. Calls originate inside that executable, so these checks cannot verify the external C calling convention or dynamic loading. The [portable build](BINDINGS.md) tests those separately using a C consumer. Hosted Rattle shared libraries remain Linux x86-64 only. The pinned driver rejects Windows hosted images, and its Windows DLL option links an executable that imports a DLL. Apple Silicon uses a separate Mach-O executable generator.
 
 ## Reproduce on Linux
 

@@ -1,6 +1,6 @@
 --- lower.rt
 +++ lower.rt
-@@ -8932,6 +8932,7 @@
+@@ -9614,6 +9614,7 @@
      });
      emit_helpers(&mut st.asm, &st.rt);
 
@@ -8,7 +8,7 @@
      // 4. Demand-driven monomorphization & lowering loop.
      let mut wi = 0;
      while wi < st.worklist.len() {
-@@ -9004,6 +9005,7 @@
+@@ -9686,6 +9687,7 @@
              .map_err(|e| format!("{e} [cold fn_idx={wi} fn_id={}]", id.to_bits()))?;
      }
 
@@ -16,7 +16,7 @@
      // 4b. Emit `init_statics` routine to patch ASLR-relative pointers in `__DATA,__data`.
      while st.asm.offset() % 4 != 0 {
          st.asm.emit(Inst::Nop);
-@@ -9067,6 +9069,20 @@
+@@ -9749,6 +9751,20 @@
          li += 1;
      }
 

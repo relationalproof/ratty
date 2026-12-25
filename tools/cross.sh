@@ -2,7 +2,7 @@
 # Experimental baseline executable and layout library builds. The separate Linux verdict remains mandatory.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-revision=c631f5de14b44e4c90ad1e6e8c276925e4547c88
+revision=e63b872a87f055343b360f2e84e20b7d76402f64
 compiler=$PWD/../rattle/rattle/build/rattle
 src=${RATTLE_NATIVE_SOURCE:-../rattle}
 out=$PWD/build/cross
@@ -26,14 +26,6 @@ ANTT_BIN=$(realpath "$ANTT_BIN")
 (
     cd "$backend"
     source bootstrap/steps.sh
-    # Select the library root before computing the compiler hash, too.
-    root() {
-        if [[ "$1" == compiler/backend/aarch64/baseline:aarch64_baseline ]]; then
-            echo compiler/backend/aarch64/baseline/src/lib.rt
-        else
-            ls "${1%:*}"/src/{lib,main}.rt "build/${1%:*}/src/lib.rt" 2>/dev/null || true
-        fi
-    }
     mkdir -p build/compiler/{backend/abi/tables/listings,cli/source-hash}/src
     {
         cat compiler/backend/abi/tables/listings/line.rt
@@ -84,7 +76,6 @@ cp -L bazel-bin/replay/cross/wrap.rt{m,o} "$tree/"
     cd "$backend"
     source bootstrap/steps.sh
     patch --fuzz=0 compiler/backend/aarch64/baseline/src/lower.rt <"$layout/leaf.patch"
-    root() { echo compiler/backend/aarch64/baseline/src/lib.rt; }
     source_step "$compiler" build/mac compiler/backend/aarch64/baseline:aarch64_baseline object
     mv build/mac/rattle_arm64.object build/
     args=()
