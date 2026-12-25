@@ -42,6 +42,8 @@ During reflow, `retain_row` specifies the eviction batch and proves that retaine
 
 [ABI checkpoints](tests/abi_checkpoints.py) pass the middle of each stream through the Python binding. A native replay snapshot supplies the initial state. ABI 1 resizes the terminal, drains mode reports, accepts more input, and writes a second snapshot. The test compares this entire envelope and the final native dump against a native control. Inputs include compressed Kitty transfers and Sixel palette updates. Run `./check.sh --strict --fuzz` for 512 cases with seed 20261223. Scheduled and manual runs add 5,000 with the UTC date.
 
+The v0.26.0 Linux x86-64 package matched 5,000 ABI round trips and 5,000 continuations with seed 20261224. To reproduce, set `RATTY_LIBRARY` to the extracted library and run `python3 -B tests/abi_checkpoints.py --seed 20261224 --cases 5000` with and without `--round-trip-only`. Both readers accept version 6.
+
 To check an older Linux x86-64 ABI 1 package, extract the trusted library and run the following command with the current replay binary and bindings. The `--round-trip-only` check restores and reserializes each checkpoint through ABI 1 before feeding the remaining bytes to native replay. Use `--legacy-reader` only with a matching older library. A newer format must return `RATTY_VERSION`. The test counts these refusals separately and checks that the sender can continue from each refused image. With seed 20261224 the v0.25.0 library matched 2,895 round trips and correctly rejected 2,105 version 6 snapshots. With the earlier corpus and seed 20261224 the v0.19.0 library matched 4,892 round trips and correctly rejected 108 version 5 snapshots. The v0.12.0 library preserved 5,000 checkpoints across all three formats with seed 20261224. The default check still compares processing new input. The older library differed in 34 of those sessions. Applying only the pending wrap fix for alternate screens to v0.12.0 resolved all 34 differences.
 
 ```sh
@@ -153,7 +155,7 @@ export PATH="$(rustc --print sysroot)/lib/rustlib/$host/bin:$PATH"
 
 To include native verification, run `./check.sh --coverage` with rustc supporting edition 2024 and matching LLVM tools. The local run used rustc 1.99.1 and LLVM 23. Set `LLVM_COV` and `LLVM_PROFDATA` to select specific executables. The [script](tests/coverage.sh) writes the summary and annotated source to `build/coverage/report.txt` and `build/coverage/lines.txt`.
 
-| Metric | Required | Measured on December 24, 2026 |
+| Metric | Required | Measured on December 25, 2026 |
 | --- | ---: | ---: |
 | Lines | 99% | 99.90% |
 | Functions | 100% | 100% |
