@@ -13,9 +13,9 @@
     "Sixel": "bench/test_sixel.py"
   },
   "feature_count": 21,
-  "traces": 128,
-  "checkpoints": 1566,
-  "matched": 127,
+  "traces": 224,
+  "checkpoints": 2748,
+  "matched": 222,
   "features": {
     "Legacy keyboard": [
       {
@@ -47,6 +47,30 @@
         "steps": 3,
         "matched": true,
         "sha256": "5660a9c0d73ce6b0732dd7679c663109195726e72bbae583e791fb3d203ccc0e"
+      },
+      {
+        "name": "control-space-null",
+        "steps": 2,
+        "matched": true,
+        "sha256": "356c865a77fd671965fed394a14d8675a627aeef9c744beaf72df127e8dca4b8"
+      },
+      {
+        "name": "layout-alt-control",
+        "steps": 2,
+        "matched": true,
+        "sha256": "f3ee03a1f79e95b9d7c9c714cc2ae24b995b35c9944a9159ca8cc250532e07cc"
+      },
+      {
+        "name": "shift-tab-repeat",
+        "steps": 3,
+        "matched": true,
+        "sha256": "4fd6b8e00551c634f18cc2d1047e48e2a68099e3e39e224243bd78f2d73434c3"
+      },
+      {
+        "name": "composing-function",
+        "steps": 2,
+        "matched": true,
+        "sha256": "e8c2691fed11569465a47c1d70dd3bfd7c9a5b089ed47246bb2d0b63e43b7ab8"
       }
     ],
     "VT keyboard modes": [
@@ -79,6 +103,30 @@
         "steps": 5,
         "matched": true,
         "sha256": "d06969905c29a50e21ae357957444cc3efe98dea9ffcb977502901d45edf1ceb"
+      },
+      {
+        "name": "cursor-save-reset",
+        "steps": 7,
+        "matched": true,
+        "sha256": "ab76fbd9ff0a9034c10e6e865df84a96e5d60c6b9c623548fca59ba64cb61878"
+      },
+      {
+        "name": "keypad-numlock",
+        "steps": 6,
+        "matched": true,
+        "sha256": "fc542080da69371400cc467db9cd57c177cf8493d0e71c5e6bdc9a453081dfad"
+      },
+      {
+        "name": "modify-consumed",
+        "steps": 3,
+        "matched": true,
+        "sha256": "0db494dfe021975d95df4a495ff88134bef54ee1e078f12f4b5480925161aae1"
+      },
+      {
+        "name": "modified-backarrow",
+        "steps": 5,
+        "matched": true,
+        "sha256": "1449678ade2155345f5b21f4df2b154838232e946c710f4994d75c9cfafce4c5"
       }
     ],
     "Kitty keyboard": [
@@ -117,6 +165,42 @@
         "steps": 3,
         "matched": true,
         "sha256": "14e7be976293856171139d401f8080dc08ce9058da3e2f350b48d01978fe64fe"
+      },
+      {
+        "name": "disambiguate-escape",
+        "steps": 4,
+        "matched": true,
+        "sha256": "0b79a291aedf9ec943deb02aeb9b5d4e7f8bcff2fe99a842bcd6378b5eecc23b"
+      },
+      {
+        "name": "alternate-layout-shift",
+        "steps": 3,
+        "matched": true,
+        "sha256": "15840843042ce6e30b7b40af4c438fb98a1674718693fc69570ee404e6e7eaaf"
+      },
+      {
+        "name": "report-locks",
+        "steps": 4,
+        "matched": true,
+        "sha256": "290b5af1994a0817a8316f7e217632cbb802c80a642270d7a95fababb3c7736e"
+      },
+      {
+        "name": "pop-empty-stack",
+        "steps": 4,
+        "matched": true,
+        "sha256": "497df929e56a21de28e6705282ab08dd8044cda2cc1455e660d9b153c37d3994"
+      },
+      {
+        "name": "stack-reset",
+        "steps": 4,
+        "matched": true,
+        "sha256": "ee57adb3722b66af8af64d3c52b18b8f082eb77871827cedbb5fb12c38d55da8"
+      },
+      {
+        "name": "unmapped-commit",
+        "steps": 3,
+        "matched": true,
+        "sha256": "cd323f602323de4ba9ff9ef7886af579fbe1f715c5edefc46348215e819a2c39"
       }
     ],
     "Mouse tracking": [
@@ -149,6 +233,30 @@
         "steps": 5,
         "matched": true,
         "sha256": "a57860a00a1dd6d4d31952f0b7cd462e72f46690cea63ab046aa5883f9790ee3"
+      },
+      {
+        "name": "tracking-disabled-mid-drag",
+        "steps": 6,
+        "matched": true,
+        "sha256": "c6512f455c0643dec260f5af9a8fd28f2e3c48909362e30765ac61494455b5ca"
+      },
+      {
+        "name": "tracking-x10-takeover",
+        "steps": 7,
+        "matched": true,
+        "sha256": "74c17f4338d0761f77220b47c1fcd6ac17a4cd2d4b73bfbeac050c0cb96b3d8c"
+      },
+      {
+        "name": "same-cell-pixels",
+        "steps": 6,
+        "matched": true,
+        "sha256": "1d62a49d3ab220afef32e2fab2a7e0eb706b75eecc2725663ccff6b93734894f"
+      },
+      {
+        "name": "motion-after-resize",
+        "steps": 5,
+        "matched": true,
+        "sha256": "51fcb0a3d341a84706d085c1ce14c5c6ac956a0e0072b84d830b955829590288"
       }
     ],
     "Mouse wire format": [
@@ -193,6 +301,30 @@
         "steps": 4,
         "matched": true,
         "sha256": "db3ed5f6ce5995c9b5b756a8a48ce1be0c69eca0e23c1957b303682b3bfc7e2a"
+      },
+      {
+        "name": "legacy-coordinate-limit",
+        "steps": 4,
+        "matched": true,
+        "sha256": "077754ee85e8ab39e905a33e8754340a51cef70b0c1d2a1e9f140eba097f80fa"
+      },
+      {
+        "name": "extended-buttons",
+        "steps": 6,
+        "matched": true,
+        "sha256": "971a47332761edc40d315324a6c0205eecbf2499781a271e753f4696ea08e213"
+      },
+      {
+        "name": "urxvt-release",
+        "steps": 6,
+        "matched": true,
+        "sha256": "9c94314d03eec967305981c1689a98f4de9fdfce4acb5a22f7622f926ee55fef"
+      },
+      {
+        "name": "utf8-modified-wheel",
+        "steps": 4,
+        "matched": true,
+        "sha256": "44fdb5bb3a889010bce8f05ab907de611f1e37f06677da730401c71fdff820f4"
       }
     ],
     "Alternate scroll": [
@@ -213,6 +345,12 @@
         "steps": 3,
         "matched": true,
         "sha256": "a6af031fdea95dd9b9469f6f7ff468d442a8b24732f713840ec9cc4aed45fafd"
+      },
+      {
+        "name": "scroll-mode-reset",
+        "steps": 4,
+        "matched": true,
+        "sha256": "e1d98b8da82ea845c884f3fc552a5c7aab26f00d46fd09196929be9cc0996a5f"
       }
     ],
     "Paste and focus": [
@@ -245,6 +383,30 @@
         "steps": 6,
         "matched": true,
         "sha256": "ade615b0bf313018ba6747eba7a64634f6fd12b23d7104ad0a91f3a82046c344"
+      },
+      {
+        "name": "paste-screen-switch",
+        "steps": 5,
+        "matched": true,
+        "sha256": "1e017be1b6ebf9c56b2b99f0fb01c5e3a9c87a9393f4a2308217d302e25d9edc"
+      },
+      {
+        "name": "focus-save-restore",
+        "steps": 5,
+        "matched": true,
+        "sha256": "388867a46ed655ee7be38f51128225fe8f4a44d1a3ac1847e086de30a8a30e03"
+      },
+      {
+        "name": "paste-reset",
+        "steps": 4,
+        "matched": true,
+        "sha256": "085644415ae777285d131b65c4fefa2ff06d5f805ca3d9b707acd6e9daf4d3a9"
+      },
+      {
+        "name": "paste-delimiters",
+        "steps": 3,
+        "matched": true,
+        "sha256": "5d296022f47b0667894e05134f3ef4a331e5806a8795c0011eee52a853b3dbde"
       }
     ],
     "Grid, cursor, editing, and SGR": [
@@ -313,6 +475,87 @@
         "steps": 3,
         "matched": true,
         "sha256": "3039849e3ebb4bfcf820f615687580971864f893d669a90f2612a0ec7b5b3628"
+      },
+      {
+        "name": "line-insertion-region",
+        "steps": 4,
+        "matched": true,
+        "sha256": "68812ffeb3c6c411d4c406d46a447b4f999fee3e6d0fb9e2628f843edaa83ac2"
+      },
+      {
+        "name": "repeat-across-margin",
+        "steps": 3,
+        "matched": true,
+        "sha256": "6e01cfac63c0d117a941c7669b666f9e762a58762103e2a5189062cc192818b8"
+      },
+      {
+        "name": "blank-tail-color",
+        "steps": 4,
+        "matched": true,
+        "sha256": "ebc0dc910d3295db8e364862e2fc5e813845fb2c0a0da2db2ec2a241ae07e3d1"
+      },
+      {
+        "name": "sgr-independent-resets",
+        "steps": 3,
+        "matched": true,
+        "sha256": "bf591f31926b2195989c93848d9c92db8ca86f0a4c9aa4b07c37c5637e12cbfa"
+      },
+      {
+        "name": "palette-to-rgb",
+        "steps": 3,
+        "matched": true,
+        "sha256": "90339e44275a63deeaa0e0e33f22803dd0e40d13a9dd68a5fe330bb2432442fc"
+      },
+      {
+        "name": "tab-stop-clear-current",
+        "steps": 4,
+        "matched": true,
+        "sha256": "5ad43289b0133e92e7e51e3c64b35defc522d4ac17a4b59bea033c39ba91636a"
+      },
+      {
+        "name": "wide-insert-boundary",
+        "steps": 4,
+        "matched": true,
+        "sha256": "f6a6302f55071ec33c988d4dc35e067200deb7c7fac867c54e9403cedc188608"
+      },
+      {
+        "name": "absolute-relative-cursor",
+        "steps": 4,
+        "matched": true,
+        "sha256": "97da1e5014fd7b394795ee665a5d9360365af8b0edb218c4c85fe7213a18e407"
+      },
+      {
+        "name": "repeat-wide-tail",
+        "steps": 4,
+        "matched": true,
+        "sha256": "f1338bac19981d02d7a6df89adbf3d7fbeb796337abd56dce062eecad566e5fa"
+      },
+      {
+        "name": "repeat-base",
+        "steps": 2,
+        "matched": true,
+        "sha256": "edfc1ecf816f36b1290c4d0a482d5bfdf7e85be9bd1ea861795a00a55e89dd96"
+      },
+      {
+        "name": "repeat-default-zero",
+        "steps": 3,
+        "matched": true,
+        "sha256": "357840f6cbeaab5bf44a5f2c47c07f14f70dee347b4f8bc087c2aeadc7a91877"
+      },
+      {
+        "name": "repeat-after-style",
+        "steps": 3,
+        "matched": true,
+        "sha256": "12bd88313e24f1857d568a5feb8eb3590e7462d31f6f5ff4284f1a230bdaac94"
+      },
+      {
+        "name": "repeat-after-motion",
+        "steps": 3,
+        "matched": false,
+        "sha256": "f0cc87060fd91bbddc5b8c1e51f0ed37ccae7b28a618cab47633316b86542e84",
+        "different_steps": [
+          3
+        ]
       }
     ],
     "Screen switching": [
@@ -345,6 +588,24 @@
         "steps": 4,
         "matched": true,
         "sha256": "04f03059e87a5e70adbdba6d0e1502a3d4cc1a3118ec898032f2e53ba478bf01"
+      },
+      {
+        "name": "nested-alternate-save",
+        "steps": 4,
+        "matched": true,
+        "sha256": "4b79c4bd603327f5a61814dbb6b63565458909d61668be69206123b591910698"
+      },
+      {
+        "name": "reset-on-alternate",
+        "steps": 4,
+        "matched": true,
+        "sha256": "654b2cd33623eb547c9af28917d57db84a2b04547867aac47af552b8b217b2fe"
+      },
+      {
+        "name": "hidden-style",
+        "steps": 3,
+        "matched": true,
+        "sha256": "70db193240bcc23f6fbdfb93deb18beb638c243a6e450d88f5210eb32ec07a4b"
       }
     ],
     "Resize and history": [
@@ -395,6 +656,54 @@
         "steps": 4,
         "matched": true,
         "sha256": "3cca6d839cfbf4d06d1118b6f3ed69cd74e922236901e7b785c42c8d087bf79e"
+      },
+      {
+        "name": "ascii-single-row",
+        "steps": 4,
+        "matched": true,
+        "sha256": "5799d071a42088b7e411255229fc7249ba9ae009f00e916741c6b621ad3f3b50"
+      },
+      {
+        "name": "soft-wrap-history-clear",
+        "steps": 4,
+        "matched": true,
+        "sha256": "a83a68797bc35f39918ec6d8024b4af0cc46b7daf170553acf5aca784f316cb5"
+      },
+      {
+        "name": "empty-height-rebound",
+        "steps": 5,
+        "matched": true,
+        "sha256": "6cf5d9bb086e0e20f1e91e7d2b14d98f4d788db0337337bb17a33a3e78d20c1b"
+      },
+      {
+        "name": "retained-predecessor",
+        "steps": 5,
+        "matched": true,
+        "sha256": "e50993297c0021aeb8c609b3cc5e89f8970300173131bf733730dae11bc4e10a"
+      },
+      {
+        "name": "styled-wrap-reflow",
+        "steps": 4,
+        "matched": true,
+        "sha256": "2cfd1a7e347e181092608f4d960e572ebbcf6660819a53845369081fa382ccd1"
+      },
+      {
+        "name": "scroll-region-history",
+        "steps": 5,
+        "matched": true,
+        "sha256": "e288f3d1f7e4d8d2b63e90b93303f55ec038dc602a757e799f7fc1514e0532e7"
+      },
+      {
+        "name": "damage-word-seam",
+        "steps": 4,
+        "matched": true,
+        "sha256": "8af904c0d28e23b73960f3a1de7dd663e9d956188593d7c03d810c7700761ed4"
+      },
+      {
+        "name": "bulk-ascii-reflow",
+        "steps": 4,
+        "matched": true,
+        "sha256": "5686029cfacae41a446ec915517a843104f2e6cc5e2b1fb5cec53caaf0070671"
       }
     ],
     "Unicode": [
@@ -451,6 +760,54 @@
         "steps": 4,
         "matched": true,
         "sha256": "abbb3807bf189609d5d59a9f8f6d605c2ec79cc819c37ffa88736a85e197556b"
+      },
+      {
+        "name": "emoji-text-presentation",
+        "steps": 4,
+        "matched": true,
+        "sha256": "85e9dcaf62b02a2fd62e68c39339bbda0e336cda74594d5c21ffe7877f2c3704"
+      },
+      {
+        "name": "zwj-family",
+        "steps": 6,
+        "matched": true,
+        "sha256": "48fc7d9a70d5e4afa70e52d51d8d8e7d2592019243d408c3dbc4a079b416e05f"
+      },
+      {
+        "name": "rainbow-flag",
+        "steps": 6,
+        "matched": true,
+        "sha256": "020aa804d181d46d29897925fadff524ae295e1d3e39e4a3491f788da6b46cf3"
+      },
+      {
+        "name": "combining-stack",
+        "steps": 5,
+        "matched": true,
+        "sha256": "db2bb8ec0c7256df639c9732d2f0224d6664b626c7fc4f276dda1fb2eea6c6b9"
+      },
+      {
+        "name": "regional-odd",
+        "steps": 5,
+        "matched": true,
+        "sha256": "56dfd979b4d833f5ec6dc35357539620b7d3f58b27f2c864659b9610272b9ecd"
+      },
+      {
+        "name": "tag-flag",
+        "steps": 5,
+        "matched": true,
+        "sha256": "063ce755efbb31a7220db963bd4941fc8a06194eb3d6f9c44e287bafd6499707"
+      },
+      {
+        "name": "combining-after-wrap",
+        "steps": 4,
+        "matched": true,
+        "sha256": "fe22e923d0810a7d3ee921935a87ed1920f8dc6092743a6eca3199d3d4b21309"
+      },
+      {
+        "name": "ideograph-padding",
+        "steps": 4,
+        "matched": true,
+        "sha256": "3add9992bfaefec56ef5bb207eb41490bb58333d6803736c64ba4b0b0223c732"
       }
     ],
     "Device and mode reports": [
@@ -483,6 +840,30 @@
         "steps": 2,
         "matched": true,
         "sha256": "2e7e992779da31fdb85a04f3e3a33246615fb7a0ed22a54cff61f3b0bc29c48e"
+      },
+      {
+        "name": "color-scheme",
+        "steps": 5,
+        "matched": true,
+        "sha256": "badbcc1c0ac5543f2337f3d976606944365b4c1cf3583591081ccdfbb2397fcf"
+      },
+      {
+        "name": "origin-cursor-query",
+        "steps": 3,
+        "matched": true,
+        "sha256": "c08a1994fd70a6a05f8e8d4f757f67ea2cd21d7a69a3582871d94fc1088414bc"
+      },
+      {
+        "name": "status-cursor-shape",
+        "steps": 3,
+        "matched": true,
+        "sha256": "2e16fb1473b5f936cc642441492937796a6709789a8816bd49c07b196103c7eb"
+      },
+      {
+        "name": "window-after-resize",
+        "steps": 4,
+        "matched": true,
+        "sha256": "ae41ec51e483cdfc1497860cb43f6064820f5bb8828b61aa3774346d454eeebd"
       }
     ],
     "ANSI and DEC transitions": [
@@ -521,6 +902,30 @@
         "steps": 4,
         "matched": true,
         "sha256": "d417316664beab386021ed365353b7226fa9ffc72ce6b24f2332fc575e4751ad"
+      },
+      {
+        "name": "newline-mode",
+        "steps": 4,
+        "matched": true,
+        "sha256": "c71061eefef406014f146ca40a52b0790f18beaff6c5dc91b360bb25d90584bb"
+      },
+      {
+        "name": "column-mode-gate",
+        "steps": 3,
+        "matched": true,
+        "sha256": "fdf07b9a3d3d8956c676c5915e6a3c90bf2dd6fb7cfe14a183b89857a1335abe"
+      },
+      {
+        "name": "cursor-blink-save",
+        "steps": 3,
+        "matched": true,
+        "sha256": "fbcdd3e0525ca60b5ed5f6391449df6e0018da8c28cd543162189535f4acf656"
+      },
+      {
+        "name": "reverse-wrap",
+        "steps": 4,
+        "matched": true,
+        "sha256": "ce0e3db5c1cc7785ae01e2e86aca31f71bf167bbae04c1f18f801d06ff00cddd"
       }
     ],
     "OSC 8 and OSC 133": [
@@ -547,6 +952,24 @@
         "steps": 5,
         "matched": true,
         "sha256": "e1679f70dc6b63262c6902d218ff05feada76e110876be637dbc6a5939feb4c5"
+      },
+      {
+        "name": "link-wrap",
+        "steps": 5,
+        "matched": true,
+        "sha256": "f86cc48edb9259ac94b97d3ec533211514bdf699b25132e39127c1aefa3e8877"
+      },
+      {
+        "name": "prompt-link",
+        "steps": 4,
+        "matched": true,
+        "sha256": "0dbbba67d02c30a129ce774a63e4f80e043bf39e40c6b546468874fbdff4cfde"
+      },
+      {
+        "name": "link-switch",
+        "steps": 5,
+        "matched": true,
+        "sha256": "5e1ff48638b83ed49840e0fd135cb73e39287e21392628f9e3c25ed4be7beffd"
       }
     ],
     "OSC 52": [
@@ -573,6 +996,24 @@
         "steps": 2,
         "matched": true,
         "sha256": "4644cefaf6c75ebfd63c53b242a7750722dc954f712bc0f7cb37bb3ab36cc627"
+      },
+      {
+        "name": "clipboard-split-utf8",
+        "steps": 3,
+        "matched": true,
+        "sha256": "619995624c00b59a744bb7931a27087e439e161ce443772f1f40008cbcafd1ce"
+      },
+      {
+        "name": "clipboard-invalid-base64",
+        "steps": 2,
+        "matched": true,
+        "sha256": "228425aa867daf8e4703e7748e5f175347b46fcbaf190cef257e789fcd1d92ce"
+      },
+      {
+        "name": "clipboard-cancel",
+        "steps": 3,
+        "matched": true,
+        "sha256": "a9c41c13383dcc6a57f2fe7e73ebeea5db7054c72d35c07eae43dc216dc17683"
       }
     ],
     "Text extraction and selection": [
@@ -611,6 +1052,24 @@
         "steps": 4,
         "matched": true,
         "sha256": "34de8100684dcb416e6622f294ca757ede59b4acf3c5e4a282dc2dcebc0d986a"
+      },
+      {
+        "name": "combining-selection",
+        "steps": 4,
+        "matched": true,
+        "sha256": "1fba250b207b83a9dd67d9993d25ca273e49643f16f0fe7bfc85c93853e1fead"
+      },
+      {
+        "name": "wrapped-word",
+        "steps": 4,
+        "matched": true,
+        "sha256": "cbb6a27895bfe11ff869aefd078413517fb3abb1f17f3ba81f27920d696b531f"
+      },
+      {
+        "name": "history-select-all",
+        "steps": 5,
+        "matched": true,
+        "sha256": "621455db4f2b1c8b5f80dfc50c0e29c518bd6bceb047e7550a4dd88631c5862d"
       }
     ],
     "Search": [
@@ -649,6 +1108,24 @@
         "steps": 4,
         "matched": true,
         "sha256": "65fed1bf49e895660ac0d899348604feaffa77940e114faef2ff94863f501c42"
+      },
+      {
+        "name": "search-after-history-clear",
+        "steps": 5,
+        "matched": true,
+        "sha256": "20c76c465f963a52a32494ffe002aaa4623884292e92c4355d968004a0ecc037"
+      },
+      {
+        "name": "search-combining",
+        "steps": 3,
+        "matched": true,
+        "sha256": "7f2c83fa0d13168eda7300627e936b04a13449b165a52b5a30193c76fa049c7f"
+      },
+      {
+        "name": "search-reflow",
+        "steps": 7,
+        "matched": true,
+        "sha256": "8537df027541603884715280fafcb71b93fa77e0998b977d69fb7dfd60b29260"
       }
     ],
     "Control strings": [
@@ -681,6 +1158,30 @@
         "steps": 3,
         "matched": true,
         "sha256": "dd318626190b71881ab9edaa6a1bd65e7d95949d83678254bc925da24bd1f2cc"
+      },
+      {
+        "name": "osc-to-osc",
+        "steps": 2,
+        "matched": true,
+        "sha256": "8b7870feaf88212dbd00d430d42e6668b5ee135032f1fdc25af4015deab2aec0"
+      },
+      {
+        "name": "split-status-style",
+        "steps": 4,
+        "matched": true,
+        "sha256": "5f56bb09c430af22bc57c6f327d8e4bbc81b3e879b481e494d3e06d58772dc37"
+      },
+      {
+        "name": "substitute-capabilities",
+        "steps": 3,
+        "matched": true,
+        "sha256": "4ae51f69d6725ee9ea6e8b677142f200e71e8412d48cdea1730a31c8d6e4dd3f"
+      },
+      {
+        "name": "cancel-dcs",
+        "steps": 3,
+        "matched": true,
+        "sha256": "c5acc3db23c3df6d234ebb7576d1716a4fa5b116a323352edd115c55bd9c60e8"
       }
     ],
     "Session persistence": [
@@ -741,6 +1242,42 @@
         "steps": 4,
         "matched": true,
         "sha256": "9c46760557f4d09a4ca1d850d6747fc3b8f4042dd354f8f5d5c546669b8d307f"
+      },
+      {
+        "name": "restore-history-erase",
+        "steps": 5,
+        "matched": true,
+        "sha256": "c3048f51f6260fd68d453c1897b0144ee23b2a7adee832f6c9b862de9ef7491d"
+      },
+      {
+        "name": "restore-sgr-subparams",
+        "steps": 3,
+        "matched": true,
+        "sha256": "f1dabe42e6b36f87b713988ad1566423d5c215f7d42eae55c7019024c6d6ddb1"
+      },
+      {
+        "name": "restore-alternate-cursor",
+        "steps": 4,
+        "matched": true,
+        "sha256": "35951fc0cb36e42c3ba4044cd5e2df848e046f3c9ed1ba3c7850c100056b0db2"
+      },
+      {
+        "name": "restore-clipboard",
+        "steps": 3,
+        "matched": true,
+        "sha256": "a1310bf0b5cd50d3e5d6fafd95ce44c9684c9928b802195b819d8b401a228d13"
+      },
+      {
+        "name": "restore-focus-paste",
+        "steps": 4,
+        "matched": true,
+        "sha256": "268b21f92e0f21c684ea44f76d75e3412d0f9020478684fbb3bf4778c6054555"
+      },
+      {
+        "name": "restore-repeat",
+        "steps": 3,
+        "matched": true,
+        "sha256": "c79599c447731f08469afae9550067827e2ea83b97a55cef863c7b7bcfc2586e"
       }
     ],
     "OSC 5522": [
@@ -767,6 +1304,18 @@
         "steps": 1,
         "matched": true,
         "sha256": "3d4309de5af56840082e2beac38e6da4c75a1c0d205779d59c7fe989865d4aad"
+      },
+      {
+        "name": "clipboard-incomplete",
+        "steps": 3,
+        "matched": true,
+        "sha256": "63a82f68c270944dc5caac110d366f568d301fdbf95769a87992a15318e9bcff"
+      },
+      {
+        "name": "clipboard-replace",
+        "steps": 4,
+        "matched": true,
+        "sha256": "9764ba9148359dcc99722794d3c6e797d20db962f59bd8a7b06a55abc9dba5ca"
       }
     ],
     "Kitty graphics": [
@@ -829,6 +1378,36 @@
         "steps": 5,
         "matched": true,
         "sha256": "acb7a9ce308204c3d5d7225417f66deb0f489c72bb8eeab7b4aca63cff5d9e4d"
+      },
+      {
+        "name": "kitty-transmit-place-delete",
+        "steps": 7,
+        "matched": true,
+        "sha256": "7f62808346d63091d19ecfee17ac94956df756721613d57f86fe218aeec21d96"
+      },
+      {
+        "name": "kitty-multipart",
+        "steps": 4,
+        "matched": true,
+        "sha256": "93f9f9d4af4be8781d2450c62250c2107b500eb29a677a0c21f47445bbaf48d4"
+      },
+      {
+        "name": "kitty-cropped",
+        "steps": 4,
+        "matched": true,
+        "sha256": "b2c334fd107eccaca9b17dfbc754247d20596f9f376d1aeef1807afde38cd20e"
+      },
+      {
+        "name": "kitty-negative-layer",
+        "steps": 6,
+        "matched": true,
+        "sha256": "03d0ddffdcb9461800f6f579421952337b733bd4187c99e50453cf67be16f873"
+      },
+      {
+        "name": "kitty-scroll-placement",
+        "steps": 7,
+        "matched": true,
+        "sha256": "016369a4fa937bd654aff3b906b6283db333a919316eca6eeff3b121fd3d5560"
       }
     ]
   }
