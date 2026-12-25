@@ -203,8 +203,8 @@ fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Draw {
         } else {
             d.height = scaled(d.width, d.source_height, d.source_width);
         }
-        d.columns = d.width.saturating_add(x).div_ceil(cw);
-        d.rows = d.height.saturating_add(y).div_ceil(ch);
+        d.columns = wrap::placement_end(d.width, x).div_ceil(cw);
+        d.rows = wrap::placement_end(d.height, y).div_ceil(ch);
     }
     d
 }

@@ -375,12 +375,13 @@ fn change_width(
             if !out.current.cells.copy_run(out.x, &row.cells, offset, n) {
                 break;
             }
-            let range = offset..offset + n;
+            let next = wrap::reflow_advance(offset as u16, n as u16, end as u16) as usize;
+            let range = offset..next;
             let translate = |x: usize| {
                 let src = offset as u16;
                 let dst = out.x as u16;
                 let left = x as u16;
-                let right = (offset + n - 1) as u16;
+                let right = (next - 1) as u16;
                 assert!(src <= left && left <= right);
                 assert!(dst as u32 + ((right - src) as u32) < 65535);
                 wrap::reflow_pair(src, dst, left, right).0
@@ -393,7 +394,7 @@ fn change_width(
                 anchors[1] = out.count;
                 saved.x = translate(sx);
             }
-            offset += n;
+            offset = next;
             out.x += n;
         }
         // Indexing the source materializes its cells. Avoid it entirely
