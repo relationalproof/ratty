@@ -5,6 +5,7 @@ from random import Random
 from replay import run
 
 ATOMS = [
+    b"\x1b[b", b"\x1b[3b", b"X\r\n\x1b[2b",
     b"\x1b[?69h", b"\x1b[2;4s", b"\x1b[?69l", b"\x1b[?6h", b"\x1b[?6l",
     b"\x1b[?7l", b"\x1b[?7h", b"\x1b[?1049h", b"\x1b[?1049l", b"\x1b[?47h",
     b"\x1b[?47l", b"\x1b[?69s", b"\x1b[?69r", b"\x1b[2;3r", b"\x1b[3;4H",

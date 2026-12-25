@@ -50,6 +50,8 @@ def cases():
 
     yield "ascii-pages", 1, b"ascii\r\n" * 260, b"\x1b[3J\x1b[4:", b"3mX\x1b[6n"
     yield "repeat", 1, b"abcd\x1b[2", b"b\xe7\x95\x8c\x1b[", b"2b\x1b[6n"
+    yield "repeat-moved", 1, b"ab\x1b[2;1H\x1b[2", b"b\x1b[H", b"\x1b[b"
+    yield "repeat-wide", 2, "一二三\r\n".encode(), b"\x1b[2", b"b"
     yield "query-end", 1, b"\x1bP+q5463;", b"524742\x1a\x1bP$q", b"m\x18Z"
 
 
@@ -73,7 +75,15 @@ def exchange(action, directory, abi=False):
         else:
             height = 130 if name.startswith("damage-") else 3
             first = run(prefix, "--snapshot", *flags, 8, height, 1, 5)
-        same(name + " version", first[21:23], version.to_bytes(2, "little"))
+        # A screen change or cursor motion can separate REP from its source.
+        displaced = name in {"history", "ascii-pages", "deferred-rectangle", "repeat-moved", "repeat-wide"}
+        if name.startswith("text-"):
+            split = int(name.split("-")[1])
+            displaced = split == 30 or 41 <= split <= 72
+        expected = 6 if displaced else version
+        same(name + " version", first[21:23], expected.to_bytes(2, "little"))
+        if displaced:
+            same(name + " base version", first[23:25], version.to_bytes(2, "little"))
         if action == "send":
             start.write_bytes(first)
             continue
@@ -108,7 +118,7 @@ def exchange(action, directory, abi=False):
             raise AssertionError(f"{name} lost the decoded red and green pixels")
     if abi:
         print(f"{count} ABI continuations matched native replay")
-    print(f"{action}: {count} replay snapshots across versions 1 through 5")
+    print(f"{action}: {count} replay snapshots across versions 1 through 6")
 
 
 if __name__ == "__main__":

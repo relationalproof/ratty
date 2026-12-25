@@ -59,6 +59,13 @@ class Replay(unittest.TestCase):
         self.assertEqual(run(image + suffix, "--restore", "--dump"),
                          run(prefix + suffix, "--dump", 5, 2, 1, 3))
 
+    def test_displaced_repeat_fixture(self):
+        prefix = b"ab\x1b[2;1H\x1b[2"
+        checkpoint = run(prefix, "--snapshot", 8, 2, 1, 4)
+        self.assertEqual(checkpoint[13:], (ROOT / "tests/fixtures/terminal-v6.bin").read_bytes())
+        self.assertEqual(run(checkpoint + b"b", "--restore", "--dump"),
+                         run(prefix + b"b", "--dump", 8, 2, 1, 4))
+
     def test_image_checkpoints(self):
         kitty = b"\x1b_Ga=T,i=7,f=24,s=2,v=1,c=1,r=1,C=1;/wAAAP8A\x1b\\"
         sixel = b"\x1bPq#1;2;0;100;0~\x1b\\"

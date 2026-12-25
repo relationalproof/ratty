@@ -42,7 +42,7 @@ def main():
     parser.add_argument("--cases", type=int, default=512)
     parser.add_argument("--round-trip-only", action="store_true",
                         help="Check snapshot exchange without asking the ABI to interpret new VT bytes.")
-    parser.add_argument("--legacy-reader", type=int, choices=range(1, 5),
+    parser.add_argument("--legacy-reader", type=int, choices=range(1, 6),
                         help="Require a specific older reader and verify its rejections separately.")
     args = parser.parse_args()
     if args.legacy_reader is not None and (not args.round_trip_only or READER_VERSION != args.legacy_reader):

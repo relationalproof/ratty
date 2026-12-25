@@ -37,16 +37,24 @@ static void migrate(unsigned version) {
     assert(ratty_v1_snapshot(t, version, n - 1, &b) == RATTY_LIMIT);
     OK(ratty_v1_snapshot(t, version, n, &b));
     assert(n == b.len && !memcmp(data, b.data, n));
-    feed(t, "\x95\x8c");
-    OK(ratty_v1_text(t, &b));
-    // The Sixel in v3 advanced the cursor before the partial scalar.
-    if (version == 3)
-        MATCH(b, "\n ab界");
-    else
-        MATCH(b, "ab界\n");
-    OK(ratty_v1_events(t, &b));
-    const char *tail = version == 3 ? "\0\6\6\0\0\0\x1b[2;4R" : "\0\6\6\0\0\0\x1b[1;3R";
-    assert(b.len >= 12 && !memcmp(b.data + b.len - 12, tail, 12));
+    if (version == 6) {
+        feed(t, "b");
+        OK(ratty_v1_text(t, &b));
+        MATCH(b, "ab\nbb");
+        OK(ratty_v1_state(t, &state));
+        assert(state.snapshot_version == 1);
+    } else {
+        feed(t, "\x95\x8c");
+        OK(ratty_v1_text(t, &b));
+        // The Sixel in v3 advanced the cursor before the partial scalar.
+        if (version == 3)
+            MATCH(b, "\n ab界");
+        else
+            MATCH(b, "ab界\n");
+        OK(ratty_v1_events(t, &b));
+        const char *tail = version == 3 ? "\0\6\6\0\0\0\x1b[2;4R" : "\0\6\6\0\0\0\x1b[1;3R";
+        assert(b.len >= 12 && !memcmp(b.data + b.len - 12, tail, 12));
+    }
     if (version == 4) {
         uint8_t changed = 0;
         OK(ratty_v1_tick(t, 10, &changed));
@@ -54,15 +62,15 @@ static void migrate(unsigned version) {
         OK(ratty_v1_tick(t, 10, &changed));
         assert(!changed);
     }
-    data[8] = 6;
+    data[8] = 7;
     Ratty *old = t;
     assert(ratty_v1_restore(data, n, &t) == RATTY_VERSION && old == t);
     ratty_v1_free(t);
 }
 
 int main(void) {
-    assert(ratty_abi_version() == RATTY_ABI_VERSION && ratty_v1_reader_version() == 5);
-    for (unsigned v = 1; v <= 5; ++v)
+    assert(ratty_abi_version() == RATTY_ABI_VERSION && ratty_v1_reader_version() == 6);
+    for (unsigned v = 1; v <= 6; ++v)
         migrate(v);
     Ratty *t = NULL;
     RattyBytes b;
