@@ -938,6 +938,23 @@ fn resize_reflows_clusters_and_saved_positions() {
 }
 
 #[test]
+fn hidden_primary_tracks_rows_pulled_from_history() {
+    for mode in [47, 1047, 1049] {
+        let mut t = Terminal::with_ghostty_history(8, 3, 5).unwrap();
+        t.feed(&b"x\r\n".repeat(9));
+        t.feed(format!("\x1b[?{mode}h\x1b[Halt").as_bytes());
+        for rows in [2, 6, 4] {
+            assert!(t.resize(8, rows));
+        }
+        t.feed(format!("\x1b[?{mode}l").as_bytes());
+        assert_eq!(t.history().len(), 6);
+        assert_eq!(t.plain_text(), "x\nx\nx\n");
+        let expected = if mode == 1049 { (0, 3) } else { (3, 0) };
+        assert_eq!((t.cursor().x, t.cursor().y), expected);
+    }
+}
+
+#[test]
 fn resize_alternate_clips_and_primary_reflows() {
     let mut t = Terminal::new(8, 4, 3).unwrap();
     t.feed(b"abcdef\x1b[?1049h\x1b[H123456");

@@ -572,12 +572,17 @@ impl Terminal {
                     size,
                     primary.autowrap,
                 );
-                // DECSET 1049 restores the original physical cursor, clamped
-                // to the new viewport, even though primary text reflows.
-                let y = primary.cursor.y as usize;
-                adjust(&mut primary.cursor, y, 0, size);
-                if self.modes.contains(&1049) {
-                    primary.saved = primary.cursor;
+                if cols == self.cols {
+                    // Growing the viewport can pull history above the hidden cursor.
+                    // The next shrink must use that updated row to preserve content.
+                    primary.cursor = tracked;
+                } else {
+                    // Width reflow preserves the original physical cursor for DECRST 1049.
+                    let y = primary.cursor.y as usize;
+                    adjust(&mut primary.cursor, y, 0, size);
+                    if self.modes.contains(&1049) {
+                        primary.saved = primary.cursor;
+                    }
                 }
             }
             let active = if alt { Size { limit: 0, ..size } } else { size };
