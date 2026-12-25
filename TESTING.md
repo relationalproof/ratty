@@ -153,7 +153,7 @@ To include native verification, run `./check.sh --coverage` with rustc supportin
 | --- | ---: | ---: |
 | Lines | 99% | 99.88% |
 | Functions | 100% | 100% |
-| Regions | 97% | 99.11% |
+| Regions | 97% | 99.12% |
 
 LLVM instruments the shared VT and replay sources plus a line-preserving copy of the cursor and pointer model with proof annotations removed. It excludes the OSC dependency, test code, toolchain, and external libraries. Install the zlib development package (`zlib1g-dev` on Ubuntu) for the [host adapter](tools/zip.rs). Native builds test the Rattle zlib implementation directly. This measures the Rust compatibility build. Rattle machine code, AnTT proofs, and branch coverage have no LLVM percentage here.
 
@@ -189,7 +189,7 @@ To regenerate [the checked-in width table](vt/src/tables.rs), run `python3 tools
 
 The [paired probes](bench/README.md) compare pending wrap, individual styles, event contents, and intermediate checkpoints. They also measure in-memory throughput and private memory under matched conditions. Run `./check.sh --coverage --reference --strict` with Neovim and the benchmark prerequisites. The strict gate matched 3,371/3,371 cases at three chunk sizes, including full history contents under the configured page policy. This establishes equality for the observed fields and streams at the tested dimensions. Twelve harness tests cover persistent frame reads, the decoder, exact events, styles, history, resize timing, exclusion of warmups, and memory sampling. Five additional [PTY tests](bench/test_pty.py) cover event framing, deadlines and byte limits, raw slave replies with partial writes, encoded host input, and five interactive Neovim checkpoints. These tests run separately from the strict case count. The LLVM gate above covers the VT library, cursor and pointer model, and replay driver. The benchmark adapters and Python harness have separate smoke tests.
 
-Run `./check.sh --coverage --reference --frames` to add nine optional tests with Neovim, Pango, and Cairo. They compare incremental painting with a fresh canvas, check color conversion, and exercise repeated input through both engines. The tests verify cached decoding against the uncached decoder, including a truncated frame. Live trials compare PTY bytes, full frames, and pixels and validate cursor progression. The tests impose no timing thresholds. See [the latency protocol](bench/README.md#interactive-and-frame-latency) for dependencies, statistics, and limits.
+Run `./check.sh --coverage --reference --frames` to add nine optional tests with Neovim, Pango, and Cairo. They compare incremental painting with a fresh canvas, check color conversion, and exercise repeated input through both engines. The tests verify cached decoding against the uncached decoder, including changes in glyph length and viewport width, truncated headers and payloads, and invalid UTF-8. Live trials compare PTY bytes, full frames, and pixels and validate cursor progression. The tests impose no timing thresholds. See [the latency protocol](bench/README.md#interactive-and-frame-latency) for dependencies, statistics, and limits.
 
 ## Million-session endurance run
 
