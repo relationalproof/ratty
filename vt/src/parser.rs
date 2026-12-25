@@ -910,7 +910,7 @@ impl Terminal {
                 self.history.clear();
                 if self.primary.is_none() {
                     self.history_added = None;
-                    self.spare.clear();
+                    self.grid.spare.clear();
                 }
             }
             b'n' if args[0] == 6 && i == 0 => return self.report_position(false),

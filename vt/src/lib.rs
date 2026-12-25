@@ -134,6 +134,7 @@ struct Grid {
     continued: bool,
     rows: Vec<Row>,
     first: usize,
+    spare: Vec<SpareRow>,
 }
 
 impl Grid {
@@ -142,6 +143,7 @@ impl Grid {
             rows: vec![Row::new(cols, Color::Default); rows as usize],
             continued: false,
             first: 0,
+            spare: Vec::new(),
         }
     }
 
@@ -232,7 +234,6 @@ pub struct Terminal {
     history: VecDeque<Row>,
     budget: HistoryBudget,
     history_added: Option<usize>,
-    spare: Vec<SpareRow>,
     dirty: Vec<bool>,
 }
 
@@ -301,7 +302,6 @@ impl Terminal {
             rows,
             budget,
             history_added: None,
-            spare: Vec::new(),
             cursor: Cursor {
                 x: 0,
                 y: 0,
@@ -539,7 +539,7 @@ impl Terminal {
                 let capacity = limit as u64;
                 assert!(page > 0 && page <= capacity);
                 let (remaining, spare) = wrap::recycle_page(capacity, page);
-                self.spare.extend(
+                self.grid.spare.extend(
                     self.history.drain(..spare as usize).map(|row| SpareRow { row, blank: false }),
                 );
                 let last = self.history.pop_front().unwrap();
@@ -547,7 +547,7 @@ impl Terminal {
                 debug_assert_eq!(self.history.len() + 1, remaining as usize);
                 last
             } else {
-                self.spare.pop().map(|s| s.row).unwrap_or_else(|| Row::new(self.cols, Color::Default))
+                self.grid.spare.pop().map(|s| s.row).unwrap_or_else(|| Row::new(self.cols, Color::Default))
             };
             wrap::archive_row(&mut self.history, row, replacement);
             if let Some(count) = &mut self.history_added {

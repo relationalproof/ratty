@@ -688,7 +688,7 @@ fn paged_history_prunes_chronologically_and_survives_reset() {
     assert_eq!(t.history().len(), 2);
     assert_eq!(t.history()[0].cells[0].text, "G");
     t.feed(b"\x1b[3J");
-    assert!(t.history().is_empty() && t.spare.is_empty());
+    assert!(t.history().is_empty() && t.grid.spare.is_empty());
     t.feed(b"\x1bc\n\n\n\n\n");
     assert_eq!(t.history().len(), 2);
     let mut t = Terminal::with_history_pages(2, 1, 1, 3).unwrap();
@@ -987,7 +987,7 @@ fn full_pages_recycle_rows_without_reordering_the_retained_suffix() {
             t.feed(&[b'\r', b'\n', ch]);
             let actual: Vec<_> = t.history().iter().map(|r| r.cells[0].text.as_bytes()[0]).collect();
             assert_eq!(actual, expected);
-            assert_eq!(t.history.len() + t.spare.len(), ((ch - b'B') as usize).min(5));
+            assert_eq!(t.history.len() + t.grid.spare.len(), ((ch - b'B') as usize).min(5));
         }
     }
 }
@@ -1139,7 +1139,7 @@ fn height_eviction_preserves_the_hidden_primary_suffix() {
     hidden.feed(b"a\r\nb\r\nc\r\nd\r\ne\r\nf\x1b[?1049h");
     assert!(hidden.resize(4, 2));
     hidden.feed(b"\x1b[?1049l");
-    assert!(hidden.spare.is_empty());
+    assert!(hidden.grid.spare.is_empty());
     assert_eq!(hidden.logical_text(), "d\ne\nf");
 }
 
@@ -1165,7 +1165,7 @@ fn height_shrink_matches_page_eviction_across_both_buffers() {
                 }
                 assert!(t.resize(2, height as u16));
                 assert_eq!(t.grid.continued, continued);
-                assert!(t.spare.len() + t.history().len() <= 5);
+                assert!(t.grid.spare.len() + t.history().len() <= 5);
                 assert_eq!(t.history().len(), expected.len() - height);
                 assert!(t.history().iter().chain(t.viewport()).eq(expected.iter()));
             }
@@ -1174,36 +1174,89 @@ fn height_shrink_matches_page_eviction_across_both_buffers() {
 }
 
 #[test]
+fn screens_without_history_reuse_clean_rows_and_release_old_widths() {
+    for alt in [false, true] {
+        let mut t = Terminal::new(8, 6, if alt { 10 } else { 0 }).unwrap();
+        if alt {
+            t.feed(b"primary\x1b[?1049h\x1b[H");
+        }
+        t.feed(b"\x1b[31mold\r\ntext\r\nkeep\r\nhere\x1b[42m\x1b[J");
+        let prior = t.grid[0].cells.storage.codes.as_ptr();
+        assert_eq!(t.grid[0].cells[0].text, "o");
+        assert!(t.resize(8, 2));
+        assert_eq!(t.plain_text(), "keep\nhere");
+        assert!(t.history().is_empty());
+        assert_eq!(t.grid.spare.len(), 4);
+        assert!(t.grid.spare.iter().all(|s| s.blank && !s.row.wrapped
+            && s.row.cells.is_plain_blank() && s.row.cells.compact_snapshot().is_some()));
+        let bytes = t.snapshot().unwrap();
+        let mut restored = Terminal::restore(&bytes).unwrap();
+        assert!(restored.grid.spare.is_empty());
+        assert!(restored.resize(8, 6));
+        assert!(t.resize(8, 6));
+        assert_eq!(t.snapshot().unwrap(), restored.snapshot().unwrap());
+        assert!(t.viewport()[2..].iter().any(|r| r.cells.storage.codes.as_ptr() == prior));
+        assert!(t.resize(8, 2));
+        assert!(t.resize(7, 2));
+        assert!(t.grid.spare.is_empty());
+        if alt {
+            t.feed(b"\x1b[?1049l");
+            assert!(t.plain_text().starts_with("primary"));
+        }
+    }
+}
+
+#[test]
+fn resize_pool_limits_rows_and_code_capacity_on_both_screens() {
+    for (width, cached) in [(8, 64), (512, 32), (16385, 0)] {
+        let height = if width > 512 { 3 } else { 80 };
+        let mut t = Terminal::new(width, height, 0).unwrap();
+        t.feed(b"\x1b[?47h");
+        assert!(t.resize(width, 1));
+        assert_eq!(t.grid.spare.len(), cached);
+        t.feed(b"\x1b[?47l");
+        assert_eq!(t.grid.spare.len(), cached);
+        assert!(t.resize(width, height));
+        assert!(t.grid.spare.is_empty());
+    }
+    let mut t = Terminal::new(400, 5, 0).unwrap();
+    t.feed(b"a\r\nb\r\nc\r\nd\r\ne");
+    assert!(t.resize(8, 5));
+    assert!(t.resize(8, 1));
+    assert!(t.grid.spare.is_empty());
+}
+
+#[test]
 fn height_cycles_reuse_only_unneeded_history_capacity() {
     let mut t = Terminal::with_history_pages(8, 6, 3, 1).unwrap();
     t.feed(b"header\x1b[42m\x1b[J");
     assert!(t.resize(8, 2));
-    assert_eq!(t.spare.len(), 3);
-    let recycled = t.spare.last().unwrap().row.cells.storage.codes.as_ptr();
+    assert_eq!(t.grid.spare.len(), 3);
+    let recycled = t.grid.spare.last().unwrap().row.cells.storage.codes.as_ptr();
     assert!(t.resize(8, 6));
     assert_eq!(t.grid[2].cells.storage.codes.as_ptr(), recycled);
-    assert!(t.spare.is_empty());
+    assert!(t.grid.spare.is_empty());
     assert!(t.viewport()[2..].iter().all(|row| row.cells.is_plain_blank() && !row.wrapped));
     assert!(t.resize(8, 2));
     assert!(t.resize(6, 2));
-    assert!(t.spare.is_empty());
+    assert!(t.grid.spare.is_empty());
     t.feed(b"\r\n1\r\n2\r\n3\r\n4");
     assert!(t.resize(6, 1));
-    assert!(t.history.len() + t.spare.len() <= 3);
+    assert!(t.history.len() + t.grid.spare.len() <= 3);
 }
 
 #[test]
 fn height_growth_resets_evicted_rows_and_reuses_trimmed_blanks() {
     let mut t = Terminal::with_history_pages(8, 2, 4, 4).unwrap();
     t.feed(b"A\r\nB\r\nC\r\nD\r\nE\r\nF\r\nG");
-    assert_eq!(t.spare.len(), 3);
-    assert!(t.spare.iter().all(|slot| !slot.blank));
+    assert_eq!(t.grid.spare.len(), 3);
+    assert!(t.grid.spare.iter().all(|slot| !slot.blank));
     // Moving the cursor off the last row grows below it, leaving history in place.
     t.feed(b"\x1b[H");
     assert!(t.resize(8, 6));
     assert_eq!(t.plain_text(), "F\nG\n\n\n\n");
     assert!(t.resize(8, 2));
-    assert!(t.spare.iter().all(|slot| slot.blank));
+    assert!(t.grid.spare.iter().all(|slot| slot.blank));
     assert!(t.resize(8, 5));
     assert!(t.viewport()[2..].iter().all(|r| r.cells.is_plain_blank() && !r.wrapped));
 }

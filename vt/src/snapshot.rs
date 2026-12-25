@@ -400,6 +400,7 @@ impl<'a> Reader<'a> {
             continued,
             rows: viewport,
             first: 0,
+            spare: Vec::new(),
         };
         Some(Screen {
             pen,
@@ -908,7 +909,6 @@ impl Reader<'_> {
             primary,
             inactive_alt,
             history_added: None,
-            spare: Vec::new(),
         })
     }
 }

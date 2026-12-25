@@ -88,6 +88,34 @@ fn adjust(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
     c.pending = pending;
 }
 
+// A screen without history can reuse at most 64 rows and 16,384
+// compact codes. Release expanded annotations and old style tables here.
+// A width reduction may have left a larger backing allocation behind.
+fn recycled_blank(mut row: Row, trimmed: bool) -> Option<SpareRow> {
+    let storage = &mut row.cells.storage;
+    if storage.codes.capacity() > storage.codes.len() {
+        return None;
+    }
+    if !trimmed || !storage.palette.is_empty() || storage.expanded.get().is_some() {
+        row.cells.reset(Color::Default);
+        row.wrapped = false;
+    }
+    row.cells.storage.palette = Vec::new();
+    Some(SpareRow { row, blank: true })
+}
+
+fn shrink_without_history(grid: &mut Grid, cols: u16, retained: usize, moved: usize) {
+    let pool = &mut grid.spare;
+    let capacity = 64.min(16384 / cols as usize);
+    let free = capacity - pool.len();
+    pool.extend(grid.rows.drain(retained..).take(free).filter_map(|row| recycled_blank(row, true)));
+    if moved != 0 {
+        grid.continued = grid.rows[moved - 1].wrapped;
+        let free = capacity - pool.len();
+        pool.extend(grid.rows.drain(..moved).take(free).filter_map(|row| recycled_blank(row, false)));
+    }
+}
+
 // A height change only moves the boundary between history and the viewport.
 // Keep the existing row allocations and visit only the rows that move.
 fn change_height(
@@ -96,7 +124,6 @@ fn change_height(
     cursor: &mut Cursor,
     saved: Option<&mut Cursor>,
     size: Size,
-    spare: Option<&mut Vec<SpareRow>>,
 ) {
     let rows = size.rows as usize;
     let old_rows = grid.rows.len();
@@ -115,47 +142,43 @@ fn change_height(
         }
         let moved = retained - rows;
         first += moved;
-        // Share the existing scroll pool. Cache only trimmed rows and never
-        // reserve more slots than the unused part of the history budget.
-        if let Some(pool) = spare.filter(|pool| retained < old_rows || !pool.is_empty()) {
+        if size.limit == 0 {
+            shrink_without_history(grid, size.cols, retained, moved);
+        } else if retained < old_rows || !grid.spare.is_empty() {
+            // A screen with scrollback shares its unused history budget.
+            let pool = &mut grid.spare;
             let available = size.limit.saturating_sub(first);
             pool.truncate(available);
             let reuse = (old_rows - retained).min(available - pool.len());
             if reuse != 0 {
                 pool.extend(grid.rows.drain(old_rows - reuse..).map(|row| {
-                    let blank = row.cells.storage.palette.is_empty() && row.cells.storage.expanded.get().is_none();
+                    let blank = row.cells.storage.palette.is_empty()
+                        && row.cells.storage.expanded.get().is_none();
                     SpareRow { row, blank }
                 }));
             }
-        }
-        if retained < old_rows {
             grid.rows.truncate(retained);
         }
-        if moved != 0 {
-            if size.limit == 0 {
-                grid.continued = grid.rows[moved - 1].wrapped;
-                grid.rows.drain(..moved);
-            } else {
-                // Evict whole pages before inserting rows. A large shrink can
-                // discard the entire old history and part of the viewport.
-                if first > size.limit {
-                    let drop = (first - size.limit).div_ceil(size.page) * size.page;
-                    assert!(drop <= first);
-                    let (retired, skipped) =
-                        wrap::height_eviction(previous as u64, moved as u64, drop as u64);
-                    let skip = skipped as usize;
-                    grid.continued = if skip == 0 {
-                        history[drop - 1].wrapped
-                    } else {
-                        grid.rows[skip - 1].wrapped
-                    };
-                    let count = retired as usize;
-                    assert!(count <= history.len());
-                    wrap::evict_rows(history, count);
-                    history.extend(grid.rows.drain(..moved).skip(skip));
+        if moved != 0 && size.limit != 0 {
+            // Evict whole pages before inserting rows. A large shrink can
+            // discard the entire old history and part of the viewport.
+            if first > size.limit {
+                let drop = (first - size.limit).div_ceil(size.page) * size.page;
+                assert!(drop <= first);
+                let (retired, skipped) =
+                    wrap::height_eviction(previous as u64, moved as u64, drop as u64);
+                let skip = skipped as usize;
+                grid.continued = if skip == 0 {
+                    history[drop - 1].wrapped
                 } else {
-                    history.extend(grid.rows.drain(..moved));
-                }
+                    grid.rows[skip - 1].wrapped
+                };
+                let count = retired as usize;
+                assert!(count <= history.len());
+                wrap::evict_rows(history, count);
+                history.extend(grid.rows.drain(..moved).skip(skip));
+            } else {
+                history.extend(grid.rows.drain(..moved));
             }
         }
     } else {
@@ -172,7 +195,8 @@ fn change_height(
             grid.rows.splice(..0, history.drain(first..));
         }
         if pull < rows - old_rows {
-            if let Some(pool) = spare {
+            if !grid.spare.is_empty() {
+                let pool = &mut grid.spare;
                 let count = pool.len().min(rows - grid.rows.len());
                 grid.rows.extend(pool.drain(pool.len() - count..).rev().map(|slot| {
                     let mut row = slot.row;
@@ -208,11 +232,11 @@ fn rebuild(
     keep_saved: bool,
     size: Size,
     reflow: bool,
-    spare: Option<&mut Vec<SpareRow>>,
 ) {
     if grid.rows[0].cells.width() == size.cols as usize {
-        change_height(grid, history, cursor, keep_saved.then_some(saved), size, spare);
+        change_height(grid, history, cursor, keep_saved.then_some(saved), size);
     } else {
+        grid.spare.clear();
         change_width(grid, history, cursor, saved, size, reflow);
     }
 }
@@ -535,7 +559,6 @@ impl Terminal {
                     true,
                     Size { limit: 0, ..size },
                     false,
-                    None,
                 );
             }
             if let Some(primary) = &mut self.primary {
@@ -548,7 +571,6 @@ impl Terminal {
                     true,
                     size,
                     primary.autowrap,
-                    None,
                 );
                 // DECSET 1049 restores the original physical cursor, clamped
                 // to the new viewport, even though primary text reflows.
@@ -567,7 +589,6 @@ impl Terminal {
                 self.saved_valid,
                 active,
                 !alt && self.autowrap,
-                (!alt).then_some(&mut self.spare),
             );
             if !self.saved_valid {
                 self.saved.x = 0;
@@ -575,9 +596,6 @@ impl Terminal {
                 self.saved.pending = false;
             }
             self.budget = budget;
-            if cols != self.cols || alt {
-                self.spare.clear();
-            }
             if cols != self.cols {
                 self.tabs = (0..cols).map(|x| x % 8 == 0).collect();
             }
