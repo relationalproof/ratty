@@ -987,3 +987,78 @@ fn clipping_preserves_exact_boundaries() {
     assert_eq!(placement_end(4294967294, 2), 4294967295);
     assert_eq!(placement_end(8, 3), 11);
 }
+
+/// Locate the first visible row in a reflow stream before eviction.
+#[total]
+pub fn reflow_top(total: u64, height: u64) -> u64
+    ensures offset { result ≡ total - height }
+    ensures coverage { result + min total height ≡ total }
+    ensures short { total ≤ height → result ≡ 0 }
+{
+    if total > height { total - height } else { 0 }
+}
+
+/// Count wrap flags starting one row above the viewport when retained.
+#[total]
+pub fn reflow_skip(top: u64, first: u64) -> u64
+    ensures exact { result ≡ top - (first + 1) }
+    ensures retained { first < top → first + result + 1 ≡ top }
+    ensures evicted { top ≤ first → result ≡ 0 }
+{
+    if first < top { top - first - 1 } else { 0 }
+}
+
+/// Shift an all-ones word right to include the final damaged bit.
+#[total]
+pub fn damage_shift(bit: u16) -> u16
+    ensures safe { result < 64 }
+    ensures inclusive { bit < 64 → result + bit + 1 ≡ 64 }
+    ensures saturated { 63 ≤ bit → result ≡ 0 }
+{
+    if bit < 63 { 63 - bit } else { 0 }
+}
+
+/// Version zero is reserved. A reader accepts versions through its ceiling.
+#[total]
+pub fn snapshot_supported(version: u16, ceiling: u16) -> bool
+    ensures accepts { result ≡ true ↔ 0 < version × version ≤ ceiling }
+    ensures zero { version ≡ 0 → result ≡ false }
+{
+    version > 0 && version <= ceiling
+}
+
+/// A snapshot byte string includes its four-byte length field. Test the
+/// complete size without adding untrusted lengths in machine arithmetic.
+#[total]
+pub fn snapshot_fits(used: u64, payload: u64, limit: u64) -> bool
+    ensures fits { result ≡ true ↔ used + 4 + payload ≤ limit }
+    ensures rejected { result ≡ false → limit < used + 4 + payload }
+{
+    if used > limit { false } else {
+        let left = limit - used;
+        left >= 4 && payload <= left - 4
+    }
+}
+
+#[test]
+fn retained_wraps_and_inclusive_masks() {
+    assert_eq!(reflow_top(40, 16), 24);
+    assert_eq!(reflow_top(3, 10), 0);
+    assert_eq!(reflow_skip(24, 9), 14);
+    assert_eq!(reflow_skip(8, 9), 0);
+    assert_eq!(reflow_skip(u64::MAX, u64::MAX), 0);
+    assert_eq!(damage_shift(63), 0);
+    assert_eq!(damage_shift(64), 0);
+    assert_eq!(damage_shift(0), 63);
+}
+
+#[test]
+fn snapshot_negotiation_and_payload_bounds() {
+    assert!(!snapshot_supported(0, 5));
+    assert!(snapshot_supported(5, 5));
+    assert!(!snapshot_supported(5, 4));
+    assert!(snapshot_fits(6, 12, 22));
+    assert!(!snapshot_fits(6, 12, 21));
+    assert!(!snapshot_fits(u64::MAX, 0, u64::MAX));
+    assert!(!snapshot_fits(1, u64::MAX, u64::MAX));
+}
