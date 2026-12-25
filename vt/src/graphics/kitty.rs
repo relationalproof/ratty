@@ -338,6 +338,20 @@ impl Bank {
 
     fn place(&mut self, t: &mut Terminal, id: u32, mut c: Command) -> Result<()> {
         let image = self.image(id).ok_or(MISSING)?;
+        // Clamp once at insertion. Later metric changes affect the size
+        // calculation but cannot recover a discarded offset.
+        if let Some((width, height, _)) = t.metrics {
+            for (key, value) in &mut c.0 {
+                let size = match *key {
+                    b'X' => width,
+                    b'Y' => height,
+                    _ => continue,
+                };
+                if size != 0 {
+                    *value = wrap::placement_offset(*value as u32, size.min(65535)) as i64;
+                }
+            }
+        }
         let draw = super::layout(t, image.bitmap(), &c);
         let virtual_image = c.get(b'U') == 1;
         let relative = c.get(b'P') != 0;

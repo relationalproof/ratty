@@ -1,4 +1,5 @@
 """Compare terminal behavior with independent libghostty-vt helpers."""
+from itertools import product
 import json
 import re
 import struct
@@ -16,6 +17,33 @@ def event(tag, payload):
 
 
 class Oracles(unittest.TestCase):
+    def test_kitty_metric_transitions(self):
+        from test_graphics import image, packet
+
+        axes = [(1, 3), (1, 2), ("", "c=2"), ("", "r=3"),
+                ("", "X=2,Y=3", "X=12,Y=18"), ("", "C=1"), (False, True)]
+        checked = 0
+        with session("ratty") as a, session("ghostty") as b:
+            for w, h, cols, rows, offset, move, known in product(*axes):
+                command = ",".join(filter(bool, [f"a=T,i=7,t=d,s={w},v={h}", cols, rows, offset, move]))
+                with self.subTest(command=command, known=known):
+                    for engine in (a, b):
+                        engine.restart(0, 1)
+                        image(engine, 0)
+                    if known:
+                        self.assertEqual(a((96, 26, 2, 2))[2], b((96, 26, 2, 2))[2])
+                    self.assertEqual(a(b"abc")[2], b(b"abc")[2])
+                    upload = packet(command, b"RGBA" * (w * h))
+                    for step in (upload, (96, 26, 8, 16), (96, 26, 1, 1), (96, 26, 20, 25)):
+                        self.assertEqual(a(step)[2], b(step)[2], step)
+                        a(b"V", host_input=True)
+                        expected = image(b, 7)
+                        self.assertIsNotNone(expected)
+                        self.assertTrue(expected[3])
+                        self.assertEqual(image(a, 7), expected, step)
+                        checked += 1
+        self.assertEqual(checked, 768)
+
     def test_kitty_split_terminators(self):
         from test_graphics import image, packet
 

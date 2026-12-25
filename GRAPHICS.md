@@ -7,11 +7,13 @@ Ratty starts with graphics disabled. Choose one mode per terminal. Switching mod
 
 With the built-in decoder, a direct Kitty command takes effect on the ESC byte of the terminating ESC `\` pair. This includes replies, scrolling, and placement changes. A snapshot taken after that ESC records the result. The final backslash completes the terminator without repeating the command. Raw packet delivery and transfers from external media still wait for the backslash.
 
-For placement comparisons, set the cell dimensions with `resize_with_pixels` first. Without pixel metrics Ratty assumes one pixel per cell axis. The reference can report zero visible area in this state.
+Send both cell dimensions with `resize_with_pixels` before placing Kitty graphics when possible. Without dimensions, Ratty stores the image and anchor. A placement with both `c` and `r` reserves those cells and can move the cursor immediately. Natural-size and single-axis requests occupy zero cells until the host supplies metrics. The first size report resolves the pixel geometry without moving the cursor again. Sixel keeps its one-pixel fallback.
+
+Kitty offsets are limited to the last pixel of each known cell axis at insertion. A later resize preserves those stored offsets and limits their contribution to the new extents. Snapshots retain the stored offsets. A placement can be visible in cell coordinates while its pixel extent is empty. The CPU compositor skips empty rectangles.
 
 ## Paint a red cell
 
-The following example transmits one RGB pixel and scales it over an 8 × 16 cell. The terminal uses the most recent pixel metrics, or one pixel per axis if none are available.
+The following example transmits one RGB pixel and scales it over an 8 × 16 cell.
 
 ```rust
 use ratty_vt::Terminal;

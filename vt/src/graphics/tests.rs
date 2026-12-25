@@ -148,6 +148,50 @@ fn restore(t: &mut Terminal) {
 }
 
 #[test]
+fn kitty_defers_inferred_cells_until_both_metrics_are_known() {
+    for size in ["", ",c=2", ",r=2"] {
+        let mut t = Terminal::new(8, 4, 4).unwrap();
+        t.set_image_limit(1024);
+        t.feed(b"abc");
+        send(&mut t, &format!("a=T,i=1,f=24,s=1,v=1,X=9,Y=2{size};/wAA"));
+        assert_eq!((t.cursor().x, t.cursor().y), (3, 0));
+        restore(&mut t);
+        let d = t.placements().remove(0);
+        assert_eq!((d.columns, d.rows, d.visible), (0, 0, false));
+        assert_eq!((d.offset_x, d.offset_y), (9, 2));
+        let expected = if size.is_empty() { (1, 1) } else { (0, 0) };
+        assert_eq!((d.width, d.height), expected);
+        assert!(t.resize_with_pixels(8, 4, 8, 0));
+        assert!(!t.placements()[0].visible);
+        assert!(t.resize_with_pixels(8, 4, 8, 16));
+        let d = t.placements().remove(0);
+        assert!(d.visible);
+        assert_eq!((d.offset_x, d.offset_y), (9, 2));
+        assert_eq!((d.col, d.row), (3, 0));
+        assert_eq!((t.cursor().x, t.cursor().y), (3, 0));
+    }
+}
+
+#[test]
+fn explicit_kitty_cells_move_the_cursor_before_pixels_are_known() {
+    let mut t = Terminal::new(8, 4, 4).unwrap();
+    t.set_image_limit(1024);
+    t.resize(8, 4);
+    send(&mut t, "a=T,i=1,f=24,s=1,v=1,c=2,r=3;/wAA");
+    restore(&mut t);
+    assert_eq!((t.cursor().x, t.cursor().y), (2, 2));
+    let d = t.placements().remove(0);
+    assert_eq!((d.columns, d.rows, d.visible), (2, 3, true));
+    assert_eq!((d.width, d.height), (0, 0));
+    let mut pixels = [0; 4];
+    assert!(t.paint_images(1, 1, &mut pixels, -1..=1));
+    assert_eq!(pixels, [0; 4]);
+    assert!(t.resize_with_pixels(8, 4, 8, 16));
+    assert!(t.paint_images(1, 1, &mut pixels, -1..=1));
+    assert_eq!(pixels, [255, 0, 0, 255]);
+}
+
+#[test]
 fn kitty_chunks_restore_and_composite() {
     let mut t = term(1024);
     send(&mut t, "a=T,i=2,p=7,z=-5,s=2,v=1,f=24,m=1;/wAA");
@@ -902,7 +946,7 @@ fn shared_pins_survive_a_changed_middle_layer() {
 }
 
 #[test]
-fn placement_offsets_follow_cell_metrics_after_restore() {
+fn placement_offsets_keep_the_initial_clamp_after_restore() {
     let mut t = term(128);
     send(&mut t, "a=T,i=7,C=1,X=3,Y=4,c=2,r=1,s=1,v=1;AQIDBA==");
     let d = &t.placements()[0];
@@ -910,7 +954,10 @@ fn placement_offsets_follow_cell_metrics_after_restore() {
     restore(&mut t);
     assert!(t.resize_with_pixels(8, 4, 8, 16));
     let d = &t.placements()[0];
-    assert_eq!((d.offset_x, d.offset_y, d.width, d.height), (3, 4, 13, 12));
+    assert_eq!((d.offset_x, d.offset_y, d.width, d.height), (1, 1, 15, 15));
+    assert!(t.resize_with_pixels(8, 4, 1, 1));
+    let d = &t.placements()[0];
+    assert_eq!((d.offset_x, d.offset_y, d.width, d.height), (1, 1, 2, 1));
 }
 
 #[test]

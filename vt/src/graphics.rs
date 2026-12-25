@@ -144,6 +144,9 @@ fn scaled(pixels: u32, numerator: u32, denominator: u32) -> u32 {
 }
 
 fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Draw {
+    // An empty placement command comes from Sixel, which keeps its
+    // one-pixel fallback. Kitty needs both axes to infer a cell span.
+    let measured = c.0.is_empty() || matches!(t.metrics, Some((1.., 1.., _)));
     let (cw, ch) = metrics(t);
     // Decode the placement once per draw. Walking backward preserves
     // Command::get's first-match behavior for a restored command.
@@ -155,8 +158,8 @@ fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Draw {
             b'y' => d.source_y = n.min(img.height),
             b'w' => d.source_width = n,
             b'h' => d.source_height = n,
-            b'X' => d.offset_x = wrap::placement_offset(n, cw),
-            b'Y' => d.offset_y = wrap::placement_offset(n, ch),
+            b'X' => d.offset_x = n,
+            b'Y' => d.offset_y = n,
             b'c' => d.columns = n,
             b'r' => d.rows = n,
             b'U' => d.virtual_image = n == 1,
@@ -175,8 +178,22 @@ fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Draw {
     } else {
         wrap::source_span(d.source_height, img.height - d.source_y)
     };
-    d.width = d.columns.saturating_mul(cw).saturating_sub(d.offset_x);
-    d.height = d.rows.saturating_mul(ch).saturating_sub(d.offset_y);
+    if !measured {
+        if d.columns == 0 && d.rows == 0 {
+            d.width = d.source_width;
+            d.height = d.source_height;
+        } else if d.columns == 0 || d.rows == 0 {
+            d.columns = 0;
+            d.rows = 0;
+        }
+        return d;
+    }
+    // Stored offsets survive changes to the cell size. Only the offsets
+    // used to compute the new extents need to fit the current cell.
+    let x = wrap::placement_offset(d.offset_x, cw);
+    let y = wrap::placement_offset(d.offset_y, ch);
+    d.width = d.columns.saturating_mul(cw).saturating_sub(x);
+    d.height = d.rows.saturating_mul(ch).saturating_sub(y);
     if d.columns == 0 || d.rows == 0 {
         if d.columns == 0 && d.rows == 0 {
             d.width = d.source_width;
@@ -186,8 +203,8 @@ fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Draw {
         } else {
             d.height = scaled(d.width, d.source_height, d.source_width);
         }
-        d.columns = d.width.saturating_add(d.offset_x).div_ceil(cw);
-        d.rows = d.height.saturating_add(d.offset_y).div_ceil(ch);
+        d.columns = d.width.saturating_add(x).div_ceil(cw);
+        d.rows = d.height.saturating_add(y).div_ceil(ch);
     }
     d
 }
@@ -291,8 +308,10 @@ impl Bank {
             if let Some((x, y)) = location {
                 d.col = x;
                 d.row = y;
-                d.visible = d.width > 0
-                    && d.height > 0
+                // An explicit cell rectangle can be on screen before it
+                // has a pixel extent. The compositor skips empty bounds.
+                d.visible = d.columns > 0
+                    && d.rows > 0
                     && x < t.cols as i32
                     && y < t.rows as i32
                     && x.saturating_add_unsigned(d.columns) > 0
