@@ -9,13 +9,21 @@ const Terminal = await loadRatty(bytes);
 assert.throws(() => new Terminal(65537, 2), RangeError);
 assert.throws(() => new Terminal(0, 1), /status 1/);
 assert.throws(() => Terminal.restore(new Uint8Array()), /status/);
-for (const v of [1, 2, 3, 4, 5]) {
+assert.equal(Terminal.readerVersion, 6);
+for (const v of [1, 2, 3, 4, 5, 6]) {
   const data = readFileSync("tests/fixtures/terminal-v" + v + ".bin");
   const t = Terminal.restore(data);
   assert.deepEqual(t.snapshot(data.length), new Uint8Array(data));
   assert.throws(() => t.snapshot(data.length - 1), /status 3/);
-  assert.equal(t.feed(Uint8Array.of(0x95, 0x8c)), 2);
-  assert.equal(t.text(), v === 3 ? "\n ab界" : "ab界\n");
+  if (v === 6) {
+    assert.throws(() => t.snapshot(data.length, 5), /status 2/);
+    assert.equal(t.feed("b"), 1);
+    assert.equal(t.text(), "ab\nbb");
+    assert.equal(t.snapshot(65536, 1)[8], 1);
+  } else {
+    assert.equal(t.feed(Uint8Array.of(0x95, 0x8c)), 2);
+    assert.equal(t.text(), v === 3 ? "\n ab界" : "ab界\n");
+  }
   if (v === 4) {
     assert.equal(t.tick(10), true);
     assert.equal(t.tick(10), false);
@@ -62,7 +70,6 @@ assert.equal(tile.pixels[0], 255);
 console.log("WebAssembly migration, backpressure, and compressed RGBA updates passed");
 
 assert.equal(Terminal.abiVersion, 1);
-assert.equal(Terminal.readerVersion, 5);
 const s = new Terminal(8, 2, 2);
 assert.deepEqual(s.dirtyRows(), [0, 1]);
 assert.deepEqual(s.dirtyRows(), []);

@@ -61,3 +61,19 @@ with Terminal.restore(result.stdout) as target:
     if target.text() != "ab界\n" or target.state().placements != 2:
         raise SystemExit("Placement or split input changed across hosts")
 print("Native to Wasm to native placements passed")
+
+with Terminal(8, 2, 4) as source:
+    source.feed(b"ab\x1b[2;1H\x1b[2")
+    state = source.snapshot(65536)
+    if source.state().snapshot_version != 6:
+        raise SystemExit("Expected a displaced repeat register")
+    source.feed(b"b\x1b[1;1H\x1b[")
+    expected = source.snapshot(65536)
+result = subprocess.run(["node", "wasm/exchange.mjs"], input=state, stdout=subprocess.PIPE, check=True)
+if result.stdout != expected:
+    raise SystemExit("Displaced repeat state changed in Wasm")
+with Terminal.restore(result.stdout) as target:
+    target.feed(b"2b")
+    if target.text() != "bb\nbb":
+        raise SystemExit("Repeat source changed across hosts")
+print("Native to Wasm to native repeat register passed")
