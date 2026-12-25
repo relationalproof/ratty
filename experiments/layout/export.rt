@@ -48,7 +48,10 @@ fn main() {
                  "next_placement", "placement_rank", "trim_floor",
                  "height_boundary", "spare_slots", "reflow_advance",
                  "damage_span", "placement_end", "reflow_top", "reflow_skip",
-                 "damage_shift", "snapshot_supported", "snapshot_fits"] {
+                 "damage_shift", "snapshot_supported", "snapshot_fits",
+                 "history_fits", "pool_reuse", "reflow_capacity", "reflow_floor",
+                 "snapshot_limit", "snapshot_margins", "snapshot_frame", "queue_fits",
+                 "repeat_source", "restore_wrap"] {
         let id = ItemId::root("wrap").child(name);
         let x86 = x86_body(&object, id);
         let arm = aarch64_baseline::lower::compile_units(&units, limits, id, b"ratty-leaf").unwrap();

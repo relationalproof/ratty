@@ -44,6 +44,21 @@ class Layout(unittest.TestCase):
                    ctypes.c_bool)
         self.check("snapshot_fits", 64, 3, lambda used, size, cap: used + 4 + size <= cap,
                    ctypes.c_bool)
+        self.check("history_fits", 64, 3, lambda lines, rows, capacity: lines + rows <= capacity,
+                   ctypes.c_bool)
+        self.check("pool_reuse", 64, 3, lambda ready, present, target: min(ready, max(0, target - present)))
+        self.check("reflow_capacity", 64, 3, lambda n, history, rows: min(n, history + rows))
+        self.check("reflow_floor", 64, 3, max)
+        self.check("snapshot_limit", 64, 1, lambda n: min(n, 128 << 20))
+        self.check("snapshot_margins", 16, 3, lambda top, bottom, rows: top <= bottom < rows,
+                   ctypes.c_bool)
+        self.check("snapshot_frame", 64, 2, lambda i, n: i < n <= 1024,
+                   ctypes.c_bool)
+        self.check("queue_fits", 64, 2, lambda used, added: used + added <= 256,
+                   ctypes.c_bool)
+        self.check("repeat_source", 16, 2, lambda x, pending: x + bool(pending), ctypes.c_uint32)
+        self.check("restore_wrap", 16, 3, lambda x, cols, pending: bool(pending) and x + 1 == cols,
+                   ctypes.c_bool)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 

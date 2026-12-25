@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 35 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 45 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -65,6 +65,26 @@ unsafe extern "C" {
     pub safe fn snapshot_supported(version: u16, ceiling: u16) -> bool;
     #[link_name = "ratty_layout_snapshot_fits"]
     pub safe fn snapshot_fits(used: u64, payload: u64, limit: u64) -> bool;
+    #[link_name = "ratty_layout_history_fits"]
+    pub safe fn history_fits(lines: u64, rows: u64, capacity: u64) -> bool;
+    #[link_name = "ratty_layout_pool_reuse"]
+    pub safe fn pool_reuse(ready: u64, present: u64, target: u64) -> u64;
+    #[link_name = "ratty_layout_reflow_capacity"]
+    pub safe fn reflow_capacity(source: u64, history: u64, rows: u64) -> u64;
+    #[link_name = "ratty_layout_reflow_floor"]
+    pub safe fn reflow_floor(emitted: u64, height: u64, extent: u64) -> u64;
+    #[link_name = "ratty_layout_snapshot_limit"]
+    pub safe fn snapshot_limit(requested: u64) -> u64;
+    #[link_name = "ratty_layout_snapshot_margins"]
+    pub safe fn snapshot_margins(top: u16, bottom: u16, rows: u16) -> bool;
+    #[link_name = "ratty_layout_snapshot_frame"]
+    pub safe fn snapshot_frame(index: u64, count: u64) -> bool;
+    #[link_name = "ratty_layout_queue_fits"]
+    pub safe fn queue_fits(used: u64, added: u64) -> bool;
+    #[link_name = "ratty_layout_repeat_source"]
+    pub safe fn repeat_source(x: u16, pending: u16) -> u32;
+    #[link_name = "ratty_layout_restore_wrap"]
+    pub safe fn restore_wrap(x: u16, cols: u16, pending: u16) -> bool;
     #[link_name = "ratty_layout_trim_floor"]
     pub safe fn trim_floor(rows: u16, cursor: u16) -> u32;
     #[link_name = "ratty_layout_next_placement"]

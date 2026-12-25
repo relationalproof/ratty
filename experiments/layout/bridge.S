@@ -190,6 +190,36 @@ BODY("snapshot_supported.bin")
 ENTRY snapshot_fits
 BODY("snapshot_fits.bin")
 
+ENTRY history_fits
+BODY("history_fits.bin")
+
+ENTRY pool_reuse
+BODY("pool_reuse.bin")
+
+ENTRY reflow_capacity
+BODY("reflow_capacity.bin")
+
+ENTRY reflow_floor
+BODY("reflow_floor.bin")
+
+ENTRY snapshot_limit
+BODY("snapshot_limit.bin")
+
+ENTRY snapshot_margins
+BODY("snapshot_margins.bin")
+
+ENTRY snapshot_frame
+BODY("snapshot_frame.bin")
+
+ENTRY queue_fits
+BODY("queue_fits.bin")
+
+ENTRY repeat_source
+BODY("repeat_source.bin")
+
+ENTRY restore_wrap
+BODY("restore_wrap.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 

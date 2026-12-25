@@ -54,6 +54,16 @@ int main(void) {
   assert(ratty_layout_snapshot_supported(5, 5));
   assert(!ratty_layout_snapshot_fits(UINT64_MAX, 1, UINT64_MAX));
   assert(ratty_layout_snapshot_fits(2, 7, 13));
+  assert(!ratty_layout_history_fits(UINT64_MAX, 1, UINT64_MAX));
+  assert(ratty_layout_pool_reuse(8, 3, 6) == 3);
+  assert(ratty_layout_reflow_capacity(8, UINT64_MAX, 2) == 8);
+  assert(ratty_layout_reflow_floor(10, 11, 9) == 11);
+  assert(ratty_layout_snapshot_limit(UINT64_MAX) == 134217728);
+  assert(!ratty_layout_snapshot_margins(1, 6, 6));
+  assert(ratty_layout_snapshot_frame(1023, 1024));
+  assert(!ratty_layout_queue_fits(255, 2));
+  assert(ratty_layout_repeat_source(UINT16_MAX, 1) == 65536);
+  assert(ratty_layout_restore_wrap(17, 18, 1));
   assert(ratty_layout_trim_floor(1, UINT16_MAX) == 65536);
   assert(ratty_layout_trim_floor(19, 0) == 19);
   assert(ratty_layout_next_placement(UINT32_MAX) == 0);
