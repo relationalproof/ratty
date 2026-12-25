@@ -24,6 +24,20 @@ for (const v of [1, 2, 3, 4, 5]) {
   t.close();
   assert.throws(() => t.text(), /closed/);
 }
+const early = new Terminal(8, 3);
+early.imageLimit(4096);
+early.feed("\x1b_Ga=T,i=7,s=1,v=1;/wAA/w==\x1b\\");
+assert.deepEqual(early.paint(1, 1), new Uint8Array(4));
+const resumed = Terminal.restore(early.snapshot(65536));
+early.close();
+assert.deepEqual(resumed.repaint(1, 1)[0].pixels, new Uint8Array(4));
+resumed.resize(8, 3, 8, 16);
+assert.deepEqual(resumed.repaint(1, 1)[0].pixels, Uint8Array.of(255, 0, 0, 255));
+assert.deepEqual(resumed.repaint(1, 1), []);
+resumed.feed("X");
+assert.equal(resumed.text(), "X\n\n");
+resumed.close();
+
 const t = new Terminal(10, 4);
 assert.equal(t.feed("\x07".repeat(300)), 256);
 assert.equal(t.events().length, 256);

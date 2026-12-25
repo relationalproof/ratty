@@ -37,6 +37,12 @@ def cases():
         prefix = b"x\r\n" * 9 + f"\x1b[?{mode}h\x1b[Halt".encode()
         yield f"hidden-{mode}", 1, prefix, b"more", f"\x1b[?{mode}l\x1b[6n".encode()
 
+    # The destination receives the placement without pixel metrics.
+    # Check the same cursor and pending query after a second handoff.
+    for name, options in [("natural", ""), ("columns", ",c=2"), ("rectangle", ",c=2,r=2")]:
+        cmd = f"\x1b_Ga=T,i=7,s=1,v=1,X=3,Y=4{options};/wAA/w==\x1b\\".encode()
+        yield f"deferred-{name}", 2, b"ab" + cmd, b"Z\x1b[", b"6n"
+
 
 def same(name, actual, expected):
     if actual != expected:

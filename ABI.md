@@ -55,7 +55,7 @@ The [hybrid builds](CROSS.md#hybrid-abi-1-libraries) embed 27 Rattle layout oper
 
 ## Windows x86-64 preview
 
-The [Windows build](abi/windows.sh) cross-compiles the same VT sources on Linux with rustc, MinGW-w64, and the locked Rust inflater used by WebAssembly. It preserves panic unwinding for the ABI error boundary. The [RattleNative executables](CROSS.md) use a separate toolchain. The pinned Rattle linker produces executables and can import foreign functions. The [experimental layout DLL](CROSS.md#experimental-layout-libraries) exports 25 operations and has no terminal handles.
+The [Windows build](abi/windows.sh) cross-compiles the same VT sources on Linux with rustc, MinGW-w64, and the locked Rust inflater used by WebAssembly. It preserves panic unwinding for the ABI error boundary. The [RattleNative executables](CROSS.md) use a separate toolchain. The pinned Rattle linker produces executables and can import foreign functions. The [experimental layout DLL](CROSS.md#experimental-layout-libraries) exports 28 operations and has no terminal handles.
 
 After `./tools/bootstrap.sh --coverage-only`, install `gcc-mingw-w64-x86-64` and `llvm` on Ubuntu. Use the same Rust version as above.
 

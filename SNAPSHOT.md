@@ -2,6 +2,8 @@
 
 A snapshot captures one Ratty terminal between API calls. A host can pause at any consumed byte boundary, including inside UTF-8, CSI, OSC, or DCS. Save the unread suffix separately if `feed` returned a short count. Use a single writer while recording the image and input offset.
 
+Starting with v0.23.0, natural-size Kitty placements wait for cell dimensions before painting. The snapshot retains the image and its position. Supply cell dimensions on both hosts before comparing pixels across releases. A new placement stores offsets clamped to the cell dimensions known at insertion. Older writers could store larger offsets.
+
 Starting with v0.22.0, an OSC terminated by ESC dispatches at that byte. A checkpoint before the final backslash can already contain the resulting event. A v0.21.0 checkpoint at the same position retains a pending OSC instead. Restoration preserves the writer's decision. Feed only the unread suffix and drain events normally to avoid duplicate requests.
 
 ```rust

@@ -3,6 +3,20 @@ from ratty import Terminal, pty_replies
 
 
 class Sessions(unittest.TestCase):
+    def test_deferred_kitty_pixels(self):
+        with Terminal(8, 3) as term:
+            term.image_limit(4096)
+            term.feed(b"\x1b_Ga=T,i=7,s=1,v=1;/wAA/w==\x1b\\")
+            self.assertEqual(term.paint(1, 1), bytes(4))
+            checkpoint = term.snapshot(65536)
+        with Terminal.restore(checkpoint) as term:
+            self.assertEqual(term.repaint(1, 1).pixels, bytes(4))
+            term.resize(8, 3, 8, 16)
+            self.assertEqual(term.repaint(1, 1).pixels, b"\xff\0\0\xff")
+            self.assertFalse(term.repaint(1, 1).damage)
+            term.feed(b"X")
+            self.assertEqual(term.text(), "X\n\n")
+
     def test_resume(self):
         with Terminal(8, 2) as term:
             self.assertEqual(term.feed(b"ab\x1b[6n\xe7"), 7)
