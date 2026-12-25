@@ -686,6 +686,11 @@ impl Terminal {
     fn csi(&mut self, op: u8) {
         let data = &self.parser.payload;
         match op {
+            // A standalone SGR reset needs no parameter buffer or cursor work.
+            b'm' if data.is_empty() || data == b"0" => {
+                self.style = super::Style::plain();
+                return;
+            }
             b'm' if data.starts_with(b">") => {
                 self.input.modify_other = data == b">4;2";
                 return;

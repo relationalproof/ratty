@@ -3500,3 +3500,21 @@ fn wide_run_reports_only_the_committed_repeat_source() {
     t.feed("\r甲乙丙\r\n\x1b[2b".as_bytes());
     assert_eq!(t.plain_text(), "甲乙丙\n丙丙");
 }
+
+#[test]
+fn standalone_sgr_reset_preserves_pending_wrap_and_repeat() {
+    for reset in [b"\x1b[m".as_slice(), b"\x1b[0m", b"\x1b[0;0m"] {
+        for split in 0..=reset.len() {
+            let mut t = Terminal::new(3, 2, 0).unwrap();
+            t.feed(b"\x1b[1;4:3;38;5;4;48;5;2;58;5;6mabc");
+            assert_ne!(t.style, Style::plain());
+            t.feed(&reset[..split]);
+            t.feed(&reset[split..]);
+            assert_eq!(t.style, Style::plain());
+            assert!(t.cursor.pending);
+            t.feed(b"\x1b[2b");
+            assert_eq!(t.plain_text(), "abc\ncc");
+            assert_eq!(t.viewport()[1].cells[1].style, Style::plain());
+        }
+    }
+}
