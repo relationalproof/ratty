@@ -51,7 +51,7 @@ Choose one implementation per process. The Linux variants share the ABI 1 SONAME
 
 ## Hybrid layout preview
 
-The [hybrid builds](CROSS.md#hybrid-abi-1-libraries) embed 45 Rattle layout operations in the rustc ABI 1 implementation on Linux x86-64, Windows x86-64, and Apple Silicon. Use the existing header and link commands for the target platform. The layout symbols stay private. Each archive includes the matching Rattle notices. Choose one variant per process and keep its handles local to that library.
+The [hybrid builds](CROSS.md#hybrid-abi-1-libraries) embed 55 Rattle layout operations in the rustc ABI 1 implementation on Linux x86-64, Windows x86-64, and Apple Silicon. Use the existing header and link commands for the target platform. The layout symbols stay private. Each archive includes the matching Rattle notices. Choose one variant per process and keep its handles local to that library.
 
 ## Windows x86-64 preview
 

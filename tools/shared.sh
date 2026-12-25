@@ -63,7 +63,9 @@ if [[ -n ${hybrid_object:-} ]]; then
         reflow_advance damage_span placement_end \
         reflow_top reflow_skip damage_shift snapshot_supported snapshot_fits \
         history_fits pool_reuse reflow_capacity reflow_floor snapshot_limit \
-        snapshot_margins snapshot_frame queue_fits repeat_source restore_wrap; do
+        snapshot_margins snapshot_frame queue_fits repeat_source restore_wrap \
+        triple_scalar hangul_index repeat_scalar snapshot_field snapshot_footer \
+        snapshot_columns snapshot_style reflow_free reflow_inline reflow_target; do
         grep -q "ratty_layout_${name}$" "$out/undefined"
     done
     flags+=(-C "link-arg=$hybrid_object")

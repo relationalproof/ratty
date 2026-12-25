@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 45 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 55 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -85,6 +85,26 @@ unsafe extern "C" {
     pub safe fn repeat_source(x: u16, pending: u16) -> u32;
     #[link_name = "ratty_layout_restore_wrap"]
     pub safe fn restore_wrap(x: u16, cols: u16, pending: u16) -> bool;
+    #[link_name = "ratty_layout_triple_scalar"]
+    pub safe fn triple_scalar(cp: u32) -> bool;
+    #[link_name = "ratty_layout_hangul_index"]
+    pub safe fn hangul_index(cp: u32) -> u32;
+    #[link_name = "ratty_layout_repeat_scalar"]
+    pub safe fn repeat_scalar(cp: u32) -> bool;
+    #[link_name = "ratty_layout_snapshot_field"]
+    pub safe fn snapshot_field(len: u64, limit: u64, unread: u64) -> bool;
+    #[link_name = "ratty_layout_snapshot_footer"]
+    pub safe fn snapshot_footer(body: u64, limit: u64) -> bool;
+    #[link_name = "ratty_layout_snapshot_columns"]
+    pub safe fn snapshot_columns(left: u16, right: u16, cols: u16) -> bool;
+    #[link_name = "ratty_layout_snapshot_style"]
+    pub safe fn snapshot_style(flags: u16, underline: u16) -> bool;
+    #[link_name = "ratty_layout_reflow_free"]
+    pub safe fn reflow_free(cols: u16, offset: u16) -> u16;
+    #[link_name = "ratty_layout_reflow_inline"]
+    pub safe fn reflow_inline(offset: u16, extent: u16, cols: u16) -> bool;
+    #[link_name = "ratty_layout_reflow_target"]
+    pub safe fn reflow_target(row: u32, spare: u32) -> u64;
     #[link_name = "ratty_layout_trim_floor"]
     pub safe fn trim_floor(rows: u16, cursor: u16) -> u32;
     #[link_name = "ratty_layout_next_placement"]

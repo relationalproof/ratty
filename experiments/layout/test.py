@@ -59,6 +59,23 @@ class Layout(unittest.TestCase):
         self.check("repeat_source", 16, 2, lambda x, pending: x + bool(pending), ctypes.c_uint32)
         self.check("restore_wrap", 16, 3, lambda x, cols, pending: bool(pending) and x + 1 == cols,
                    ctypes.c_bool)
+        self.check("triple_scalar", 32, 1, lambda cp: 0x800 <= cp < 0xd800 or 0xe000 <= cp <= 0xffff,
+                   ctypes.c_bool)
+        self.check("hangul_index", 32, 1, lambda cp: cp - 0xabff if 0xac00 <= cp <= 0xd7a3 else 0)
+        self.check("repeat_scalar", 32, 1, lambda cp: 32 <= cp < 127 or 160 <= cp < 0xd800 or 0xe000 <= cp <= 0x10ffff,
+                   ctypes.c_bool)
+        self.check("snapshot_field", 64, 3, lambda n, limit, unread: n <= min(limit, unread),
+                   ctypes.c_bool)
+        self.check("snapshot_footer", 64, 2, lambda body, limit: body + 8 <= limit,
+                   ctypes.c_bool)
+        self.check("snapshot_columns", 16, 3, lambda a, b, cols: a <= b < cols and (cols == 1 or a != b),
+                   ctypes.c_bool)
+        self.check("snapshot_style", 16, 2, lambda flags, line: flags < 512 and line <= 5,
+                   ctypes.c_bool)
+        self.check("reflow_free", 16, 2, lambda cols, x: max(0, cols - x))
+        self.check("reflow_inline", 16, 3, lambda x, end, cols: x == 0 and end <= cols,
+                   ctypes.c_bool)
+        self.check("reflow_target", 32, 2, lambda row, spare: row + spare + 1, ctypes.c_uint64)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 

@@ -12,7 +12,9 @@ for name in clamp_cursor reflow_span resize_row image_budget clipped_span histor
     reflow_advance damage_span placement_end \
     reflow_top reflow_skip damage_shift snapshot_supported snapshot_fits \
     history_fits pool_reuse reflow_capacity reflow_floor snapshot_limit \
-    snapshot_margins snapshot_frame queue_fits repeat_source restore_wrap; do
+    snapshot_margins snapshot_frame queue_fits repeat_source restore_wrap \
+    triple_scalar hangul_index repeat_scalar snapshot_field snapshot_footer \
+    snapshot_columns snapshot_style reflow_free reflow_inline reflow_target; do
     exports+=("/export:ratty_layout_$name")
     cp "$name.x86" "$name.bin"
 done

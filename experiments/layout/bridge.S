@@ -220,6 +220,36 @@ BODY("repeat_source.bin")
 ENTRY restore_wrap
 BODY("restore_wrap.bin")
 
+ENTRY triple_scalar
+BODY("triple_scalar.bin")
+
+ENTRY hangul_index
+BODY("hangul_index.bin")
+
+ENTRY repeat_scalar
+BODY("repeat_scalar.bin")
+
+ENTRY snapshot_field
+BODY("snapshot_field.bin")
+
+ENTRY snapshot_footer
+BODY("snapshot_footer.bin")
+
+ENTRY snapshot_columns
+BODY("snapshot_columns.bin")
+
+ENTRY snapshot_style
+BODY("snapshot_style.bin")
+
+ENTRY reflow_free
+BODY("reflow_free.bin")
+
+ENTRY reflow_inline
+BODY("reflow_inline.bin")
+
+ENTRY reflow_target
+BODY("reflow_target.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 
