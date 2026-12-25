@@ -97,6 +97,7 @@ jobs:
             ratty/build/graphics*.json
             ratty/build/sixel.json
             ratty/build/inventory.json
+            ratty/build/behavior.json
             ratty/build/endurance.json
             ratty/build/fuzz/**/*.json
           if-no-files-found: warn

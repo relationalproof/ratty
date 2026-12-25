@@ -17,6 +17,27 @@ class TestProbes(unittest.TestCase):
                         b"\x1b[3;1Hnext\r\nrow", b"\x1bc", b"reset"]:
                 self.assertEqual(a(raw)[2], b(raw)[2], raw)
 
+    def test_behavior_review(self):
+        import behavior
+        import json
+        from unittest.mock import patch
+
+        baseline = json.loads(behavior.BASELINE.read_text())
+        matrix = (behavior.ROOT / "COMPATIBILITY.md").read_text()
+        features = baseline["features"]
+        self.assertEqual(behavior.check_matrix(features, matrix), baseline["excluded"])
+        for bad in (matrix.replace("Legacy keyboard", "Unknown"), matrix + matrix,
+                    matrix.replace("| 2/2 |", "| 1/2 |")):
+            with self.assertRaises(ValueError):
+                behavior.check_matrix(features, bad)
+        trace = next(t for t in behavior.cases() if t[1] == behavior.GAP)
+        with patch.object(behavior, "observe", return_value=b"same"):
+            with self.assertRaisesRegex(ValueError, "Recheck"):
+                behavior.replay(*trace)
+        with patch.object(behavior, "observe", side_effect=[b"left", b"right"]):
+            with self.assertRaisesRegex(ValueError, "step 1"):
+                behavior.replay(*trace)
+
     def test_resize_pools(self):
         import resize_pools
 

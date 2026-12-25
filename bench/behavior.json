@@ -1,0 +1,390 @@
+{
+  "reference": "libghostty-vt 1.0.0",
+  "chunks": [
+    1,
+    7,
+    16384
+  ],
+  "excluded": {
+    "Layout and IME": "host",
+    "Clipboard policy": "host",
+    "Display, fonts, and processes": "host",
+    "Live PTY": "bench/test_tui.py",
+    "Sixel": "bench/test_sixel.py"
+  },
+  "feature_count": 21,
+  "traces": 46,
+  "checkpoints": 477,
+  "matched": 45,
+  "features": {
+    "Legacy keyboard": [
+      {
+        "name": "control-letter",
+        "steps": 1,
+        "matched": true,
+        "sha256": "e5d3e9d0aa6f89692cde8873e77959068fab1bc5a92ff845c0aaadec8c72a665"
+      },
+      {
+        "name": "committed-text",
+        "steps": 1,
+        "matched": true,
+        "sha256": "cd4290a4e54cc5ed341637b4eb186bae9caa717c89f411f97e785cbbdd2d70a6"
+      }
+    ],
+    "VT keyboard modes": [
+      {
+        "name": "application-cursor",
+        "steps": 3,
+        "matched": true,
+        "sha256": "4e0b32f953dbdd6d1dddf348c58fb0aa2e3b46b2d9a8874ee95d8a641c20db00"
+      },
+      {
+        "name": "application-keypad",
+        "steps": 4,
+        "matched": true,
+        "sha256": "66444fc63b9f2a051c46e2f1a7a6fd00c21b03f9c0bb4fba9a326e59c368aad2"
+      }
+    ],
+    "Kitty keyboard": [
+      {
+        "name": "repeat-release",
+        "steps": 4,
+        "matched": true,
+        "sha256": "fd50f83a31d7212d6985647f1be43098f749b602d0ed214ad9edc9beb085b747"
+      },
+      {
+        "name": "keyboard-stack",
+        "steps": 4,
+        "matched": true,
+        "sha256": "c7f6bd65f75c4cc6e9f7f70cd51347ccad40c656910033e2a6f3a0c69b4ef58e"
+      }
+    ],
+    "Mouse tracking": [
+      {
+        "name": "drag",
+        "steps": 6,
+        "matched": true,
+        "sha256": "5673e3541181d2b7bc4ba35cd80b7ec91d46261bb51cfc9a13523671af6f37b2"
+      },
+      {
+        "name": "motion-cache",
+        "steps": 7,
+        "matched": true,
+        "sha256": "00fe638d1d4d58c3894012be863dccd8245b52544a3b53f83b64fe80fe04e81b"
+      }
+    ],
+    "Mouse wire format": [
+      {
+        "name": "mouse-1005",
+        "steps": 4,
+        "matched": true,
+        "sha256": "6a5afc13856372a1e2734e1112760fbd921e2bd582c5b64b88f03b6e74ca92b1"
+      },
+      {
+        "name": "mouse-1006",
+        "steps": 4,
+        "matched": true,
+        "sha256": "054ec82b868679848940017039dea52bc8ba4ca65c616a04b36e534e8270c59e"
+      },
+      {
+        "name": "mouse-1015",
+        "steps": 4,
+        "matched": true,
+        "sha256": "9756ec9622b17cb0d4efbc2191d7dcc7f1207b04d397268693e0c34652144dbd"
+      },
+      {
+        "name": "mouse-1016",
+        "steps": 4,
+        "matched": true,
+        "sha256": "77a9b7499cb5daa983321176e1369af0debff7f208de481787969ea3a412a118"
+      }
+    ],
+    "Alternate scroll": [
+      {
+        "name": "scroll-h",
+        "steps": 3,
+        "matched": true,
+        "sha256": "af38cd97cb80c996b090d9a7640577080d18046eb842ff9748b9c8e6cbdb6b2c"
+      },
+      {
+        "name": "scroll-l",
+        "steps": 3,
+        "matched": true,
+        "sha256": "a380194447fafa3e44e8700b47d266796cfad8096d8a911960f8aec8b277da74"
+      }
+    ],
+    "Paste and focus": [
+      {
+        "name": "paste",
+        "steps": 3,
+        "matched": true,
+        "sha256": "299e08a291fdf21259872ce5fd2b59197ae2862baa42317bbdb54cade8805dff"
+      },
+      {
+        "name": "focus",
+        "steps": 5,
+        "matched": true,
+        "sha256": "055d4e869fb0506d5d569cb6134120638a417e2101dac9e16228cf749007dc08"
+      }
+    ],
+    "Grid, cursor, editing, and SGR": [
+      {
+        "name": "insert-delete",
+        "steps": 3,
+        "matched": true,
+        "sha256": "c820575753f9ae3bc8032f2e6d7f80e5b524d1809612c235c2d660174c27aa1f"
+      },
+      {
+        "name": "styled-erase",
+        "steps": 2,
+        "matched": true,
+        "sha256": "b8f592604141dd18248090d9d0e8f89845974efc41aed38d837e4b5ce969a507"
+      }
+    ],
+    "Screen switching": [
+      {
+        "name": "hidden-47",
+        "steps": 7,
+        "matched": true,
+        "sha256": "a4043245eb09b62975d8b72499df1ae5dfe12c698f1c7aef73e62e8f697ae78d"
+      },
+      {
+        "name": "hidden-1047",
+        "steps": 7,
+        "matched": true,
+        "sha256": "a4043245eb09b62975d8b72499df1ae5dfe12c698f1c7aef73e62e8f697ae78d"
+      },
+      {
+        "name": "hidden-1049",
+        "steps": 7,
+        "matched": true,
+        "sha256": "9e4358445d6934411527125a302148fc3f7ce8d740f909b0a6d8d9bfb38a5aab"
+      }
+    ],
+    "Resize and history": [
+      {
+        "name": "wide-reflow",
+        "steps": 4,
+        "matched": true,
+        "sha256": "43d479da388294408d5abae6f37a57c339456f2a2c45f645b7b98e3bf099b400"
+      },
+      {
+        "name": "history-pull",
+        "steps": 4,
+        "matched": true,
+        "sha256": "dbf089e564d680b1e0afd2714cd0ad80b9b04030518e4ca7f92accf562c1d5ae"
+      }
+    ],
+    "Unicode": [
+      {
+        "name": "emoji-join",
+        "steps": 3,
+        "matched": true,
+        "sha256": "ba5c5fbd776fac0f83dd6afdab4335d78c3843c15d120a34ef5e994bab7ee018"
+      },
+      {
+        "name": "late-selector",
+        "steps": 3,
+        "matched": true,
+        "sha256": "e3ae5e0034b401c6526c15b97149478222c66b9449be9c7a77039dac778706ac"
+      }
+    ],
+    "Device and mode reports": [
+      {
+        "name": "device",
+        "steps": 3,
+        "matched": true,
+        "sha256": "f518bda4c104729927a9ccaa2257c5066a071d05e746ff41eeec506ba4036816"
+      },
+      {
+        "name": "window",
+        "steps": 2,
+        "matched": true,
+        "sha256": "eed4a9ae0342cce71b9ace84cc29e7f4a77f191f1b8ddc366b80c97d969ae60d"
+      }
+    ],
+    "ANSI and DEC transitions": [
+      {
+        "name": "insert-mode",
+        "steps": 2,
+        "matched": true,
+        "sha256": "036fb3bae69f0b6dcc8bb95dc65fc0467954de0e51f4ae0374199f23ecd47963"
+      },
+      {
+        "name": "origin",
+        "steps": 3,
+        "matched": true,
+        "sha256": "f017579f5563a94ac81465513382548ed52fddfe0b5eb76355be3c7c5da3d8db"
+      }
+    ],
+    "OSC 8 and OSC 133": [
+      {
+        "name": "link",
+        "steps": 4,
+        "matched": true,
+        "sha256": "ac4a952baabc3325982705db8fd72821476fb2ba5567202712fa9a8b261e6fee"
+      },
+      {
+        "name": "prompt",
+        "steps": 6,
+        "matched": true,
+        "sha256": "2bdbe4fd449290aabcd775f4ac5c136023a15a5e12e7d82b7366e831fd9a2fe6"
+      }
+    ],
+    "OSC 52": [
+      {
+        "name": "clipboard-write",
+        "steps": 1,
+        "matched": true,
+        "sha256": "0e40317f1047c7061c0f7618771491a1cd483fa3eb97e6757d0cd9d481c9e89b"
+      },
+      {
+        "name": "clipboard-read",
+        "steps": 2,
+        "matched": true,
+        "sha256": "cea21c51cd986151e61dad595d25b5aff5480b13aaead9085ef1290a3bce9c0d"
+      }
+    ],
+    "Text extraction and selection": [
+      {
+        "name": "selection-0",
+        "steps": 3,
+        "matched": true,
+        "sha256": "964f590c429987872b8ca0c0b627c851bde0323ae461af7b09d76c9c72120f25"
+      },
+      {
+        "name": "selection-1",
+        "steps": 3,
+        "matched": true,
+        "sha256": "398987b5c3ef60b6cf7bf752cbb9498592813d91545491488b0f7ed0f2758654"
+      }
+    ],
+    "Search": [
+      {
+        "name": "search-wrap",
+        "steps": 3,
+        "matched": true,
+        "sha256": "b95bff289882f0aedca45395c9806c501895c71e1b713fa574e3a54f58ddff6c"
+      },
+      {
+        "name": "search-history",
+        "steps": 4,
+        "matched": true,
+        "sha256": "322301effcf8b812fe1242469e1e0f5827cf9ca5dedcca806f898ccfa5431ee8"
+      }
+    ],
+    "Control strings": [
+      {
+        "name": "split-title",
+        "steps": 2,
+        "matched": true,
+        "sha256": "3135e33d1c9f715d8c096d554acd1d47d27d6fe1c10d32da7fd87973241924fb"
+      },
+      {
+        "name": "title-to-csi",
+        "steps": 2,
+        "matched": true,
+        "sha256": "5470bc5b0d5116903c6a8ad212f5cff03a1e2b5bd35eb4894081934533f31e59"
+      },
+      {
+        "name": "request-status",
+        "steps": 2,
+        "matched": true,
+        "sha256": "84263d4b7b08783d09bc1bdca7eb1e0e7afabaa00e5927abefebd7f3ef6b4295"
+      }
+    ],
+    "Session persistence": [
+      {
+        "name": "restore-scalar",
+        "steps": 4,
+        "matched": true,
+        "sha256": "401b307ccaea3e1822da21f1ffb1aa55553a6e7d0f70176c5108a06e11d3b458"
+      },
+      {
+        "name": "restore-color",
+        "steps": 4,
+        "matched": true,
+        "sha256": "c21d6a05f5dfebebdc8112c803a51a2bd7f41e6a0ebc1238f6ec6ad72a1a590c"
+      }
+    ],
+    "OSC 5522": [
+      {
+        "name": "clipboard-transfer",
+        "steps": 3,
+        "matched": true,
+        "sha256": "22a7f38e7fbd7c0a959a84bbbc63992a32a368b1a0bde204dccbe0c12be6ebd2"
+      },
+      {
+        "name": "clipboard-invalid",
+        "steps": 1,
+        "matched": true,
+        "sha256": "ef726ea81e97104ab991d74ac2a444031f295dfeeaaac87583ec96cb6b9fd0ed"
+      }
+    ],
+    "Kitty graphics": [
+      {
+        "name": "kitty-placement",
+        "steps": 3,
+        "matched": true,
+        "sha256": "9c020a314bb26697a654e8e05d03854539db37b782cc59846f55a61b4c996599"
+      },
+      {
+        "name": "kitty-before-metrics",
+        "steps": 2,
+        "matched": false,
+        "sha256": "df2c60c4bb77f91e6f4a7ad2dc216c832df777547315e807603c5c287e20f60d",
+        "difference": {
+          "step": 2,
+          "ratty": [
+            1,
+            1,
+            "52474241",
+            [
+              [
+                0,
+                0,
+                1,
+                1,
+                1,
+                0,
+                0,
+                1,
+                1,
+                0,
+                0,
+                1,
+                1,
+                0,
+                0
+              ]
+            ]
+          ],
+          "ghostty": [
+            1,
+            1,
+            "52474241",
+            [
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                0,
+                0,
+                1,
+                1,
+                0,
+                0
+              ]
+            ]
+          ]
+        }
+      }
+    ]
+  }
+}
