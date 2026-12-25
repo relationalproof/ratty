@@ -57,15 +57,34 @@ impl Parser {
 
 // A valid group has no high bits, no borrow when subtracting 32
 // per lane, and no high bits after adding one (which catches DEL).
+fn ascii_mask(bytes: &[u8]) -> u64 {
+    let word = u64::from_le_bytes(bytes[..8].try_into().unwrap());
+    let invalid = word | word.wrapping_sub(0x2020202020202020) | word.wrapping_add(0x0101010101010101);
+    invalid & 0x8080808080808080
+}
+
 fn ascii_len(bytes: &[u8]) -> usize {
     let mut i = 0;
+    // Check independent words together on long runs. Resolve a mixed
+    // block in byte order below to preserve the first control boundary.
+    while bytes.len() - i >= 32 {
+        let block = &bytes[i..i + 32];
+        let first = ascii_mask(block);
+        let mask = first | ascii_mask(&block[8..])
+            | ascii_mask(&block[16..]) | ascii_mask(&block[24..]);
+        if mask != 0 {
+            if first != 0 {
+                return i + first.trailing_zeros() as usize / 8;
+            }
+            i += 8;
+            break;
+        }
+        i += 32;
+    }
     while bytes.len() - i >= 8 {
-        let word = u64::from_le_bytes(bytes[i..i + 8].try_into().unwrap());
-        let invalid =
-            word | word.wrapping_sub(0x2020202020202020) | word.wrapping_add(0x0101010101010101);
+        let mask = ascii_mask(&bytes[i..]);
         // Carries and borrows can affect later lanes only. The first
         // high bit in little-endian order identifies the exact boundary.
-        let mask = invalid & 0x8080808080808080;
         if mask != 0 {
             return i + mask.trailing_zeros() as usize / 8;
         }
@@ -982,6 +1001,26 @@ fn ascii_prefix_stops_at_the_first_invalid_lane() {
             input[pos + 1] = 0xff;
             let expected = if (32..=126).contains(&b) { pos + 1 } else { pos };
             assert_eq!(ascii_len(&input), expected);
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn ascii_blocks_match_scalar_scanning_for_shifted_and_partial_slices() {
+    let mut input = [b' '; 143];
+    for offset in 0..8 {
+        for size in [0, 1, 7, 8, 15, 31, 32, 33, 63, 64, 65, 95, 96, 127, 128] {
+            let data = &mut input[offset..offset + size];
+            data.fill(b'~');
+            assert_eq!(ascii_len(data), size);
+            for i in 0..size {
+                for byte in [0, 13, 27, 31, 127, 128, 255] {
+                    data[i] = byte;
+                    assert_eq!(ascii_len(data), i);
+                }
+                data[i] = b' ';
+            }
         }
     }
 }
