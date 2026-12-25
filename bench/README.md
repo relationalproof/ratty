@@ -45,13 +45,17 @@ Omit `--cpu 4` to use the first CPU allowed by the current process. Ratty uses R
 
 ```sh
 python3 -B bench/behavior.py --case repeat-after-motion
+python3 -B bench/behavior.py --case restore-saved-wrap-policy
+python3 -B bench/behavior.py --case restore-saved-wrap-policy --ghostty-wrap
 python3 -B bench/behavior.py --case hidden-1049
 python3 -B bench/behavior.py --case kitty-before-metrics
 python3 -B bench/behavior.py --json build/behavior.json
 diff -u bench/behavior.json build/behavior.json
 ```
 
-The JSON records the number of steps before repeating the trace at different chunk sizes. Each digest covers both outputs at every step in chunk order, Ratty first, each prefixed with its byte length as a little-endian u32. Image observations use JSON with width, height, RGBA hex, and sorted placement records. The driver rejects duplicate names and identical step sequences. Only steps 5 and 6 of `restore-tab-wrap` must differ at each chunk size. The default reader preserves the pending wrap, as verified by [uninterrupted controls](test_migration.py). The separate `restore-tab-wrap-ghostty` case exercises the optional restore rule and must match. All REP cases must agree, including cursor movement, erasure, and migration. A change in either direction requires review. If both outputs change together, the digest check still fails until reviewed. A changed feature row or trace count also requires updating the matrix. Inspect the differing step and rerun the affected trace before replacing a baseline.
+The JSON records the number of steps before repeating the trace at different chunk sizes. Each digest covers both outputs at every step in chunk order, Ratty first, each prefixed with its byte length as a little-endian u32. Image observations use JSON with width, height, RGBA hex, and sorted placement records. The driver rejects duplicate names and identical step sequences. The driver runs each persistence trace twice with the same inputs. Only Ratty receives a different restore option. The reference always uses its own restore. The top-level totals use the default reader. The optional results reuse the traces without a restore. Their separate persistence digests and additional comparison count appear under `ghostty_restore`.
+
+The default reader must differ at steps 5 and 6 of `restore-tab-wrap` and step 4 of both `restore-saved-wrap-policy` and `restore-retained-wrap-policy`. [Uninterrupted controls](test_migration.py) check all three. The optional policy must match every step. The earlier `restore-tab-wrap-ghostty` command remains an alias for `--case restore-tab-wrap --ghostty-wrap`. All REP cases must agree, including cursor movement, erasure, and migration. A change in either direction requires review. If both outputs change together, the digest check still fails until reviewed. A changed feature row or trace count also requires updating the matrix. Inspect the differing step and rerun the affected trace before replacing a baseline.
 
 ## Focused performance checks
 

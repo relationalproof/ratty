@@ -40,6 +40,32 @@ class Migration(unittest.TestCase):
                 self.assertEqual(decode(frame, cols=18, rows=3)["cursor"], (1, 1, 1))
                 self.assertEqual(decode(other, cols=18, rows=3)["cursor"], (17, 0, 1))
 
+    def test_wrap_policies_against_uninterrupted_sessions(self):
+        from behavior import CHUNKS, Host, LIVE_WRAP_DIFFERENCES, cases, observe
+
+        for _, name, steps in cases():
+            if name not in LIVE_WRAP_DIFFERENCES:
+                continue
+            for chunk in CHUNKS:
+                with (self.subTest(case=name, chunk=chunk),
+                      session("ratty", 128, chunk=chunk) as live_a,
+                      session("ghostty", 128, chunk=chunk) as live_b,
+                      session("ratty", 128, chunk=chunk) as default,
+                      session("ratty", 128, chunk=chunk) as optional,
+                      session("ghostty", 128, chunk=chunk) as reference):
+                    reference(b"J", host_input=True)
+                    for i, step in enumerate(steps, 1):
+                        restored = observe(default, step)
+                        if step == Host(b"V"):
+                            request = Host(b"V\1")
+                        else:
+                            request = step
+                            self.assertEqual(observe(live_a, step), restored)
+                            self.assertEqual(observe(live_b, step), restored)
+                        expected = observe(reference, step)
+                        self.assertEqual(observe(optional, request), expected)
+                        self.assertEqual(restored != expected, i in LIVE_WRAP_DIFFERENCES[name])
+
     def test_resume(self):
         for prefix, suffix in [
             (b"ab\xe7", b"\x95\x8c"),

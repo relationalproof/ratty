@@ -51,6 +51,26 @@ class TestProbes(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "step 1"):
                 behavior.replay(*trace)
 
+    def test_policy_accounting(self):
+        import behavior
+        import json
+
+        baseline = json.loads(behavior.BASELINE.read_text())
+        primary = baseline["features"]["Session persistence"]
+        second = baseline["ghostty_restore"]
+        self.assertEqual([(t["name"], t["steps"]) for t in primary],
+                         [(t["name"], t["steps"]) for t in second["persistence"]])
+        self.assertEqual(second["extra_comparisons"], sum(t["steps"] for t in primary) * len(behavior.CHUNKS))
+        self.assertEqual(second["shared"] + len(primary), baseline["traces"])
+        self.assertEqual(second["matched"], baseline["traces"])
+        for first, other in zip(primary, second["persistence"], strict=True):
+            self.assertTrue(other["matched"])
+            self.assertEqual(first == other, first["name"] not in behavior.LIVE_WRAP_DIFFERENCES)
+        for name, raw in [("Session persistence", b"V\1"), ("Session persistence", b"J"),
+                          ("Search", b"V")]:
+            with self.assertRaisesRegex(ValueError, "policy-neutral"):
+                behavior.report([(name, "bad", [behavior.Host(raw)])], "")
+
     def test_repeat_after_motion(self):
         from behavior import CHUNKS, cases, observe
         from probes import decode, session

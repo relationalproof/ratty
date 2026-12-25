@@ -101,6 +101,10 @@ def cases():
     yield from persistence_cases()
     yield from viewport_cases()
     yield from interaction_cases()
+    yield from resize_and_mode_edges()
+    yield from input_round_trips()
+    yield from split_restores()
+    yield from unicode_boundaries()
 
 
 def input_transitions():
@@ -248,8 +252,6 @@ def host_transitions():
     yield persistence, "restore-pending-wrap", [(4, 3), b"abcd", restore, b"e\x1b[6n"]
     yield persistence, "restore-tab-wrap", [
         (18, 3), b"\x1b[17GAB\t", b"\x1b[I", b"\x1b[Z", restore, b"C\x1b[6n"]
-    yield persistence, "restore-tab-wrap-ghostty", [
-        (18, 3), b"\x1b[17GAB\t", b"\x1b[I", b"\x1b[Z", Host(b"V\1"), b"C\x1b[6n"]
     yield persistence, "restore-osc-escape", [b"\x1b]2;hello\x1b", restore, b"\\X"]
     yield persistence, "restore-dcs", [b"\x1b[32m\x1bP$q", restore, b"m\x1b\\"]
     yield persistence, "restore-keyboard", [
@@ -505,11 +507,11 @@ def persistence_cases():
     yield persist, "restore-active-keypad", [b"\x1b[?1035l\x1b=", restore, Host(key(81)), b"\x1b>"]
     yield persist, "restore-keyboard-pop", [
         b"\x1b[>31u\x1b[>1u", restore, b"\x1b[<u", Host(key(20, 1, "A", 97)), b"\x1b[?u"]
-    yield persist, "restore-right-edge-policy", [(5, 2), b"12345", Host(b"V\1"), b"X"]
+    yield persist, "restore-right-edge-policy", [(5, 2), b"12345", restore, b"X"]
     yield persist, "restore-saved-wrap-policy", [
-        (18, 3), b"\x1b[17GAB\x1b[Z\x1b7\r", Host(b"V\1"), b"\x1b8X"]
+        (18, 3), b"\x1b[17GAB\x1b[Z\x1b7\r", restore, b"\x1b8X"]
     yield persist, "restore-retained-wrap-policy", [
-        (18, 3), b"\x1b[17GAB\x1b[Z\x1b[?1049h\x1b[Halt", Host(b"V\1"), b"\x1b[?1049lX"]
+        (18, 3), b"\x1b[17GAB\x1b[Z\x1b[?1049h\x1b[Halt", restore, b"\x1b[?1049lX"]
 
 
 def viewport_cases():
@@ -594,6 +596,116 @@ def interaction_cases():
         (12, 3, 10, 21), Host(mouse(1, 3, 42, 28))]
 
 
+def unicode_boundaries():
+    # Exercise both ends of the Hangul arithmetic range and the boundaries
+    # of adjacent three-byte scalar ranges outside the surrogate block.
+    for name, sample in [
+        ("three-min", "\u0800"), ("pre-surrogate", "\ud7ff"), ("post-surrogate", "\ue000"),
+        ("hangul-first", "가"), ("hangul-first-trailing", "각"), ("hangul-last", "힣"),
+        ("hangul-jamo-leading", "\u1100가"), ("hangul-jamo-final", "가\u11a8"),
+        ("decomposed-hangul", "\u1100\u1161\u11a8"), ("hangul-extend", "갈\u0301"),
+        ("indic-conjunct", "क्ष"), ("combining-kana", "は\u3099"), ("keycap", "3\ufe0f\u20e3"),
+        ("flag-pair", "🇺🇸🇨🇦"), ("skin-tone", "👍🏽"), ("family", "👩\u200d👩\u200d👧"),
+    ]:
+        data = sample.encode()
+        yield "Unicode", "unicode-edge-" + name, [
+            (12, 3), b"\x1b[?2027hA", data[:1], data[1:], b"Z\x1b[6n"]
+    for name, sample in [
+        ("cjk-punct", "。"), ("fullwidth", "！"), ("katakana", "カ"), ("han", "字"),
+        ("han-ext-a", "㐀"), ("gl-space", "\u3000"), ("box", "─"), ("kana", "ん"),
+        ("hangul", "한"), ("currency", "€"), ("emoji", "🦀"), ("ideograph", "𠀀"),
+        ("replacement", "\ufffd"), ("supplementary", "𝄞"), ("private", "\ue001"), ("latin", "é"),
+    ]:
+        yield "Grid, cursor, editing, and SGR", "repeat-edge-" + name, [
+            (9, 3), "ab界".encode(), b"\r", sample.encode(), b"\x1b[2;1H\x1b[2b", b"\x1b[6n"]
+
+
+def split_restores():
+    restore = Host(b"V")
+    for name, prefix, suffix in [
+        ("hangul", "한".encode()[:2], "한".encode()[2:] + b"\x1b[b"),
+        ("leading-jamo", "\u1100".encode(), "\u1161\u11a8".encode()),
+        ("variation", "❤".encode(), "\ufe0f!".encode()),
+        ("long-scalar", b"\xf0\x9f\x98", b"\x80!"),
+        ("combining", b"e\xcc", b"\x81!"),
+        ("two-byte", b"\xc2", b"\xa3!"),
+        ("wide-repeat", "漢字\r\x1b[".encode(), b"2b"),
+        ("space-repeat", b"last \r\x1b[2", b"bZ"),
+        ("sgr-reset", b"\x1b[31mred\x1b[0", b"mnormal"),
+        ("sgr-colons", b"\x1b[4:3;58:2::1:", b"2:3mU"),
+        ("sgr-palette", b"\x1b[38;5;", b"123mX"),
+        ("sgr-empty", b"\x1b[7mV\x1b[", b"mN"),
+        ("ed-before", b"abc\r\ndef\x1b[1", b"JX"),
+        ("el-after", b"abcdef\x1b[2G\x1b[", b"KX"),
+        ("ech", b"abcdef\r\x1b[2", b"XX"),
+        ("ich", b"abc\r\x1b[2", b"@Z"),
+        ("dch", b"abc\r\x1b[2", b"PZ"),
+        ("scroll-up", b"a\r\nb\r\nc\x1b[", b"S"),
+        ("scroll-down", b"a\r\nb\r\nc\x1b[", b"T"),
+        ("status", b"\x1b[5", b"nQ"),
+        ("private-status", b"AB\x1b[?6", b"nQ"),
+        ("shape", b"\x1b[4 ", b"qQ"),
+        ("decrqm", b"\x1b[?25$", b"pQ"),
+        ("decrqss", b"\x1bP$qm\x1b", b"\\Q"),
+        ("title", b"\x1b]2;rat", b"ty\aQ"),
+        ("mouse", b"\x1b[?1000;100", b"6h\x1b[?1006$p"),
+        ("keyboard-push", b"\x1b[>3", b"1u\x1b[?u"),
+        ("origin", b"\x1b[2;4r\x1b[?6", b"h\x1b[H!"),
+        ("saved-style", b"\x1b[3mZ\x1b7\x1b[0m", b"\x1b8B"),
+        ("alternate", b"main\x1b[?1049hALT", b"\x1b[?1049l!"),
+        ("multi-tab", b"\x1b[3g\x1b[3G\x1bH\r", b"\t!"),
+        ("synchronized", b"\x1b[?2026hraw", b"\x1b[?2026l!"),
+    ]:
+        yield "Session persistence", "split-restore-" + name, [
+            (12, 4), b"\x1b[?2027h", prefix, restore, suffix, b"\x1b[6n"]
+
+
+def input_round_trips():
+    for name, code, mods, text, base in [
+        ("tab", 64, 1, "\t", 0), ("escape", 120, 4, "", 0),
+        ("return", 58, 2, "\r", 0), ("shift-letter", 20, 1, "A", 97),
+        ("ctrl-letter", 22, 2, "c", 99), ("alt-digit", 7, 4, "1", 49),
+        ("arrow", 78, 3, "", 0), ("keypad", 81, 0, "", 0),
+        ("space", 63, 2, " ", 32), ("non-latin", 20, 0, "λ", 97),
+        ("committed", 0, 0, "文字", 0), ("modifier", 60, 1, "", 0),
+    ]:
+        press, repeat, release = [Host(key(code, mods, text, base, a)) for a in (1, 2, 0)]
+        yield "Kitty keyboard", "input-cycle-" + name, [
+            press, b"\x1b[>31u", press, repeat, release, b"\x1b[<u", press]
+    for mode in (1005, 1006, 1015, 1016):
+        for name, x, y in [("origin", 0, 0), ("edge", 119, 79), ("outside", 121, 81)]:
+            yield "Mouse wire format", f"mouse-cycle-{mode}-{name}", [
+                (12, 4, 10, 20), f"\x1b[?1002;{mode}h".encode(), Host(mouse(0, 1, x, y)),
+                Host(mouse(2, 1, x + 1, y + 1, held=True)), Host(mouse(1, 1, x, y)),
+                f"\x1b[?{mode}l".encode(), Host(mouse(0, 1, x, y))]
+    for name, raw in [("empty", b""), ("lf", b"\n"), ("cr", b"\r"),
+                      ("nested", b"\x1b[200~a\x1b[201~"), ("null", b"a\0b"),
+                      ("unicode", "漢字\n🦀".encode()), ("del", b"ab\x7f"), ("tab", b"\ta\tb")]:
+        paste = Host(b"P" + raw)
+        yield "Paste and focus", "focus-paste-" + name, [
+            b"\x1b[?2004;1004h", Host(b"F\1"), paste, Host(b"F\0"), b"\x1b[?2004;1004l", paste]
+
+
+def resize_and_mode_edges():
+    for name, body in [
+        ("ascii", b"abc\r\n" * 20), ("full", b"abcdefgh" * 20),
+        ("wide", "ab界cd好".encode() * 12), ("pending", b"row\r\n" * 10 + b"12345678"),
+        ("color", b"\x1b[42mabc\x1b[0m\r\n" * 10),
+        ("combining", "e\u0301xy\r\n".encode() * 10),
+        ("trailing-space", b"ab    \r\n" * 10), ("hard", b"12345678\r\n" * 10),
+    ]:
+        yield "Resize and history", "vertical-cycle-" + name, [
+            (8, 4), body, (8, 2), (8, 8), (8, 4), b"!\x1b[6n"]
+        yield "Resize and history", "width-cycle-" + name, [
+            (8, 4), body, (6, 4), (12, 4), (8, 4), b"!\x1b[6n"]
+    for mode in (1, 6, 7, 25, 45, 47, 69, 1000, 1002, 1003, 1004, 1006, 1007, 1049, 2004, 2026, 2027):
+        prefix = f"\x1b[?{mode}".encode()
+        query = prefix + b"$p"
+        yield "ANSI and DEC transitions", f"mode-round-trip-{mode}", [
+            b"abc", prefix + b"h", query, prefix + b"s", prefix + b"l", query,
+            prefix + b"r", query, b"Z\x1b[6n"]
+
+
 def observe(engine, step):
     if isinstance(step, Host):
         return engine(step.request, host_input=True)[2]
@@ -606,12 +718,18 @@ def observe(engine, step):
     return engine(step)[2]
 
 
-def replay(feature, name, steps):
+# These checkpoints deliberately preserve the live engine's wrap state.
+# The reference clears it on restore, including on saved and hidden screens.
+LIVE_WRAP_DIFFERENCES = {
+    "restore-tab-wrap": (5, 6),
+    "restore-saved-wrap-policy": (4,),
+    "restore-retained-wrap-policy": (4,),
+}
+
+
+def replay(feature, name, steps, *, ghostty_wrap=False):
     digest = sha256()
-    # The reference drops a delayed wrap away from the right edge on restore.
-    # Keep both divergent observations in the digest and require the same
-    # positions at every chunk size. test_migration checks the live controls.
-    expected = {5, 6} if name == "restore-tab-wrap" else set()
+    expected = () if ghostty_wrap else LIVE_WRAP_DIFFERENCES.get(name, ())
     for chunk in CHUNKS:
         with session("ratty", 128, chunk=chunk) as a, session("ghostty", 128, chunk=chunk) as b:
             if feature == "Kitty graphics":
@@ -619,7 +737,10 @@ def replay(feature, name, steps):
             if feature == "Session persistence":
                 b(b"J", host_input=True)
             for i, step in enumerate(steps, 1):
-                left, right = observe(a, step), observe(b, step)
+                # Only Ratty receives the policy byte. The reference always
+                # uses its normal restore operation on its own snapshot.
+                request = Host(b"V\1") if ghostty_wrap and step == Host(b"V") else step
+                left, right = observe(a, request), observe(b, step)
                 if (left != right) != (i in expected):
                     raise ValueError(f"{name} changed at step {i}, chunk {chunk}")
                 for result in (left, right):
@@ -660,30 +781,52 @@ def report(traces, matrix):
     features = {}
     seen = set()
     sequences = set()
+    restored = []
     for feature, name, steps in traces:
         if not steps or name in seen or tuple(steps) in sequences:
             raise ValueError(f"Empty or duplicate trace {name}")
+        if Host(b"V\1") in steps or (Host(b"V") in steps) != (feature == "Session persistence"):
+            raise ValueError(f"Use a policy-neutral restore in Session persistence for {name}")
         seen.add(name)
         sequences.add(tuple(steps))
         features.setdefault(feature, []).append(replay(feature, name, steps))
+        if feature == "Session persistence":
+            restored.append(replay(feature, name, steps, ghostty_wrap=True))
     excluded = check_matrix(features, matrix)
+    # Non-restore traces have identical requests for both policies.
+    shared = [t for f, group in features.items() if f != "Session persistence" for t in group]
+    optional = dict(matched=sum(t["matched"] for t in shared + restored),
+                    shared=len(shared), persistence=restored,
+                    extra_comparisons=sum(t["steps"] for t in restored) * len(CHUNKS))
+    summary = f"**{optional['matched']} of {len(seen)} with Ghostty restore**"
+    if summary not in matrix:
+        raise ValueError("Review the Ghostty restore total in COMPATIBILITY.md")
     return dict(reference="libghostty-vt 1.0.0", chunks=list(CHUNKS), excluded=excluded,
                 feature_count=len(features), traces=len(seen),
                 checkpoints=sum(t["steps"] for group in features.values() for t in group) * len(CHUNKS),
                 matched=sum(t["matched"] for group in features.values() for t in group),
-                features=features)
+                features=features, ghostty_restore=optional)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", choices=[name for _, name, _ in cases()])
+    parser.add_argument("--case", choices=[name for _, name, _ in cases()] + ["restore-tab-wrap-ghostty"])
+    parser.add_argument("--ghostty-wrap", action="store_true", help="Use the Ghostty restore rule for --case")
     parser.add_argument("--json", type=Path, default=ROOT / "build/behavior.json")
     args = parser.parse_args()
+    if args.ghostty_wrap and not args.case:
+        parser.error("Use --ghostty-wrap with --case. The full report checks both policies.")
     if args.case:
+        if args.case == "restore-tab-wrap-ghostty":
+            args.case, args.ghostty_wrap = "restore-tab-wrap", True
         trace = next(t for t in cases() if t[1] == args.case)
-        result = replay(*trace)
+        result = replay(*trace, ghostty_wrap=args.ghostty_wrap)
         print(json.dumps(result, indent=2))
-        if result not in json.loads(BASELINE.read_text())["features"][trace[0]]:
+        baseline = json.loads(BASELINE.read_text())
+        group = baseline["features"][trace[0]]
+        if args.ghostty_wrap and trace[0] == "Session persistence":
+            group = baseline["ghostty_restore"]["persistence"]
+        if result not in group:
             raise SystemExit("Behavior changed")
         return
     result = report(cases(), (ROOT / "COMPATIBILITY.md").read_text())
@@ -692,6 +835,7 @@ def main():
     args.json.parent.mkdir(parents=True, exist_ok=True)
     args.json.write_text(json.dumps(result, indent=2) + "\n")
     print(f"{result['matched']}/{result['traces']} matching traces across {result['feature_count']} features")
+    print(f"{result['ghostty_restore']['matched']}/{result['traces']} with Ghostty restore")
     if args.json.read_bytes() != BASELINE.read_bytes():
         raise SystemExit("Behavior changed. Review the generated report against bench/behavior.json.")
 
