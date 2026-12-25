@@ -26,12 +26,10 @@ ANTT_BIN=$(realpath "$ANTT_BIN")
 (
     cd "$backend"
     source bootstrap/steps.sh
-    mkdir -p build/compiler/{backend/abi/tables/listings,cli/source-hash}/src
-    {
-        cat compiler/backend/abi/tables/listings/line.rt
-        "$ANTT_BIN" nf --whole --no-cache compiler/backend/abi/tables/assembly/src/Print.antt text | tr -d '"'
-    } >build/compiler/backend/abi/tables/listings/src/lib.rt
-    hash_compiler | compiler/cli/source-hash/quote.sh >build/compiler/cli/source-hash/src/lib.rt
+    # Generate all three roots before the driver hashes the compiler graph.
+    mkdir -p build/cargo/release
+    ln -s "$ANTT_BIN" build/cargo/release/antt
+    generate_sources
     mkdir -p build/{win,mac}
     compile "$compiler" build/win compiler/cli/bootstrap
     link "$compiler" build/win bootstrap
