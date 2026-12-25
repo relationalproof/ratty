@@ -45,7 +45,8 @@ fn main() {
                  "erase_start", "erase_end", "reflow_extent", "frame_delay",
                  "complete_loop", "loops_exhausted", "frame_elapsed",
                  "placement_offset", "select_frame", "restart_clock",
-                 "next_placement", "placement_rank", "trim_floor"] {
+                 "next_placement", "placement_rank", "trim_floor",
+                 "height_boundary", "spare_slots"] {
         let id = ItemId::root("wrap").child(name);
         let x86 = x86_body(&object, id);
         let arm = aarch64_baseline::lower::compile_units(&units, limits, id, b"ratty-leaf").unwrap();

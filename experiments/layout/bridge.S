@@ -160,6 +160,12 @@ BODY("restart_clock.bin")
 ENTRY next_placement
 BODY("next_placement.bin")
 
+ENTRY height_boundary
+BODY("height_boundary.bin")
+
+ENTRY spare_slots
+BODY("spare_slots.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 

@@ -19,7 +19,7 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 
 **v0.22.0 tracks hidden primary rows through height changes and delivers OSC events on ESC.** Both screens reuse bounded row storage during vertical resize. The [feature matrix](COMPATIBILITY.md#measuring-coverage) now links to [46 reproducible behavior traces](bench/README.md#feature-traces), including the known Kitty placement difference before pixel dimensions are available.
 
-[Unicode checks](TESTING.md#unicode-conformance) match libghostty-vt 1.0.0 on all 1,112,064 standalone scalar widths and replay 766 segmentation vectors in both display modes at three cursor positions. The probes also compare 1,308 interrupted Unicode sequences before and after a Ratty restore. [AnTT](TESTING.md#native-rattle) checks 50 function contracts. The [hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) use 25 native Rattle operations on Linux x86-64, Windows x86-64, and Apple Silicon.
+[Unicode checks](TESTING.md#unicode-conformance) match libghostty-vt 1.0.0 on all 1,112,064 standalone scalar widths and replay 766 segmentation vectors in both display modes at three cursor positions. The probes also compare 1,308 interrupted Unicode sequences before and after a Ratty restore. [AnTT](TESTING.md#native-rattle) checks 52 function contracts. The [hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) use 27 native Rattle operations on Linux x86-64, Windows x86-64, and Apple Silicon.
 
 The [reference tests](COMPATIBILITY.md) directly reference all 214 public libghostty-vt functions across native and WebAssembly builds. This measures API use. The feature matrix describes the behavior tested for each feature and the remaining limits.
 
