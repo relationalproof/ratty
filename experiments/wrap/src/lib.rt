@@ -942,3 +942,48 @@ fn account_for_history_before_recycling_rows() {
     assert_eq!(spare_slots(1000, 1001, 20), 0);
     assert_eq!(spare_slots(u64::MAX, u64::MAX - 1, u64::MAX), 0);
 }
+
+/// Advance the source cursor past a reflow run without crossing the row end.
+#[total]
+pub fn reflow_advance(offset: u16, count: u16, end: u16) -> u16
+    ensures clipped { result ≡ min end (offset + count) }
+    ensures progress { offset < end → 0 < count → offset < result }
+    ensures consumed { offset + count ≤ end → result - offset ≡ count }
+{
+    if offset >= end { end } else if count < end - offset { offset + count } else { end }
+}
+
+/// Count visible rows in a 64-bit damage word. A word after the viewport is empty.
+#[total]
+pub fn damage_span(rows: u16, base: u16) -> u16
+    ensures visible { result ≡ min 64 (rows - base) }
+    ensures mask { result ≤ 64 }
+    ensures nonempty { base < rows → 0 < result }
+{
+    let available = if base < rows { rows - base } else { 0 };
+    if available < 64 { available } else { 64 }
+}
+
+/// Include the leading pixel offset before converting image dimensions to cells.
+#[total]
+pub fn placement_end(pixels: u32, offset: u32) -> u32
+    ensures clipped { result ≡ min 4294967295 (pixels + offset) }
+    ensures monotone { pixels ≤ result }
+    ensures fits { pixels + offset ≤ 4294967295 → result - pixels ≡ offset }
+{
+    if offset > 4294967295 - pixels { 4294967295 } else { pixels + offset }
+}
+
+#[test]
+fn clipping_preserves_exact_boundaries() {
+    assert_eq!(reflow_advance(65534, 2, 65535), 65535);
+    assert_eq!(reflow_advance(2, 3, 6), 5);
+    assert_eq!(reflow_advance(6, 0, 5), 5);
+    assert_eq!(damage_span(64, 0), 64);
+    assert_eq!(damage_span(65, 64), 1);
+    assert_eq!(damage_span(65535, 65472), 63);
+    assert_eq!(damage_span(1, 64), 0);
+    assert_eq!(placement_end(4294967294, 1), 4294967295);
+    assert_eq!(placement_end(4294967294, 2), 4294967295);
+    assert_eq!(placement_end(8, 3), 11);
+}
