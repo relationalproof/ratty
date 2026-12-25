@@ -57,7 +57,7 @@ impl Terminal {
             3 => self.column_mode(on),
             5 => {
                 if self.modes.contains(&5) != on {
-                    self.dirty.fill(true);
+                    self.dirty.reset(self.rows);
                 }
                 self.set_private(5, on);
             }

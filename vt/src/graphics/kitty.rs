@@ -685,7 +685,7 @@ impl Terminal {
         }
         self.graphics_host = limit != 0;
         self.rasters = (limit != 0).then(|| Box::new(Engine::new(limit)));
-        self.dirty.fill(true);
+        self.dirty.reset(self.rows);
     }
 
     pub(super) fn bank(&self) -> Option<&Bank> {
@@ -722,7 +722,7 @@ impl Terminal {
         if previous > 0 && bank.placements.len() <= previous && bank.pending.is_none() {
             bank.reconcile(self.history.iter_mut().chain(&mut self.grid.rows));
         }
-        self.dirty.fill(true);
+        self.dirty.reset(self.rows);
         self.rasters = Some(engine);
     }
 }

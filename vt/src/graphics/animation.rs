@@ -233,7 +233,7 @@ impl Terminal {
             }
         }
         if changed {
-            self.dirty.fill(true);
+            self.dirty.reset(self.rows);
         }
         (changed, earliest)
     }

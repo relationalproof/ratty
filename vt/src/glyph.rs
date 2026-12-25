@@ -123,7 +123,7 @@ impl Terminal {
             }
             if base.text.len() + ch.len_utf8() <= 128 {
                 row.cells[x].text.push(ch);
-                self.dirty[y] = true;
+                self.dirty.mark(y);
             }
             return true;
         }
@@ -174,7 +174,7 @@ impl Terminal {
                 Cell::blank(style.bg)
             };
             row.wrapped = x + 1 == row.cells.len();
-            self.dirty[y] = true;
+            self.dirty.mark(y);
             self.cursor.x = self.left_margin;
             self.line_feed();
             let y = self.cursor.y as usize;
@@ -195,7 +195,7 @@ impl Terminal {
             wrap::install_wide(&mut target.cells[start..start + 2], head, tail);
             self.cursor.x = (self.left_margin + 2).min(self.right_margin);
             self.cursor.pending = self.left_margin + 1 == self.right_margin;
-            self.dirty[y] = true;
+            self.dirty.mark(y);
             return true;
         }
         row.cells[x].text.push(ch);
@@ -220,7 +220,7 @@ impl Terminal {
             self.cursor.x = (x + 2).min(edge) as u16;
             self.cursor.pending = x + 1 == edge;
         }
-        self.dirty[y] = true;
+        self.dirty.mark(y);
         true
     }
 
@@ -236,7 +236,7 @@ impl Terminal {
                 .cells
                 .wide(c.x as usize, ch, self.style)
         {
-            self.dirty[c.y as usize] = true;
+            self.dirty.mark(c.y as usize);
             self.cursor.pending = c.x + 2 == self.cols;
             self.cursor.x = (c.x + 2).min(self.cols - 1);
             return;

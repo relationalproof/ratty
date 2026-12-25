@@ -3049,3 +3049,53 @@ fn height_cycles_preserve_last_row_columns_and_delayed_wraps() {
         }
     }
 }
+
+#[test]
+fn damage_words_match_individual_flags() {
+    let mut flags = super::Damage::empty(1);
+    let mut seed = 7501u32;
+    for rows in [1, 63, 64, 65, 127, 128, 129, 257, u16::MAX, 4] {
+        flags.reset(rows);
+        let mut visible = Vec::new();
+        flags.visit(|y| visible.push(y));
+        assert_eq!(visible, (0..rows).collect::<Vec<_>>());
+        for _ in 0..16 {
+            let mut expected = vec![false; rows as usize];
+            for _ in 0..4 {
+                seed = seed.wrapping_mul(1664525).wrapping_add(1013904223);
+                let a = seed as u16 % rows;
+                let b = (seed >> 16) as u16 % rows;
+                let start = a.min(b);
+                let end = a.max(b);
+                flags.mark_range(start, end);
+                flags.mark(end as usize);
+                expected[start as usize..=end as usize].fill(true);
+            }
+            let mut next = 0;
+            for y in 0..rows {
+                assert_eq!(flags.contains(y), expected[y as usize]);
+            }
+            flags.visit(|y| {
+                assert!(next <= y && expected[y as usize]);
+                next = y + 1;
+                expected[y as usize] = false;
+            });
+            assert!(expected.iter().all(|v| !*v));
+        }
+    }
+}
+
+#[test]
+fn partial_scroll_damage_survives_a_checkpoint() {
+    let mut t = Terminal::new(4, 194, 0).unwrap();
+    t.take_dirty_rows();
+    t.feed(b"X\x1b[64;130r\x1b[130;1H\n\x1b[194;1HY");
+    let image = t.snapshot().unwrap();
+    let mut copy = Terminal::restore(&image).unwrap();
+    assert_eq!(copy.snapshot().unwrap(), image);
+    let mut rows = vec![0];
+    rows.extend(63..130);
+    rows.push(193);
+    assert_eq!(copy.take_dirty_rows(), rows);
+    assert_eq!(t.take_dirty_rows(), rows);
+}

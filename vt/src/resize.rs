@@ -533,7 +533,7 @@ impl Terminal {
             row.cells.reset(self.style.bg);
             row.wrapped = false;
         }
-        self.dirty.fill(true);
+        self.dirty.reset(self.rows);
         self.cursor.x = if self.origin { self.left_margin } else { 0 };
         self.cursor.y = if self.origin { self.top } else { 0 };
         self.cursor.pending = false;
@@ -613,11 +613,7 @@ impl Terminal {
             self.right_margin = cols - 1;
             self.top = 0;
             self.bottom = rows - 1;
-            let slots = super::damage_slots(rows);
-            if self.dirty.len() != slots {
-                self.dirty.resize(slots, true);
-            }
-            self.dirty.fill(true);
+            self.dirty.reset(self.rows);
         }
     }
 

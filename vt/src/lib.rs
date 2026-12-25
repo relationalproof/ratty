@@ -5,6 +5,8 @@ pub use osc7501::{Message, Terminator};
 mod annotations;
 pub use annotations::{Annotation, Hyperlink, Semantic};
 mod cells;
+mod damage;
+use damage::Damage;
 pub mod clipboard;
 pub use cells::Cells;
 pub use clipboard::{Clipboard, ClipboardQuery, KittyClipboard, KittyOperation};
@@ -60,12 +62,6 @@ pub enum Graphics {
 }
 
 const MAX_CELLS: usize = 1_048_576;
-
-// Reuse initialized damage flags across common height changes. Only
-// the visible prefix participates in notifications and snapshots.
-fn damage_slots(rows: u16) -> usize {
-    (rows as usize).max(64)
-}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cursor {
@@ -240,7 +236,7 @@ pub struct Terminal {
     history: VecDeque<Row>,
     budget: HistoryBudget,
     history_added: Option<usize>,
-    dirty: Vec<bool>,
+    dirty: Damage,
 }
 
 impl Terminal {
@@ -316,7 +312,7 @@ impl Terminal {
             },
             grid: Grid::new(cols, rows),
             history: VecDeque::new(),
-            dirty: vec![true; damage_slots(rows)],
+            dirty: Damage::full(rows),
         })
     }
 
@@ -374,13 +370,8 @@ impl Terminal {
 
     /// Consume row damage from top to bottom without allocating a list.
     /// The callback receives each changed row once, including after a resize.
-    pub fn visit_dirty_rows(&mut self, mut visit: impl FnMut(u16)) {
-        for (index, dirty) in self.dirty[..self.rows as usize].iter_mut().enumerate() {
-            if *dirty {
-                visit(index as u16);
-                *dirty = false;
-            }
-        }
+    pub fn visit_dirty_rows(&mut self, visit: impl FnMut(u16)) {
+        self.dirty.visit(visit);
     }
 
     /// Preserve physical line breaks and omit trailing spaces on each row.
@@ -420,7 +411,7 @@ impl Terminal {
             autowrap: self.autowrap,
         };
         // The cursor carries a delayed wrap through an ordinary switch.
-        self.dirty.fill(true);
+        self.dirty.reset(self.rows);
         old
     }
 
@@ -439,7 +430,7 @@ impl Terminal {
                 row.wrapped = false;
                 row.cells.reset(Color::Default);
             }
-            self.dirty.fill(true);
+            self.dirty.reset(self.rows);
         }
         if on && !self.is_alternate() {
             let mut alt = self
@@ -562,7 +553,7 @@ impl Terminal {
         }
         row.cells.reset(self.style.bg);
         row.wrapped = false;
-        self.dirty[self.top as usize..=self.bottom as usize].fill(true);
+        self.dirty.mark_range(self.top, self.bottom);
     }
 
     // IL, DL, RI, and SD discard displaced lines even when editing row zero.
@@ -595,7 +586,7 @@ impl Terminal {
                 rows[dst].wrapped = false;
                 rows[dst].repair(self.style.bg);
             }
-            self.dirty[top as usize..=self.bottom as usize].fill(true);
+            self.dirty.mark_range(top, self.bottom);
             return;
         }
         let first = if down {
@@ -609,7 +600,7 @@ impl Terminal {
             row.cells.reset(self.style.bg);
             row.wrapped = false;
         }
-        self.dirty[top as usize..=self.bottom as usize].fill(true);
+        self.dirty.mark_range(top, self.bottom);
     }
 
     fn annotating(&self) -> bool {
@@ -621,7 +612,7 @@ impl Terminal {
         let advance = c.pending && self.autowrap;
         if advance {
             self.grid[c.y as usize].wrapped = c.x + 1 == self.cols;
-            self.dirty[c.y as usize] = true;
+            self.dirty.mark(c.y as usize);
             self.cursor.x = self.left_margin;
             self.line_feed();
         }
@@ -643,7 +634,7 @@ impl Terminal {
                 let spacer = &mut self.grid[y - 1].cells[self.cols as usize - 1];
                 spacer.kind = CellKind::Blank;
                 spacer.text.push(' ');
-                self.dirty[y - 1] = true;
+                self.dirty.mark(y - 1);
             }
         }
         if self.ansi & (1 << 4) != 0 {
@@ -669,7 +660,7 @@ impl Terminal {
                 style: self.style,
             };
         }
-        self.dirty[y] = true;
+        self.dirty.mark(y);
         self.cursor.x = next;
         self.cursor.pending = pending;
     }

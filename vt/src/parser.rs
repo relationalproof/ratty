@@ -94,7 +94,7 @@ impl Terminal {
     fn ascii_run(&mut self, bytes: &[u8]) -> usize {
         if self.cursor.pending {
             self.grid[self.cursor.y as usize].wrapped = true;
-            self.dirty[self.cursor.y as usize] = true;
+            self.dirty.mark(self.cursor.y as usize);
             self.line_feed();
             self.cursor.x = 0;
         }
@@ -108,7 +108,7 @@ impl Terminal {
                 self.print_scalar(b as char, false);
             }
         } else {
-            self.dirty[y] = true;
+            self.dirty.mark(y);
             self.cursor.pending = x + n == self.cols as usize;
             self.cursor.x = ((x + n) as u16).min(self.cols - 1);
         }
@@ -161,7 +161,7 @@ impl Terminal {
             i = start + n;
         }
         if i != 0 {
-            self.dirty.fill(true);
+            self.dirty.reset(self.rows);
         }
         i
     }
@@ -189,7 +189,7 @@ impl Terminal {
             let n = self.grid[y].cells.wide_run(x, chars, self.style);
             if n != 0 {
                 let end = (x + 2 * n) as u16;
-                self.dirty[y] = true;
+                self.dirty.mark(y);
                 self.cursor.pending = end == self.cols;
                 self.cursor.x = end.min(self.cols - 1);
                 return 3 * n;
@@ -832,7 +832,7 @@ impl Terminal {
                         if prev.wrapped && prev.cells[last].kind == super::CellKind::Padding {
                             prev.cells[last] = super::Cell::blank(self.style.bg);
                             if y != 0 {
-                                self.dirty[y - 1] = true;
+                                self.dirty.mark(y - 1);
                             }
                         }
                     }
@@ -873,7 +873,7 @@ impl Terminal {
                     _ => rest[..count].fill(blank),
                 }
                 row.repair(self.style.bg);
-                self.dirty[c.y as usize] = true;
+                self.dirty.mark(c.y as usize);
             }
             b'J' | b'K' if args[0] <= 2 => {
                 let mode = args[0];
@@ -906,7 +906,7 @@ impl Terminal {
                     if end == self.cols {
                         row.wrapped = false;
                     }
-                    self.dirty[y as usize] = true;
+                    self.dirty.mark(y as usize);
                 }
             }
             b'J' if args[0] == 3 => {
