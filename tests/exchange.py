@@ -33,6 +33,10 @@ def cases():
     for name, prefix, body, tail in placements():
         yield name, 5, prefix, body, tail
 
+    for mode in (47, 1047, 1049):
+        prefix = b"x\r\n" * 9 + f"\x1b[?{mode}h\x1b[Halt".encode()
+        yield f"hidden-{mode}", 1, prefix, b"more", f"\x1b[?{mode}l\x1b[6n".encode()
+
 
 def same(name, actual, expected):
     if actual != expected:
@@ -59,6 +63,8 @@ def exchange(action, directory, abi=False):
             continue
 
         size = (12, 4) if version > 1 else (5 + count % 6, 2 + count % 4)
+        if name.startswith("hidden-"):
+            size = (8, 6)
         args = "--restore", "--resize", *size
         if action == "reply":
             received = start.read_bytes()
