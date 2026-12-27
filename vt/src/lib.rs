@@ -465,9 +465,8 @@ impl Terminal {
             self.primary = Some(self.switch_screen(alt));
         } else if !on {
             if let Some(old) = self.primary.take() {
-                if mode == 1049 {
-                    self.autowrap = old.autowrap;
-                }
+                // DECAWM remains live across screen changes. The hidden screen
+                // retains its entry value only for reflow while inactive.
                 self.inactive_alt = Some(Box::new(self.switch_screen(old)));
             }
             if mode == 1049 {

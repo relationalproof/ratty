@@ -3750,3 +3750,25 @@ fn margin_and_edit_bounds_match_widened_positions() {
         }
     }
 }
+
+#[test]
+fn alternate_exit_keeps_the_live_autowrap_mode() {
+    for mode in [47, 1047, 1049] {
+        for (initial, changed, enabled) in [('h', 'l', false), ('l', 'h', true)] {
+            let mut t = Terminal::new(4, 3, 0).unwrap();
+            t.feed(format!("\x1b[?7{initial}\x1b[?7s\x1b[?{mode}h\x1b[?7{changed}").as_bytes());
+            let mut restored = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+            for term in [&mut t, &mut restored] {
+                term.feed(format!("\x1b[?{mode}l\x1b[?7$p12345").as_bytes());
+                let value = if enabled { 1 } else { 2 };
+                assert_eq!(term.take_events(), vec![Event::PtyWrite(
+                    format!("\x1b[?7;{value}$y").into_bytes()
+                )]);
+                let cursor = term.cursor();
+                assert_eq!((cursor.x, cursor.y), if enabled { (1, 1) } else { (3, 0) });
+                term.feed(b"\x1b[?7r");
+                assert_eq!(term.mode_enabled(true, 7), Some(!enabled));
+            }
+        }
+    }
+}
