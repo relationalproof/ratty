@@ -1308,3 +1308,233 @@ fn reflow_destinations_and_retained_prefix() {
     assert!(reflow_inline(0, 10, 10) && !reflow_inline(1, 5, 10));
     assert!(reflow_target(u32::MAX, u32::MAX) == 8589934591);
 }
+
+/// Legacy mouse coordinates must fit in a byte after adding the wire offset.
+#[total]
+pub fn legacy_mouse(col: u16, row: u16) -> bool
+    ensures wire { result ≡ true ↔ col + 32 < 256 × row + 32 < 256 }
+{
+    col <= 223 && row <= 223
+}
+
+#[total]
+pub fn mouse_offset(value: u16) -> u32
+    ensures offset { result ≡ value + 32 }
+{
+    value as u32 + 32
+}
+
+/// Reserve 255 for unsupported buttons before adding motion or modifier bits.
+#[total]
+pub fn mouse_button(n: u16) -> u16
+    ensures primary { n ≡ 1 → result ≡ 0 }
+    ensures middle { n ≡ 2 → result ≡ 2 }
+    ensures secondary { n ≡ 3 → result ≡ 1 }
+    ensures wheel { 4 ≤ n → n ≤ 7 → result ≡ n + 60 }
+    ensures extra { 8 ≤ n → n ≤ 9 → result ≡ n + 120 }
+    ensures supported { result < 255 ↔ 1 ≤ n × n ≤ 9 }
+{
+    if n == 1 { 0 } else if n == 2 { 2 } else if n == 3 { 1 }
+    else if n >= 4 && n <= 7 { n + 60 }
+    else if n >= 8 && n <= 9 { n + 120 }
+    else { 255 }
+}
+
+/// A missing frame number appends a frame. Explicit numbers are one-based.
+#[total]
+pub fn frame_insert(n: u64, count: u64) -> u64
+    ensures append { n ≡ 0 → result ≡ count }
+    ensures requested { 0 < n → result ≡ min (n - 1) count }
+{
+    if n == 0 || n > count { count } else { n - 1 }
+}
+
+#[total]
+pub fn frame_delete(n: u64, count: u64) -> u64
+    ensures removal { result ≡ min (n - 1) (count - 1) }
+    ensures present { 0 < count → result < count }
+{
+    if n == 0 || count == 0 { 0 } else if n > count { count - 1 } else { n - 1 }
+}
+
+#[total]
+pub fn frame_inside(offset: u32, width: u32, bound: u32) -> bool
+    ensures extent { 0 < width → (result ≡ true ↔ offset + width ≤ bound) }
+    ensures empty { width ≡ 0 → result ≡ true }
+{
+    width == 0 || (offset <= bound && width <= bound - offset)
+}
+
+/// Two half-open spans that only touch do not overlap.
+#[total]
+pub fn frame_overlap(a: u32, b: u32, width: u32) -> bool
+    ensures intersect { result ≡ true ↔ a < b + width × b < a + width }
+{
+    if a < b { b - a < width } else { a - b < width }
+}
+
+#[total]
+pub fn frame_gap(raw: u32) -> u32
+    ensures positive { raw < 2147483648 → result ≡ raw }
+    ensures signed { 2147483648 ≤ raw → result ≡ 0 }
+{
+    if raw <= 2147483647 { raw } else { 0 }
+}
+
+#[total]
+pub fn next_nonzero(id: u32) -> u32
+    ensures successor { id < 4294967295 → result ≡ id + 1 }
+    ensures rollover { id ≡ 4294967295 → result ≡ 1 }
+    ensures allocated { 0 < result }
+{
+    if id == 4294967295 { 1 } else { id + 1 }
+}
+
+#[total]
+pub fn automatic_start(id: u32) -> u32
+    ensures anonymous { result ≡ max id 2147483647 }
+{
+    if id < 2147483647 { 2147483647 } else { id }
+}
+
+#[total]
+pub fn image_lines(rows: u32, wrap: u32, limit: u32) -> u32
+    ensures advance { result ≡ min ((rows - 1) + cond (eqb wrap 0) 0 1) limit }
+{
+    let base = if rows == 0 { 0 } else { rows - 1 };
+    let lines = if wrap == 0 { base } else { base + 1 };
+    if lines > limit { limit } else { lines }
+}
+
+#[total]
+pub fn frame_storage(used: u64, bytes: u64, available: u64) -> bool
+    ensures storage { result ≡ true ↔ used < 1024 × bytes ≤ available }
+{
+    used < 1024 && bytes <= available
+}
+
+#[total]
+pub fn selection_columns(a: u16, b: u16, cols: u16) -> bool
+    ensures endpoints { result ≡ true ↔ max a b < cols }
+{
+    a < cols && b < cols
+}
+
+#[total]
+pub fn selection_step(index: u64, target: u64) -> u64
+    ensures forward { index < target → result ≡ index + 1 }
+    ensures backward { target < index → result + 1 ≡ index }
+    ensures stop { target ≡ index → result ≡ index }
+{
+    if index < target { index + 1 } else if target < index { index - 1 } else { index }
+}
+
+#[total]
+pub fn playback_state(state: u32) -> bool
+    ensures playback { result ≡ true ↔ 1 ≤ state × state ≤ 3 }
+{
+    state > 0 && state <= 3
+}
+
+#[total]
+pub fn selection_corners(a: u16, b: u16) -> (u16, u16)
+    ensures corners { result.0 ≡ min a b }
+    ensures opposite { result.1 ≡ max a b }
+{
+    if a < b { (a, b) } else { (b, a) }
+}
+
+#[total]
+pub fn linear_columns(a: u16, b: u16, cols: u16, first: bool, last: bool) -> (u16, u16)
+    requires left { a < cols }
+    requires right { b < cols }
+    ensures start { result.0 ≡ cond first a 0 }
+    ensures finish { result.1 ≡ cond last b (cols - 1) }
+    ensures bounds { result.0 < cols × result.1 < cols }
+{
+    let left = if first { a } else { 0 };
+    let right = if last { b } else { cols - 1 };
+    (left, right)
+}
+
+/// Widen before adding the image width to avoid wrapping at the u32 boundary.
+#[total]
+pub fn image_destination(x: u16, columns: u32, cols: u16) -> (u16, bool)
+    requires cursor { x < cols }
+    ensures wrapped { result.1 ≡ true ↔ cols ≤ x + columns }
+    ensures destination { result.0 ≡ cond result.1 0 (x + columns) }
+    ensures visible { result.0 < cols }
+{
+    let end = x as u64 + columns as u64;
+    if end >= cols as u64 { (0, true) } else { (end as u16, false) }
+}
+
+/// Root promotion and deletion of the first additional frame use slot zero.
+#[total]
+pub fn frame_slot(index: u64) -> u64
+    ensures slot { result ≡ index - 1 }
+{
+    if index == 0 { 0 } else { index - 1 }
+}
+
+/// Return the selected frame and whether to clear elapsed time after removal.
+#[total]
+pub fn frame_after_delete(current: u64, count: u64, slot: u64) -> (u64, bool)
+    requires remaining { 0 < count }
+    ensures restart { result.1 ≡ true ↔ count ≤ current ⊎ current ≡ slot }
+    ensures clipped { result.1 ≡ true → result.0 ≡ min current (count - 1) }
+    ensures earlier { result.1 ≡ false → slot < current → result.0 + 1 ≡ current }
+    ensures later { result.1 ≡ false → current < slot → result.0 ≡ current }
+    ensures retained { result.0 < count }
+{
+    if current >= count { (count - 1, true) }
+    else if current == slot { (current, true) }
+    else if slot < current { (current - 1, false) }
+    else { (current, false) }
+}
+
+#[test]
+fn mouse_protocol_bounds() {
+    assert!(legacy_mouse(223, 223) && !legacy_mouse(224, 0));
+    assert!(mouse_offset(u16::MAX) == 65567);
+    assert!(mouse_button(0) == 255 && mouse_button(2) == 2);
+    assert!(mouse_button(4) == 64 && mouse_button(9) == 129);
+}
+
+#[test]
+fn frame_number_and_storage_limits() {
+    assert!(frame_insert(0, 5) == 5 && frame_insert(5, 5) == 4);
+    assert!(frame_delete(0, 0) == 0 && frame_delete(u64::MAX, 5) == 4);
+    assert!(frame_storage(1023, 8, 8) && !frame_storage(1024, 0, 0));
+    assert!(frame_gap(2147483647) == 2147483647 && frame_gap(2147483648) == 0);
+    assert!(playback_state(3) && !playback_state(4));
+}
+
+#[test]
+fn frame_removal_and_overlap() {
+    assert!(frame_inside(0, u32::MAX, u32::MAX) && !frame_inside(1, u32::MAX, u32::MAX));
+    assert!(!frame_overlap(0, 2, 2) && frame_overlap(2, 1, 2));
+    assert!(frame_slot(0) == 0 && frame_slot(2) == 1);
+    let (i, reset) = frame_after_delete(2, 3, 1);
+    assert!(i == 1 && !reset);
+    let (j, restart) = frame_after_delete(2, 2, 0);
+    assert!(j == 1 && restart);
+}
+
+#[test]
+fn placement_limits() {
+    assert!(next_nonzero(u32::MAX) == 1 && automatic_start(0) == 2147483647);
+    assert!(image_lines(u32::MAX, 1, 40) == 40 && image_lines(1, 0, 40) == 0);
+    let (x, wrapped) = image_destination(5, u32::MAX, 6);
+    assert!(x == 0 && wrapped);
+}
+
+#[test]
+fn directional_selection_bounds() {
+    assert!(selection_columns(1, 0, 2) && !selection_columns(0, 2, 2));
+    assert!(selection_step(0, 3) == 1 && selection_step(1, 0) == 0);
+    let (left, right) = selection_corners(5, 1);
+    assert!(left == 1 && right == 5);
+    let (start, end) = linear_columns(3, 1, 7, true, false);
+    assert!(start == 3 && end == 6);
+}
