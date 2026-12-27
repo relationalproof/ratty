@@ -1155,3 +1155,19 @@ fn sixel_keeps_the_header_aspect_for_partial_raster_attributes() {
         assert_eq!(image.height(), if pair == "4;2" { 2 } else { 5 });
     }
 }
+
+#[test]
+fn retained_surface_distinguishes_reused_image_and_placement_ids() {
+    let mut t = term(128);
+    let mut surface = ImageSurface::new(16, 8).unwrap();
+    for (payload, pixel) in [("/wAA/w==", [255, 0, 0, 255]), ("AP8A/w==", [0, 255, 0, 255])] {
+        send(&mut t, &format!("a=T,i=7,p=1,C=1,s=1,v=1;{payload}"));
+        assert!(!surface.repaint(&t, 0..=0).is_empty());
+        assert_eq!(&surface.pixels()[..4], &pixel);
+        assert!(surface.repaint(&t, 0..=0).is_empty());
+        // Recreate the same placement before the next repaint.
+        send(&mut t, "a=d,d=I,i=7");
+    }
+    assert!(!surface.repaint(&t, 0..=0).is_empty());
+    assert!(surface.pixels().iter().all(|&b| b == 0));
+}

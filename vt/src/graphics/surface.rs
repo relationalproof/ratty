@@ -194,15 +194,17 @@ impl ImageSurface {
         let mut start = 0;
         let mut next = Vec::new();
         for projection in projections(t, self.width, self.height, layers) {
-            let pixels = Arc::downgrade(&t.image(projection.draw.image).unwrap().rgba);
-            let layer = Layer { projection, pixels };
+            let pixels = &t.image(projection.draw.image).unwrap().rgba;
+            // The existing weak reference prevents address reuse, even if
+            // the old bitmap was evicted or detached by a copy-on-write edit.
             if next.is_empty()
                 && start < self.previous.len()
-                && self.previous[start].unchanged(&layer)
+                && self.previous[start].pixels.as_ptr() == Arc::as_ptr(pixels)
+                && self.previous[start].projection == projection
             {
                 start += 1;
             } else {
-                next.push(layer);
+                next.push(Layer { projection, pixels: Arc::downgrade(pixels) });
             }
         }
         let full = Rect {
