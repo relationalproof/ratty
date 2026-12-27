@@ -46,7 +46,14 @@ During reflow, `retain_row` specifies the eviction batch and proves that retaine
 
 [ABI checkpoints](tests/abi_checkpoints.py) pass the middle of each stream through the Python binding. A native replay snapshot supplies the initial state. ABI 1 resizes the terminal, drains mode reports, accepts more input, and writes a second snapshot. The test compares this entire envelope and the final native dump against a native control. Inputs include compressed Kitty transfers and Sixel palette updates. Run `./check.sh --strict --fuzz` for 512 cases with seed 20261223. Scheduled and manual runs add 5,000 with the UTC date.
 
-The v0.28.0 Linux x86-64 package matched 5,000 ABI round trips and 5,000 continuations with seed 20261224. To reproduce, set `RATTY_LIBRARY` to the extracted library and run `python3 -B tests/abi_checkpoints.py --seed 20261224 --cases 5000` with and without `--round-trip-only`. Both readers accept version 6.
+The v0.29.0 Linux x86-64 package preserved all 5,000 snapshot round trips with seed 20261224. When it processed new input, 4,903 continuations matched. The other 97 differed because v0.29.0 restored autowrap on exit from the alternate screen under DEC 1049. Applying only the [autowrap fix](https://github.com/relationalproof/ratty/commit/f4cf369845bf9477040e356118b5268eb8d9cc64) to v0.29.0 made all 5,000 continuations match. Both versions read snapshot formats 1 through 6.
+
+To reproduce, set `RATTY_LIBRARY` to the extracted v0.29.0 library. The second command reports all differences and exits with a nonzero status. Without `--keep-going`, the test stops at the first difference.
+
+```sh
+python3 -B tests/abi_checkpoints.py --seed 20261224 --cases 5000 --round-trip-only
+python3 -B tests/abi_checkpoints.py --seed 20261224 --cases 5000 --keep-going
+```
 
 The [release handoff test](tests/release_handoff.py) builds v0.29.0 at commit `95b88cc` alongside the current checkout. It starts with each of the six snapshot fixtures, moves the handoff across every byte of a continuation in both directions, then compares serialized state, text, events, and encoded input. The 362 cases also compare three resizes and additional writes. Image cases check animation state and painted pixels. The test rejects identical binaries.
 

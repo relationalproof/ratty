@@ -40,6 +40,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seed", type=int, default=20261223)
     parser.add_argument("--cases", type=int, default=512)
+    parser.add_argument("--keep-going", action="store_true",
+                        help="Report every continuation mismatch and exit unsuccessfully if any differ.")
     parser.add_argument("--round-trip-only", action="store_true",
                         help="Check snapshot exchange without asking the ABI to interpret new VT bytes.")
     parser.add_argument("--legacy-reader", type=int, choices=range(1, 6),
@@ -50,6 +52,9 @@ def main():
     if args.cases < 1:
         parser.error("Expected a positive case count")
     rng = Random(args.seed)
+    if args.keep_going and args.round_trip_only:
+        parser.error("--keep-going applies only to continuations")
+    mismatches = 0
     versions = Counter()
     rejected = Counter()
     for index in range(args.cases):
@@ -90,10 +95,18 @@ def main():
             version, returned = handoff(frame, size, data[start:stop])
             native = "--restore", "--resize", *size
             if returned != run(frame + data[start:stop], *native, "--snapshot"):
-                raise AssertionError("ABI checkpoint differs from native replay")
+                if not args.keep_going:
+                    raise AssertionError("ABI checkpoint differs from native replay")
+                print(f"Checkpoint mismatch seed={args.seed} {index=} {start=} {stop=}")
+                mismatches += 1
+                continue
             actual = run(returned + data[stop:], "--restore", "--dump")
             if actual != run(frame + data[start:], *native, "--dump"):
-                raise AssertionError("Resumed dump differs from native replay")
+                if not args.keep_going:
+                    raise AssertionError("Resumed dump differs from native replay")
+                print(f"Dump mismatch seed={args.seed} {index=} {start=} {stop=}")
+                mismatches += 1
+                continue
             versions[version] += 1
         except Exception:
             print(f"seed={args.seed} {index=} {dims=} {limit=} {size=} {start=} {stop=} hex={data.hex()}")
@@ -102,6 +115,8 @@ def main():
     if rejected:
         print(f"{sum(rejected.values())} expected version rejections (versions {dict(rejected)})")
     print(f"{sum(versions.values())} {kind} matched (seed {args.seed}, versions {dict(versions)})")
+    if mismatches:
+        raise SystemExit(f"{mismatches} of {args.cases} ABI continuations differed")
 
 
 if __name__ == "__main__":
