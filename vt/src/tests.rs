@@ -4032,3 +4032,45 @@ fn editor_visibility_frames_match_streaming_parse_at_every_boundary() {
     assert_eq!(t.feed(b"l"), 1);
     assert!(!t.cursor().visible);
 }
+
+#[test]
+fn cursor_and_erase_parameters_follow_command_arity() {
+    for op in "ABCDEFGIJKZX`abdeHf".bytes() {
+        let pair = matches!(op, b'H' | b'f');
+        let bad = if pair { "2;3;4" } else { "2;3" };
+        let good = if pair { "2;3" } else { "2" };
+        for start in [b"\x1b[3;3H".as_slice(), b"\x1b[3;8HX"] {
+            let mut t = Terminal::new(8, 5, 10).unwrap();
+            t.feed(b"abcdefgh\r\n12345678\r\n");
+            t.feed(start);
+            let mut expected = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+            for byte in format!("\x1b[{bad}{}", op as char).bytes() {
+                t.feed(&[byte]);
+            }
+            assert_eq!(t.cursor(), expected.cursor(), "{}", op as char);
+            assert_eq!(t.viewport(), expected.viewport(), "{}", op as char);
+            t.feed(format!("\x1b[{good};{}", op as char).as_bytes());
+            expected.feed(format!("\x1b[{good}{}", op as char).as_bytes());
+            assert_eq!(t.cursor(), expected.cursor(), "{}", op as char);
+            assert_eq!(t.viewport(), expected.viewport(), "{}", op as char);
+        }
+    }
+}
+
+#[test]
+fn relative_position_zero_cancels_wrap_without_advancing() {
+    for op in ['a', 'e'] {
+        let mut t = Terminal::new(5, 4, 0).unwrap();
+        t.feed(b"\x1b[2;2H");
+        t.feed(format!("\x1b[0{op}").as_bytes());
+        assert_eq!((t.cursor().x, t.cursor().y), (1, 1));
+        t.feed(format!("\x1b[{op}").as_bytes());
+        let expected = if op == 'a' { (2, 1) } else { (1, 2) };
+        assert_eq!((t.cursor().x, t.cursor().y), expected);
+        t.feed(b"\x1b[2;5HX");
+        assert!(t.cursor().pending);
+        t.feed(format!("\x1b[0{op}").as_bytes());
+        assert_eq!((t.cursor().x, t.cursor().y), (4, 1));
+        assert!(!t.cursor().pending);
+    }
+}

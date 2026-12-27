@@ -805,18 +805,29 @@ impl Terminal {
         if op == b't' && i == 0 {
             return self.size_report(args[0]);
         }
-        // These edits accept one parameter. The parser omits a trailing
-        // empty field. DCH, IL, DL, SU, and SD distinguish zero from omission.
+        // A trailing separator ends the preceding field. Interior empty
+        // fields count toward the command's parameter limit.
+        let trailing = data.last() == Some(&b';');
         let zero_edit = wrap::zero_edit(op as u16);
-        if zero_edit || matches!(op, b'@' | b'X') {
-            if !wrap::edit_parameters(i as u64, data.last() == Some(&b';')) {
+        if zero_edit || matches!(op, b'@' | b'A'..=b'G' | b'I'..=b'K' | b'X' | b'Z'
+            | b'\x60' | b'a' | b'b' | b'd' | b'e')
+        {
+            if !wrap::edit_parameters(i as u64, trailing) {
                 return;
             }
             if zero_edit && !data.is_empty() && args[0] == 0 {
                 return;
             }
         }
-        let n = args[0].max(1);
+        if matches!(op, b'H' | b'f' | b'r') && i > 1 + trailing as usize {
+            return;
+        }
+        // HPR and VPR accept zero displacement and still clear pending wrap.
+        let n = if !data.is_empty() && matches!(op, b'a' | b'e') {
+            args[0]
+        } else {
+            args[0].max(1)
+        };
         match op {
             b's' if self.modes.contains(&69) && i < 2 => {
                 let right = if args[1] == 0 { self.cols } else { args[1] };
@@ -830,9 +841,7 @@ impl Terminal {
                 return;
             }
             b'I' | b'Z' => {
-                if i == 0 {
-                    self.tab(if data.is_empty() { 1 } else { args[0] }, op == b'Z');
-                }
+                self.tab(if data.is_empty() { 1 } else { args[0] }, op == b'Z');
                 return;
             }
             b'g' if args[0] == 3 => return self.tabs.fill(false),
@@ -840,7 +849,7 @@ impl Terminal {
                 self.tabs[self.cursor.x as usize] = false;
                 return;
             }
-            b'b' if i == 0 => {
+            b'b' => {
                 if let Some(ch) = self.previous_char {
                     for _ in 0..n {
                         self.print(ch);
