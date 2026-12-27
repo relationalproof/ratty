@@ -2571,3 +2571,320 @@ fn clipboard_envelope_limits() {
     assert!(clipboard_limit(67108865) == 67108864);
     assert!(listing_space(4000, 94) && !listing_space(4000, 95));
 }
+
+/// Mutable ANSI modes.
+#[total]
+pub fn ansi_mode(code: u16) -> bool
+    ensures ansi_mode { result ≡ (eqb code 2 || eqb code 4 || eqb code 12 || eqb code 20) }
+{
+    code == 2 || code == 4 || code == 12 || code == 20
+}
+
+/// ANSI modes permanently reset in DECRQM.
+#[total]
+pub fn fixed_reset(code: u16) -> bool
+    ensures fixed_reset { result ≡ (eqb code 1 || eqb code 5 || eqb code 7) }
+{
+    code == 1 || code == 5 || code == 7
+}
+
+/// Enabled DEC modes when no saved value exists.
+#[total]
+pub fn private_default(code: u16) -> bool
+    ensures private_default { result ≡ (eqb code 7 || eqb code 25 || eqb code 1007 || eqb code 1035 || eqb code 1036 || eqb code 2027) }
+{
+    code == 7 || code == 25 || code == 1007 || code == 1035 || code == 1036 || code == 2027
+}
+
+/// DEC modes that select mouse tracking.
+#[total]
+pub fn tracking_selector(code: u16) -> bool
+    ensures tracking_selector { result ≡ (eqb code 9 || eqb code 1000 || eqb code 1002 || eqb code 1003) }
+{
+    code == 9 || code == 1000 || code == 1002 || code == 1003
+}
+
+/// DEC modes that select a mouse encoding.
+#[total]
+pub fn format_selector(code: u16) -> bool
+    ensures format_selector { result ≡ (eqb code 1005 || eqb code 1006 || eqb code 1015 || eqb code 1016) }
+{
+    code == 1005 || code == 1006 || code == 1015 || code == 1016
+}
+
+/// Single-count CSI commands other than zero-preserving edits.
+#[total]
+pub fn single_count(code: u16) -> bool
+    ensures single_count { result ≡ (eqb code 64 || eqb code 65 || eqb code 66 || eqb code 67 || eqb code 68 || eqb code 69 || eqb code 70 || eqb code 71 || eqb code 73 || eqb code 74 || eqb code 75 || eqb code 88 || eqb code 90 || eqb code 96 || eqb code 97 || eqb code 98 || eqb code 100 || eqb code 101) }
+{
+    code == 64 || code == 65 || code == 66 || code == 67 || code == 68 || code == 69 || code == 70 || code == 71 || code == 73 || code == 74 || code == 75 || code == 88 || code == 90 || code == 96 || code == 97 || code == 98 || code == 100 || code == 101
+}
+
+/// CSI cursor and margin commands with two optional parameters.
+#[total]
+pub fn pair_command(code: u16) -> bool
+    ensures pair_command { result ≡ (eqb code 72 || eqb code 102 || eqb code 114) }
+{
+    code == 72 || code == 102 || code == 114
+}
+
+/// Relative cursor commands that honor explicit zero.
+#[total]
+pub fn relative_zero(code: u16) -> bool
+    ensures relative_zero { result ≡ (eqb code 97 || eqb code 101) }
+{
+    code == 97 || code == 101
+}
+
+/// Allow a final separator after the second CSI field.
+#[total]
+pub fn pair_parameters(separators: u64, trailing: u64) -> bool
+    ensures pair_parameters { result ≡ true ↔ separators ≤ 1 ⊎ (separators ≤ 2 × 0 < trailing) }
+{
+    separators <= 1 || (separators <= 2 && trailing > 0)
+}
+
+/// Base versions allowed in a version 6 snapshot.
+#[total]
+pub fn snapshot_base(version: u16) -> bool
+    ensures snapshot_base { result ≡ true ↔ 1 ≤ version × version ≤ 5 }
+{
+    version >= 1 && version <= 5
+}
+
+/// Decimal first byte in a primary device attributes request.
+#[total]
+pub fn primary_digit(code: u16) -> bool
+    ensures primary_digit { result ≡ true ↔ 48 ≤ code × code ≤ 57 }
+{
+    code >= 48 && code <= 57
+}
+
+/// Control combinations that encode the unit separator.
+#[total]
+pub fn control_unit(code: u16) -> bool
+    ensures control_unit { result ≡ (eqb code 47 || eqb code 95) }
+{
+    code == 47 || code == 95
+}
+
+/// Control digits that retain their ASCII value.
+#[total]
+pub fn control_literal(code: u16) -> bool
+    ensures control_literal { result ≡ (eqb code 48 || eqb code 49 || eqb code 57) }
+{
+    code == 48 || code == 49 || code == 57
+}
+
+/// Control punctuation mapped by the low five bits.
+#[total]
+pub fn control_mask(code: u16) -> bool
+    ensures control_mask { result ≡ (eqb code 92 || eqb code 93 || eqb code 94) }
+{
+    code == 92 || code == 93 || code == 94
+}
+
+/// Numeric keypad operator byte or zero.
+#[total]
+pub fn pad_byte(code: u16) -> u16
+    ensures pad_byte { result ≡ (cond (eqb code 90) 43 (cond (eqb code 107) 45 (cond (eqb code 95) 46 (cond (eqb code 96) 47 (cond (eqb code 104) 42 (cond (eqb code 97) 13 0)))))) }
+{
+    if code == 90 { 43 }
+    else if code == 107 { 45 }
+    else if code == 95 { 46 }
+    else if code == 96 { 47 }
+    else if code == 104 { 42 }
+    else if code == 97 { 13 }
+    else { 0 }
+}
+
+/// Application keypad operator suffix or zero.
+#[total]
+pub fn pad_suffix(code: u16) -> u16
+    ensures pad_suffix { result ≡ (cond (eqb code 90) 107 (cond (eqb code 107) 109 (cond (eqb code 95) 110 (cond (eqb code 96) 111 (cond (eqb code 104) 106 (cond (eqb code 97) 77 0)))))) }
+{
+    if code == 90 { 107 }
+    else if code == 107 { 109 }
+    else if code == 95 { 110 }
+    else if code == 96 { 111 }
+    else if code == 104 { 106 }
+    else if code == 97 { 77 }
+    else { 0 }
+}
+
+/// Cursor key suffix or zero.
+#[total]
+pub fn cursor_suffix(code: u16) -> u16
+    ensures cursor_suffix { result ≡ (cond (eqb code 78) 65 (cond (eqb code 109) 65 (cond (eqb code 75) 66 (cond (eqb code 110) 66 (cond (eqb code 77) 67 (cond (eqb code 111) 67 (cond (eqb code 76) 68 (cond (eqb code 112) 68 (cond (eqb code 113) 69 (cond (eqb code 69) 70 (cond (eqb code 115) 70 (cond (eqb code 71) 72 (cond (eqb code 114) 72 0))))))))))))) }
+{
+    if code == 78 { 65 }
+    else if code == 109 { 65 }
+    else if code == 75 { 66 }
+    else if code == 110 { 66 }
+    else if code == 77 { 67 }
+    else if code == 111 { 67 }
+    else if code == 76 { 68 }
+    else if code == 112 { 68 }
+    else if code == 113 { 69 }
+    else if code == 69 { 70 }
+    else if code == 115 { 70 }
+    else if code == 71 { 72 }
+    else if code == 114 { 72 }
+    else { 0 }
+}
+
+/// Tilde parameter for navigation, Help, Menu, or F3.
+#[total]
+pub fn tilde_number(code: u16) -> u16
+    ensures tilde_number { result ≡ (cond (eqb code 72) 2 (cond (eqb code 116) 2 (cond (eqb code 68) 3 (cond (eqb code 117) 3 (cond (eqb code 74) 5 (cond (eqb code 118) 5 (cond (eqb code 73) 6 (cond (eqb code 119) 6 (cond (eqb code 70) 28 (cond (eqb code 55) 29 (cond (eqb code 123) 13 0))))))))))) }
+{
+    if code == 72 { 2 }
+    else if code == 116 { 2 }
+    else if code == 68 { 3 }
+    else if code == 117 { 3 }
+    else if code == 74 { 5 }
+    else if code == 118 { 5 }
+    else if code == 73 { 6 }
+    else if code == 119 { 6 }
+    else if code == 70 { 28 }
+    else if code == 55 { 29 }
+    else if code == 123 { 13 }
+    else { 0 }
+}
+
+/// Kitty system key code or zero.
+#[total]
+pub fn kitty_system(code: u16) -> u16
+    ensures kitty_system { result ≡ (cond (eqb code 54) 57358 (cond (eqb code 149) 57359 (cond (eqb code 79) 57360 (cond (eqb code 148) 57361 (cond (eqb code 150) 57362 0))))) }
+{
+    if code == 54 { 57358 }
+    else if code == 149 { 57359 }
+    else if code == 79 { 57360 }
+    else if code == 148 { 57361 }
+    else if code == 150 { 57362 }
+    else { 0 }
+}
+
+/// Kitty keypad navigation code or zero.
+#[total]
+pub fn kitty_navigation(code: u16) -> u16
+    ensures kitty_navigation { result ≡ (cond (eqb code 109) 57419 (cond (eqb code 110) 57420 (cond (eqb code 111) 57418 (cond (eqb code 112) 57417 (cond (eqb code 113) 57427 (cond (eqb code 114) 57423 (cond (eqb code 115) 57424 (cond (eqb code 116) 57425 (cond (eqb code 117) 57426 (cond (eqb code 118) 57421 (cond (eqb code 119) 57422 0))))))))))) }
+{
+    if code == 109 { 57419 }
+    else if code == 110 { 57420 }
+    else if code == 111 { 57418 }
+    else if code == 112 { 57417 }
+    else if code == 113 { 57427 }
+    else if code == 114 { 57423 }
+    else if code == 115 { 57424 }
+    else if code == 116 { 57425 }
+    else if code == 117 { 57426 }
+    else if code == 118 { 57421 }
+    else if code == 119 { 57422 }
+    else { 0 }
+}
+
+/// Lock keys treated as modifiers in Kitty reports.
+#[total]
+pub fn kitty_lock(code: u16) -> bool
+    ensures kitty_lock { result ≡ (eqb code 54 || eqb code 79) }
+{
+    code == 54 || code == 79
+}
+
+/// Legacy Backspace, Enter, Escape, or Tab byte.
+#[total]
+pub fn legacy_byte(code: u16) -> u16
+    ensures legacy_byte { result ≡ (cond (eqb code 53) 127 (cond (eqb code 58) 13 (cond (eqb code 120) 27 (cond (eqb code 64) 9 0)))) }
+{
+    if code == 53 { 127 }
+    else if code == 58 { 13 }
+    else if code == 120 { 27 }
+    else if code == 64 { 9 }
+    else { 0 }
+}
+
+/// Base punctuation for physical keys or zero.
+#[total]
+pub fn punctuation_key(code: u16) -> u16
+    ensures punctuation_key { result ≡ (cond (eqb code 1) 96 (cond (eqb code 2) 92 (cond (eqb code 3) 91 (cond (eqb code 4) 93 (cond (eqb code 5) 44 (cond (eqb code 46) 45 (cond (eqb code 47) 46 (cond (eqb code 48) 39 (cond (eqb code 49) 59 (cond (eqb code 50) 47 (cond (eqb code 16) 61 (cond (eqb code 98) 61 0)))))))))))) }
+{
+    if code == 1 { 96 }
+    else if code == 2 { 92 }
+    else if code == 3 { 91 }
+    else if code == 4 { 93 }
+    else if code == 5 { 44 }
+    else if code == 46 { 45 }
+    else if code == 47 { 46 }
+    else if code == 48 { 39 }
+    else if code == 49 { 59 }
+    else if code == 50 { 47 }
+    else if code == 16 { 61 }
+    else if code == 98 { 61 }
+    else { 0 }
+}
+
+/// Modifier sets eligible for DEC backarrow mode.
+#[total]
+pub fn backspace_mods(code: u16) -> bool
+    ensures backspace_mods { result ≡ (eqb code 0 || eqb code 2) }
+{
+    code == 0 || code == 2
+}
+
+/// Keys requiring the unshifted character in Kitty reports.
+#[total]
+pub fn kitty_unshifted(code: u16) -> bool
+    ensures kitty_unshifted { result ≡ (eqb code 55 || eqb code 70) }
+{
+    code == 55 || code == 70
+}
+
+#[test]
+fn mode_defaults_and_queries() {
+    assert!(ansi_mode(12) && !ansi_mode(7));
+    assert!(fixed_reset(7) && !fixed_reset(12));
+    assert!(private_default(25) && !private_default(6));
+    assert!(tracking_selector(1003) && !tracking_selector(0));
+    assert!(format_selector(1016) && !format_selector(0));
+}
+
+#[test]
+fn cursor_parameter_limits() {
+    assert!(single_count(65) && !single_count(72));
+    assert!(pair_command(72) && !pair_command(65));
+    assert!(relative_zero(97) && !relative_zero(67));
+    assert!(pair_parameters(2, 1) && !pair_parameters(2, 0));
+    assert!(!pair_parameters(3, 1) && pair_parameters(1, 0));
+}
+
+#[test]
+fn version_and_device_fields() {
+    assert!(snapshot_base(1) && snapshot_base(5) && !snapshot_base(6));
+    assert!(primary_digit(48) && primary_digit(57) && !primary_digit(58));
+}
+
+#[test]
+fn control_and_legacy_keys() {
+    assert!(control_unit(47) && !control_unit(48));
+    assert!(control_literal(48) && !control_literal(50));
+    assert!(control_mask(93) && !control_mask(95));
+    assert!(legacy_byte(120) == 27 && legacy_byte(121) == 0);
+    assert!(punctuation_key(98) == 61 && punctuation_key(50) == 47);
+    assert!(backspace_mods(2) && !backspace_mods(3));
+}
+
+#[test]
+fn keypad_and_navigation_keys() {
+    assert!(pad_byte(97) == 13 && pad_suffix(97) == 77);
+    assert!(cursor_suffix(109) == 65 && cursor_suffix(78) == 65);
+    assert!(tilde_number(118) == 5 && tilde_number(74) == 5);
+}
+
+#[test]
+fn kitty_navigation_and_locks() {
+    assert!(kitty_system(79) == 57360 && kitty_system(150) == 57362);
+    assert!(kitty_navigation(109) == 57419 && kitty_navigation(119) == 57422);
+    assert!(kitty_lock(54) && !kitty_lock(149));
+    assert!(kitty_unshifted(55) && !kitty_unshifted(54));
+}
