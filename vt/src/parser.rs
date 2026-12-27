@@ -794,6 +794,16 @@ impl Terminal {
         if op == b't' && i == 0 {
             return self.size_report(args[0]);
         }
+        // These edits accept one parameter. The parser omits a trailing
+        // empty field. DCH, IL, DL, SU, and SD distinguish zero from omission.
+        if matches!(op, b'P' | b'L' | b'M' | b'S' | b'T' | b'@' | b'X') {
+            if i > 1 || (i == 1 && data.last() != Some(&b';')) {
+                return;
+            }
+            if !data.is_empty() && args[0] == 0 && !matches!(op, b'@' | b'X') {
+                return;
+            }
+        }
         let n = args[0].max(1);
         match op {
             b's' if self.modes.contains(&69) && i < 2 => {
@@ -837,7 +847,7 @@ impl Terminal {
                 }
                 return;
             }
-            b'S' if i == 0 => {
+            b'S' => {
                 if self.top == 0 && self.bottom + 1 == self.rows {
                     for _ in 0..n.min(self.rows) {
                         self.scroll_up();
@@ -847,7 +857,7 @@ impl Terminal {
                 }
                 return;
             }
-            b'T' if i == 0 => return self.shift_lines(self.top, n, true),
+            b'T' => return self.shift_lines(self.top, n, true),
             _ => {}
         }
         let edge = self.print_edge();

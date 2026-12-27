@@ -3884,3 +3884,36 @@ fn batched_blank_lines_preserve_repeat_history_and_damage() {
         }
     }
 }
+
+#[test]
+fn explicit_zero_edits_preserve_delayed_wrap_and_history() {
+    for op in ['P', 'L', 'M', 'S', 'T', '@', 'X'] {
+        for parameters in ["0", "00", "1;2", "1;2;3"] {
+            let mut t = Terminal::new(4, 3, 10).unwrap();
+            t.feed(b"1234\r\nabcd\r\nWXYZ");
+            t.take_dirty_rows();
+            let before = t.snapshot().unwrap();
+            let mut expected = Terminal::restore(&before).unwrap();
+            expected.take_dirty_rows();
+            if matches!(op, '@' | 'X') && !parameters.contains(';') {
+                expected.feed(format!("\x1b[{op}").as_bytes());
+            }
+            t.feed(format!("\x1b[{parameters}{op}").as_bytes());
+            // A common report replaces the parser's last parameter buffer.
+            t.feed(b"\x1b[6n");
+            expected.feed(b"\x1b[6n");
+            assert_eq!(t.take_events(), expected.take_events());
+            assert_eq!(t.snapshot().unwrap(), expected.snapshot().unwrap(), "{parameters}{op}");
+            if !matches!(op, '@' | 'X') || parameters.contains(';') {
+                assert!(t.take_dirty_rows().is_empty());
+            }
+            t.feed(format!("\x1b[{op}").as_bytes());
+            expected.feed(format!("\x1b[1;{op}").as_bytes());
+            // A common report replaces the parser's last parameter buffer.
+            t.feed(b"\x1b[6n");
+            expected.feed(b"\x1b[6n");
+            assert_eq!(t.take_events(), expected.take_events());
+            assert_eq!(t.snapshot().unwrap(), expected.snapshot().unwrap());
+        }
+    }
+}
