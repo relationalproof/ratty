@@ -281,7 +281,7 @@ impl<'a> Reader<'a> {
         };
         let anchor = self.byte()?;
         let pin = if self.raster { self.number()? } else { 0 };
-        if anchor > 7 || anchor == 4 {
+        if !wrap::semantic_anchor(anchor as u16) {
             return None;
         }
         let link = match self.byte()? {
@@ -319,7 +319,7 @@ impl<'a> Reader<'a> {
                     1 => CellKind::Single,
                     2 => CellKind::Wide,
                     3 => CellKind::Tail,
-                    4 if x + 1 == cols => CellKind::Padding,
+                    4 if wrap::padding_column(x, cols) => CellKind::Padding,
                     _ => return None,
                 };
                 let text = self.string(128)?;
@@ -349,10 +349,8 @@ impl<'a> Reader<'a> {
                 let kind = (*code >> 21) & 7;
                 if (*code >> 24) as usize > palette_len
                     || char::from_u32(cp).is_none()
-                    || kind > 2
+                    || !wrap::compact_cell(kind, cp)
                     || tail != (kind == 2)
-                    || (kind == 2 && cp != 0)
-                    || (kind == 1 && cp == 0)
                 {
                     return None;
                 }
@@ -807,13 +805,13 @@ impl Reader<'_> {
             }
             modes.push(id);
         }
-        if !modes.contains(&69) && (left_margin != 0 || right_margin + 1 != cols) {
+        if !wrap::horizontal_state(left_margin, right_margin, cols, modes.contains(&69)) {
             return None;
         }
         let mut saved_modes = Vec::new();
         for _ in 0..self.byte()? {
             let id = self.word()?;
-            if (!query::PRIVATE.contains(&id) && !matches!(id, 6 | 7 | 25))
+            if (!query::PRIVATE.contains(&id) && !wrap::dedicated_mode(id))
                 || saved_modes.iter().any(|&(n, _)| n == id)
             {
                 return None;
@@ -854,7 +852,7 @@ impl Reader<'_> {
         ]
         .get(self.byte()? as usize)?;
         let payload = self
-            .bytes(if self.raster { (8 << 20) + 1 } else { 4097 })?
+            .bytes(wrap::parser_capacity(self.raster) as usize)?
             .to_vec();
         if (state == State::KittyEsc && !payload.starts_with(b"G"))
             || (state == State::SixelEsc && !parser::sixel(&payload))
@@ -927,8 +925,8 @@ impl Reader<'_> {
                     for p in &mut bank.placements {
                         p.internal = self.number()?;
                         p.parent_internal = self.number()?;
-                        if p.internal != 0 && (p.cmd.0.is_empty() || p.cmd.get(b'p') != 0)
-                            || p.parent_internal != 0 && (p.cmd.get(b'P') == 0 || p.cmd.get(b'Q') != 0)
+                        if !wrap::internal_key(p.internal, p.cmd.get(b'p'), p.cmd.0.is_empty())
+                            || !wrap::parent_key(p.parent_internal, p.cmd.get(b'P'), p.cmd.get(b'Q'))
                             || !keys.insert(p.key())
                         {
                             return None;
@@ -1049,12 +1047,12 @@ impl Reader<'_> {
         for _ in 0..self.byte()? {
             let k = self.byte()?;
             let n = self.number()?;
-            if !k.is_ascii_alphabetic() || c.0.iter().any(|(key, _)| *key == k) {
+            if !wrap::command_key(k as u16) || c.0.iter().any(|(key, _)| *key == k) {
                 return None;
             }
             c.set(
                 k,
-                if matches!(k, b'z' | b'H' | b'V') {
+                if wrap::signed_key(k as u16) {
                     n as i32 as i64
                 } else {
                     n as i64
@@ -1077,7 +1075,7 @@ impl Reader<'_> {
             }
             let mut remaining = limit;
             let count = self.word()?;
-            if count > 1024 {
+            if !wrap::bank_images(count) {
                 return None;
             }
             for _ in 0..count {
@@ -1115,7 +1113,7 @@ impl Reader<'_> {
                 });
             }
             let count = self.word()?;
-            if count > 4096 {
+            if !wrap::bank_placements(count as u64) {
                 return None;
             }
             for _ in 0..count {
@@ -1126,7 +1124,7 @@ impl Reader<'_> {
                 // Versions 2 through 4 stored only wire IDs. Reconstruct the
                 // dense sequence in insertion order until a v5 suffix overrides it.
                 let internal = bank.allocate_placement(&cmd);
-                let parent_internal = if cmd.get(b'P') != 0 && cmd.get(b'Q') == 0 {
+                let parent_internal = if wrap::automatic_parent(cmd.get(b'P'), cmd.get(b'Q')) {
                     bank.placements.iter()
                         .find(|p| p.image == cmd.get(b'P') && p.cmd.get(b'p') == 0)
                         .map_or(0, |p| p.internal)

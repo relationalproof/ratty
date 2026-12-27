@@ -24,12 +24,12 @@ impl Command {
             let &[key, b'=', ref value @ ..] = field else {
                 return None;
             };
-            if !key.is_ascii_alphabetic() {
+            if !wrap::command_key(key as u16) {
                 return None;
             }
             let n = match key {
-                b'a' | b'o' | b'd' | b't' if value.len() == 1 => value[0] as i64,
-                b'z' | b'H' | b'V' => std::str::from_utf8(value).ok()?.parse::<i32>().ok()? as i64,
+                _ if wrap::literal_key(key as u64, value.len() as u64) => value[0] as i64,
+                _ if wrap::signed_key(key as u16) => std::str::from_utf8(value).ok()?.parse::<i32>().ok()? as i64,
                 _ => std::str::from_utf8(value).ok()?.parse::<u32>().ok()? as i64,
             };
             cmd.set(key, n);
@@ -363,7 +363,7 @@ impl Bank {
         self.placements.retain(|p| {
             p.image != id || p.internal != internal || p.cmd.get(b'p') != pid
         });
-        if self.placements.len() >= 4096 {
+        if !wrap::bank_placements(self.placements.len() as u64 + 1) {
             return Err(LARGE);
         }
         let mut pin = 0;
@@ -457,12 +457,10 @@ impl Bank {
         if action == b'd' {
             self.pending = None;
         }
-        if c.get(b'i') != 0 && c.get(b'I') != 0 {
+        if !wrap::image_ids(c.get(b'i'), c.get(b'I')) {
             return Err("EINVAL: image ID and number are mutually exclusive");
         }
-        if matches!(action, b'f' | b'a' | b'c')
-            || (action == b'd' && matches!(c.get(b'd'), 70 | 102))
-        {
+        if wrap::animation_action(action as u32, c.get(b'd')) {
             let id = self.lookup(c);
             let available = wrap::image_budget(
                 limit as u64,
@@ -484,7 +482,9 @@ impl Bank {
                 }
                 b'f' => {
                     let frame = c.bitmap(bytes, limit)?;
-                    if frame.width <= img.bitmap().width && frame.height <= img.bitmap().height {
+                    if wrap::frame_dimensions(
+                        frame.width, frame.height, img.bitmap().width, img.bitmap().height,
+                    ) {
                         c.set(b'r', edit as i64);
                     }
                     img.frame(c, frame, available)?;
@@ -555,8 +555,9 @@ impl Bank {
         };
         let mut bytes = Vec::new();
         let more = c.get(b'm') == 1;
-        let transfer = matches!(c.byte(b'a', b't'), b't' | b'T' | b'f');
-        if self.pending.is_none() && matches!(c.byte(b'a', b't'), b't' | b'T') && c.get(b'I') == 0 {
+        let kind = wrap::transfer_kind(c.byte(b'a', b't') as u16);
+        let transfer = kind != 0;
+        if self.pending.is_none() && kind == 1 && c.get(b'I') == 0 {
             self.discard_image(c.get(b'i'));
         }
         let medium = c.byte(b't', b'd');
@@ -596,7 +597,7 @@ impl Bank {
         }
         let decoded =
             clipboard::decode(std::str::from_utf8(fields.next().unwrap_or_default()).ok()?)?;
-        if bytes.len() + decoded.len() > MAX_BYTES {
+        if !wrap::transfer_budget(bytes.len() as u64, decoded.len() as u64) {
             return c.reply(LARGE);
         }
         bytes.extend_from_slice(&decoded);

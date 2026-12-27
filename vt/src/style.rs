@@ -48,7 +48,7 @@ impl Style {
             if group > params.len() - i {
                 break;
             }
-            if group != 0 && !matches!(p, 4 | 38 | 48 | 58) {
+            if group != 0 && !wrap::sgr_group(p) {
                 i += group;
                 continue;
             }
@@ -61,7 +61,7 @@ impl Style {
                     } else {
                         let variant = params[i];
                         i += group;
-                        if variant <= 5 { variant as u8 } else { 1 }
+                        wrap::underline_variant(variant) as u8
                     };
                     if self.underline == 0 {
                         self.flags &= !Self::UNDERLINE;
@@ -81,10 +81,8 @@ impl Style {
                 22 => self.flags &= !(Self::BOLD | Self::FAINT),
                 23 | 25 => self.flags &= !(1 << (p - 21)),
                 27..=29 => self.flags &= !(1 << (p - 22)),
-                30..=37 => self.fg = Color::Indexed((p - 30) as u8),
-                40..=47 => self.bg = Color::Indexed((p - 40) as u8),
-                90..=97 => self.fg = Color::Indexed((p - 82) as u8),
-                100..=107 => self.bg = Color::Indexed((p - 92) as u8),
+                30..=37 | 90..=97 => self.fg = Color::Indexed(wrap::ansi_palette(p) as u8),
+                40..=47 | 100..=107 => self.bg = Color::Indexed(wrap::ansi_palette(p) as u8),
                 39 => self.fg = Color::Default,
                 49 => self.bg = Color::Default,
                 38 | 48 | 58 => {
@@ -102,13 +100,13 @@ impl Style {
                         }
                     } else if tail.starts_with(&[5]) && tail.len() >= 2 {
                         i += 2;
-                        if tail[1] > 255 {
+                        if !wrap::indexed_color(tail[1]) {
                             continue;
                         }
                         Color::Indexed(tail[1] as u8)
                     } else if tail.starts_with(&[2]) && tail.len() >= 4 {
                         i += 4;
-                        if tail[1] > 255 || tail[2] > 255 || tail[3] > 255 {
+                        if !wrap::rgb_color(tail[1], tail[2], tail[3]) {
                             continue;
                         }
                         Color::Rgb(tail[1] as u8, tail[2] as u8, tail[3] as u8)

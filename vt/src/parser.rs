@@ -959,8 +959,7 @@ impl Terminal {
                 let mode = args[0];
                 // EL always visits one row. ED visits a contiguous range
                 // that includes the cursor row in either direction.
-                let first = if op == b'K' || mode == 0 { c.y } else { 0 };
-                let stop = if op == b'K' || mode == 1 { c.y + 1 } else { self.rows };
+                let (first, stop) = wrap::erase_lines(c.y, self.rows, mode, op == b'K');
                 for y in first..stop {
                     let (start, end) = wrap::erase_span(c.x, self.cols, mode, y == c.y);
                     let row = &mut self.grid[y as usize];

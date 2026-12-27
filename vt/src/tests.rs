@@ -3792,3 +3792,66 @@ fn repeated_height_changes_keep_mode_reports_and_full_history_stable() {
         }
     }
 }
+
+#[test]
+fn color_and_command_contracts_cover_all_u16_values() {
+    for code in 0..=u16::MAX {
+        let palette = match code {
+            30..=37 | 40..=47 => code % 10,
+            90..=97 | 100..=107 => 8 + code % 10,
+            _ => 16,
+        };
+        assert_eq!(wrap::ansi_palette(code), palette);
+        assert_eq!(wrap::sgr_group(code), matches!(code, 4 | 38 | 48 | 58));
+        assert_eq!(wrap::underline_variant(code), if code < 6 { code } else { 1 });
+        assert_eq!(wrap::indexed_color(code), u8::try_from(code).is_ok());
+        assert_eq!(wrap::rgb_color(255, code, 0), code < 256);
+        assert_eq!(wrap::command_key(code), code < 128 && (code as u8).is_ascii_alphabetic());
+        assert_eq!(wrap::signed_key(code), matches!(code, 72 | 86 | 122));
+        assert_eq!(wrap::literal_key(code as u64, 1), matches!(code, 97 | 100 | 111 | 116));
+        assert_eq!(wrap::dedicated_mode(code), matches!(code, 6 | 7 | 25));
+        assert_eq!(wrap::semantic_anchor(code), matches!(code, 0..=3 | 5..=7));
+        assert_eq!(wrap::bank_images(code), code < 1025);
+    }
+}
+
+#[test]
+fn restored_image_identifiers_and_payloads_obey_limits() {
+    for id in [0, 1, u32::MAX] {
+        for parent in [0, 1, u32::MAX] {
+            assert_eq!(wrap::image_ids(id, parent), !(id > 0 && parent > 0));
+            for named in [0, 1, u32::MAX] {
+                let automatic = parent > 0 && named == 0;
+                assert_eq!(wrap::automatic_parent(parent, named), automatic);
+                assert_eq!(wrap::parent_key(id, parent, named), id == 0 || automatic);
+                assert_eq!(wrap::internal_key(id, named, true), id == 0);
+                assert_eq!(wrap::internal_key(id, named, false), id == 0 || named == 0);
+            }
+        }
+    }
+    let cap = graphics::MAX_BYTES as u64;
+    for n in [0, 1, 4096, 4097, cap - 1, cap, u64::MAX] {
+        assert_eq!(wrap::bank_placements(n), n <= 4096);
+        for m in [0, 1, cap, u64::MAX] {
+            assert_eq!(wrap::transfer_budget(n, m), n as u128 + m as u128 <= cap as u128);
+        }
+    }
+}
+
+#[test]
+fn erase_line_contract_matches_inclusive_cursor_rules() {
+    for rows in [1, 2, 26, 65535] {
+        for y in [0, 1, rows - 1, rows, u16::MAX] {
+            for mode in 0..=2 {
+                let next = y.saturating_add(1).min(rows);
+                let expected = match mode {
+                    0 => (y.min(rows), rows),
+                    1 => (0, next),
+                    _ => (0, rows),
+                };
+                assert_eq!(wrap::erase_lines(y, rows, mode, false), expected);
+                assert_eq!(wrap::erase_lines(y, rows, mode, true), (y.min(rows), next));
+            }
+        }
+    }
+}
