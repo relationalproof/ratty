@@ -101,6 +101,12 @@ def cases():
     yield from persistence_cases()
     yield from viewport_cases()
     yield from interaction_cases()
+    yield from pointer_transition_cases()
+    yield from attribute_report_cases()
+    yield from restored_input_cases()
+    yield from scroll_report_cases()
+    yield from row_selection_cases()
+    yield from anchored_image_cases()
     yield from parser_offset_cases()
     yield from stacked_mode_cases()
     yield from wrap_boundary_cases()
@@ -944,6 +950,76 @@ def parser_offset_cases():
         for end in range(1, 9):
             yield "Session persistence", f"parser-offset-{name}-{end}", [
                 (10, 3), b"AB", command[:-end], Host(b"V"), command[-end:], b"Z\x1b[6n"]
+
+
+def anchored_image_cases():
+    for col in range(1, 9):
+        for row in range(1, 5):
+            for height in (1, 3):
+                yield "Kitty graphics", f"anchor-scroll-{col}-{row}-{height}", [
+                    (8, 4, 4, 8), f"\x1b[{row};{col}H".encode(),
+                    packet("a=T,i=7,p=1,C=1,s=2,v=2,c=2,r=1", b"RGBA" * 4),
+                    packet(f"a=p,i=7,p=2,C=1,c=1,r={height}"), "image",
+                    b"\x1b[4;1H\n", "image", packet("a=d,d=i,i=7,p=1"), "image"]
+
+
+def row_selection_cases():
+    for a in range(8):
+        for b in range(8):
+            select = bytes([84, a, 0, b, 2])
+            yield "Text extraction and selection", f"clipped-selection-{a}-{b}", [
+                (8, 4), "a界bcd界efg\r\nxy界z123".encode(), Host(select + b"\0"),
+                Host(select + b"\1"), b"\x1b[2;1H\x1b[2K", Host(select + b"\0")]
+
+
+def scroll_report_cases():
+    for width in (4, 5, 6, 7, 8, 9, 10, 11):
+        for height in (1, 2, 3, 5, 8, 13, 21, 34):
+            yield "Resize and history", f"scroll-report-{width}-{height}", [
+                (width, 4, 8, 16), b"0123456789\r\n" * 40 + b"!", b"\x1b[?2048h",
+                (width, height, 4, 12), b"\x1b[2b\x1b[6n", (width, 4, 8, 16),
+                b"\x1b[?2048l", (width + 1, 6, 8, 16), b"\x1b[6n"]
+
+
+def restored_input_cases():
+    for flags in (0, 1, 2, 3, 5, 8, 16, 31):
+        for code in (20, 58, 59, 75, 78, 81, 133, 145):
+            event = Host(key(code, 3))
+            yield "Session persistence", f"hidden-keyboard-{flags}-{code}", [
+                (8, 4), f"\x1b[>{flags}u".encode(), event, b"\x1b[?1049h\x1b[>9u",
+                Host(b"V"), event, b"\x1b[?1049l", Host(b"V"), event, b"\x1b[<u", event]
+    for mode in (1, 6, 7, 25, 67, 1004, 2004, 2027):
+        for width in range(3, 11):
+            yield "Session persistence", f"saved-mode-resize-{mode}-{width}", [
+                (width, 5), f"\x1b[?{mode}h\x1b[?{mode}s".encode(), b"abcdef\r\n" * 6,
+                b"\x1b[?1049h", f"\x1b[?{mode}l".encode(), (width, 3), Host(b"V"),
+                b"\x1b[?1049l", f"\x1b[?{mode}$p\x1b[?{mode}r".encode(),
+                Host(b"V"), f"\x1b[?{mode}$p".encode(), b"Z\x1b[6n"]
+
+
+def attribute_report_cases():
+    for variant in range(8):
+        for index in (0, 1, 7, 8, 15, 16, 127, 255):
+            yield "Grid, cursor, editing, and SGR", f"underline-report-{variant}-{index}", [
+                (12, 3), f"\x1b[4:{variant};58:5:{index}mA".encode(), b"\x1bP$qm\x1b\\",
+                b"\x1b7\x1b[24;59mB", b"\x1b8C", b"\x1bP$qm\x1b\\", b"\x1b[0mD"]
+    for fg in range(30, 38):
+        for bg in range(100, 108):
+            yield "Grid, cursor, editing, and SGR", f"reverse-palette-{fg}-{bg}", [
+                (8, 3), f"\x1b[{fg};{bg}mA\x1b[7mB".encode(), b"\x1bP$qm\x1b\\",
+                b"\x1b[27mC\x1b[K", b"\x1b[39mD\x1b[49mE", b"\x1bP$qm\x1b\\"]
+
+
+def pointer_transition_cases():
+    for tracking in (9, 1000, 1002, 1003):
+        for wire in (1005, 1006, 1015, 1016):
+            for button in (1, 2, 4, 5):
+                press = Host(mouse(0, button, 14, 31))
+                drag = Host(mouse(2, button, 15, 32, held=True))
+                yield "Mouse wire format", f"switch-wire-{tracking}-{wire}-{button}", [
+                    (12, 6, 5, 8), f"\x1b[?{tracking};{wire}h".encode(), press, drag,
+                    f"\x1b[?{wire}l".encode(), drag, Host(mouse(1, button, 16, 32)),
+                    f"\x1b[?{tracking}l".encode(), press]
 
 
 def observe(engine, step):
