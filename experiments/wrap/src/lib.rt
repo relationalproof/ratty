@@ -2056,3 +2056,251 @@ fn clipped_and_merged_rectangles() {
     let (y, h) = union_span(2, 3, 4, 8);
     assert!(y == 2 && h == 6);
 }
+
+/// Kitty command fields use single ASCII letters.
+#[total]
+pub fn command_key(key: u16) -> bool
+    ensures letters { result ≡ true ↔ (65 ≤ key × key ≤ 90) ⊎ (97 ≤ key × key ≤ 122) }
+{
+    (key >= 65 && key <= 90) || (key >= 97 && key <= 122)
+}
+
+/// The z index and parent offsets H and V permit negative values.
+#[total]
+pub fn signed_key(key: u16) -> bool
+    ensures signed { result ≡ (eqb key 122 || eqb key 72 || eqb key 86) }
+{
+    key == 122 || key == 72 || key == 86
+}
+
+/// Action, compression, deletion, and medium accept one literal byte.
+#[total]
+pub fn literal_key(key: u64, length: u64) -> bool
+    ensures literal { result ≡ true ↔ length ≡ 1 × (key ≡ 97 ⊎ key ≡ 111 ⊎ key ≡ 100 ⊎ key ≡ 116) }
+{
+    length == 1 && (key == 97 || key == 111 || key == 100 || key == 116)
+}
+
+#[total]
+pub fn bank_images(count: u16) -> bool
+    ensures images { result ≡ true ↔ count ≤ 1024 }
+{
+    count <= 1024
+}
+
+#[total]
+pub fn bank_placements(count: u64) -> bool
+    ensures placements { result ≡ true ↔ count ≤ 4096 }
+{
+    count <= 4096
+}
+
+#[total]
+pub fn automatic_parent(parent: u32, named: u32) -> bool
+    ensures automatic { result ≡ true ↔ 0 < parent × named ≡ 0 }
+{
+    parent != 0 && named == 0
+}
+
+#[total]
+pub fn parent_key(internal: u32, parent: u32, named: u32) -> bool
+    ensures parentage { result ≡ true ↔ internal ≡ 0 ⊎ (0 < parent × named ≡ 0) }
+{
+    internal == 0 || (parent != 0 && named == 0)
+}
+
+/// A compact wide head has a scalar. A tail carries no scalar.
+#[total]
+pub fn compact_cell(kind: u32, scalar: u32) -> bool
+    ensures packed { result ≡ true ↔ kind ≡ 0 ⊎ (kind ≡ 1 × 0 < scalar) ⊎ (kind ≡ 2 × scalar ≡ 0) }
+{
+    kind == 0 || (kind == 1 && scalar != 0) || (kind == 2 && scalar == 0)
+}
+
+#[total]
+pub fn padding_column(x: u16, cols: u16) -> bool
+    ensures padding { result ≡ true ↔ x + 1 ≡ cols }
+{
+    cols > 0 && x == cols - 1
+}
+
+#[total]
+pub fn semantic_anchor(anchor: u16) -> bool
+    ensures anchor { result ≡ true ↔ anchor < 4 ⊎ (5 ≤ anchor × anchor ≤ 7) }
+{
+    anchor <= 7 && anchor != 4
+}
+
+/// These saved private modes live outside the generic mode list.
+#[total]
+pub fn dedicated_mode(mode: u16) -> bool
+    ensures dedicated { result ≡ (eqb mode 6 || eqb mode 7 || eqb mode 25) }
+{
+    mode == 6 || mode == 7 || mode == 25
+}
+
+#[total]
+pub fn sgr_group(code: u16) -> bool
+    ensures grouped { result ≡ (eqb code 4 || eqb code 38 || eqb code 48 || eqb code 58) }
+{
+    code == 4 || code == 38 || code == 48 || code == 58
+}
+
+#[total]
+pub fn underline_variant(variant: u16) -> u16
+    ensures underline { result ≡ cond (leb variant 5) variant 1 }
+    ensures supported { result ≤ 5 }
+{
+    if variant <= 5 { variant } else { 1 }
+}
+
+#[total]
+pub fn indexed_color(index: u16) -> bool
+    ensures indexed { result ≡ true ↔ index < 256 }
+{
+    index <= 255
+}
+
+#[total]
+pub fn rgb_color(red: u16, green: u16, blue: u16) -> bool
+    ensures channels { result ≡ true ↔ max red (max green blue) < 256 }
+{
+    red <= 255 && green <= 255 && blue <= 255
+}
+
+/// Return 16 outside the four eight-color SGR ranges.
+#[total]
+pub fn ansi_palette(code: u16) -> u16
+    ensures foreground { 30 ≤ code → code ≤ 37 → result + 30 ≡ code }
+    ensures background { 40 ≤ code → code ≤ 47 → result + 40 ≡ code }
+    ensures brightfg { 90 ≤ code → code ≤ 97 → result + 82 ≡ code }
+    ensures brightbg { 100 ≤ code → code ≤ 107 → result + 92 ≡ code }
+    ensures palette { result < 16 ↔ (30 ≤ code × code ≤ 37) ⊎ (40 ≤ code × code ≤ 47) ⊎ (90 ≤ code × code ≤ 97) ⊎ (100 ≤ code × code ≤ 107) }
+    ensures sentinel { result ≤ 16 }
+{
+    if code >= 30 && code <= 37 { code - 30 }
+    else if code >= 40 && code <= 47 { code - 40 }
+    else if code >= 90 && code <= 97 { code - 82 }
+    else if code >= 100 && code <= 107 { code - 92 }
+    else { 16 }
+}
+
+#[total]
+pub fn transfer_budget(staged: u64, incoming: u64) -> bool
+    ensures staged { result ≡ true ↔ staged + incoming ≤ 67108864 }
+{
+    staged <= 67108864 && incoming <= 67108864 - staged
+}
+
+/// Classify image transfers (t and T), frame transfers (f), and other actions.
+#[total]
+pub fn transfer_kind(action: u16) -> u16
+    ensures action { result ≡ cond (eqb action 102) 2 (cond (eqb action 116 || eqb action 84) 1 0) }
+{
+    if action == 102 { 2 } else if action == 116 || action == 84 { 1 } else { 0 }
+}
+
+#[total]
+pub fn animation_action(action: u32, delete: u32) -> bool
+    ensures animation { result ≡ true ↔ action ≡ 102 ⊎ action ≡ 97 ⊎ action ≡ 99 ⊎ (action ≡ 100 × (delete ≡ 70 ⊎ delete ≡ 102)) }
+{
+    action == 102 || action == 97 || action == 99 ||
+        (action == 100 && (delete == 70 || delete == 102))
+}
+
+#[total]
+pub fn image_ids(id: u32, number: u32) -> bool
+    ensures identifiers { result ≡ true ↔ min id number ≡ 0 }
+{
+    id == 0 || number == 0
+}
+
+#[total]
+pub fn horizontal_state(left: u16, right: u16, cols: u16, enabled: bool) -> bool
+    ensures horizontal { result ≡ true ↔ enabled ≡ true ⊎ (left ≡ 0 × right + 1 ≡ cols) }
+{
+    enabled || (left == 0 && cols > 0 && right == cols - 1)
+}
+
+#[total]
+pub fn internal_key(internal: u32, named: u32, empty: bool) -> bool
+    ensures identity { result ≡ true ↔ internal ≡ 0 ⊎ (named ≡ 0 × empty ≡ false) }
+{
+    internal == 0 || (named == 0 && !empty)
+}
+
+#[total]
+pub fn frame_dimensions(width: u32, height: u32, columns: u32, rows: u32) -> bool
+    ensures fits { result ≡ true ↔ width ≤ columns × height ≤ rows }
+{
+    width <= columns && height <= rows
+}
+
+#[total]
+pub fn parser_capacity(raster: bool) -> u32
+    ensures capacity { result ≡ 1 + cond raster 8388608 4096 }
+{
+    if raster { 8388609 } else { 4097 }
+}
+
+/// Vertical half-open interval affected by ED or EL, clipped to the viewport.
+#[total]
+pub fn erase_lines(y: u16, rows: u16, mode: u16, line: bool) -> (u16, u16)
+    ensures firstline { result.0 ≡ cond (line || eqb mode 0) (min y rows) 0 }
+    ensures lastline { result.1 ≡ cond (line || eqb mode 1) (min (y + 1) rows) rows }
+    ensures ordered { result.0 ≤ result.1 × result.1 ≤ rows }
+{
+    let first = if line || mode == 0 { if y < rows { y } else { rows } } else { 0 };
+    let stop = if (line || mode == 1) && y < rows { y + 1 } else { rows };
+    (first, stop)
+}
+
+#[test]
+fn command_key_classes() {
+    assert!(command_key(90) && !command_key(91) && command_key(97));
+    assert!(signed_key(72) && signed_key(86) && !signed_key(104));
+    assert!(literal_key(97, 1) && !literal_key(97, 2));
+    assert!(transfer_kind(84) == 1 && transfer_kind(102) == 2);
+    assert!(animation_action(100, 70) && !animation_action(100, 65));
+}
+
+#[test]
+fn image_bank_limits() {
+    assert!(bank_images(1024) && !bank_images(1025));
+    assert!(bank_placements(4096) && !bank_placements(4097));
+    assert!(image_ids(1, 0) && !image_ids(1, 1));
+    assert!(transfer_budget(67108863, 1) && !transfer_budget(67108864, 1));
+    assert!(frame_dimensions(3, 2, 3, 2) && !frame_dimensions(4, 2, 3, 2));
+}
+
+#[test]
+fn internal_placement_keys() {
+    assert!(automatic_parent(1, 0) && !automatic_parent(1, 2));
+    assert!(parent_key(5, 7, 0) && !parent_key(5, 0, 0));
+    assert!(internal_key(5, 0, false) && !internal_key(5, 1, false));
+}
+
+#[test]
+fn restored_cell_kinds() {
+    assert!(compact_cell(1, 97) && compact_cell(2, 0) && !compact_cell(2, 97));
+    assert!(padding_column(7, 8) && !padding_column(65535, 0));
+    assert!(semantic_anchor(3) && !semantic_anchor(4) && semantic_anchor(5));
+    assert!(parser_capacity(true) == 8388609 && parser_capacity(false) == 4097);
+}
+
+#[test]
+fn saved_modes_and_erase_rows() {
+    assert!(dedicated_mode(25) && !dedicated_mode(69));
+    assert!(horizontal_state(0, 7, 8, false) && !horizontal_state(1, 7, 8, false));
+    let (start, end) = erase_lines(65535, 65535, 1, false);
+    assert!(start == 0 && end == 65535);
+}
+
+#[test]
+fn grouped_color_attributes() {
+    assert!(sgr_group(58) && !sgr_group(59));
+    assert!(underline_variant(5) == 5 && underline_variant(6) == 1);
+    assert!(indexed_color(255) && !indexed_color(256));
+    assert!(rgb_color(0, 1, 255) && !rgb_color(0, 256, 0));
+    assert!(ansi_palette(37) == 7 && ansi_palette(107) == 15 && ansi_palette(38) == 16);
+}
