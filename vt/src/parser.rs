@@ -167,6 +167,8 @@ impl Terminal {
         let y = self.bottom as usize;
         let limit = if self.is_alternate() { 0 } else { self.budget.limit() };
         let mut i = 0;
+        // Empty CRLF rows scroll too. REP still needs the last printable byte.
+        let mut last = 0;
         while i < bytes.len() {
             let crlf = bytes[i..].starts_with(b"\r\n");
             if !crlf && !self.cursor.pending {
@@ -175,7 +177,7 @@ impl Terminal {
             let start = if crlf { i + 2 } else { i };
             let line = &bytes[start..][..cols.min(bytes.len() - start)];
             let n = if crlf { line_prefix(line) } else { ascii_len(line) };
-            if n == 0 {
+            if n == 0 && !crlf {
                 break;
             }
             if !crlf {
@@ -202,9 +204,14 @@ impl Terminal {
             self.cursor.x = n.min(cols - 1) as u16;
             self.cursor.pending = n == cols;
             i = start + n;
+            if n != 0 {
+                last = i;
+            }
+        }
+        if last != 0 {
+            self.previous_char = Some(bytes[last - 1] as char);
         }
         if i != 0 {
-            self.previous_char = Some(bytes[i - 1] as char);
             self.dirty.reset(self.rows);
         }
         i

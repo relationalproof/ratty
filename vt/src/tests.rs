@@ -3855,3 +3855,32 @@ fn erase_line_contract_matches_inclusive_cursor_rules() {
         }
     }
 }
+
+#[test]
+fn batched_blank_lines_preserve_repeat_history_and_damage() {
+    for (width, height, limit) in [(1, 1, 0), (2, 3, 5), (9, 4, 7), (16, 65, 80)] {
+        let mut fast = Terminal::with_history_pages(width, height, limit, 3).unwrap();
+        let mut slow = Terminal::with_history_pages(width, height, limit, 3).unwrap();
+        for data in [
+            "界\x1b[42me\u{301}\x1b[0m\r\n".repeat(70).into_bytes(),
+            b"ok\r\n\r\n".repeat(40),
+            b"\x1b[2b\r\nQ\r\n\r\n\x1b[b".to_vec(),
+            b"\x1b[?1049hA\r\n\r\nB\r\n\r\n".repeat(23),
+            b"\x1b[b\r\n\x1b[?1049lZ\r\n\r".to_vec(),
+            b"\n\x1b[b\x1b[6n".to_vec(),
+        ] {
+            let (used, added) = fast.feed_with_history(&data);
+            assert_eq!(used, data.len());
+            let mut total = 0;
+            for byte in data {
+                let (used, count) = slow.feed_with_history(&[byte]);
+                assert_eq!(used, 1);
+                total += count.unwrap();
+            }
+            assert_eq!(added, Some(total));
+            assert_eq!(fast.take_dirty_rows(), slow.take_dirty_rows());
+            assert_eq!(fast.take_events(), slow.take_events());
+            assert_eq!(fast.snapshot().unwrap(), slow.snapshot().unwrap());
+        }
+    }
+}
