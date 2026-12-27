@@ -1130,3 +1130,28 @@ fn image_range_checks_do_not_wrap_at_machine_limits() {
     assert!(!wrap::bitmap_budget(MAX_BYTES as u64 + 1, u64::MAX));
     assert!(!wrap::sixel_run(16384, MAX_BYTES as u64 + 1));
 }
+
+#[test]
+fn placement_and_damage_cover_clipped_and_empty_spans() {
+    for a in [0, 1, 2, 65535, 65536, u32::MAX] {
+        assert_eq!(wrap::cell_metric(a), a.clamp(1, 65535));
+        for b in [0, 1, 2, 65535, 65536, u32::MAX] {
+            assert_eq!(wrap::crop_offset(a, b), a.min(b));
+            for (left_end, right_end) in [(a, b), (u32::MAX, b), (b, a), (1, 2)] {
+                assert_eq!(wrap::intersection_span(a, b, left_end, right_end),
+                           (a.max(b), left_end.min(right_end).saturating_sub(a.max(b))));
+                assert_eq!(wrap::union_span(a, b, left_end, right_end),
+                           (a.min(b), left_end.max(right_end).saturating_sub(a.min(b))));
+            }
+        }
+    }
+}
+
+#[test]
+fn sixel_keeps_the_header_aspect_for_partial_raster_attributes() {
+    for pair in ["0;0", "0;3", "4;0", "4;2"] {
+        let data = format!("2q\"{pair};1;1@");
+        let image = SixelDecoder::default().decode(data.as_bytes(), 24, true).unwrap();
+        assert_eq!(image.height(), if pair == "4;2" { 2 } else { 5 });
+    }
+}

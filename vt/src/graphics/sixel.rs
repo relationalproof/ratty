@@ -26,27 +26,24 @@ fn color(mode: u32, a: u32, b: u32, c: u32) -> Option<[u8; 4]> {
         return None;
     }
     let pct = |v| ((v * 255u32 + 50) / 100) as u8;
-    match mode {
-        2 => Some([pct(a), pct(b), pct(c), 255]),
-        1 => {
-            // DEC HLS places blue at zero degrees.
-            let h = (a + 240) % 360;
-            let chroma = (100 - (2 * b).abs_diff(100)) * c;
-            let x = chroma * (60 - (h % 120).abs_diff(60)) / 60;
-            let m = b * 100 - chroma / 2;
-            let component = |v| (((v + m) * 255u32 + 5000) / 10000) as u8;
-            let (r, g, b) = match h / 60 {
-                0 => (chroma, x, 0),
-                1 => (x, chroma, 0),
-                2 => (0, chroma, x),
-                3 => (0, x, chroma),
-                4 => (x, 0, chroma),
-                _ => (chroma, 0, x),
-            };
-            Some([component(r), component(g), component(b), 255])
-        }
-        _ => None,
+    if mode == 2 {
+        return Some([pct(a), pct(b), pct(c), 255]);
     }
+    // DEC HLS places blue at zero degrees.
+    let h = (a + 240) % 360;
+    let chroma = (100 - (2 * b).abs_diff(100)) * c;
+    let x = chroma * (60 - (h % 120).abs_diff(60)) / 60;
+    let m = b * 100 - chroma / 2;
+    let component = |v| (((v + m) * 255u32 + 5000) / 10000) as u8;
+    let (r, g, b) = match h / 60 {
+        0 => (chroma, x, 0),
+        1 => (x, chroma, 0),
+        2 => (0, chroma, x),
+        3 => (0, x, chroma),
+        4 => (x, 0, chroma),
+        _ => (chroma, 0, x),
+    };
+    Some([component(r), component(g), component(b), 255])
 }
 
 /// Color registers retained across successful Sixel transfers.
