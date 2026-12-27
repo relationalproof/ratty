@@ -117,37 +117,37 @@ fn shrink_without_history(grid: &mut Grid, cols: u16, retained: usize, moved: us
     }
 }
 
-// A height change only moves the boundary between history and the viewport.
-// Keep the existing row allocations and visit only the rows that move.
-#[inline(always)]
-fn change_height(
+// Only the active viewport can skip tracking a saved cursor. A direct
+// transfer keeps the existing allocations and leaves the pen at the bottom.
+#[inline]
+fn shift_height(
     grid: &mut Grid,
     history: &mut VecDeque<Row>,
     cursor: &mut Cursor,
-    saved: Option<&mut Cursor>,
-    size: Size,
-) {
-    let rows = size.rows as usize;
+    cols: u16,
+    height: u16,
+    limit: usize,
+) -> bool {
+    let rows = height as usize;
     let old_rows = grid.rows.len();
     let previous = history.len();
-    // A bottom-anchored resize can move just the viewport boundary when
-    // the new prefix fits in history and neither cursor needs adjustment.
-    if cursor.y as usize + 1 == old_rows && saved.is_none()
-        && (!cursor.pending || cursor.x + 1 == size.cols)
+    // Pending wrap can stay on the bottom row only at the right edge.
+    if cursor.y as usize + 1 == old_rows
+        && (!cursor.pending || cursor.x + 1 == cols)
     {
         if rows > old_rows && rows - old_rows <= previous {
             let start = previous - (rows - old_rows);
             grid.rows.splice(..0, history.drain(start..));
-            cursor.y = size.rows - 1;
-            return;
+            cursor.y = height - 1;
+            return true;
         }
-        if rows < old_rows && grid.spare.is_empty() && old_rows - rows <= size.limit - previous {
+        if rows < old_rows && grid.spare.is_empty() && old_rows - rows <= limit - previous {
             history.extend(grid.rows.drain(..old_rows - rows));
-            cursor.y = size.rows - 1;
-            return;
+            cursor.y = height - 1;
+            return true;
         }
     }
-    reconcile_height(grid, history, cursor, saved, size);
+    false
 }
 
 // Trimming blank rows, recycling storage, and clamping a saved cursor
@@ -272,7 +272,7 @@ fn rebuild(
     reflow: bool,
 ) {
     if size.old_cols == size.cols {
-        change_height(grid, history, cursor, keep_saved.then_some(saved), size);
+        reconcile_height(grid, history, cursor, keep_saved.then_some(saved), size);
     } else {
         grid.spare.clear();
         change_width(grid, history, cursor, saved, size, reflow);
@@ -532,7 +532,6 @@ impl Terminal {
 
     /// Reject invalid dimensions or insufficient event capacity without changing
     /// state. A host can drain events and retry after queue pressure.
-    #[inline]
     pub fn resize_with_pixels(&mut self, cols: u16, rows: u16, width: u32, height: u32) -> bool {
         let mut sync = false;
         let mut report = false;
@@ -585,7 +584,6 @@ impl Terminal {
         self.cursor.pending = false;
     }
 
-    #[inline]
     fn reshape(&mut self, cols: u16, rows: u16, budget: super::HistoryBudget) {
         if (cols, rows) != (self.cols, self.rows) {
             // Reflow can move primary rows even when the alternate screen is active.
@@ -636,15 +634,19 @@ impl Terminal {
                 }
             }
             let active = if alt { Size { limit: 0, ..size } } else { size };
-            rebuild(
-                &mut self.grid,
-                &mut self.history,
-                &mut self.cursor,
-                &mut self.saved,
-                self.saved_valid,
-                active,
-                !alt && self.autowrap,
-            );
+            if self.saved_valid || cols != self.cols || !shift_height(
+                &mut self.grid, &mut self.history, &mut self.cursor, cols, rows, active.limit,
+            ) {
+                rebuild(
+                    &mut self.grid,
+                    &mut self.history,
+                    &mut self.cursor,
+                    &mut self.saved,
+                    self.saved_valid,
+                    active,
+                    !alt && self.autowrap,
+                );
+            }
             if !self.saved_valid {
                 self.saved.x = 0;
                 self.saved.y = 0;
