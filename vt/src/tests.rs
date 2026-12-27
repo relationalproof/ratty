@@ -3680,3 +3680,23 @@ fn standalone_palette_and_line_erase_match_padded_parameters() {
         }
     }
 }
+
+#[test]
+fn direct_height_transfers_match_saved_cursor_reconciliation() {
+    for page in [1, 7, 64] {
+        let mut t = Terminal::with_history_pages(16, 26, 128, page).unwrap();
+        t.feed("a界e\u{301} xyz\r\n".repeat(120).as_bytes());
+        let mut control = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+        control.feed(b"\x1b7");
+        for rows in [16, 40, 26, 1, 65, 64, 63, 26, 16, 40, 26] {
+            for term in [&mut t, &mut control] {
+                assert!(term.resize(16, rows));
+                term.feed(b"row\r\n");
+            }
+            assert_eq!(t.cursor(), control.cursor());
+            assert_eq!(t.viewport(), control.viewport());
+            assert_eq!(t.history(), control.history());
+            assert_eq!(t.grid.continued, control.grid.continued);
+        }
+    }
+}
