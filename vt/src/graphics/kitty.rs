@@ -79,11 +79,8 @@ impl Command {
     }
     fn bitmap(&self, data: &[u8], limit: usize) -> Result<Bitmap> {
         let (width, height) = (self.get(b's'), self.get(b'v'));
-        let format = match self.get(b'f') {
-            0 => 32,
-            n => n,
-        };
-        if !matches!(format, 24 | 32 | 100) {
+        let format = wrap::kitty_format(self.get(b'f'));
+        if format == 0 {
             return Err(FORMAT);
         }
         let raw = if format != 100 {
@@ -245,7 +242,7 @@ impl Bank {
             }
         }
         let mut total = self.images.iter().map(|img| img.cost()).sum::<usize>() + bitmap.rgba.len();
-        while total > limit || self.images.len() >= 1024 {
+        while wrap::image_eviction(total as u64, limit as u64, self.images.len() as u64) {
             let index = self
                 .images
                 .iter()
@@ -578,16 +575,11 @@ impl Bank {
             };
             let offset = c.get(b'O') as usize;
             let count = c.get(b'S') as usize;
-            let Some(tail) = source.bytes.get(offset..) else {
+            if !wrap::transfer_slice(offset as u64, count as u64, source.bytes.len() as u64) {
                 return c.reply(INVALID);
-            };
-            let data = if count == 0 {
-                tail
-            } else if let Some(part) = tail.get(..count) {
-                part
-            } else {
-                return c.reply(INVALID);
-            };
+            }
+            let end = if count == 0 { source.bytes.len() } else { offset + count };
+            let data = &source.bytes[offset..end];
             if data.len() > MAX_BYTES {
                 return c.reply(LARGE);
             }

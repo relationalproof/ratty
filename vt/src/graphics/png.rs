@@ -105,6 +105,9 @@ impl Format<'_> {
 
 fn chunk<'a>(data: &mut &'a [u8]) -> Option<(&'a [u8], &'a [u8])> {
     let len = word(data.get(..4)?) as usize;
+    if !wrap::png_chunk(len as u64, data.len() as u64) {
+        return None;
+    }
     let block = data.get(4..8 + len)?;
     if crc(block) != word(data.get(8 + len..12 + len)?) {
         return None;
@@ -119,7 +122,9 @@ pub(super) fn decode(data: &[u8], limit: usize) -> Option<Bitmap> {
     }
     let mut rest = data.strip_prefix(b"\x89PNG\r\n\x1a\n")?;
     let (name, h) = chunk(&mut rest)?;
-    if name != b"IHDR" || h.len() != 13 || h[10..12] != [0, 0] || h[12] > 1 {
+    if name != b"IHDR" || h.len() != 13
+        || !wrap::png_methods(h[10] as u16, h[11] as u16, h[12] as u16)
+    {
         return None;
     }
     let (width, height) = (word(h), word(&h[4..]));
@@ -130,13 +135,10 @@ pub(super) fn decode(data: &[u8], limit: usize) -> Option<Bitmap> {
         palette: &[],
         alpha: &[],
     };
-    let components = match (f.kind, f.depth) {
-        (0, 1 | 2 | 4 | 8 | 16) | (3, 1 | 2 | 4 | 8) => 1,
-        (2, 8 | 16) => 3,
-        (4, 8 | 16) => 2,
-        (6, 8 | 16) => 4,
-        _ => return None,
-    };
+    let components = wrap::png_components(f.kind as u16, f.depth as u16) as usize;
+    if components == 0 {
+        return None;
+    }
     let mut stream = Vec::new();
     let mut started = false;
     let mut ended = false;
@@ -146,22 +148,15 @@ pub(super) fn decode(data: &[u8], limit: usize) -> Option<Bitmap> {
             b"PLTE"
                 if !started
                     && f.palette.is_empty()
-                    && !bytes.is_empty()
-                    && bytes.len() <= 768
-                    && bytes.len() % 3 == 0
-                    && !matches!(f.kind, 0 | 4) =>
+                    && wrap::png_palette(f.kind as u64, bytes.len() as u64)
+                    && bytes.len() % 3 == 0 =>
             {
                 f.palette = bytes
             }
             b"tRNS"
                 if !started
                     && f.alpha.is_empty()
-                    && match f.kind {
-                        0 => bytes.len() == 2,
-                        2 => bytes.len() == 6,
-                        3 => !bytes.is_empty() && bytes.len() <= f.palette.len() / 3,
-                        _ => false,
-                    } =>
+                    && wrap::png_alpha(f.kind as u64, bytes.len() as u64, (f.palette.len() / 3) as u64) =>
             {
                 f.alpha = bytes
             }
@@ -191,8 +186,8 @@ pub(super) fn decode(data: &[u8], limit: usize) -> Option<Bitmap> {
         ]
     };
     for &(x, y, dx, dy) in pattern {
-        let cols = (width as usize).saturating_sub(x).div_ceil(dx);
-        let rows = (height as usize).saturating_sub(y).div_ceil(dy);
+        let cols = (wrap::png_pass(width, x as u32) as usize).div_ceil(dx);
+        let rows = (wrap::png_pass(height, y as u32) as usize).div_ceil(dy);
         if cols == 0 || rows == 0 {
             continue;
         }

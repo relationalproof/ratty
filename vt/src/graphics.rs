@@ -32,11 +32,11 @@ pub struct Bitmap {
 }
 
 fn size(w: u32, h: u32, limit: usize) -> Option<usize> {
-    if w == 0 || h == 0 || w > 16384 || h > 16384 {
+    if !wrap::bitmap_shape(w, h) {
         return None;
     }
     let bytes = w as usize * h as usize * 4;
-    (bytes <= limit.min(MAX_BYTES)).then_some(bytes)
+    wrap::bitmap_budget(bytes as u64, limit as u64).then_some(bytes)
 }
 
 fn inflate(data: &[u8], len: usize) -> Option<Vec<u8>> {
@@ -67,7 +67,7 @@ impl Bitmap {
         limit: usize,
     ) -> Option<Self> {
         let len = size(width, height, limit)?;
-        if !matches!(channels, 3 | 4) || data.len() != len / 4 * channels as usize {
+        if !wrap::raw_channels(channels as u16) || data.len() != len / 4 * channels as usize {
             return None;
         }
         let mut rgba = Vec::with_capacity(len);
@@ -132,7 +132,7 @@ impl Draw {
 
 fn metrics(t: &Terminal) -> (u32, u32) {
     let (w, h, _) = t.metrics.unwrap_or((1, 1, 0));
-    (w.clamp(1, 65535), h.clamp(1, 65535))
+    (wrap::cell_metric(w), wrap::cell_metric(h))
 }
 
 fn scaled(pixels: u32, numerator: u32, denominator: u32) -> u32 {
@@ -154,8 +154,8 @@ fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Draw {
     for &(key, value) in c.0.iter().rev() {
         let n = value as u32;
         match key {
-            b'x' => d.source_x = n.min(img.width),
-            b'y' => d.source_y = n.min(img.height),
+            b'x' => d.source_x = wrap::crop_offset(n, img.width),
+            b'y' => d.source_y = wrap::crop_offset(n, img.height),
             b'w' => d.source_width = n,
             b'h' => d.source_height = n,
             b'X' => d.offset_x = n,
@@ -182,9 +182,8 @@ fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Draw {
         if d.columns == 0 && d.rows == 0 {
             d.width = d.source_width;
             d.height = d.source_height;
-        } else if d.columns == 0 || d.rows == 0 {
-            d.columns = 0;
-            d.rows = 0;
+        } else {
+            (d.columns, d.rows) = wrap::unmeasured_placement(d.columns, d.rows);
         }
         return d;
     }

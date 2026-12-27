@@ -1,5 +1,5 @@
 //! Decode a Sixel DCS body in two passes so sparse rows cannot force repeated resizing.
-use super::{Bitmap, MAX_BYTES, size};
+use super::{Bitmap, size};
 
 fn params(data: &mut &[u8]) -> Option<[u32; 5]> {
     let mut values = [0; 5];
@@ -22,13 +22,13 @@ fn params(data: &mut &[u8]) -> Option<[u32; 5]> {
 }
 
 fn color(mode: u32, a: u32, b: u32, c: u32) -> Option<[u8; 4]> {
-    if b > 100 || c > 100 {
+    if !wrap::sixel_values(b, c) || !wrap::sixel_color(mode, a) {
         return None;
     }
     let pct = |v| ((v * 255u32 + 50) / 100) as u8;
     match mode {
-        2 if a <= 100 => Some([pct(a), pct(b), pct(c), 255]),
-        1 if a <= 360 => {
+        2 => Some([pct(a), pct(b), pct(c), 255]),
+        1 => {
             // DEC HLS places blue at zero degrees.
             let h = (a + 240) % 360;
             let chroma = (100 - (2 * b).abs_diff(100)) * c;
@@ -118,11 +118,8 @@ fn scan(
             }
             b'"' => {
                 let [pan, pad, w, h, _] = params(&mut data)?;
-                if pan > 0 && pad > 0 {
-                    *ratio = (pan, pad);
-                }
-                width = width.max(w);
-                height = height.max(h);
+                *ratio = wrap::sixel_ratio(ratio.0, ratio.1, pan, pad);
+                (width, height) = wrap::sixel_extent(width, height, w, h);
                 continue;
             }
             b'#' => {
@@ -135,23 +132,23 @@ fn scan(
                 continue;
             }
             b'!' => {
-                n = params(&mut data)?[0].max(1);
+                n = wrap::sixel_repeat(params(&mut data)?[0]);
                 (ch, data) = data.split_first().map(|(&c, r)| (c, r))?;
             }
             0..=32 => continue,
             _ => {}
         }
-        if !(63..=126).contains(&ch) {
+        let dots = wrap::sixel_dots(ch as u16) as u8;
+        if dots == 64 {
             return None;
         }
-        let dots = ch - 63;
         let end = x + n;
         steps += n as usize;
-        if end > 16384 || steps > MAX_BYTES {
+        if !wrap::sixel_run(end as u64, steps as u64) {
             return None;
         }
-        width = width.max(end);
-        height = height.max(y + u32::from(8 - dots.leading_zeros() as u8).max(1));
+        let bottom = y + (8 - dots.leading_zeros()).max(1);
+        (width, height) = wrap::sixel_extent(width, height, end, bottom);
         if let Some((stride, pixels)) = &mut dest {
             for bit in 0..6 {
                 if dots & (1 << bit) == 0 {
@@ -180,15 +177,7 @@ impl SixelDecoder {
     /// Decode using persistent registers. Optionally honor vertical pixel aspect.
     pub fn decode(&mut self, mut data: &[u8], limit: usize, aspect: bool) -> Option<Bitmap> {
         let header = params(&mut data)?;
-        let mut ratio = (
-            match header[0] {
-                2 => 5,
-                3 | 4 => 3,
-                7..=9 => 1,
-                _ => 2,
-            },
-            1,
-        );
+        let mut ratio = (wrap::sixel_aspect(header[0]), 1);
         let body = data.strip_prefix(b"q")?;
         let mut colors = self.0;
         let (width, height) = scan(body, None, &mut colors, &mut ratio)?;

@@ -1086,3 +1086,47 @@ fn virtual_placeholders_prefer_named_placements() {
     send(&mut t, "a=d,d=i,i=7,p=3");
     assert_eq!(t.image_tiles()[0].placement, 7);
 }
+
+#[test]
+fn decoding_tables_match_the_wire_domains() {
+    for code in 0..=255u16 {
+        let format = match code {
+            0 | 32 => 32,
+            24 | 100 => code as u32,
+            _ => 0,
+        };
+        assert_eq!(wrap::kitty_format(code as u32), format);
+        assert_eq!(wrap::raw_channels(code), matches!(code, 3 | 4));
+        let dots = if (63..=126).contains(&code) { code - 63 } else { 64 };
+        assert_eq!(wrap::sixel_dots(code), dots);
+        for depth in 0..=255u16 {
+            let components = match (code, depth) {
+                (0, 1 | 2 | 4 | 8 | 16) | (3, 1 | 2 | 4 | 8) => 1,
+                (2, 8 | 16) => 3,
+                (4, 8 | 16) => 2,
+                (6, 8 | 16) => 4,
+                _ => 0,
+            };
+            assert_eq!(wrap::png_components(code, depth), components);
+        }
+    }
+}
+
+#[test]
+fn image_range_checks_do_not_wrap_at_machine_limits() {
+    for end in [0, 1, 12, MAX_BYTES as u64, u32::MAX as u64, u64::MAX] {
+        for n in [0, 1, 12, end, end.saturating_sub(12), u32::MAX as u64, u64::MAX] {
+            assert_eq!(wrap::png_chunk(n, end), n as u128 + 12 <= end as u128);
+            for offset in [0, 1, end, u64::MAX] {
+                assert_eq!(wrap::transfer_slice(offset, n, end),
+                           offset as u128 + n as u128 <= end as u128);
+            }
+        }
+    }
+    let mut malformed = b"\x89PNG\r\n\x1a\n".to_vec();
+    malformed.extend_from_slice(&u32::MAX.to_be_bytes());
+    assert!(Bitmap::from_png(&malformed, MAX_BYTES).is_none());
+    assert!(wrap::bitmap_budget(MAX_BYTES as u64, u64::MAX));
+    assert!(!wrap::bitmap_budget(MAX_BYTES as u64 + 1, u64::MAX));
+    assert!(!wrap::sixel_run(16384, MAX_BYTES as u64 + 1));
+}

@@ -30,30 +30,15 @@ impl Rect {
         self.y + self.height
     }
     fn intersection(self, other: Self) -> Option<Self> {
-        let x = self.x.max(other.x);
-        let y = self.y.max(other.y);
-        let right = self.right().min(other.right());
-        let bottom = self.bottom().min(other.bottom());
-        if x >= right || y >= bottom {
-            return None;
-        }
-        Some(Self {
-            x,
-            y,
-            width: right - x,
-            height: bottom - y,
-        })
+        let (x, width) = wrap::intersection_span(self.x, other.x, self.right(), other.right());
+        let (y, height) = wrap::intersection_span(self.y, other.y, self.bottom(), other.bottom());
+        (width > 0 && height > 0).then_some(Self { x, y, width, height })
     }
 
     fn union(self, other: Self) -> Self {
-        let x = self.x.min(other.x);
-        let y = self.y.min(other.y);
-        Self {
-            x,
-            y,
-            width: self.right().max(other.right()) - x,
-            height: self.bottom().max(other.bottom()) - y,
-        }
+        let (x, width) = wrap::union_span(self.x, other.x, self.right(), other.right());
+        let (y, height) = wrap::union_span(self.y, other.y, self.bottom(), other.bottom());
+        Self { x, y, width, height }
     }
 }
 
