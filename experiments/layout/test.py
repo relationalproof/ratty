@@ -227,6 +227,48 @@ class Layout(unittest.TestCase):
         self.check("clipboard_limit", 64, 1, lambda n: min(n, 1 << 26))
         self.check("listing_space", 64, 2, lambda u, n: u + n + 2 <= 4096,
                    ctypes.c_bool)
+        self.check("ansi_mode", 16, 1, lambda c: c in (2, 4, 12, 20),
+                   ctypes.c_bool)
+        self.check("fixed_reset", 16, 1, lambda c: c in (1, 5, 7),
+                   ctypes.c_bool)
+        self.check("private_default", 16, 1, lambda c: c in (7, 25, 1007, 1035, 1036, 2027),
+                   ctypes.c_bool)
+        self.check("tracking_selector", 16, 1, lambda c: c in (9, 1000, 1002, 1003),
+                   ctypes.c_bool)
+        self.check("format_selector", 16, 1, lambda c: c in (1005, 1006, 1015, 1016),
+                   ctypes.c_bool)
+        self.check("single_count", 16, 1, lambda c: chr(c) in '@ABCDEFGIJKXZ`abde',
+                   ctypes.c_bool)
+        self.check("pair_command", 16, 1, lambda c: chr(c) in 'Hfr',
+                   ctypes.c_bool)
+        self.check("relative_zero", 16, 1, lambda c: chr(c) in 'ae',
+                   ctypes.c_bool)
+        self.check("pair_parameters", 64, 2, lambda s, t: s <= 1 + int(t != 0),
+                   ctypes.c_bool)
+        self.check("snapshot_base", 16, 1, lambda v: v in range(1,6),
+                   ctypes.c_bool)
+        self.check("primary_digit", 16, 1, lambda c: chr(c) in "0123456789",
+                   ctypes.c_bool)
+        self.check("control_unit", 16, 1, lambda c: chr(c) in '/_',
+                   ctypes.c_bool)
+        self.check("control_literal", 16, 1, lambda c: chr(c) in '019',
+                   ctypes.c_bool)
+        self.check("control_mask", 16, 1, lambda c: chr(c) in '\\]^',
+                   ctypes.c_bool)
+        self.check("pad_byte", 16, 1, lambda k: {90: 43, 107: 45, 95: 46, 96: 47, 104: 42, 97: 13}.get(k, 0))
+        self.check("pad_suffix", 16, 1, lambda k: {90: 107, 107: 109, 95: 110, 96: 111, 104: 106, 97: 77}.get(k, 0))
+        self.check("cursor_suffix", 16, 1, lambda k: {78: 65, 109: 65, 75: 66, 110: 66, 77: 67, 111: 67, 76: 68, 112: 68, 113: 69, 69: 70, 115: 70, 71: 72, 114: 72}.get(k, 0))
+        self.check("tilde_number", 16, 1, lambda k: {72: 2, 116: 2, 68: 3, 117: 3, 74: 5, 118: 5, 73: 6, 119: 6, 70: 28, 55: 29, 123: 13}.get(k, 0))
+        self.check("kitty_system", 16, 1, lambda k: {54: 57358, 149: 57359, 79: 57360, 148: 57361, 150: 57362}.get(k, 0))
+        self.check("kitty_navigation", 16, 1, lambda k: {109: 57419, 110: 57420, 111: 57418, 112: 57417, 113: 57427, 114: 57423, 115: 57424, 116: 57425, 117: 57426, 118: 57421, 119: 57422}.get(k, 0))
+        self.check("kitty_lock", 16, 1, lambda c: c in (54, 79),
+                   ctypes.c_bool)
+        self.check("legacy_byte", 16, 1, lambda k: {53: 127, 58: 13, 120: 27, 64: 9}.get(k, 0))
+        self.check("punctuation_key", 16, 1, lambda k: {1: 96, 2: 92, 3: 91, 4: 93, 5: 44, 46: 45, 47: 46, 48: 39, 49: 59, 50: 47, 16: 61, 98: 61}.get(k, 0))
+        self.check("backspace_mods", 16, 1, lambda c: c in (0, 2),
+                   ctypes.c_bool)
+        self.check("kitty_unshifted", 16, 1, lambda c: c in (55, 70),
+                   ctypes.c_bool)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 

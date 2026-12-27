@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 150 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 175 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -295,6 +295,56 @@ unsafe extern "C" {
     pub safe fn clipboard_limit(requested: u64) -> u64;
     #[link_name = "ratty_layout_listing_space"]
     pub safe fn listing_space(used: u64, length: u64) -> bool;
+    #[link_name = "ratty_layout_ansi_mode"]
+    pub safe fn ansi_mode(code: u16) -> bool;
+    #[link_name = "ratty_layout_fixed_reset"]
+    pub safe fn fixed_reset(code: u16) -> bool;
+    #[link_name = "ratty_layout_private_default"]
+    pub safe fn private_default(code: u16) -> bool;
+    #[link_name = "ratty_layout_tracking_selector"]
+    pub safe fn tracking_selector(code: u16) -> bool;
+    #[link_name = "ratty_layout_format_selector"]
+    pub safe fn format_selector(code: u16) -> bool;
+    #[link_name = "ratty_layout_single_count"]
+    pub safe fn single_count(code: u16) -> bool;
+    #[link_name = "ratty_layout_pair_command"]
+    pub safe fn pair_command(code: u16) -> bool;
+    #[link_name = "ratty_layout_relative_zero"]
+    pub safe fn relative_zero(code: u16) -> bool;
+    #[link_name = "ratty_layout_pair_parameters"]
+    pub safe fn pair_parameters(separators: u64, trailing: u64) -> bool;
+    #[link_name = "ratty_layout_snapshot_base"]
+    pub safe fn snapshot_base(version: u16) -> bool;
+    #[link_name = "ratty_layout_primary_digit"]
+    pub safe fn primary_digit(code: u16) -> bool;
+    #[link_name = "ratty_layout_control_unit"]
+    pub safe fn control_unit(code: u16) -> bool;
+    #[link_name = "ratty_layout_control_literal"]
+    pub safe fn control_literal(code: u16) -> bool;
+    #[link_name = "ratty_layout_control_mask"]
+    pub safe fn control_mask(code: u16) -> bool;
+    #[link_name = "ratty_layout_pad_byte"]
+    pub safe fn pad_byte(code: u16) -> u16;
+    #[link_name = "ratty_layout_pad_suffix"]
+    pub safe fn pad_suffix(code: u16) -> u16;
+    #[link_name = "ratty_layout_cursor_suffix"]
+    pub safe fn cursor_suffix(code: u16) -> u16;
+    #[link_name = "ratty_layout_tilde_number"]
+    pub safe fn tilde_number(code: u16) -> u16;
+    #[link_name = "ratty_layout_kitty_system"]
+    pub safe fn kitty_system(code: u16) -> u16;
+    #[link_name = "ratty_layout_kitty_navigation"]
+    pub safe fn kitty_navigation(code: u16) -> u16;
+    #[link_name = "ratty_layout_kitty_lock"]
+    pub safe fn kitty_lock(code: u16) -> bool;
+    #[link_name = "ratty_layout_legacy_byte"]
+    pub safe fn legacy_byte(code: u16) -> u16;
+    #[link_name = "ratty_layout_punctuation_key"]
+    pub safe fn punctuation_key(code: u16) -> u16;
+    #[link_name = "ratty_layout_backspace_mods"]
+    pub safe fn backspace_mods(code: u16) -> bool;
+    #[link_name = "ratty_layout_kitty_unshifted"]
+    pub safe fn kitty_unshifted(code: u16) -> bool;
     #[link_name = "ratty_layout_trim_floor"]
     pub safe fn trim_floor(rows: u16, cursor: u16) -> u32;
     #[link_name = "ratty_layout_next_placement"]

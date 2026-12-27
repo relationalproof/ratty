@@ -535,6 +535,81 @@ BODY("clipboard_limit.bin")
 ENTRY listing_space
 BODY("listing_space.bin")
 
+ENTRY ansi_mode
+BODY("ansi_mode.bin")
+
+ENTRY fixed_reset
+BODY("fixed_reset.bin")
+
+ENTRY private_default
+BODY("private_default.bin")
+
+ENTRY tracking_selector
+BODY("tracking_selector.bin")
+
+ENTRY format_selector
+BODY("format_selector.bin")
+
+ENTRY single_count
+BODY("single_count.bin")
+
+ENTRY pair_command
+BODY("pair_command.bin")
+
+ENTRY relative_zero
+BODY("relative_zero.bin")
+
+ENTRY pair_parameters
+BODY("pair_parameters.bin")
+
+ENTRY snapshot_base
+BODY("snapshot_base.bin")
+
+ENTRY primary_digit
+BODY("primary_digit.bin")
+
+ENTRY control_unit
+BODY("control_unit.bin")
+
+ENTRY control_literal
+BODY("control_literal.bin")
+
+ENTRY control_mask
+BODY("control_mask.bin")
+
+ENTRY pad_byte
+BODY("pad_byte.bin")
+
+ENTRY pad_suffix
+BODY("pad_suffix.bin")
+
+ENTRY cursor_suffix
+BODY("cursor_suffix.bin")
+
+ENTRY tilde_number
+BODY("tilde_number.bin")
+
+ENTRY kitty_system
+BODY("kitty_system.bin")
+
+ENTRY kitty_navigation
+BODY("kitty_navigation.bin")
+
+ENTRY kitty_lock
+BODY("kitty_lock.bin")
+
+ENTRY legacy_byte
+BODY("legacy_byte.bin")
+
+ENTRY punctuation_key
+BODY("punctuation_key.bin")
+
+ENTRY backspace_mods
+BODY("backspace_mods.bin")
+
+ENTRY kitty_unshifted
+BODY("kitty_unshifted.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 
