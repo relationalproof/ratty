@@ -7,6 +7,50 @@ from probes import ENGINES, decode, differences, run, session
 from verify import compare, trace_info
 
 
+class TestReleaseGate(unittest.TestCase):
+    def test_invalid_output(self):
+        from release_gate import decode
+        for data in (b"", b"1 " * 30 + b"\nstate", b"1 " * 31 + b"\n",
+                     b"1 " * 30 + b"0\nstate", b"bad\nstate"):
+            with self.assertRaises(ValueError):
+                decode(data)
+
+    def test_changed_output(self):
+        from release_gate import compare
+        with self.assertRaisesRegex(ValueError, "snapshot mismatch"):
+            compare("primary", lambda args, timeout: b"1 " * 31 + b"\n" + bytes(args[0]))
+
+    def test_budget_and_confirmation(self):
+        import release_gate as gate
+
+        def trial(slow_pairs, first, second):
+            order = []
+
+            def run(args, timeout):
+                attempt, pos = divmod(len(order), 2 * gate.PAIRS)
+                order.append(args[0])
+                if args[0] == gate.PROBES["current"] and pos // 2 < slow_pairs:
+                    samples = (first, second)[attempt]
+                else:
+                    samples = [100] * 31
+                return b" ".join(str(n).encode() for n in samples) + b"\nstate"
+
+            result = gate.compare("scrollback", run)
+            old, new = gate.PROBES.values()
+            self.assertEqual(order, [old, new, new, old] * (len(order) // 4))
+            return result
+
+        both = [130] * 31
+        tail = [100] * 29 + [130] * 2
+        median_only = [116] * 31
+        self.assertEqual(len(trial(9, both, both)["attempts"]), 1)
+        self.assertEqual(trial(10, both, both)["failed"], ["p50", "p95"])
+        self.assertEqual(trial(12, tail, median_only)["failed"], [])
+        self.assertEqual(trial(12, both, tail)["failed"], ["p95"])
+        self.assertEqual(trial(12, both, median_only)["failed"], ["p50"])
+        self.assertEqual(len(trial(12, [115] * 29 + [125] * 2, both)["attempts"]), 1)
+
+
 class TestProbes(unittest.TestCase):
     def test_frame_cache_tracks_style_wrap_and_replacement(self):
         with session("ratty", 1000) as a, session("ghostty", 1000) as b:
