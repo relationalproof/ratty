@@ -295,6 +295,66 @@ BODY("selection_step.bin")
 ENTRY playback_state
 BODY("playback_state.bin")
 
+ENTRY keyboard_mask
+BODY("keyboard_mask.bin")
+
+ENTRY physical_ascii
+BODY("physical_ascii.bin")
+
+ENTRY keypad_digit
+BODY("keypad_digit.bin")
+
+ENTRY kitty_number
+BODY("kitty_number.bin")
+
+ENTRY control_digit
+BODY("control_digit.bin")
+
+ENTRY kitty_alternate
+BODY("kitty_alternate.bin")
+
+ENTRY tracking_mode
+BODY("tracking_mode.bin")
+
+ENTRY mouse_format
+BODY("mouse_format.bin")
+
+ENTRY cursor_shape
+BODY("cursor_shape.bin")
+
+ENTRY snapshot_body
+BODY("snapshot_body.bin")
+
+ENTRY image_limit
+BODY("image_limit.bin")
+
+ENTRY report_axis
+BODY("report_axis.bin")
+
+ENTRY move_up
+BODY("move_up.bin")
+
+ENTRY move_forward
+BODY("move_forward.bin")
+
+ENTRY origin_position
+BODY("origin_position.bin")
+
+ENTRY left_step
+BODY("left_step.bin")
+
+ENTRY margin_pair
+BODY("margin_pair.bin")
+
+ENTRY inside_margin
+BODY("inside_margin.bin")
+
+ENTRY edit_end
+BODY("edit_end.bin")
+
+ENTRY down_limit
+BODY("down_limit.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 

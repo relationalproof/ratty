@@ -97,6 +97,34 @@ class Layout(unittest.TestCase):
         self.check("selection_step", 64, 2, lambda i, t: i + (i < t) - (i > t))
         self.check("playback_state", 32, 1, lambda s: s in (1, 2, 3),
                    ctypes.c_bool)
+        self.check("keyboard_mask", 16, 1, lambda n: n < 32,
+                   ctypes.c_bool)
+        self.check("physical_ascii", 16, 1, lambda k: k + 42 if 6 <= k <= 15 else k + 77 if 20 <= k <= 45 else 0)
+        self.check("keypad_digit", 16, 1, lambda k: 48 + k - 80 if 80 <= k <= 89 else 0)
+        self.check("kitty_number", 16, 1, lambda k: 57376 + k - 133 if 133 <= k <= 145 else 57399 + k - 80 if 80 <= k <= 89 else 0)
+        self.check("control_digit", 16, 1, lambda b: b - 51 + 27 if 51 <= b <= 55 else 0)
+        self.check("kitty_alternate", 32, 1, lambda c: c >= 32 and c != 127,
+                   ctypes.c_bool)
+        self.check("tracking_mode", 16, 1, lambda m: m in (0, 9, 1000, 1002, 1003),
+                   ctypes.c_bool)
+        self.check("mouse_format", 16, 1, lambda m: m in (0, 1005, 1006, 1015, 1016),
+                   ctypes.c_bool)
+        self.check("cursor_shape", 16, 1, lambda s: 1 <= s <= 6,
+                   ctypes.c_bool)
+        self.check("snapshot_body", 64, 1, lambda n: n - 8 if n >= 18 else 0)
+        self.check("image_limit", 64, 2, lambda n, cap: 0 < n <= cap,
+                   ctypes.c_bool)
+        self.check("report_axis", 16, 2, lambda x, base: max(0, x - base) + 1, ctypes.c_uint32)
+        self.check("move_up", 16, 3, lambda y, top, n: max(top if y >= top else 0, y - n))
+        self.check("move_forward", 16, 3, lambda x, n, edge: min(x + n, edge))
+        self.check("origin_position", 16, 3, lambda n, base, edge: min(base + max(n - 1, 0), edge))
+        self.check("left_step", 16, 3, lambda x, home, n: min(max(0, x - home), n))
+        self.check("margin_pair", 16, 3, lambda a, b, size: 0 < a < b <= size,
+                   ctypes.c_bool)
+        self.check("inside_margin", 16, 3, lambda x, a, b: a <= x <= b,
+                   ctypes.c_bool)
+        self.check("edit_end", 16, 3, lambda x, n, edge: min(x + n, edge + 1), ctypes.c_uint32)
+        self.check("down_limit", 16, 3, lambda y, bottom, edge: bottom if y <= bottom else edge)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 

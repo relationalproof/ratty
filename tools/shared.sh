@@ -70,7 +70,14 @@ if [[ -n ${hybrid_object:-} ]]; then
         frame_insert frame_delete frame_inside \
         frame_overlap frame_gap next_nonzero \
         automatic_start image_lines frame_storage \
-        selection_columns selection_step playback_state; do
+        selection_columns selection_step playback_state \
+        keyboard_mask physical_ascii keypad_digit \
+        kitty_number control_digit kitty_alternate \
+        tracking_mode mouse_format cursor_shape \
+        snapshot_body image_limit report_axis \
+        move_up move_forward origin_position \
+        left_step margin_pair inside_margin \
+        edit_end down_limit; do
         grep -q "ratty_layout_${name}$" "$out/undefined"
     done
     flags+=(-C "link-arg=$hybrid_object")

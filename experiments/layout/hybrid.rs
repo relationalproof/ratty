@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 70 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 90 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -135,6 +135,46 @@ unsafe extern "C" {
     pub safe fn selection_step(index: u64, target: u64) -> u64;
     #[link_name = "ratty_layout_playback_state"]
     pub safe fn playback_state(state: u32) -> bool;
+    #[link_name = "ratty_layout_keyboard_mask"]
+    pub safe fn keyboard_mask(flags: u16) -> bool;
+    #[link_name = "ratty_layout_physical_ascii"]
+    pub safe fn physical_ascii(key: u16) -> u16;
+    #[link_name = "ratty_layout_keypad_digit"]
+    pub safe fn keypad_digit(key: u16) -> u16;
+    #[link_name = "ratty_layout_kitty_number"]
+    pub safe fn kitty_number(key: u16) -> u16;
+    #[link_name = "ratty_layout_control_digit"]
+    pub safe fn control_digit(byte: u16) -> u16;
+    #[link_name = "ratty_layout_kitty_alternate"]
+    pub safe fn kitty_alternate(code: u32) -> bool;
+    #[link_name = "ratty_layout_tracking_mode"]
+    pub safe fn tracking_mode(mode: u16) -> bool;
+    #[link_name = "ratty_layout_mouse_format"]
+    pub safe fn mouse_format(mode: u16) -> bool;
+    #[link_name = "ratty_layout_cursor_shape"]
+    pub safe fn cursor_shape(shape: u16) -> bool;
+    #[link_name = "ratty_layout_snapshot_body"]
+    pub safe fn snapshot_body(length: u64) -> u64;
+    #[link_name = "ratty_layout_image_limit"]
+    pub safe fn image_limit(limit: u64, maximum: u64) -> bool;
+    #[link_name = "ratty_layout_report_axis"]
+    pub safe fn report_axis(at: u16, origin: u16) -> u32;
+    #[link_name = "ratty_layout_move_up"]
+    pub safe fn move_up(row: u16, top: u16, count: u16) -> u16;
+    #[link_name = "ratty_layout_move_forward"]
+    pub safe fn move_forward(at: u16, count: u16, edge: u16) -> u16;
+    #[link_name = "ratty_layout_origin_position"]
+    pub safe fn origin_position(n: u16, origin: u16, edge: u16) -> u16;
+    #[link_name = "ratty_layout_left_step"]
+    pub safe fn left_step(col: u16, home: u16, count: u16) -> u16;
+    #[link_name = "ratty_layout_margin_pair"]
+    pub safe fn margin_pair(first: u16, last: u16, size: u16) -> bool;
+    #[link_name = "ratty_layout_inside_margin"]
+    pub safe fn inside_margin(at: u16, low: u16, high: u16) -> bool;
+    #[link_name = "ratty_layout_edit_end"]
+    pub safe fn edit_end(start: u16, count: u16, edge: u16) -> u32;
+    #[link_name = "ratty_layout_down_limit"]
+    pub safe fn down_limit(row: u16, bottom: u16, edge: u16) -> u16;
     #[link_name = "ratty_layout_trim_floor"]
     pub safe fn trim_floor(rows: u16, cursor: u16) -> u32;
     #[link_name = "ratty_layout_next_placement"]

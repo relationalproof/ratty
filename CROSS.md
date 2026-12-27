@@ -85,7 +85,7 @@ The AArch64 backend in this revision supports dynamic trait tables. Darwin uses 
 
 ## Hybrid ABI 1 libraries
 
-The experimental hybrid packages expose the same 23 [ABI 1 symbols](abi/v1.symbols) as the portable libraries. The [Rust declarations](experiments/layout/hybrid.rs) route 70 VT operations to the Rattle object in the same library. These operations handle history limits, transfers and cache capacity, resize and reflow, cursor retention, mouse reporting, selection bounds, image placement, animation, pointer coordinates, wide cells and erase boundaries, circular scrolling, image budgets, placement IDs and parent choice, cell offsets and cropping, animation frames, clock restarts, loop budgets, elapsed time and delays, damage masks, damage limits, snapshot framing and validation, Unicode scalar validation, Hangul indexing, REP sources, and event capacity. Only cursor clamping has no direct VT caller. Rustc compiles the remaining VT and host code. Applications need only the selected ABI library at runtime.
+The experimental hybrid packages expose the same 23 [ABI 1 symbols](abi/v1.symbols) as the portable libraries. The [Rust declarations](experiments/layout/hybrid.rs) route 90 VT operations to the Rattle object in the same library. These operations handle history limits, transfers and cache capacity, resize and reflow, cursor movement and retention, margin checks, keyboard mappings, mouse reporting, selection bounds, image placement, animation, pointer coordinates, wide cells and erase boundaries, circular scrolling, image budgets, placement IDs and parent choice, cell offsets and cropping, animation frames, clock restarts, loop budgets, elapsed time and delays, damage masks, damage limits, snapshot framing and validation, Unicode scalar validation, Hangul indexing, REP sources, and event capacity. Only cursor clamping has no direct VT caller. Rustc compiles the remaining VT and host code. Applications need only the selected ABI library at runtime.
 
 After the [Linux cross build](#reproduce-on-linux), use Rust 1.99.1, C and C++ compilers, and zlib development headers. Install MinGW-w64 and LLVM for the Windows steps.
 
@@ -107,11 +107,11 @@ rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
 ./abi/package.sh
 ```
 
-Each build verifies the 70 external references in the VT archive before linking and checks the public symbols of the resulting library. The [workflow](.github/workflows/cross.yml) runs the VT unit suite, C consumers, and Python input comparison on the destination hosts. Windows runs the executables in `build/windows-hybrid` beside the extracted DLL. Linux and macOS use `build/abi-hybrid`. The final linked images have no AnTT verdict. Keep the standalone layout library for testing its separate experimental C interface.
+Each build verifies the 90 external references in the VT archive before linking and checks the public symbols of the resulting library. The [workflow](.github/workflows/cross.yml) runs the VT unit suite, C consumers, and Python input comparison on the destination hosts. Windows runs the executables in `build/windows-hybrid` beside the extracted DLL. Linux and macOS use `build/abi-hybrid`. The final linked images have no AnTT verdict. Keep the standalone layout library for testing its separate experimental C interface.
 
 ## Experimental layout libraries
 
-The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll` and `ratty_layout.lib` for Windows x86-64, and `libratty_layout.dylib` for Apple Silicon. Use the [C header](experiments/layout/ratty_layout.h) with the matching library. The release archive `ratty-layout-experimental.tar.gz` contains all three targets. The 71 functions have no terminal handles, allocator, or dependencies on the ABI 1 library.
+The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll` and `ratty_layout.lib` for Windows x86-64, and `libratty_layout.dylib` for Apple Silicon. Use the [C header](experiments/layout/ratty_layout.h) with the matching library. The release archive `ratty-layout-experimental.tar.gz` contains all three targets. The 91 functions have no terminal handles, allocator, or dependencies on the ABI 1 library.
 
 | Export | Result |
 | --- | --- |
@@ -167,6 +167,26 @@ The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll
 | `ratty_layout_selection_columns` | Selection endpoint column validation |
 | `ratty_layout_selection_step` | One step toward the final selection index |
 | `ratty_layout_playback_state` | Valid animation playback state |
+| `ratty_layout_keyboard_mask` | Kitty keyboard flag range |
+| `ratty_layout_physical_ascii` | Base ASCII digit or letter for a physical key |
+| `ratty_layout_keypad_digit` | Numeric keypad digit |
+| `ratty_layout_kitty_number` | Kitty function and keypad private-use codes |
+| `ratty_layout_control_digit` | Control mappings for digits three through seven |
+| `ratty_layout_kitty_alternate` | Eligibility for alternate key reporting |
+| `ratty_layout_tracking_mode` | Stored mouse tracking identifier |
+| `ratty_layout_mouse_format` | Stored mouse encoding identifier |
+| `ratty_layout_cursor_shape` | Stored cursor shape |
+| `ratty_layout_snapshot_body` | Frame length excluding the checksum or zero for a short header |
+| `ratty_layout_image_limit` | Restored graphics memory limit |
+| `ratty_layout_report_axis` | One-based cursor position relative to the origin |
+| `ratty_layout_move_up` | Upward movement across the top margin |
+| `ratty_layout_move_forward` | Forward movement clipped to an inclusive edge |
+| `ratty_layout_origin_position` | One-based addressing with zero treated as one |
+| `ratty_layout_left_step` | Horizontal movement before reverse wrapping |
+| `ratty_layout_margin_pair` | Ordered margin arguments within the active dimension |
+| `ratty_layout_inside_margin` | Inclusive margin membership |
+| `ratty_layout_edit_end` | Exclusive endpoint of an edit |
+| `ratty_layout_down_limit` | Downward movement boundary |
 | `ratty_layout_trim_floor` | Minimum rows to keep before scrolling, including the cursor row |
 | `ratty_layout_report_cell` | One-based pointer coordinate capped at the axis length |
 | `ratty_layout_wide_tail` | Adjacent tail column or zero if the pair does not fit |
@@ -197,7 +217,7 @@ python3 -B experiments/layout/test.py
 
 The [Rattle export driver](experiments/layout/export.rt) reads the same `wrap.rto` and `wrap.rtm` used by replay. On x86-64 it resolves the stack guard to a local trap and rejects other relocations. The [AArch64 extension](experiments/layout/leaf.patch) runs only in the temporary compiler tree after replay and probe compilation. It returns one function after local branch resolution and rejects additional functions or external relocations. The [assembly bridge](experiments/layout/bridge.S) adapts the integer calling conventions and checks the nonempty grid preconditions. Clang assembles the bridge and Rust's bundled LLD links each library. The [linker stub](experiments/layout/libSystem.tbd) names the system library provided by macOS.
 
-Run the [loader checks](experiments/layout/test.py) from the checkout with the target library in `build/cross`. Use `python` on Windows. Each host compares 581,633 calls against independent calculations, including a null pointer, neighboring guard words, empty dimensions, and unsigned limits. The Windows and macOS jobs also compile and run the C consumer. This experiment is restricted to the 71 pinned leaf functions. A compiler change requires a new review of registers, stack usage, and relocations. The Linux AnTT verdict covers source contracts only. These libraries have no stable ABI or unwind support.
+Run the [loader checks](experiments/layout/test.py) from the checkout with the target library in `build/cross`. Use `python` on Windows. Each host compares 745,473 calls against independent calculations, including a null pointer, neighboring guard words, empty dimensions, and unsigned limits. The Windows and macOS jobs also compile and run the C consumer. This experiment is restricted to the 91 pinned leaf functions. A compiler change requires a new review of registers, stack usage, and relocations. The Linux AnTT verdict covers source contracts only. These libraries have no stable ABI or unwind support.
 
 ## Native input comparison
 
