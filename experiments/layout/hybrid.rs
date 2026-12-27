@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 90 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 110 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -175,6 +175,46 @@ unsafe extern "C" {
     pub safe fn edit_end(start: u16, count: u16, edge: u16) -> u32;
     #[link_name = "ratty_layout_down_limit"]
     pub safe fn down_limit(row: u16, bottom: u16, edge: u16) -> u16;
+    #[link_name = "ratty_layout_bitmap_shape"]
+    pub safe fn bitmap_shape(width: u32, height: u32) -> bool;
+    #[link_name = "ratty_layout_bitmap_budget"]
+    pub safe fn bitmap_budget(bytes: u64, limit: u64) -> bool;
+    #[link_name = "ratty_layout_raw_channels"]
+    pub safe fn raw_channels(channels: u16) -> bool;
+    #[link_name = "ratty_layout_cell_metric"]
+    pub safe fn cell_metric(pixels: u32) -> u32;
+    #[link_name = "ratty_layout_crop_offset"]
+    pub safe fn crop_offset(offset: u32, extent: u32) -> u32;
+    #[link_name = "ratty_layout_png_chunk"]
+    pub safe fn png_chunk(length: u64, available: u64) -> bool;
+    #[link_name = "ratty_layout_png_methods"]
+    pub safe fn png_methods(compression: u16, filter: u16, interlace: u16) -> bool;
+    #[link_name = "ratty_layout_png_palette"]
+    pub safe fn png_palette(kind: u64, length: u64) -> bool;
+    #[link_name = "ratty_layout_png_pass"]
+    pub safe fn png_pass(extent: u32, start: u32) -> u32;
+    #[link_name = "ratty_layout_png_components"]
+    pub safe fn png_components(kind: u16, depth: u16) -> u16;
+    #[link_name = "ratty_layout_png_alpha"]
+    pub safe fn png_alpha(kind: u64, length: u64, entries: u64) -> bool;
+    #[link_name = "ratty_layout_sixel_color"]
+    pub safe fn sixel_color(mode: u32, first: u32) -> bool;
+    #[link_name = "ratty_layout_sixel_values"]
+    pub safe fn sixel_values(second: u32, third: u32) -> bool;
+    #[link_name = "ratty_layout_sixel_repeat"]
+    pub safe fn sixel_repeat(count: u32) -> u32;
+    #[link_name = "ratty_layout_sixel_aspect"]
+    pub safe fn sixel_aspect(mode: u32) -> u32;
+    #[link_name = "ratty_layout_sixel_run"]
+    pub safe fn sixel_run(end: u64, steps: u64) -> bool;
+    #[link_name = "ratty_layout_sixel_dots"]
+    pub safe fn sixel_dots(byte: u16) -> u16;
+    #[link_name = "ratty_layout_kitty_format"]
+    pub safe fn kitty_format(code: u32) -> u32;
+    #[link_name = "ratty_layout_image_eviction"]
+    pub safe fn image_eviction(total: u64, limit: u64, count: u64) -> bool;
+    #[link_name = "ratty_layout_transfer_slice"]
+    pub safe fn transfer_slice(offset: u64, count: u64, available: u64) -> bool;
     #[link_name = "ratty_layout_trim_floor"]
     pub safe fn trim_floor(rows: u16, cursor: u16) -> u32;
     #[link_name = "ratty_layout_next_placement"]

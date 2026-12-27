@@ -125,6 +125,38 @@ class Layout(unittest.TestCase):
                    ctypes.c_bool)
         self.check("edit_end", 16, 3, lambda x, n, edge: min(x + n, edge + 1), ctypes.c_uint32)
         self.check("down_limit", 16, 3, lambda y, bottom, edge: bottom if y <= bottom else edge)
+        self.check("bitmap_shape", 32, 2, lambda w, h: 1 <= w <= 16384 and 1 <= h <= 16384,
+                   ctypes.c_bool)
+        self.check("bitmap_budget", 64, 2, lambda n, cap: n <= min(cap, 1 << 26),
+                   ctypes.c_bool)
+        self.check("raw_channels", 16, 1, lambda n: n in (3, 4),
+                   ctypes.c_bool)
+        self.check("cell_metric", 32, 1, lambda n: max(1, min(n, 65535)))
+        self.check("crop_offset", 32, 2, min)
+        self.check("png_chunk", 64, 2, lambda n, remaining: n + 12 <= remaining,
+                   ctypes.c_bool)
+        self.check("png_methods", 16, 3, lambda c, f, i: c == f == 0 and i < 2,
+                   ctypes.c_bool)
+        self.check("png_palette", 64, 2, lambda k, n: k not in (0, 4) and 1 <= n <= 768,
+                   ctypes.c_bool)
+        self.check("png_pass", 32, 2, lambda n, start: max(0, n - start))
+        self.check("png_components", 16, 2, lambda k, d: {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(k, 0) if d in (8, 16) and (k, d) != (3, 16) else int(k in (0, 3) and d in (1, 2, 4)))
+        self.check("png_alpha", 64, 3, lambda k, n, e: (k, n) in ((0, 2), (2, 6)) or (k == 3 and 0 < n <= e),
+                   ctypes.c_bool)
+        self.check("sixel_color", 32, 2, lambda m, x: x <= {1: 360, 2: 100}.get(m, -1),
+                   ctypes.c_bool)
+        self.check("sixel_values", 32, 2, lambda a, b: max(a, b) <= 100,
+                   ctypes.c_bool)
+        self.check("sixel_repeat", 32, 1, lambda n: max(n, 1))
+        self.check("sixel_aspect", 32, 1, lambda m: {2: 5, 3: 3, 4: 3, 7: 1, 8: 1, 9: 1}.get(m, 2))
+        self.check("sixel_run", 64, 2, lambda x, n: x <= 16384 and n <= 1 << 26,
+                   ctypes.c_bool)
+        self.check("sixel_dots", 16, 1, lambda n: n - 63 if 63 <= n <= 126 else 64)
+        self.check("kitty_format", 32, 1, lambda f: {0: 32, 24: 24, 32: 32, 100: 100}.get(f, 0))
+        self.check("image_eviction", 64, 3, lambda n, limit, count: n > limit or count >= 1024,
+                   ctypes.c_bool)
+        self.check("transfer_slice", 64, 3, lambda x, n, end: x + n <= end,
+                   ctypes.c_bool)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 

@@ -66,7 +66,14 @@ fn main() {
                  "snapshot_body", "image_limit", "report_axis",
                  "move_up", "move_forward", "origin_position",
                  "left_step", "margin_pair", "inside_margin",
-                 "edit_end", "down_limit"] {
+                 "edit_end", "down_limit",
+                 "bitmap_shape", "bitmap_budget", "raw_channels",
+                 "cell_metric", "crop_offset", "png_chunk",
+                 "png_methods", "png_palette", "png_pass",
+                 "png_components", "png_alpha", "sixel_color",
+                 "sixel_values", "sixel_repeat", "sixel_aspect",
+                 "sixel_run", "sixel_dots", "kitty_format",
+                 "image_eviction", "transfer_slice"] {
         let id = ItemId::root("wrap").child(name);
         let x86 = x86_body(&object, id);
         let arm = aarch64_baseline::lower::compile_units(&units, limits, id, b"ratty-leaf").unwrap();

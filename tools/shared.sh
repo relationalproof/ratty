@@ -77,7 +77,14 @@ if [[ -n ${hybrid_object:-} ]]; then
         snapshot_body image_limit report_axis \
         move_up move_forward origin_position \
         left_step margin_pair inside_margin \
-        edit_end down_limit; do
+        edit_end down_limit \
+        bitmap_shape bitmap_budget raw_channels \
+        cell_metric crop_offset png_chunk \
+        png_methods png_palette png_pass \
+        png_components png_alpha sixel_color \
+        sixel_values sixel_repeat sixel_aspect \
+        sixel_run sixel_dots kitty_format \
+        image_eviction transfer_slice; do
         grep -q "ratty_layout_${name}$" "$out/undefined"
     done
     flags+=(-C "link-arg=$hybrid_object")

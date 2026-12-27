@@ -355,6 +355,66 @@ BODY("edit_end.bin")
 ENTRY down_limit
 BODY("down_limit.bin")
 
+ENTRY bitmap_shape
+BODY("bitmap_shape.bin")
+
+ENTRY bitmap_budget
+BODY("bitmap_budget.bin")
+
+ENTRY raw_channels
+BODY("raw_channels.bin")
+
+ENTRY cell_metric
+BODY("cell_metric.bin")
+
+ENTRY crop_offset
+BODY("crop_offset.bin")
+
+ENTRY png_chunk
+BODY("png_chunk.bin")
+
+ENTRY png_methods
+BODY("png_methods.bin")
+
+ENTRY png_palette
+BODY("png_palette.bin")
+
+ENTRY png_pass
+BODY("png_pass.bin")
+
+ENTRY png_components
+BODY("png_components.bin")
+
+ENTRY png_alpha
+BODY("png_alpha.bin")
+
+ENTRY sixel_color
+BODY("sixel_color.bin")
+
+ENTRY sixel_values
+BODY("sixel_values.bin")
+
+ENTRY sixel_repeat
+BODY("sixel_repeat.bin")
+
+ENTRY sixel_aspect
+BODY("sixel_aspect.bin")
+
+ENTRY sixel_run
+BODY("sixel_run.bin")
+
+ENTRY sixel_dots
+BODY("sixel_dots.bin")
+
+ENTRY kitty_format
+BODY("kitty_format.bin")
+
+ENTRY image_eviction
+BODY("image_eviction.bin")
+
+ENTRY transfer_slice
+BODY("transfer_slice.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 
