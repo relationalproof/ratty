@@ -101,6 +101,11 @@ def cases():
     yield from persistence_cases()
     yield from viewport_cases()
     yield from interaction_cases()
+    yield from negotiation_restore_cases()
+    yield from retained_history_cases()
+    yield from placement_edge_cases()
+    yield from directional_selection_cases()
+    yield from mouse_encoding_cases()
     yield from resize_and_mode_edges()
     yield from input_round_trips()
     yield from split_restores()
@@ -704,6 +709,76 @@ def resize_and_mode_edges():
         yield "ANSI and DEC transitions", f"mode-round-trip-{mode}", [
             b"abc", prefix + b"h", query, prefix + b"s", prefix + b"l", query,
             prefix + b"r", query, b"Z\x1b[6n"]
+
+
+def mouse_encoding_cases():
+    for mode in (0, 1005, 1006, 1015, 1016):
+        enable = b"\x1b[?1002h" + (f"\x1b[?{mode}h".encode() if mode else b"")
+        for button in range(1, 10):
+            yield "Mouse wire format", f"button-{mode}-{button}", [
+                (16, 4, 8, 16), enable, Host(mouse(0, button, 7, 15)),
+                Host(mouse(2, button, 8, 16, mods=1, held=True)),
+                Host(mouse(1, button, 8, 16)), b"\x1b[?1002l", Host(mouse(0, button, 7, 15))]
+        for col in (95, 223, 224):
+            # Cross the ASCII and byte encoding boundaries in a single drag.
+            x = 10 * col
+            yield "Mouse wire format", f"wire-limit-{mode}-{col}", [
+                (226, 3, 10, 16), enable, Host(mouse(0, 1, x - 1, 15)),
+                Host(mouse(2, 1, x, 16, held=True)), Host(mouse(1, 1, x, 16))]
+
+
+def directional_selection_cases():
+    feature = "Text extraction and selection"
+    for name, text in [
+        ("hard", b"ab cd\r\nef gh\r\nij kl"), ("soft", b"one two three four five"),
+        ("wide", "a界b c\r\n漢字de\r\n字xyz".encode()),
+        ("marks", "e\u0301 abc\r\nx y\u0301 z\r\nq rs".encode()),
+    ]:
+        for shape, rect in [("linear", 0), ("box", 1)]:
+            for direction, a, b in [
+                ("forward", (1, 0), (4, 2)), ("reverse", (4, 2), (1, 0)),
+                ("diagonal", (4, 0), (1, 2)), ("up", (1, 2), (4, 0)),
+            ]:
+                yield feature, f"range-{name}-{shape}-{direction}", [
+                    (8, 3), text, Host(bytes([84, *a, *b, rect])),
+                    Host(bytes([79, *a, *b, rect, 3, 1, 0])),
+                    Host(bytes([79, *a, *b, rect, 7, 2, 1]))]
+        yield feature, "word-scan-" + name, [
+            (8, 3), text, Host(b"w\7\2\0\0"), Host(b"w\0\0\7\2")]
+
+
+def placement_edge_cases():
+    for start in (1, 5, 8):
+        for width in (1, 3, 4, 8):
+            for rows in (1, 3):
+                yield "Kitty graphics", f"advance-{start}-{width}-{rows}", [
+                    (8, 4, 4, 8), f"\x1b[2;{start}H".encode(),
+                    packet(f"a=T,i=7,s=2,v=2,c={width},r={rows}", b"RGBA" * 4),
+                    "image", b"\x1b[6n", packet("a=d,d=i,i=7"), "image"]
+
+
+def retained_history_cases():
+    for name, line in [
+        ("plain", b"abcd"), ("wide", "a界b".encode()), ("hard", b"0123456789ab"),
+        ("styled", b"\x1b[4mword\x1b[0m"), ("wrapped", b"hello, world!"),
+        ("marks", "A\u0301B\u0308".encode()), ("empty", b""), ("spaces", b" x  "),
+    ]:
+        for count in (32, 96, 128):
+            body = b"start\r\n" + (line + b"\r\n") * count + b"end"
+            yield "Resize and history", f"history-cycle-{name}-{count}", [
+                (12, 6), body, (12, 2), (12, 12), (12, 4), (9, 4), (12, 6), b"\x1b[6n"]
+            yield "Session persistence", f"history-restore-{name}-{count}", [
+                (12, 6), body, (12, 3), Host(b"V"), (12, 8), b"\r\nnext", Host(b"V"), b"\x1b[6n"]
+
+
+def negotiation_restore_cases():
+    for mode in (1, 6, 7, 25, 67, 69, 1000, 1004, 1006, 1049, 2004, 2027):
+        query = f"\x1b[?{mode}$p".encode()
+        for flag in ("h", "l"):
+            other = "h" if flag == "l" else "l"
+            yield "Session persistence", f"mode-restore-{mode}-{flag}", [
+                (12, 4), f"\x1b[?{mode}{flag}".encode(), query, Host(b"V"), query,
+                f"\x1b[?{mode}{other}".encode(), Host(b"V"), query, b"a\x1b[6n"]
 
 
 def observe(engine, step):
