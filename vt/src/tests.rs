@@ -3654,3 +3654,29 @@ fn image_placement_and_composition_use_wide_reference_arithmetic() {
         }
     }
 }
+
+#[test]
+fn standalone_palette_and_line_erase_match_padded_parameters() {
+    for code in (30..=37).chain(40..=47).chain(90..=97) {
+        let sequence = format!("\x1b[{code}m\x1b[2K");
+        for split in 0..=sequence.len() {
+            let mut direct = Terminal::new(6, 2, 0).unwrap();
+            let mut general = Terminal::new(6, 2, 0).unwrap();
+            for t in [&mut direct, &mut general] {
+                t.feed("\x1b[1;4:3;38;5;4;48;5;2;58;5;6mab界cd".as_bytes());
+                assert!(t.cursor.pending);
+            }
+            let bytes = sequence.as_bytes();
+            direct.feed(&bytes[..split]);
+            direct.feed(&bytes[split..]);
+            general.feed(format!("\x1b[0{code}m\x1b[02K").as_bytes());
+            assert!(!direct.cursor.pending);
+            assert_eq!(direct.style, general.style);
+            assert_eq!(direct.viewport(), general.viewport());
+            for t in [&mut direct, &mut general] {
+                t.feed(b"\x1b[2b\x1b[6n");
+            }
+            assert_eq!(direct.snapshot().unwrap(), general.snapshot().unwrap());
+        }
+    }
+}

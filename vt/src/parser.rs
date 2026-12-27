@@ -724,6 +724,28 @@ impl Terminal {
                 self.style = super::Style::plain();
                 return;
             }
+            // Standalone ANSI palette changes leave the other pen fields intact.
+            b'm' if data.len() == 2 && (b'0'..=b'7').contains(&data[1])
+                && matches!(data[0], b'3' | b'4' | b'9') => {
+                let color = super::Color::Indexed(data[1] - b'0' + if data[0] == b'9' { 8 } else { 0 });
+                if data[0] == b'4' {
+                    self.style.bg = color;
+                } else {
+                    self.style.fg = color;
+                }
+                return;
+            }
+            // A whole-line erase needs no margin arithmetic. With images
+            // enabled, the general path also preserves placement pins.
+            b'K' if data == b"2" && self.rasters.is_none() => {
+                let y = self.cursor.y as usize;
+                let row = &mut self.grid[y];
+                row.cells.reset(self.style.bg);
+                row.wrapped = false;
+                self.dirty.mark(y);
+                self.cursor.pending = false;
+                return;
+            }
             b'm' if data.starts_with(b">") => {
                 self.input.modify_other = data == b">4;2";
                 return;
