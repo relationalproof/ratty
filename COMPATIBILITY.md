@@ -10,6 +10,8 @@ The reference is **libghostty-vt 1.0.0** on x86-64 Linux. Ratty exposes a native
 
 **3072 of 3072 with Ghostty restore** covers the same inputs. The driver reuses the 2345 traces without a restore and reruns the 727 persistence traces with the [optional restore rule](SNAPSHOT.md), adding 17,883 comparisons. The three default differences are the active, saved, and hidden primary cursors after a backward tab. Both live engines retain a pending wrap away from the last column. Restoring libghostty-vt 1.0.0 clears that flag. [Migration controls](bench/test_migration.py) check uninterrupted behavior. These results cover the named traces only.
 
+The line-edit traces cover counts of zero, one, two, and nine inside vertical margins. An explicit zero leaves DCH, IL, DL, SU, and SD unchanged, including pending wrap. An omitted count requests one operation. ICH and ECH treat zero as one. Extra nonempty parameters invalidate these single-count commands.
+
 These traces sample specific behavior. A full score can coexist with a Partial status. The Live PTY and Sixel rows have separate application and decoder tests. Three other rows describe host responsibilities. None of these five rows contributes to the trace count. See [reproduction and review](bench/README.md#feature-traces).
 
 The [inventory script](bench/inventory.py) reads the installed public headers from the pinned reference build. Its [machine-readable inventory](bench/inventory.json) includes each external function name, every mode name and number, and the observed DECRQM states. The strict job checks the inventory for drift.
