@@ -119,7 +119,7 @@ fn shrink_without_history(grid: &mut Grid, cols: u16, retained: usize, moved: us
 
 // A height change only moves the boundary between history and the viewport.
 // Keep the existing row allocations and visit only the rows that move.
-#[inline]
+#[inline(always)]
 fn change_height(
     grid: &mut Grid,
     history: &mut VecDeque<Row>,
@@ -152,6 +152,7 @@ fn change_height(
 
 // Trimming blank rows, recycling storage, and clamping a saved cursor
 // require the full transfer calculation.
+#[inline(never)]
 fn reconcile_height(
     grid: &mut Grid,
     history: &mut VecDeque<Row>,
