@@ -379,6 +379,7 @@ impl Bank {
             }
             pin = a.pin;
             if c.get(b'C') == 0 {
+                assert!(t.cursor.x < t.cols);
                 let (dest, wraps) = wrap::image_destination(t.cursor.x, draw.columns, t.cols);
                 for _ in 0..wrap::image_lines(draw.rows, wraps as u32, t.rows as u32 * 2) {
                     t.line_feed();

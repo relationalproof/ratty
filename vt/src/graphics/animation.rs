@@ -154,6 +154,7 @@ impl Image {
         // Ghostty stores the root separately. Its removal index is relative
         // to the extra frames, with slot zero also used for root promotion.
         let slot = wrap::frame_slot(index as u64);
+        assert!(!self.frames.is_empty());
         let (current, reset) =
             wrap::frame_after_delete(self.current as u64, self.frames.len() as u64, slot);
         self.current = current as usize;

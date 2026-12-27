@@ -237,6 +237,7 @@ impl Terminal {
             let (left, right) = if selection.rectangular {
                 wrap::selection_corners(a.column, b.column)
             } else {
+                assert!(a.column < self.cols && b.column < self.cols);
                 wrap::linear_columns(a.column, b.column, self.cols, i == a.row, i == b.row)
             };
             row.collect_text(left, right, &mut text, |_, _| {});
