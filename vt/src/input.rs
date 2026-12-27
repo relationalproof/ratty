@@ -142,7 +142,9 @@ impl MouseEncoder {
         };
         let (col, out_x) = axis(x, w, terminal.cols);
         let (row, out_y) = axis(y, h, terminal.rows);
-        if (out_x || out_y) && action != Release && !(mode.tracking >= 1002 && any_button_pressed) {
+        if (out_x || out_y)
+            && !wrap::report_outside(action == Release, mode.tracking, any_button_pressed)
+        {
             return Vec::new();
         }
         if action == Motion && mode.format != 1016 && self.last == Some((col, row)) {

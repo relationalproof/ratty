@@ -3700,3 +3700,53 @@ fn direct_height_transfers_match_saved_cursor_reconciliation() {
         }
     }
 }
+
+#[test]
+fn negotiated_codes_cover_the_entire_wire_domain() {
+    for key in 0..=u16::MAX {
+        let base = match key {
+            6..=15 => 48 + (key - 6),
+            20..=45 => 97 + (key - 20),
+            _ => 0,
+        };
+        let kitty = match key {
+            80..=89 => 57399 + (key - 80),
+            133..=145 => 57376 + (key - 133),
+            _ => 0,
+        };
+        assert_eq!(wrap::physical_ascii(key), base);
+        assert_eq!(wrap::kitty_number(key), kitty);
+        assert_eq!(wrap::keypad_digit(key), if kitty >= 57399 { kitty - 57399 + 48 } else { 0 });
+        assert_eq!(wrap::control_digit(key), if (51..=55).contains(&key) { key - 51 + 27 } else { 0 });
+        assert_eq!(wrap::keyboard_mask(key), key & !31 == 0);
+        assert_eq!(wrap::tracking_mode(key), matches!(key, 0 | 9 | 1000 | 1002 | 1003));
+        assert_eq!(wrap::mouse_format(key), matches!(key, 0 | 1005 | 1006 | 1015 | 1016));
+    }
+}
+
+#[test]
+fn margin_and_edit_bounds_match_widened_positions() {
+    let values = [0u16, 1, 2, 7, 8, 9, 65534, 65535];
+    for at in values {
+        for edge in values {
+            assert_eq!(wrap::report_axis(at, edge), u32::from(at.saturating_sub(edge)) + 1);
+            for count in values {
+                let sum = u32::from(at) + u32::from(count);
+                assert_eq!(wrap::move_forward(at, count, edge) as u32, sum.min(edge as u32));
+                assert_eq!(wrap::edit_end(at, count, edge), sum.min(edge as u32 + 1));
+                let top = if at < edge { 0 } else { edge };
+                assert_eq!(wrap::move_up(at, edge, count), at.saturating_sub(count).max(top));
+                assert_eq!(wrap::left_step(at, edge, count), count.min(at.saturating_sub(edge)));
+                let offset = u32::from(count.saturating_sub(1));
+                assert_eq!(wrap::origin_position(count, at, edge) as u32, (at as u32 + offset).min(edge as u32));
+            }
+            for mode in [0, 1, 2] {
+                let (a, b) = wrap::erase_span(at, edge, mode, true);
+                for x in values {
+                    let covered = x < edge && (mode == 2 || (mode == 0 && x >= at) || (mode == 1 && x <= at));
+                    assert_eq!((a..b).contains(&x), covered);
+                }
+            }
+        }
+    }
+}

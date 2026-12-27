@@ -270,7 +270,7 @@ impl<'a> Reader<'a> {
             pending: self.flag()?,
             visible: self.flag()?,
         };
-        (c.x < cols && c.y < rows).then_some(c)
+        wrap::snapshot_cursor(c.x, c.y, cols, rows).then_some(c)
     }
     fn annotation(&mut self) -> Option<Annotation> {
         let semantic = match self.byte()? {
@@ -374,7 +374,7 @@ impl<'a> Reader<'a> {
             return None;
         }
         let keys = self.bytes(8)?.to_vec();
-        if keys.is_empty() || keys.iter().any(|&n| n > 31) {
+        if keys.is_empty() || keys.iter().any(|&n| !wrap::keyboard_mask(n as u16)) {
             return None;
         }
         let cursor = self.cursor(cols, rows)?;
@@ -715,14 +715,15 @@ impl Terminal {
         if image.len() > wrap::snapshot_limit(limit as u64) as usize {
             return Err(SnapshotError::TooLarge);
         }
-        if image.len() < 18 || !image.starts_with(MAGIC) {
+        let body = wrap::snapshot_body(image.len() as u64) as usize;
+        if body == 0 || !image.starts_with(MAGIC) {
             return Err(SnapshotError::Invalid);
         }
         let version = u16::from_le_bytes([image[8], image[9]]);
         if !wrap::snapshot_supported(version, SNAPSHOT_VERSION) {
             return Err(SnapshotError::UnsupportedVersion);
         }
-        let (frame, sum) = image.split_at(image.len() - 8);
+        let (frame, sum) = image.split_at(body);
         if checksum(frame).to_le_bytes() != sum {
             return Err(SnapshotError::Invalid);
         }
@@ -778,7 +779,7 @@ impl Reader<'_> {
         let top = self.word()?;
         let bottom = self.word()?;
         let cursor_shape = self.byte()?;
-        if !wrap::snapshot_margins(top, bottom, rows) || !(1..=6).contains(&cursor_shape) {
+        if !wrap::snapshot_margins(top, bottom, rows) || !wrap::cursor_shape(cursor_shape as u16) {
             return None;
         }
         let style = self.style()?;
@@ -824,9 +825,7 @@ impl Reader<'_> {
             format: self.word()?,
             modify_other: self.flag()?,
         };
-        if !matches!(input.tracking, 0 | 9 | 1000 | 1002 | 1003)
-            || !matches!(input.format, 0 | 1005 | 1006 | 1015 | 1016)
-        {
+        if !wrap::tracking_mode(input.tracking) || !wrap::mouse_format(input.format) {
             return None;
         }
         let mut tabs = Vec::new();
@@ -1066,7 +1065,7 @@ impl Reader<'_> {
     }
     fn engine(&mut self) -> Option<Engine> {
         let limit = self.number()? as usize;
-        if !(1..=graphics::MAX_BYTES).contains(&limit) {
+        if !wrap::image_limit(limit as u64, graphics::MAX_BYTES as u64) {
             return None;
         }
         let mut e = Engine::new(limit);

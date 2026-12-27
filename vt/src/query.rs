@@ -184,7 +184,7 @@ impl Terminal {
             b'?' if arg.is_empty() => self
                 .events
                 .push(Event::PtyWrite(format!("\x1b[?{flags}u").into_bytes())),
-            b'>' if n <= 31 => {
+            b'>' if wrap::keyboard_mask(n) => {
                 let len = self.keys.len();
                 assert!(len > 0 && len <= 8);
                 let (evict, depth) = wrap::push_stack(len as u16);
@@ -203,7 +203,7 @@ impl Terminal {
                     self.keys[0] = 0;
                 }
             }
-            b'=' if n <= 31 => {
+            b'=' if wrap::keyboard_mask(n) => {
                 let mode = parts.next().and_then(number).unwrap_or(1);
                 *self.keys.last_mut().unwrap() = match mode {
                     1 => n as u8,

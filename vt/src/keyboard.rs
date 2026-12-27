@@ -50,9 +50,8 @@ impl Key {
         let n = self.0;
         let c = match self {
             Key(1..=5) => b"\x60\\[],"[n as usize - 1],
-            Key(6..=15) => b'0' + (n - 6),
+            Key(6..=15 | 20..=45) => wrap::physical_ascii(n as u16) as u8,
             Key::EQUAL => b'=',
-            Key(20..=45) => b'a' + (n - 20),
             Key(46..=50) => b"-.';/"[n as usize - 46],
             Key::NUMPAD_EQUAL => b'=',
             Key::NUMPAD_ENTER => return None,
@@ -66,7 +65,10 @@ impl Key {
     // Numeric value followed by its SS3 application keypad suffix.
     fn pad(self) -> Option<(u8, char)> {
         Some(match self {
-            Key(80..=89) => (b'0' + (self.0 - 80), (b'p' + (self.0 - 80)) as char),
+            Key(80..=89) => {
+                let digit = wrap::keypad_digit(self.0 as u16) as u8;
+                (digit, (digit + 64) as char)
+            }
             Key::NUMPAD_ADD => (b'+', 'k'),
             Key::NUMPAD_SUBTRACT => (b'-', 'm'),
             Key::NUMPAD_DECIMAL => (b'.', 'n'),
@@ -136,7 +138,7 @@ fn control(e: KeyEvent<'_>) -> Option<u8> {
         b' ' | b'2' | b'@' => 0,
         b'/' | b'_' => 31,
         b'0' | b'1' | b'9' => c,
-        b'3'..=b'7' => c - b'3' + 27,
+        b'3'..=b'7' => wrap::control_digit(c as u16) as u8,
         b'8' | b'?' => 127,
         b'\\' | b']' | b'^' => c & 31,
         b'~' => 30,
@@ -286,8 +288,7 @@ fn kitty_code(event: KeyEvent<'_>) -> Option<(u32, char, bool)> {
         Key::PRINT_SCREEN => 57361,
         Key::PAUSE => 57362,
         Key(121..=124) if k != Key::F3 => return Some((1, (b'P' + (k.0 - 121)) as char, false)),
-        Key(133..=145) => 57376 + n - 133,
-        Key(80..=89) => 57399 + n - 80,
+        Key(80..=89 | 133..=145) => wrap::kitty_number(k.0 as u16) as u32,
         Key::NUMPAD_DECIMAL => 57409,
         Key::NUMPAD_DIVIDE => 57410,
         Key::NUMPAD_MULTIPLY => 57411,
@@ -342,7 +343,7 @@ fn kitty(e: KeyEvent<'_>, flags: u8) -> Vec<u8> {
     let all = flags & REPORT_ALL != 0;
     let release = e.action == KeyAction::Release;
     let simple = matches!(e.key, Key::ENTER | Key::TAB | Key::BACKSPACE);
-    if release && (!events || (!all && simple)) {
+    if release && !wrap::release_allowed(events, all, simple) {
         return Vec::new();
     }
     let entry = kitty_code(e);
@@ -398,7 +399,7 @@ fn kitty(e: KeyEvent<'_>, flags: u8) -> Vec<u8> {
         .into_bytes();
     }
     let mut seq = format!("\x1b[{code}");
-    if flags & REPORT_ALTERNATES != 0 && code >= 32 && code != 127 {
+    if flags & REPORT_ALTERNATES != 0 && wrap::kitty_alternate(code) {
         let mut chars = e.text.chars();
         let first = chars.next();
         let shifted = first.filter(|&c| c as u32 != code && e.mods & SHIFT != 0);
