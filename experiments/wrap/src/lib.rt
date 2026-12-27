@@ -1801,3 +1801,258 @@ fn margins_and_erase_bounds() {
     let (start, stop) = erase_span(65535, 65535, 1, true);
     assert!(start == 0 && stop == 65535);
 }
+
+/// Bound both axes before multiplying the RGBA buffer dimensions.
+#[total]
+pub fn bitmap_shape(width: u32, height: u32) -> bool
+    ensures dimensions { result ≡ true ↔ 0 < min width height × max width height ≤ 16384 }
+{
+    width > 0 && height > 0 && width <= 16384 && height <= 16384
+}
+
+#[total]
+pub fn bitmap_budget(bytes: u64, limit: u64) -> bool
+    ensures bitmap { result ≡ true ↔ bytes ≤ min limit 67108864 }
+{
+    bytes <= limit && bytes <= 67108864
+}
+
+#[total]
+pub fn raw_channels(channels: u16) -> bool
+    ensures channels { result ≡ true ↔ 3 ≤ channels × channels ≤ 4 }
+{
+    channels == 3 || channels == 4
+}
+
+#[total]
+pub fn cell_metric(pixels: u32) -> u32
+    ensures metric { result ≡ max 1 (min pixels 65535) }
+{
+    if pixels == 0 { 1 } else if pixels > 65535 { 65535 } else { pixels }
+}
+
+#[total]
+pub fn crop_offset(offset: u32, extent: u32) -> u32
+    ensures crop { result ≡ min offset extent }
+{
+    if offset < extent { offset } else { extent }
+}
+
+/// Reserve the length, type, and CRC fields before computing slice endpoints.
+#[total]
+pub fn png_chunk(length: u64, available: u64) -> bool
+    ensures chunk { result ≡ true ↔ length + 12 ≤ available }
+{
+    available >= 12 && length <= available - 12
+}
+
+#[total]
+pub fn png_methods(compression: u16, filter: u16, interlace: u16) -> bool
+    ensures methods { result ≡ true ↔ compression + filter ≡ 0 × interlace ≤ 1 }
+{
+    compression == 0 && filter == 0 && interlace <= 1
+}
+
+/// The caller checks that the payload contains complete RGB triples.
+#[total]
+pub fn png_palette(kind: u64, length: u64) -> bool
+    ensures palette { result ≡ true ↔ 0 < kind × (kind < 4 ⊎ 4 < kind) × 0 < length × length ≤ 768 }
+{
+    kind != 0 && kind != 4 && length > 0 && length <= 768
+}
+
+#[total]
+pub fn png_pass(extent: u32, start: u32) -> u32
+    ensures pass { result ≡ extent - start }
+{
+    if extent > start { extent - start } else { 0 }
+}
+
+/// Zero rejects an unsupported color type or bit depth.
+#[total]
+pub fn png_components(kind: u16, depth: u16) -> u16
+    ensures mono { result ≡ 1 ↔ ((kind ≡ 0 ⊎ kind ≡ 3) × (depth ≡ 1 ⊎ depth ≡ 2 ⊎ depth ≡ 4 ⊎ depth ≡ 8)) ⊎ (kind ≡ 0 × depth ≡ 16) }
+    ensures grayscale { result ≡ 2 ↔ kind ≡ 4 × (depth ≡ 8 ⊎ depth ≡ 16) }
+    ensures rgb { result ≡ 3 ↔ kind ≡ 2 × (depth ≡ 8 ⊎ depth ≡ 16) }
+    ensures rgba { result ≡ 4 ↔ kind ≡ 6 × (depth ≡ 8 ⊎ depth ≡ 16) }
+    ensures components { result ≤ 4 }
+{
+    if depth == 8 || depth == 16 {
+        if kind == 2 { 3 } else if kind == 4 { 2 } else if kind == 6 { 4 }
+        else if kind == 0 || (kind == 3 && depth == 8) { 1 } else { 0 }
+    } else if (kind == 0 || kind == 3) && (depth == 1 || depth == 2 || depth == 4) {
+        1
+    } else { 0 }
+}
+
+#[total]
+pub fn png_alpha(kind: u64, length: u64, entries: u64) -> bool
+    ensures alpha { result ≡ true ↔ (kind ≡ 0 × length ≡ 2) ⊎ (kind ≡ 2 × length ≡ 6) ⊎ (kind ≡ 3 × 0 < length × length ≤ entries) }
+{
+    (kind == 0 && length == 2) || (kind == 2 && length == 6) ||
+        (kind == 3 && length != 0 && length <= entries)
+}
+
+#[total]
+pub fn sixel_color(mode: u32, first: u32) -> bool
+    ensures color { result ≡ true ↔ (mode ≡ 1 × first ≤ 360) ⊎ (mode ≡ 2 × first ≤ 100) }
+{
+    (mode == 1 && first <= 360) || (mode == 2 && first <= 100)
+}
+
+#[total]
+pub fn sixel_values(second: u32, third: u32) -> bool
+    ensures percentages { result ≡ true ↔ max second third ≤ 100 }
+{
+    second <= 100 && third <= 100
+}
+
+#[total]
+pub fn sixel_repeat(count: u32) -> u32
+    ensures repeats { result ≡ max count 1 }
+{
+    if count == 0 { 1 } else { count }
+}
+
+#[total]
+pub fn sixel_aspect(mode: u32) -> u32
+    ensures aspect { result ≡ cond (eqb mode 2) 5 (cond (eqb mode 3 || eqb mode 4) 3 (cond (eqb mode 7 || eqb mode 8 || eqb mode 9) 1 2)) }
+{
+    if mode == 2 { 5 } else if mode == 3 || mode == 4 { 3 }
+    else if mode >= 7 && mode <= 9 { 1 } else { 2 }
+}
+
+#[total]
+pub fn sixel_run(end: u64, steps: u64) -> bool
+    ensures run { result ≡ true ↔ end ≤ 16384 × steps ≤ 67108864 }
+{
+    end <= 16384 && steps <= 67108864
+}
+
+/// A value of 64 is outside the six-bit dot mask range.
+#[total]
+pub fn sixel_dots(byte: u16) -> u16
+    ensures maskrange { result < 64 ↔ 63 ≤ byte × byte ≤ 126 }
+    ensures dots { result < 64 → result + 63 ≡ byte }
+    ensures invalid { result ≤ 64 }
+{
+    if byte >= 63 && byte <= 126 { byte - 63 } else { 64 }
+}
+
+#[total]
+pub fn kitty_format(code: u32) -> u32
+    ensures pixel { result ≡ cond (eqb code 0) 32 (cond (eqb code 24 || eqb code 32 || eqb code 100) code 0) }
+{
+    if code == 0 { 32 } else if code == 24 || code == 32 || code == 100 { code } else { 0 }
+}
+
+#[total]
+pub fn image_eviction(total: u64, limit: u64, count: u64) -> bool
+    ensures eviction { result ≡ true ↔ limit < total ⊎ 1024 ≤ count }
+{
+    total > limit || count >= 1024
+}
+
+/// A zero count selects the entire suffix, including an empty suffix.
+#[total]
+pub fn transfer_slice(offset: u64, count: u64, available: u64) -> bool
+    ensures transfer { result ≡ true ↔ offset + count ≤ available }
+{
+    offset <= available && count <= available - offset
+}
+
+#[total]
+pub fn intersection_span(a: u32, b: u32, end_a: u32, end_b: u32) -> (u32, u32)
+    ensures intersection { result.0 ≡ max a b × result.1 ≡ min end_a end_b - max a b }
+{
+    let first = if a > b { a } else { b };
+    let last = if end_a < end_b { end_a } else { end_b };
+    (first, if last > first { last - first } else { 0 })
+}
+
+#[total]
+pub fn union_span(a: u32, b: u32, end_a: u32, end_b: u32) -> (u32, u32)
+    ensures union { result.0 ≡ min a b × result.1 ≡ max end_a end_b - min a b }
+{
+    let low = if a < b { a } else { b };
+    let high = if end_a > end_b { end_a } else { end_b };
+    (low, if high > low { high - low } else { 0 })
+}
+
+#[total]
+pub fn unmeasured_placement(cols: u32, rows: u32) -> (u32, u32)
+    ensures unmeasured { result.0 ≡ cond (eqb rows 0) 0 cols × result.1 ≡ cond (eqb cols 0) 0 rows }
+{
+    if cols == 0 || rows == 0 { (0, 0) } else { (cols, rows) }
+}
+
+#[total]
+pub fn sixel_extent(width: u32, height: u32, right: u32, bottom: u32) -> (u32, u32)
+    ensures extent { result.0 ≡ max width right × result.1 ≡ max height bottom }
+{
+    let w = if width < right { right } else { width };
+    let h = if height < bottom { bottom } else { height };
+    (w, h)
+}
+
+/// A partial raster attribute pair leaves the previous aspect intact.
+#[total]
+pub fn sixel_ratio(num: u32, den: u32, pan: u32, pad: u32) -> (u32, u32)
+    ensures ratio { result.0 ≡ cond (eqb pan 0 || eqb pad 0) num pan × result.1 ≡ cond (eqb pan 0 || eqb pad 0) den pad }
+    ensures denominator { 0 < den → 0 < result.1 }
+{
+    if pan > 0 && pad > 0 { (pan, pad) } else { (num, den) }
+}
+
+#[test]
+fn bitmap_storage_and_crop() {
+    assert!(bitmap_shape(16384, 1) && !bitmap_shape(0, 1));
+    assert!(bitmap_budget(67108864, 67108864) && !bitmap_budget(5, 4));
+    assert!(raw_channels(3) && !raw_channels(2));
+    assert!(cell_metric(0) == 1 && crop_offset(6, 4) == 4);
+    let (w, h) = unmeasured_placement(4, 0);
+    assert!(w == 0 && h == 0);
+}
+
+#[test]
+fn png_header_and_palette() {
+    assert!(png_chunk(0, 12) && !png_chunk(1, 12));
+    assert!(png_methods(0, 0, 1) && !png_methods(1, 0, 0));
+    assert!(png_palette(3, 768) && !png_palette(4, 3));
+    assert!(png_pass(3, 4) == 0 && png_pass(9, 4) == 5);
+    assert!(png_components(3, 16) == 0 && png_components(6, 16) == 4);
+    assert!(png_alpha(3, 4, 4) && !png_alpha(3, 5, 4));
+}
+
+#[test]
+fn sixel_raster_attributes() {
+    assert!(sixel_color(1, 360) && !sixel_color(2, 101));
+    assert!(sixel_values(100, 100) && !sixel_values(101, 0));
+    assert!(sixel_aspect(2) == 5 && sixel_aspect(9) == 1);
+    let (pan, pad) = sixel_ratio(2, 1, 4, 0);
+    assert!(pan == 2 && pad == 1);
+}
+
+#[test]
+fn sixel_band_limits() {
+    assert!(sixel_repeat(0) == 1 && sixel_repeat(65535) == 65535);
+    assert!(sixel_run(16384, 67108864) && !sixel_run(16385, 1));
+    assert!(sixel_dots(126) == 63 && sixel_dots(127) == 64);
+    let (w, h) = sixel_extent(6, 2, 4, 3);
+    assert!(w == 6 && h == 3);
+}
+
+#[test]
+fn kitty_transfer_bounds() {
+    assert!(kitty_format(0) == 32 && kitty_format(25) == 0);
+    assert!(image_eviction(1, 1, 1024) && !image_eviction(1, 1, 1023));
+    assert!(transfer_slice(5, 0, 5) && !transfer_slice(5, 1, 5));
+}
+
+#[test]
+fn clipped_and_merged_rectangles() {
+    let (x, w) = intersection_span(0, 3, 3, 9);
+    assert!(x == 3 && w == 0);
+    let (y, h) = union_span(2, 3, 4, 8);
+    assert!(y == 2 && h == 6);
+}
