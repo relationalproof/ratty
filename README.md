@@ -17,7 +17,7 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
 - Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.32.0 handles explicit zero counts in CSI edits, batches empty lines, and compares latency across CPUs.** Ratty matches libghostty-vt 1.0.0 on 4,093 of 4,096 [named traces](bench/README.md#feature-traces) with the default reader and all 4,096 under the optional Ghostty restore rule. The [three differences](COMPATIBILITY.md#measuring-coverage) involve pending wrap on active, saved and hidden cursors. ABI 1 and snapshot versions 1 through 6 are unchanged.
+**v0.33.0 improves cursor command compatibility, adds a fast path for editor cursor visibility, and tracks CPU timings across releases.** Ratty matches libghostty-vt 1.0.0 on 4,093 of 4,096 [named traces](bench/README.md#feature-traces) with the default reader and all 4,096 under the optional Ghostty restore rule. The [three differences](COMPATIBILITY.md#measuring-coverage) involve pending wrap on active, saved and hidden cursors. ABI 1 and snapshot versions 1 through 6 are unchanged.
 
 [Unicode checks](TESTING.md#unicode-conformance) match libghostty-vt 1.0.0 on all 1,112,064 standalone scalar widths and replay 766 segmentation vectors in both display modes at three cursor positions. The probes also compare 1,308 interrupted Unicode sequences before and after a Ratty restore. [AnTT](TESTING.md#native-rattle) checks 225 function contracts. The [hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) use 175 native Rattle operations on Linux x86-64, Windows x86-64, and Apple Silicon.
 
@@ -32,7 +32,7 @@ The native API has a [documented core](ABI.md#compatibility-contract). Ratty mat
 Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
-git clone --branch v0.32.0 https://github.com/relationalproof/ratty.git
+git clone --branch v0.33.0 https://github.com/relationalproof/ratty.git
 cd ratty
 ./tools/bootstrap.sh
 ./check.sh
@@ -58,7 +58,7 @@ The replay command takes optional positional arguments in order, with defaults o
 A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
 
 ```starlark
-bazel_dep(name = "ratty", version = "0.32.0")
+bazel_dep(name = "ratty", version = "0.33.0")
 bazel_dep(name = "rattle")
 bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "ratty", path = "../ratty")
