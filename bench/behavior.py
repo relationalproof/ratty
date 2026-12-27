@@ -101,6 +101,14 @@ def cases():
     yield from persistence_cases()
     yield from viewport_cases()
     yield from interaction_cases()
+    yield from shared_anchor_cases()
+    yield from line_edit_cases()
+    yield from clipped_pointer_cases()
+    yield from modifier_release_cases()
+    yield from clipboard_focus_cases()
+    yield from split_attribute_cases()
+    yield from resize_checkpoint_cases()
+    yield from short_line_cases()
     yield from pointer_transition_cases()
     yield from attribute_report_cases()
     yield from restored_input_cases()
@@ -1020,6 +1028,88 @@ def pointer_transition_cases():
                     (12, 6, 5, 8), f"\x1b[?{tracking};{wire}h".encode(), press, drag,
                     f"\x1b[?{wire}l".encode(), drag, Host(mouse(1, button, 16, 32)),
                     f"\x1b[?{tracking}l".encode(), press]
+
+
+def short_line_cases():
+    for width in (1, 2, 3, 4, 7, 8, 15, 16):
+        for height in (1, 2, 3, 4, 5, 8, 16, 26):
+            for blank in (False, True):
+                row = b"ok\r\n" + (b"\r\n" if blank else b"ab\r\n")
+                yield "Resize and history", f"line-cycle-{width}-{height}-{int(blank)}", [
+                    (width, height), row * 16, b"\x1b[2b\x1b[6n", (width, height + 2),
+                    b"X\r", b"\nY", (width, height), b"\x1b[6n"]
+
+
+def resize_checkpoint_cases():
+    for width in range(4, 12):
+        for height in (1, 2, 4, 8, 15, 16, 31, 32):
+            for saved in (False, True):
+                save, restore = (b"\x1b7", b"\x1b8") if saved else (b"\x1b[6n", b"\x1b[6n")
+                yield "Session persistence", f"height-checkpoint-{width}-{height}-{int(saved)}", [
+                    (width, 6), b"row\r\n" * 40 + b"X", save, (width, height), Host(b"V"),
+                    b"\x1b[6n", (width, 6), restore, b"Z\x1b[6n"]
+
+
+def split_attribute_cases():
+    for code in (38, 48, 58, 4):
+        for color in (0, 1, 7, 8, 15, 16, 127, 255):
+            field = f"{code}:5:{color}" if code != 4 else f"4:{color}"
+            data = f"\x1b[1;{field}m".encode()
+            for split in (2, 4, 6, len(data) - 1):
+                yield "Session persistence", f"split-style-{code}-{color}-{split}", [
+                    (9, 3), b"ab", data[:split], Host(b"V"), data[split:] + b"C",
+                    b"\x1bP$qm\x1b\\", b"\x1b[0mD"]
+
+
+def clipboard_focus_cases():
+    for byte in (0, 3, 5, 7, 8, 9, 10, 13, 15, 17, 19, 21, 23, 26, 27, 127):
+        for mode in (1004, 2004, 2026, 2031):
+            for bracketed in (False, True):
+                paste = Host(b"Pleft" + bytes([byte]) + b"right\r\n")
+                yield "Paste and focus", f"paste-toggle-{byte}-{mode}-{int(bracketed)}", [
+                    b"\x1b[?2004h" if bracketed else b"\x1b[?2004l", paste,
+                    f"\x1b[?{mode}h".encode(), Host(b"F\0"), paste,
+                    f"\x1b[?{mode}l".encode(), Host(b"F\1"), paste]
+
+
+def modifier_release_cases():
+    for flags in (1, 2, 3, 4, 8, 16, 27, 31):
+        for mods in range(16):
+            events = [Host(key(20, mods, "A", 97, action, mods & 1)) for action in (1, 2, 0)]
+            yield "Kitty keyboard", f"release-mods-{flags}-{mods}", [
+                f"\x1b[>{flags}u".encode(), *events, b"\x1b[=3;2u", *events, b"\x1b[<u", events[0]]
+
+
+def clipped_pointer_cases():
+    for tracking in (9, 1000, 1002, 1003):
+        for wire in (1005, 1006, 1015, 1016):
+            for pos in (-1, 0, 4, 5, 19, 20, 39, 40):
+                drag = Host(mouse(2, 1, pos, 20, 5, held=True))
+                yield "Mouse tracking", f"resize-drag-{tracking}-{wire}-{pos}", [
+                    (8, 4, 5, 8), f"\x1b[?{tracking};{wire}h".encode(),
+                    Host(mouse(0, 1, 2, 2)), drag, (4, 5, 5, 4), drag,
+                    Host(mouse(1, 1, pos, 20)), Host(b"m"), drag]
+
+
+def line_edit_cases():
+    for op in ("@", "P", "X", "K", "L", "M", "S", "T"):
+        for count in (0, 1, 2, 9):
+            for column in (1, 2, 4, 8):
+                yield "Grid, cursor, editing, and SGR", f"edit-margin-{op}-{count}-{column}", [
+                    (8, 5), b"01234567\r\n" * 4, b"\x1b[2;4r\x1b[44m",
+                    f"\x1b[3;{column}H\x1b[{count}{op}".encode(), b"\x1b[0mZ\x1b[6n",
+                    b"\x1b[r\x1b[5;8HX\r\n"]
+
+
+def shared_anchor_cases():
+    for column in range(1, 9):
+        for rows in (1, 2, 3, 4):
+            for offset in (0, 1, 3, 7):
+                yield "Kitty graphics", f"shared-anchor-{column}-{rows}-{offset}", [
+                    (8, 4, 8, 8), f"\x1b[3;{column}H".encode(),
+                    packet(f"a=T,i=7,p=1,C=1,s=2,v=2,c=1,r={rows},X={offset}", b"RGBA" * 4),
+                    packet("a=p,i=7,p=2,C=1,c=2,r=2"), "image", (8, 2, 8, 8), "image",
+                    (8, 5, 8, 8), "image", packet("a=d,d=i,i=7,p=2"), "image"]
 
 
 def observe(engine, step):
