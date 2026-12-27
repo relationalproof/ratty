@@ -48,6 +48,16 @@ During reflow, `retain_row` specifies the eviction batch and proves that retaine
 
 The v0.27.0 Linux x86-64 package matched 5,000 ABI round trips and 5,000 continuations with seed 20261224. To reproduce, set `RATTY_LIBRARY` to the extracted library and run `python3 -B tests/abi_checkpoints.py --seed 20261224 --cases 5000` with and without `--round-trip-only`. Both readers accept version 6.
 
+The [release handoff test](tests/release_handoff.py) builds v0.28.0 at commit `0aef094` alongside the current checkout. It starts with each of the six snapshot fixtures, moves the handoff across every byte of a continuation in both directions, then compares serialized state, text, events, and encoded input. The 362 cases also compare three resizes and additional writes. Image cases check animation state and painted pixels. The test rejects identical binaries.
+
+To reproduce on Linux x86-64, place the two checkouts next to the same pinned OSC dependency and build each ABI library with Rust 1.99.1. Run these commands from the current checkout.
+
+```sh
+../ratty-previous/abi/build.sh
+./abi/build.sh
+python3 -B tests/release_handoff.py ../ratty-previous/build/abi/libratty.so.1 build/abi/libratty.so.1
+```
+
 To check an older Linux x86-64 ABI 1 package, extract the trusted library and run the following command with the current replay binary and bindings. The `--round-trip-only` check restores and reserializes each checkpoint through ABI 1 before feeding the remaining bytes to native replay. Use `--legacy-reader` only with a matching older library. A newer format must return `RATTY_VERSION`. The test counts these refusals separately and checks that the sender can continue from each refused image. With seed 20261224 the v0.25.0 library matched 2,895 round trips and correctly rejected 2,105 version 6 snapshots. With the earlier corpus and seed 20261224 the v0.19.0 library matched 4,892 round trips and correctly rejected 108 version 5 snapshots. The v0.12.0 library preserved 5,000 checkpoints across all three formats with seed 20261224. The default check still compares processing new input. The older library differed in 34 of those sessions. Applying only the pending wrap fix for alternate screens to v0.12.0 resolved all 34 differences.
 
 ```sh
