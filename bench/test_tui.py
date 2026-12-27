@@ -12,7 +12,11 @@ import unittest
 from input_check import key
 from negotiation import host
 from nvim_capture import editor
-from probes import COLS, ENGINES, ROWS, differences
+from probes import COLS, ENGINES, ROWS, differences, session
+
+CYCLES = int(os.environ.get("RATTY_TUI_CYCLES", "4"))
+if not 1 <= CYCLES <= 10000:
+    raise ValueError("Expected 1 to 10000 TUI cycles")
 
 
 def text(view):
@@ -75,6 +79,54 @@ def interactive_shell():
 
 
 class TestTui(unittest.TestCase):
+    @contextmanager
+    def paired_host(self, master):
+        # Forward each reply only once. Compare all blocks from the same PTY,
+        # including intermediate redraws, mode changes, and host input bytes.
+        with host("ratty", master) as t, session("ghostty") as peer:
+            exchange = t.exchange
+
+            def checked(block, **options):
+                result = exchange(block, **options)
+                self.assertTrue(result[2] == peer(block, **options)[2],
+                                block if isinstance(block, tuple) else block[:100])
+                return result
+
+            t.exchange = checked
+            yield t
+
+    def test_editor_cycles(self):
+        command = "call setline(1, map(range(1, 300), 'printf(\"Row %03d\", v:val)'))"
+        with editor(command, "set noshowmode noruler laststatus=0") as master, self.paired_host(master) as t:
+            self.assertIn("Row 001", text(t.pump()))
+            for i in range(CYCLES):
+                with self.subTest(cycle=i):
+                    row = 1 + (i * 83) % 300
+                    target = f"Row {row:03d}"
+                    if i % 4 == 0:
+                        t.pump(resize=(78, 20) if i % 8 == 0 else (103, 32))
+                    label = f"edit-{i} 界 "
+                    paste = t.encode(b"P" + label.encode())
+                    self.assertTrue(paste.startswith(b"\x1b[200~"))
+                    t.pump(f"{row}G0i".encode(), quiet=0.1)
+                    result = t.pump(paste, quiet=0.1)
+                    edited = "".join(cell[0] for cell in result.frame["cells"])
+                    self.assertIn(label + target, edited)
+                    undone = text(t.pump(t.encode(key(120)) + b"0u", quiet=0.1))
+                    self.assertIn(target, undone)
+                    self.assertNotIn(label, undone)
+
+    def test_pager_cycles(self):
+        with pager(False) as master, self.paired_host(master) as t:
+            self.assertIn("Line 001", text(t.pump(quiet=0.4)))
+            first = 1
+            for i in range(CYCLES):
+                with self.subTest(cycle=i):
+                    down = i % 64 < 32
+                    first += 1 if down else -1
+                    moved = t.pump(t.encode(key(75 if down else 78)), quiet=0.1)
+                    self.assertTrue(text(moved).startswith(f"Line {first:03d}"))
+
     def test_readline(self):
         screens = []
         for engine in ENGINES:

@@ -166,7 +166,11 @@ The [annotation suite](test_annotations.py) also compares 60 OSC 5522 transactio
 
 [Five tests](test_pty.py) run separately from the 3,371 cases. The raw slave verifies the bytes it receives, including mode 2048 resize reports, device and cursor status, keyboard flags, OSC 7501, and DCS queries. The editor test runs twice. Each engine owns the PTY once while a second probe receives identical blocks and resize calls. The test compares every frame and event trace before forwarding a single copy of each reply. It checks actual edits and redraws, ordered events, replies, and final cells after startup, editing, scrolling, shrinking to 78 × 20, and growing to 103 × 32. Neovim's follow-up `Ms` query tests terminfo reporting without accessing a clipboard.
 
-[Five TUI tests](test_tui.py) also drive Bash Readline, fzf, Neovim, less, and less inside tmux with the negotiated input encoders. The pager tests check visible file contents before and after navigation.
+[Seven TUI tests](test_tui.py) also drive Bash Readline, fzf, Neovim, less, and less inside tmux with the negotiated input encoders. The pager tests check visible file contents before and after navigation. Two tests mirror a live PTY to both probes and compare every intermediate output frame and input encoding. Neovim navigates a 300-line buffer, pastes a numbered label with a wide character, undoes each change, and resizes every fourth cycle. The less session reverses direction after every 32 lines. The strict suite uses four cycles per application. Reproduce the longer nightly test with the command below.
+
+```sh
+RATTY_TUI_CYCLES=256 python3 -B bench/test_tui.py -fv TestTui.test_editor_cycles TestTui.test_pager_cycles
+```
 
 ### Matching scrollback eviction
 
