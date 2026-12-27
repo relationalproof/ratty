@@ -49,11 +49,8 @@ impl Key {
     fn base(self) -> Option<char> {
         let n = self.0;
         let c = match self {
-            Key(1..=5) => b"\x60\\[],"[n as usize - 1],
+            Key(1..=5 | 46..=50) | Key::EQUAL | Key::NUMPAD_EQUAL => wrap::punctuation_key(n as u16) as u8,
             Key(6..=15 | 20..=45) => wrap::physical_ascii(n as u16) as u8,
-            Key::EQUAL => b'=',
-            Key(46..=50) => b"-.';/"[n as usize - 46],
-            Key::NUMPAD_EQUAL => b'=',
             Key::NUMPAD_ENTER => return None,
             Key::SPACE => b' ',
             Key::TAB => b'\t',
@@ -69,42 +66,31 @@ impl Key {
                 let digit = wrap::keypad_digit(self.0 as u16) as u8;
                 (digit, wrap::keypad_suffix(self.0 as u16) as u8 as char)
             }
-            Key::NUMPAD_ADD => (b'+', 'k'),
-            Key::NUMPAD_SUBTRACT => (b'-', 'm'),
-            Key::NUMPAD_DECIMAL => (b'.', 'n'),
-            Key::NUMPAD_DIVIDE => (b'/', 'o'),
-            Key::NUMPAD_MULTIPLY => (b'*', 'j'),
-            Key::NUMPAD_ENTER => (b'\r', 'M'),
-            _ => return None,
+            _ => {
+                let key = self.0 as u16;
+                let byte = wrap::pad_byte(key) as u8;
+                if byte == 0 {
+                    return None;
+                }
+                (byte, wrap::pad_suffix(key) as u8 as char)
+            }
         })
     }
 
     fn cursor(self) -> Option<char> {
-        Some(match self {
-            Key::ARROW_UP | Key::NUMPAD_UP => 'A',
-            Key::ARROW_DOWN | Key::NUMPAD_DOWN => 'B',
-            Key::ARROW_RIGHT | Key::NUMPAD_RIGHT => 'C',
-            Key::ARROW_LEFT | Key::NUMPAD_LEFT => 'D',
-            Key::NUMPAD_BEGIN => 'E',
-            Key::END | Key::NUMPAD_END => 'F',
-            Key::HOME | Key::NUMPAD_HOME => 'H',
-            _ => return None,
-        })
+        let suffix = wrap::cursor_suffix(self.0 as u16) as u8;
+        (suffix != 0).then_some(suffix as char)
     }
 
     fn tilde(self) -> Option<u32> {
         Some(match self {
-            Key::INSERT | Key::NUMPAD_INSERT => 2,
-            Key::DELETE | Key::NUMPAD_DELETE => 3,
-            Key::PAGE_UP | Key::NUMPAD_PAGE_UP => 5,
-            Key::PAGE_DOWN | Key::NUMPAD_PAGE_DOWN => 6,
-            Key::HELP => 28,
-            Key::CONTEXT_MENU => 29,
-            Key::F3 => 13,
             Key(125..=145) => [
                 15, 17, 18, 19, 20, 21, 23, 24, 25, 26, 28, 29, 31, 32, 33, 34, 42, 43, 44, 45, 46,
             ][self.0 as usize - 125],
-            _ => return None,
+            _ => {
+                let code = wrap::tilde_number(self.0 as u16) as u32;
+                return (code != 0).then_some(code);
+            }
         })
     }
 }
@@ -136,11 +122,11 @@ fn control(e: KeyEvent<'_>) -> Option<u8> {
     }
     Some(match c {
         _ if wrap::control_null(c as u16) => 0,
-        b'/' | b'_' => 31,
-        b'0' | b'1' | b'9' => c,
+        _ if wrap::control_unit(c as u16) => 31,
+        _ if wrap::control_literal(c as u16) => c,
         b'3'..=b'7' => wrap::control_digit(c as u16) as u8,
         _ if wrap::control_delete(c as u16) => 127,
-        b'\\' | b']' | b'^' => c & 31,
+        _ if wrap::control_mask(c as u16) => c & 31,
         b'~' => 30,
         _ if wrap::control_letter(c as u16) => c & 31,
         _ => return None,
@@ -194,18 +180,15 @@ impl Terminal {
                 .into_bytes(),
             );
         }
-        let byte = match k {
-            Key::BACKSPACE => 127,
-            Key::ENTER => 13,
-            Key::ESCAPE => 27,
-            Key::TAB => 9,
-            _ => return None,
-        };
+        let byte = wrap::legacy_byte(k.0 as u16) as u8;
+        if byte == 0 {
+            return None;
+        }
         if k != Key::TAB && !e.text.is_empty() && !single_control(e.text) {
             return (k == Key::BACKSPACE).then(Vec::new);
         }
-        if k == Key::BACKSPACE && (!self.input.modify_other || matches!(mods, 0 | CTRL)) {
-            let swap = self.modes.contains(&67) && matches!(mods, 0 | CTRL);
+        if k == Key::BACKSPACE && (!self.input.modify_other || wrap::backspace_mods(mods as u16)) {
+            let swap = self.modes.contains(&67) && wrap::backspace_mods(mods as u16);
             let bs = (mods & CTRL != 0) ^ swap;
             return Some(prefixed(mods & ALT != 0, if bs { 8 } else { 127 }));
         }
@@ -276,28 +259,23 @@ fn single_control(text: &str) -> bool {
 /// Return the primary code, final byte, and modifier-key classification.
 fn kitty_code(event: KeyEvent<'_>) -> Option<(u32, char, bool)> {
     let k = event.key;
-    let n = k.0 as u32;
+    let n = k.0 as u16;
     let code = match k {
         Key::ESCAPE => 27,
-        Key::ENTER | Key::TAB | Key::BACKSPACE => wrap::simple_key(k.0 as u16) as u32,
-        Key::CAPS_LOCK => 57358,
-        Key::SCROLL_LOCK => 57359,
-        Key::NUM_LOCK => 57360,
-        Key::PRINT_SCREEN => 57361,
-        Key::PAUSE => 57362,
-        Key(121..=124) if k != Key::F3 => return Some((1, wrap::function_suffix(k.0 as u16) as u8 as char, false)),
-        Key(80..=89 | 133..=145) => wrap::kitty_number(k.0 as u16) as u32,
+        Key::ENTER | Key::TAB | Key::BACKSPACE => wrap::simple_key(n) as u32,
+        Key::CAPS_LOCK | Key::SCROLL_LOCK | Key::NUM_LOCK | Key::PRINT_SCREEN
+        | Key::PAUSE => wrap::kitty_system(n) as u32,
+        Key(121..=124) if k != Key::F3 => return Some((1, wrap::function_suffix(n) as u8 as char, false)),
+        Key(80..=89 | 133..=145) => wrap::kitty_number(n) as u32,
         Key::NUMPAD_DECIMAL | Key::NUMPAD_DIVIDE | Key::NUMPAD_MULTIPLY
         | Key::NUMPAD_SUBTRACT | Key::NUMPAD_ADD | Key::NUMPAD_ENTER
-        | Key::NUMPAD_EQUAL | Key::NUMPAD_SEPARATOR => wrap::kitty_operator(k.0 as u16) as u32,
-        Key(109..=119) => [
-            57419, 57420, 57418, 57417, 57427, 57423, 57424, 57425, 57426, 57421, 57422,
-        ][n as usize - 109],
+        | Key::NUMPAD_EQUAL | Key::NUMPAD_SEPARATOR => wrap::kitty_operator(n) as u32,
+        Key(109..=119) => wrap::kitty_navigation(n) as u32,
         Key::SHIFT_LEFT | Key::SHIFT_RIGHT | Key::CONTROL_LEFT | Key::CONTROL_RIGHT
         | Key::ALT_LEFT | Key::ALT_RIGHT | Key::META_LEFT | Key::META_RIGHT => {
-            return Some((wrap::kitty_modifier(k.0 as u16) as u32, 'u', true));
+            return Some((wrap::kitty_modifier(n) as u32, 'u', true));
         }
-        Key::CONTEXT_MENU | Key::HELP => event.unshifted? as u32,
+        _ if wrap::kitty_unshifted(n) => event.unshifted? as u32,
         _ => {
             if let Some(c) = k.cursor() {
                 return Some((1, c, false));
@@ -308,7 +286,7 @@ fn kitty_code(event: KeyEvent<'_>) -> Option<(u32, char, bool)> {
             event.unshifted? as u32
         }
     };
-    Some((code, 'u', matches!(k, Key::CAPS_LOCK | Key::NUM_LOCK)))
+    Some((code, 'u', wrap::kitty_lock(n)))
 }
 
 fn kitty(e: KeyEvent<'_>, flags: u8) -> Vec<u8> {

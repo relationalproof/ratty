@@ -732,7 +732,7 @@ impl Terminal {
         };
         if version == 6 {
             let base = reader.word().ok_or(SnapshotError::Invalid)?;
-            if !(1..=5).contains(&base) {
+            if !wrap::snapshot_base(base) {
                 return Err(SnapshotError::Invalid);
             }
             let cp = reader.number().ok_or(SnapshotError::Invalid)?;

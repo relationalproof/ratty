@@ -4074,3 +4074,56 @@ fn relative_position_zero_cancels_wrap_without_advancing() {
         assert!(!t.cursor().pending);
     }
 }
+
+#[test]
+fn mode_and_command_classifiers_cover_all_codes() {
+    for code in 0..=u16::MAX {
+        assert_eq!(wrap::ansi_mode(code), matches!(code, 2 | 4 | 12 | 20));
+        assert_eq!(wrap::fixed_reset(code), matches!(code, 1 | 5 | 7));
+        assert_eq!(wrap::private_default(code), matches!(code, 7 | 25 | 1007 | 1035 | 1036 | 2027));
+        assert_eq!(wrap::tracking_selector(code), code != 0 && wrap::tracking_mode(code));
+        assert_eq!(wrap::format_selector(code), code != 0 && wrap::mouse_format(code));
+        let member = |set: &[u8]| code <= 255 && set.contains(&(code as u8));
+        assert_eq!(wrap::single_count(code), member(b"@ABCDEFGIJKXZ\x60abde"));
+        assert_eq!(wrap::pair_command(code), member(b"Hfr"));
+        assert_eq!(wrap::relative_zero(code), member(b"ae"));
+        assert_eq!(wrap::primary_digit(code), member(b"0123456789"));
+        assert_eq!(wrap::snapshot_base(code), (1..=5).contains(&code));
+    }
+    for count in [0, 1, 2, 3, u64::MAX] {
+        for trailing in [0, 1, 2, u64::MAX] {
+            assert_eq!(wrap::pair_parameters(count, trailing), count <= 1 + u64::from(trailing != 0));
+        }
+    }
+}
+
+#[test]
+fn keyboard_tables_cover_unassigned_codes_and_aliases() {
+    for code in 0..=u16::MAX {
+        let lookup = |keys: &[u16], values: &[u8]| {
+            keys.iter().position(|&k| k == code).map_or(0, |i| values[i] as u16)
+        };
+        let operators = &[90, 95, 96, 97, 104, 107];
+        assert_eq!(wrap::pad_byte(code), lookup(operators, b"+./\r*-"));
+        assert_eq!(wrap::pad_suffix(code), lookup(operators, b"knoMjm"));
+        assert_eq!(wrap::control_unit(code), matches!(code, 47 | 95));
+        assert_eq!(wrap::control_literal(code), matches!(code, 48 | 49 | 57));
+        assert_eq!(wrap::control_mask(code), (92..=94).contains(&code));
+        assert_eq!(wrap::legacy_byte(code), lookup(&[53, 58, 64, 120], b"\x7f\r\t\x1b"));
+        assert_eq!(wrap::punctuation_key(code), lookup(
+            &[1, 2, 3, 4, 5, 16, 46, 47, 48, 49, 50, 98], b"\x60\\[],=-.';/="));
+        assert_eq!(wrap::backspace_mods(code), matches!(code, 0 | 2));
+        assert_eq!(wrap::cursor_suffix(code), lookup(
+            &[69, 71, 75, 76, 77, 78, 109, 110, 111, 112, 113, 114, 115], b"FHBDCAABCDEHF"));
+        assert_eq!(wrap::tilde_number(code), lookup(
+            &[55, 68, 70, 72, 73, 74, 116, 117, 118, 119, 123], &[29, 3, 28, 2, 6, 5, 2, 3, 5, 6, 13]));
+        let kitty = |keys: &[u16], base: u16| {
+            keys.iter().position(|&k| k == code).map_or(0, |i| base + i as u16)
+        };
+        assert_eq!(wrap::kitty_system(code), kitty(&[54, 149, 79, 148, 150], 57358));
+        assert_eq!(wrap::kitty_navigation(code), kitty(
+            &[112, 111, 109, 110, 118, 119, 114, 115, 116, 117, 113], 57417));
+        assert_eq!(wrap::kitty_lock(code), matches!(code, 54 | 79));
+        assert_eq!(wrap::kitty_unshifted(code), matches!(code, 55 | 70));
+    }
+}

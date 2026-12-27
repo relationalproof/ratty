@@ -809,9 +809,7 @@ impl Terminal {
         // fields count toward the command's parameter limit.
         let trailing = data.last() == Some(&b';');
         let zero_edit = wrap::zero_edit(op as u16);
-        if zero_edit || matches!(op, b'@' | b'A'..=b'G' | b'I'..=b'K' | b'X' | b'Z'
-            | b'\x60' | b'a' | b'b' | b'd' | b'e')
-        {
+        if zero_edit || wrap::single_count(op as u16) {
             if !wrap::edit_parameters(i as u64, trailing) {
                 return;
             }
@@ -819,11 +817,13 @@ impl Terminal {
                 return;
             }
         }
-        if matches!(op, b'H' | b'f' | b'r') && i > 1 + trailing as usize {
+        if wrap::pair_command(op as u16)
+            && !wrap::pair_parameters(i as u64, trailing as u64)
+        {
             return;
         }
         // HPR and VPR accept zero displacement and still clear pending wrap.
-        let n = if !data.is_empty() && matches!(op, b'a' | b'e') {
+        let n = if !data.is_empty() && wrap::relative_zero(op as u16) {
             args[0]
         } else {
             args[0].max(1)

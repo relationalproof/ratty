@@ -26,8 +26,8 @@ impl Terminal {
         // DECRQM reports the individual bits. The most recent command
         // selects the effective mouse protocol even if another bit is set.
         match id {
-            9 | 1000 | 1002 | 1003 => self.input.tracking = if on { id } else { 0 },
-            1005 | 1006 | 1015 | 1016 => self.input.format = if on { id } else { 0 },
+            _ if wrap::tracking_selector(id) => self.input.tracking = if on { id } else { 0 },
+            _ if wrap::format_selector(id) => self.input.format = if on { id } else { 0 },
             _ => {}
         }
         if on && !self.modes.contains(&id) {
@@ -50,7 +50,7 @@ impl Terminal {
             let Some(code) = number(part) else { continue };
             if private {
                 self.apply_private(code, on);
-            } else if matches!(code, 2 | 4 | 12 | 20) {
+            } else if wrap::ansi_mode(code) {
                 self.ansi = (self.ansi & !(1 << code)) | ((on as u32) << code);
             }
         }
@@ -114,7 +114,7 @@ impl Terminal {
             (true, 7) => self.autowrap,
             (true, 25) => self.cursor.visible,
             (true, _) if PRIVATE.contains(&id) => self.modes.contains(&id),
-            (false, 2 | 4 | 12 | 20) => self.ansi & (1 << id) != 0,
+            (false, _) if wrap::ansi_mode(id) => self.ansi & (1 << id) != 0,
             _ => return None,
         })
     }
@@ -128,7 +128,7 @@ impl Terminal {
             };
             let entry = self.saved_modes.iter_mut().find(|(n, _)| *n == id);
             if restore {
-                let on = entry.map_or(matches!(id, 7 | 25 | 1007 | 1035 | 1036 | 2027), |v| v.1);
+                let on = entry.map_or(wrap::private_default(id), |v| v.1);
                 self.apply_private(id, on);
             } else if let Some(v) = entry {
                 v.1 = current;
@@ -153,8 +153,8 @@ impl Terminal {
             (true, 5522) if !self.clipboard_host => 0,
             (true, 6 | 7 | 25) => 2 - enabled as u8,
             (true, _) if PRIVATE.contains(&id) => 2 - enabled as u8,
-            (false, 1 | 5 | 7) => 4,
-            (false, 2 | 4 | 12 | 20) => 2 - enabled as u8,
+            (false, _) if wrap::fixed_reset(id) => 4,
+            (false, _) if wrap::ansi_mode(id) => 2 - enabled as u8,
             _ => 0,
         };
         let marker = if private { "?" } else { "" };
@@ -164,8 +164,8 @@ impl Terminal {
     }
 
     pub(super) fn attributes(&mut self) {
-        let reply: &[u8] = match self.parser.payload.first() {
-            None | Some(b'0'..=b'9') => b"\x1b[?62;22c",
+        let reply: &[u8] = match self.parser.payload.first().copied() {
+            first if first.is_none_or(|b| wrap::primary_digit(b as u16)) => b"\x1b[?62;22c",
             Some(b'>') => b"\x1b[>1;10;0c",
             Some(b'=') => b"\x1bP!|00000000\x1b\\",
             _ => return,
