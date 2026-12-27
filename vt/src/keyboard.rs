@@ -67,7 +67,7 @@ impl Key {
         Some(match self {
             Key(80..=89) => {
                 let digit = wrap::keypad_digit(self.0 as u16) as u8;
-                (digit, (digit + 64) as char)
+                (digit, wrap::keypad_suffix(self.0 as u16) as u8 as char)
             }
             Key::NUMPAD_ADD => (b'+', 'k'),
             Key::NUMPAD_SUBTRACT => (b'-', 'm'),
@@ -135,14 +135,14 @@ fn control(e: KeyEvent<'_>) -> Option<u8> {
         }
     }
     Some(match c {
-        b' ' | b'2' | b'@' => 0,
+        _ if wrap::control_null(c as u16) => 0,
         b'/' | b'_' => 31,
         b'0' | b'1' | b'9' => c,
         b'3'..=b'7' => wrap::control_digit(c as u16) as u8,
-        b'8' | b'?' => 127,
+        _ if wrap::control_delete(c as u16) => 127,
         b'\\' | b']' | b'^' => c & 31,
         b'~' => 30,
-        b'a'..=b'z' if c != b'i' && c != b'm' => c & 31,
+        _ if wrap::control_letter(c as u16) => c & 31,
         _ => return None,
     })
 }
@@ -157,7 +157,7 @@ impl Terminal {
         let mods = e.mods & 15;
         let m = modifier(mods);
         if let Some((normal, suffix)) = k.pad() {
-            return Some(if !self.modes.contains(&66) || self.modes.contains(&1035) {
+            return Some(if !wrap::application_pad(self.modes.contains(&66), self.modes.contains(&1035)) {
                 vec![normal]
             } else if mods == 0 {
                 vec![27, b'O', suffix as u8]
@@ -177,7 +177,7 @@ impl Terminal {
             });
         }
         if (121..=124).contains(&k.0) && (mods == 0 || k != Key::F3) {
-            let end = (b'P' + (k.0 - 121)) as char;
+            let end = wrap::function_suffix(k.0 as u16) as u8 as char;
             return Some(if mods == 0 {
                 vec![27, b'O', end as u8]
             } else {
@@ -279,31 +279,24 @@ fn kitty_code(event: KeyEvent<'_>) -> Option<(u32, char, bool)> {
     let n = k.0 as u32;
     let code = match k {
         Key::ESCAPE => 27,
-        Key::ENTER => 13,
-        Key::TAB => 9,
-        Key::BACKSPACE => 127,
+        Key::ENTER | Key::TAB | Key::BACKSPACE => wrap::simple_key(k.0 as u16) as u32,
         Key::CAPS_LOCK => 57358,
         Key::SCROLL_LOCK => 57359,
         Key::NUM_LOCK => 57360,
         Key::PRINT_SCREEN => 57361,
         Key::PAUSE => 57362,
-        Key(121..=124) if k != Key::F3 => return Some((1, (b'P' + (k.0 - 121)) as char, false)),
+        Key(121..=124) if k != Key::F3 => return Some((1, wrap::function_suffix(k.0 as u16) as u8 as char, false)),
         Key(80..=89 | 133..=145) => wrap::kitty_number(k.0 as u16) as u32,
-        Key::NUMPAD_DECIMAL => 57409,
-        Key::NUMPAD_DIVIDE => 57410,
-        Key::NUMPAD_MULTIPLY => 57411,
-        Key::NUMPAD_SUBTRACT => 57412,
-        Key::NUMPAD_ADD => 57413,
-        Key::NUMPAD_ENTER => 57414,
-        Key::NUMPAD_EQUAL => 57415,
-        Key::NUMPAD_SEPARATOR => 57416,
+        Key::NUMPAD_DECIMAL | Key::NUMPAD_DIVIDE | Key::NUMPAD_MULTIPLY
+        | Key::NUMPAD_SUBTRACT | Key::NUMPAD_ADD | Key::NUMPAD_ENTER
+        | Key::NUMPAD_EQUAL | Key::NUMPAD_SEPARATOR => wrap::kitty_operator(k.0 as u16) as u32,
         Key(109..=119) => [
             57419, 57420, 57418, 57417, 57427, 57423, 57424, 57425, 57426, 57421, 57422,
         ][n as usize - 109],
-        Key::SHIFT_LEFT | Key::SHIFT_RIGHT => 57441 + 6 * (n - 61),
-        Key::CONTROL_LEFT | Key::CONTROL_RIGHT => 57442 + 6 * (n - 56),
-        Key::ALT_LEFT | Key::ALT_RIGHT => 57443 + 6 * (n - 51),
-        Key::META_LEFT | Key::META_RIGHT => 57444 + 6 * (n - 59),
+        Key::SHIFT_LEFT | Key::SHIFT_RIGHT | Key::CONTROL_LEFT | Key::CONTROL_RIGHT
+        | Key::ALT_LEFT | Key::ALT_RIGHT | Key::META_LEFT | Key::META_RIGHT => {
+            return Some((wrap::kitty_modifier(k.0 as u16) as u32, 'u', true));
+        }
         Key::CONTEXT_MENU | Key::HELP => event.unshifted? as u32,
         _ => {
             if let Some(c) = k.cursor() {
@@ -315,23 +308,7 @@ fn kitty_code(event: KeyEvent<'_>) -> Option<(u32, char, bool)> {
             event.unshifted? as u32
         }
     };
-    Some((
-        code,
-        'u',
-        matches!(
-            k,
-            Key::CAPS_LOCK
-                | Key::NUM_LOCK
-                | Key::ALT_LEFT
-                | Key::ALT_RIGHT
-                | Key::CONTROL_LEFT
-                | Key::CONTROL_RIGHT
-                | Key::SHIFT_LEFT
-                | Key::SHIFT_RIGHT
-                | Key::META_LEFT
-                | Key::META_RIGHT
-        ),
-    ))
+    Some((code, 'u', matches!(k, Key::CAPS_LOCK | Key::NUM_LOCK)))
 }
 
 fn kitty(e: KeyEvent<'_>, flags: u8) -> Vec<u8> {
@@ -342,8 +319,8 @@ fn kitty(e: KeyEvent<'_>, flags: u8) -> Vec<u8> {
     let events = flags & REPORT_EVENTS != 0;
     let all = flags & REPORT_ALL != 0;
     let release = e.action == KeyAction::Release;
-    let simple = matches!(e.key, Key::ENTER | Key::TAB | Key::BACKSPACE);
-    if release && !wrap::release_allowed(events, all, simple) {
+    let simple = wrap::simple_key(e.key.0 as u16);
+    if release && !wrap::release_allowed(events, all, simple != 0) {
         return Vec::new();
     }
     let entry = kitty_code(e);
@@ -359,14 +336,8 @@ fn kitty(e: KeyEvent<'_>, flags: u8) -> Vec<u8> {
         }
     }
     if !all && e.binding() == 0 && !e.composing {
-        if simple {
-            return vec![if e.key == Key::TAB {
-                9
-            } else if e.key == Key::ENTER {
-                13
-            } else {
-                127
-            }];
+        if simple != 0 {
+            return vec![simple as u8];
         }
         if !release && !e.text.is_empty() && !e.text.chars().any(|c| c.is_ascii_control()) {
             return e.text.as_bytes().to_vec();
@@ -422,7 +393,7 @@ fn kitty(e: KeyEvent<'_>, flags: u8) -> Vec<u8> {
             seq.push_str(&format!(":{kind}"));
         }
     }
-    if flags & REPORT_TEXT != 0 && !release && e.mods & (ALT | CTRL | SUPER) == 0 {
+    if wrap::kitty_text(flags & REPORT_TEXT != 0, release, e.mods & (ALT | CTRL | SUPER) != 0) {
         for (i, c) in e.text.chars().filter(|c| !c.is_ascii_control()).enumerate() {
             if i == 0 && !report_kind && m == 1 {
                 seq.push(';');

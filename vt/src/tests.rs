@@ -3940,3 +3940,61 @@ fn inactive_alternate_resizes_do_not_change_primary_history_transfers() {
     assert!(retained.plain_text().starts_with("ALT"));
     assert_eq!((retained.cursor().x, retained.cursor().y), (3, 0));
 }
+
+#[test]
+fn physical_input_tables_cover_all_wire_codes() {
+    let operators = [95, 96, 104, 107, 90, 97, 98, 108];
+    let modifiers = [61, 56, 51, 59, 62, 57, 52, 60];
+    for code in 0..=u16::MAX {
+        let pad = if (80..90).contains(&code) { 112 + (code - 80) } else { 0 };
+        let suffix = if (121..125).contains(&code) { 80 + (code - 121) } else { 0 };
+        assert_eq!(wrap::keypad_suffix(code), pad);
+        assert_eq!(wrap::function_suffix(code), suffix);
+        let simple = match code { 53 => 127, 58 => 13, 64 => 9, _ => 0 };
+        assert_eq!(wrap::simple_key(code), simple);
+        let index = operators.iter().position(|&k| k == code);
+        assert_eq!(wrap::kitty_operator(code), index.map_or(0, |n| 57409 + n as u16));
+        let index = modifiers.iter().position(|&k| k == code);
+        assert_eq!(wrap::kitty_modifier(code), index.map_or(0, |n| {
+            57441 + (n % 4) as u16 + 6 * (n / 4) as u16
+        }));
+        assert_eq!(wrap::control_null(code), matches!(code, 32 | 50 | 64));
+        assert_eq!(wrap::control_delete(code), matches!(code, 56 | 63));
+        assert_eq!(wrap::control_letter(code), matches!(code, 97..=104 | 106..=108 | 110..=122));
+    }
+}
+
+#[test]
+fn pointer_paste_and_edit_boundaries() {
+    for code in 0..=u16::MAX {
+        assert_eq!(wrap::mouse_sgr(code), matches!(code, 1006 | 1016));
+        assert_eq!(wrap::x10_button(code), matches!(code, 1..=3));
+        assert_eq!(wrap::paste_newline(code), matches!(code, 10 | 13));
+        assert_eq!(wrap::paste_line(code, true), code);
+        assert_eq!(wrap::paste_line(code, false), if code == 10 { 13 } else { code });
+        assert_eq!(wrap::zero_edit(code), matches!(code, 76 | 77 | 80 | 83 | 84));
+    }
+    for n in [0, 1, 2, 31, u64::MAX] {
+        assert_eq!(wrap::edit_parameters(n, false), n == 0);
+        assert_eq!(wrap::edit_parameters(n, true), n <= 1);
+    }
+    for size in [0, 1, 8, u32::MAX] {
+        assert_eq!(wrap::pixel_divisor(size), size.max(1));
+    }
+}
+
+#[test]
+fn clipboard_fields_and_listing_budget_never_wrap() {
+    let bounds = [0, 1, 2, 63, 64, 128, 129, 256, 257, 4091, 4092, 4094, 1 << 26, u64::MAX];
+    for n in bounds {
+        assert_eq!(wrap::clipboard_selector(n), n < 2);
+        assert_eq!(wrap::clipboard_packet(n), n as u128 + 5 <= 4096);
+        assert_eq!(wrap::clipboard_slot(n), n <= 63);
+        assert_eq!(wrap::mime_length(n), (1..=256).contains(&n));
+        assert_eq!(wrap::grant_length(n), (1..=128).contains(&n));
+        assert_eq!(wrap::clipboard_limit(n), n.min(1 << 26));
+        for used in bounds {
+            assert_eq!(wrap::listing_space(used, n), used as u128 + n as u128 + 2 <= 4096);
+        }
+    }
+}

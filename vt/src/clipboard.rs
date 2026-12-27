@@ -40,7 +40,7 @@ impl Clipboard {
         // destinations fall back to the standard clipboard.
         let targets = match targets {
             "p" | "s" => targets,
-            _ if targets.len() <= 1 => "c",
+            _ if wrap::clipboard_selector(targets.len() as u64) => "c",
             _ => return None,
         }
         .to_string();
@@ -154,7 +154,7 @@ impl KittyClipboard {
             end,
             packet: packet.to_vec(),
         };
-        if packet.len() > 4091 || !packet.iter().all(|b| (32..=126).contains(b)) {
+        if !wrap::clipboard_packet(packet.len() as u64) || !packet.iter().all(|b| (32..=126).contains(b)) {
             return Some(request);
         }
         let text = std::str::from_utf8(packet).ok()?;
@@ -190,8 +190,7 @@ impl KittyClipboard {
                 let Some(mime) = decoded_text(mime) else {
                     return Some(request);
                 };
-                if mime.is_empty()
-                    || mime.len() > 256
+                if !wrap::mime_length(mime.len() as u64)
                     || mime.chars().any(|c| c.is_control())
                     || !payload.bytes().all(|c| BASE64.contains(&c) || c == b'=')
                 {
@@ -207,7 +206,7 @@ impl KittyClipboard {
                 else {
                     return Some(request);
                 };
-                if target.is_empty() || target.len() > 256 {
+                if !wrap::mime_length(target.len() as u64) {
                     return Some(request);
                 }
                 KittyOperation::Alias {
@@ -331,7 +330,7 @@ impl KittyClipboard {
         if types.iter().any(|t| t == ".") {
             let mut listing = Vec::new();
             for item in available.iter().take(16) {
-                if listing.len() + item.mime.len() + 2 > 4096 {
+                if !wrap::listing_space(listing.len() as u64, item.mime.len() as u64) {
                     break;
                 }
                 if !listing.is_empty() {
@@ -374,7 +373,7 @@ pub struct Transactions {
 impl Transactions {
     pub fn new(limit: usize) -> Self {
         Self {
-            limit: limit.min(64 << 20),
+            limit: wrap::clipboard_limit(limit as u64) as usize,
             write: None,
         }
     }
@@ -410,7 +409,7 @@ impl Transactions {
                 for name in names {
                     if let Some(item) = w.aliases.iter_mut().find(|(n, _)| n == &name) {
                         item.1 = target.clone();
-                    } else if w.aliases.len() < 64 {
+                    } else if wrap::clipboard_slot(w.aliases.len() as u64) {
                         w.aliases.push((name, target.clone()));
                     }
                 }
@@ -453,7 +452,7 @@ impl Write {
             if let Some(i) = index {
                 self.entries[i].1.clear();
                 self.active = Some(i);
-            } else if self.entries.len() < 64 {
+            } else if wrap::clipboard_slot(self.entries.len() as u64) {
                 self.active = Some(self.entries.len());
                 self.entries.push((mime, Vec::new()));
             } else {
@@ -509,7 +508,7 @@ impl super::Terminal {
         available: &[Content],
         grant: &[u8],
     ) -> Option<Vec<u8>> {
-        if self.mode_enabled(true, 5522) != Some(true) || !(1..=128).contains(&grant.len()) {
+        if self.mode_enabled(true, 5522) != Some(true) || !wrap::grant_length(grant.len() as u64) {
             return None;
         }
         KittyClipboard {

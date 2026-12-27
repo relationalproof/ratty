@@ -796,11 +796,12 @@ impl Terminal {
         }
         // These edits accept one parameter. The parser omits a trailing
         // empty field. DCH, IL, DL, SU, and SD distinguish zero from omission.
-        if matches!(op, b'P' | b'L' | b'M' | b'S' | b'T' | b'@' | b'X') {
-            if i > 1 || (i == 1 && data.last() != Some(&b';')) {
+        let zero_edit = wrap::zero_edit(op as u16);
+        if zero_edit || matches!(op, b'@' | b'X') {
+            if !wrap::edit_parameters(i as u64, data.last() == Some(&b';')) {
                 return;
             }
-            if !data.is_empty() && args[0] == 0 && !matches!(op, b'@' | b'X') {
+            if zero_edit && !data.is_empty() && args[0] == 0 {
                 return;
             }
         }

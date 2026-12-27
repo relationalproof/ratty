@@ -45,7 +45,7 @@ impl Terminal {
     /// embedded frame terminator. Encoding never prompts or accesses a clipboard.
     pub fn paste_needs_confirmation(&self, bytes: &[u8]) -> bool {
         bytes.windows(6).any(|s| s == b"\x1b[201~")
-            || (!self.modes.contains(&2004) && bytes.iter().any(|b| matches!(b, b'\r' | b'\n')))
+            || (!self.modes.contains(&2004) && bytes.iter().any(|&b| wrap::paste_newline(b as u16)))
     }
 
     /// Encode a paste already approved by the host. Replace terminal editing
@@ -59,8 +59,7 @@ impl Terminal {
         for &b in bytes {
             out.push(match b {
                 0 | 3..=5 | 8 | 15 | 17..=19 | 21..=23 | 26..=28 | 127 => b' ',
-                b'\n' if !bracketed => b'\r',
-                _ => b,
+                _ => wrap::paste_line(b as u16, bracketed) as u8,
             });
         }
         if bracketed {
@@ -123,7 +122,7 @@ impl MouseEncoder {
         } = event;
         let mode = &terminal.input;
         let enabled = match mode.tracking {
-            9 => action == Press && matches!(button, Some(1..=3)),
+            9 => action == Press && wrap::x10_button(button.unwrap_or(0) as u16),
             1000 => action != Motion,
             1002 => button.is_some(),
             1003 => true,
@@ -135,7 +134,7 @@ impl MouseEncoder {
         let (w, h, _) = terminal.metrics.unwrap_or((1, 1, terminal.cols));
         let axis = |position: i32, pixels: u32, count: u16| {
             assert!(count > 0);
-            let size = pixels.max(1);
+            let size = wrap::pixel_divisor(pixels);
             let outside = position < 0 || position as u32 > size.saturating_mul(count as u32);
             let index = (position.max(0) as u32 / size).min(u16::MAX as u32);
             (wrap::report_cell(index as u16, count), outside)
@@ -147,11 +146,11 @@ impl MouseEncoder {
         {
             return Vec::new();
         }
-        if action == Motion && mode.format != 1016 && self.last == Some((col, row)) {
+        if wrap::repeated_motion(action == Motion, mode.format, self.last == Some((col, row))) {
             return Vec::new();
         }
         self.last = Some((col, row));
-        let sgr = matches!(mode.format, 1006 | 1016);
+        let sgr = wrap::mouse_sgr(mode.format);
         let mut code = match button {
             _ if action == Release && !sgr => 3,
             None => 3,
