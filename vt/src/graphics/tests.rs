@@ -1171,3 +1171,23 @@ fn retained_surface_distinguishes_reused_image_and_placement_ids() {
     assert!(!surface.repaint(&t, 0..=0).is_empty());
     assert!(surface.pixels().iter().all(|&b| b == 0));
 }
+
+#[test]
+fn shared_anchor_tracks_history_and_eviction() {
+    let mut t = Terminal::new(6, 3, 2).unwrap();
+    t.resize_with_pixels(6, 3, 2, 2);
+    t.set_image_limit(128);
+    for id in 1..=2 {
+        send(&mut t, &format!("a=T,i={id},p=1,C=1,c=1,r=2,s=1,v=1;AQIDBA=="));
+    }
+    for row in [0, -1, -2] {
+        let draws = t.placements();
+        assert_eq!(draws.len(), 2);
+        for d in draws {
+            assert_eq!((d.row, d.visible), (row, row > -2));
+        }
+        restore(&mut t);
+        t.feed(if row == 0 { b"\r\n\r\n\r\n" } else { b"\r\n" });
+    }
+    assert!(t.placements().iter().all(|d| !d.visible));
+}

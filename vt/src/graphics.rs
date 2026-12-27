@@ -121,6 +121,21 @@ pub struct Draw {
 }
 
 impl Draw {
+    fn locate(&mut self, t: &Terminal, location: Option<(i32, i32)>) {
+        if let Some((x, y)) = location {
+            self.col = x;
+            self.row = y;
+            // An explicit cell rectangle can be on screen before it
+            // has a pixel extent. The compositor skips empty bounds.
+            self.visible = self.columns > 0
+                && self.rows > 0
+                && x < t.cols as i32
+                && y < t.rows as i32
+                && x.saturating_add_unsigned(self.columns) > 0
+                && y.saturating_add_unsigned(self.rows) > 0;
+        }
+    }
+
     fn contains(&self, x: i32, y: i32) -> bool {
         self.visible
             && x >= self.col
@@ -209,8 +224,41 @@ fn layout(t: &Terminal, img: &Bitmap, c: &Command) -> Draw {
 }
 
 impl Bank {
+    fn draw(&self, t: &Terminal, p: &kitty::Placement) -> Draw {
+        let c = &p.cmd;
+        let mut d = self
+            .image(p.image)
+            .map(|i| layout(t, i.bitmap(), c))
+            .unwrap_or_default();
+        d.image = p.image;
+        if d.placement == 0 {
+            d.placement = p.internal;
+        }
+        d
+    }
+
     fn draws(&self, t: &Terminal) -> Vec<Draw> {
         let mut draws = Vec::with_capacity(self.placements.len());
+        // A stack of direct placements needs only one anchor. Search
+        // backward to preserve the last match used by the general index.
+        if let Some(first) = self.placements.first() {
+            let pin = first.pin;
+            if pin != 0 && self.placements.iter().all(|p| p.pin == pin && p.cmd.get(b'P') == 0) {
+                let anchor = |row: &crate::Row| {
+                    row.cells.storage.expanded.get()?.iter().rposition(|c| c.annotation.pin == pin)
+                };
+                let location = (0..t.rows as usize).rev()
+                    .find_map(|y| anchor(&t.grid[y]).map(|x| (x as i32, y as i32)))
+                    .or_else(|| t.history.iter().rev().enumerate()
+                        .find_map(|(i, row)| anchor(row).map(|x| (x as i32, -1 - i as i32))));
+                for p in &self.placements {
+                    let mut d = self.draw(t, p);
+                    d.locate(t, location);
+                    draws.push(d);
+                }
+                return draws;
+            }
+        }
         // Multiple placements can share one anchor. Keep the first pin
         // inline and allocate an index only for additional positions.
         let mut first_pin = 0;
@@ -243,16 +291,7 @@ impl Bank {
             if pin == first_pin { first_pos } else { pins.get(&pin).copied() }
         };
         for p in &self.placements {
-            let c = &p.cmd;
-            let mut d = self
-                .image(p.image)
-                .map(|i| layout(t, i.bitmap(), c))
-                .unwrap_or_default();
-            d.image = p.image;
-            if d.placement == 0 {
-                d.placement = p.internal;
-            }
-            draws.push(d);
+            draws.push(self.draw(t, p));
         }
         // Resolve from roots on each read. Replacing a named parent can put it
         // after its children in insertion order and outside the viewport.
@@ -304,18 +343,7 @@ impl Bank {
                 };
                 node = parent;
             }
-            if let Some((x, y)) = location {
-                d.col = x;
-                d.row = y;
-                // An explicit cell rectangle can be on screen before it
-                // has a pixel extent. The compositor skips empty bounds.
-                d.visible = d.columns > 0
-                    && d.rows > 0
-                    && x < t.cols as i32
-                    && y < t.rows as i32
-                    && x.saturating_add_unsigned(d.columns) > 0
-                    && y.saturating_add_unsigned(d.rows) > 0;
-            }
+            d.locate(t, location);
         }
         draws
     }
