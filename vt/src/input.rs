@@ -153,12 +153,10 @@ impl MouseEncoder {
         let mut code = match button {
             _ if action == Release && !sgr => 3,
             None => 3,
-            Some(1) => 0,
-            Some(2) => 2,
-            Some(3) => 1,
-            Some(n @ 4..=7) => n + 60,
-            Some(n @ 8..=9) => n + 120,
-            _ => return Vec::new(),
+            Some(n) => match wrap::mouse_button(n as u16) {
+                255 => return Vec::new(),
+                code => code as u8,
+            },
         };
         if mode.tracking != 9 {
             code |= (mods & SHIFT) << 2 | (mods & ALT) << 1 | (mods & CTRL) << 3;
@@ -174,14 +172,14 @@ impl MouseEncoder {
             1005 => {
                 let mut s = String::from("\x1b[M");
                 for v in [code as u16, col, row] {
-                    let Some(c) = char::from_u32(v as u32 + 32) else {
+                    let Some(c) = char::from_u32(wrap::mouse_offset(v)) else {
                         return Vec::new();
                     };
                     s.push(c);
                 }
                 s.into_bytes()
             }
-            _ if col <= 223 && row <= 223 => {
+            _ if wrap::legacy_mouse(col, row) => {
                 vec![27, 91, 77, 32 + code, 32 + col as u8, 32 + row as u8]
             }
             _ => Vec::new(),

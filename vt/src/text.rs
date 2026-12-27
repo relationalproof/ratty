@@ -43,8 +43,8 @@ impl Selection {
     pub fn ordered(self, reverse: bool) -> Self {
         let mut start = self.start.min(self.end);
         let mut end = self.start.max(self.end);
-        if self.rectangular && start.column > end.column {
-            std::mem::swap(&mut start.column, &mut end.column);
+        if self.rectangular {
+            (start.column, end.column) = wrap::selection_corners(start.column, end.column);
         }
         if reverse {
             std::mem::swap(&mut start, &mut end);
@@ -194,7 +194,7 @@ impl Terminal {
     /// unwritten cells. Return the entire word at the first written cell.
     pub fn select_word_between(&self, a: TextPoint, b: TextPoint) -> Option<Selection> {
         let cols = self.cols as usize;
-        if a.column.max(b.column) >= self.cols
+        if !wrap::selection_columns(a.column, b.column, self.cols)
             || a.row.max(b.row) >= self.history.len() + self.rows as usize
         {
             return None;
@@ -208,7 +208,7 @@ impl Terminal {
             if left == last {
                 return None;
             }
-            left = if left < last { left + 1 } else { left - 1 };
+            left = wrap::selection_step(left as u64, last as u64) as usize;
         };
         let mut right = left;
         let limit = (self.history.len() + self.rows as usize) * cols;
@@ -228,19 +228,16 @@ impl Terminal {
     pub fn extract(&self, selection: Selection) -> Option<String> {
         let a = selection.start.min(selection.end);
         let b = selection.start.max(selection.end);
-        if b.row >= self.history.len() + self.rows as usize || a.column.max(b.column) >= self.cols {
+        if b.row >= self.history.len() + self.rows as usize || !wrap::selection_columns(a.column, b.column, self.cols) {
             return None;
         }
         let mut text = String::new();
         for i in a.row..=b.row {
             let row = self.retained_row(i);
             let (left, right) = if selection.rectangular {
-                (a.column.min(b.column), a.column.max(b.column))
+                wrap::selection_corners(a.column, b.column)
             } else {
-                (
-                    if i == a.row { a.column } else { 0 },
-                    if i == b.row { b.column } else { self.cols - 1 },
-                )
+                wrap::linear_columns(a.column, b.column, self.cols, i == a.row, i == b.row)
             };
             row.collect_text(left, right, &mut text, |_, _| {});
             if i != b.row && (selection.rectangular || !row.wrapped) {
@@ -384,7 +381,7 @@ impl Terminal {
         let len = self.history.len();
         if let Some(s) = selection {
             if s.start.row.max(s.end.row) >= len + self.rows as usize
-                || s.start.column.max(s.end.column) >= self.cols
+                || !wrap::selection_columns(s.start.column, s.end.column, self.cols)
             {
                 return false;
             }

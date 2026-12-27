@@ -45,15 +45,12 @@ impl Image {
         if source.width > w || source.height > h {
             return Err("EINVAL: frame dimensions exceed image");
         }
-        let n = c.get(b'r') as usize;
-        let i = if n == 0 {
-            self.frames.len()
-        } else {
-            (n - 1).min(self.frames.len())
-        };
+        let i = wrap::frame_insert(c.get(b'r') as u64, self.frames.len() as u64) as usize;
         c.set(b'r', (i + 1) as i64);
         if i == self.frames.len() {
-            if self.frames.len() >= 1024 || self.bitmap().rgba.len() > available {
+            if !wrap::frame_storage(
+                self.frames.len() as u64, self.bitmap().rgba.len() as u64, available as u64,
+            ) {
                 return Err("ENOSPC: animation frame storage full");
             }
             let base = c.get(b'c') as usize;
@@ -84,7 +81,7 @@ impl Image {
             self.elapsed = 0;
         }
         if c.get(b'z') != 0 {
-            *gap = (c.get(b'z') as i32).max(0) as u32;
+            *gap = wrap::frame_gap(c.get(b'z'));
         }
         Ok(())
     }
@@ -101,13 +98,13 @@ impl Image {
         let (x, y, sx, sy) = (c.get(b'x'), c.get(b'y'), c.get(b'X'), c.get(b'Y'));
         let width = if c.get(b'w') == 0 { w } else { c.get(b'w') };
         let height = if c.get(b'h') == 0 { h } else { c.get(b'h') };
-        if width > w.saturating_sub(x) || height > h.saturating_sub(y) {
+        if !wrap::frame_inside(x, width, w) || !wrap::frame_inside(y, height, h) {
             return Err("EINVAL: destination rectangle out of bounds");
         }
-        if width > w.saturating_sub(sx) || height > h.saturating_sub(sy) {
+        if !wrap::frame_inside(sx, width, w) || !wrap::frame_inside(sy, height, h) {
             return Err("EINVAL: source rectangle out of bounds");
         }
-        if r == d && x.abs_diff(sx) < width && y.abs_diff(sy) < height {
+        if r == d && wrap::frame_overlap(x, sx, width) && wrap::frame_overlap(y, sy, height) {
             return Err("EINVAL: source and destination rectangles overlap");
         }
         let src = self.frames[r - 1].0.clone();
@@ -125,7 +122,7 @@ impl Image {
     pub(super) fn control(&mut self, c: &Command) {
         let n = c.get(b'r') as usize;
         if n > 0 && n <= self.frames.len() && c.get(b'z') != 0 {
-            self.frames[n - 1].1 = (c.get(b'z') as i32).max(0) as u32;
+            self.frames[n - 1].1 = wrap::frame_gap(c.get(b'z'));
         }
         let current = wrap::select_frame(self.current as u32, c.get(b'c'), self.frames.len() as u32);
         if current as usize != self.current {
@@ -133,7 +130,7 @@ impl Image {
             self.elapsed = 0;
         }
         let next = c.get(b's');
-        if (1..=3).contains(&next) {
+        if wrap::playback_state(next) {
             if wrap::restart_clock(self.state as u32, next) {
                 self.elapsed = 0;
             }
@@ -152,16 +149,16 @@ impl Image {
         if count <= 1 {
             return;
         }
-        let index = n.clamp(1, count) - 1;
+        let index = wrap::frame_delete(n as u64, count as u64) as usize;
         self.frames.remove(index);
         // Ghostty stores the root separately. Its removal index is relative
         // to the extra frames, with slot zero also used for root promotion.
-        let slot = index.saturating_sub(1);
-        if self.current >= self.frames.len() || self.current == slot {
-            self.current = self.current.min(self.frames.len() - 1);
+        let slot = wrap::frame_slot(index as u64);
+        let (current, reset) =
+            wrap::frame_after_delete(self.current as u64, self.frames.len() as u64, slot);
+        self.current = current as usize;
+        if reset {
             self.elapsed = 0;
-        } else if slot < self.current {
-            self.current -= 1;
         }
     }
 

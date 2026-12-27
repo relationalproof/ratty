@@ -1091,7 +1091,7 @@ impl Reader<'_> {
                 let len = self.word()? as usize;
                 let current = self.word()? as usize;
                 let state = self.byte()?;
-                if !wrap::snapshot_frame(current as u64, len as u64) || !(1..=3).contains(&state) {
+                if !wrap::snapshot_frame(current as u64, len as u64) || !wrap::playback_state(state as u32) {
                     return None;
                 }
                 let elapsed = self.number()?;

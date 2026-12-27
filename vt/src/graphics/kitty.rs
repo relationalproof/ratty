@@ -374,18 +374,16 @@ impl Bank {
             let (x, y) = (t.cursor.x as usize, t.cursor.y as usize);
             let a = &mut t.grid[y].cells[x].annotation;
             if a.pin == 0 {
-                self.pin = self.pin.wrapping_add(1).max(1);
+                self.pin = wrap::next_nonzero(self.pin);
                 a.pin = self.pin;
             }
             pin = a.pin;
             if c.get(b'C') == 0 {
-                let dest = (t.cursor.x as u32).saturating_add(draw.columns);
-                let wraps = dest >= t.cols as u32;
-                let steps = draw.rows.saturating_sub(1) + wraps as u32;
-                for _ in 0..steps.min(t.rows as u32 * 2) {
+                let (dest, wraps) = wrap::image_destination(t.cursor.x, draw.columns, t.cols);
+                for _ in 0..wrap::image_lines(draw.rows, wraps as u32, t.rows as u32 * 2) {
                     t.line_feed();
                 }
-                t.cursor.x = if wraps { 0 } else { dest as u16 };
+                t.cursor.x = dest;
                 t.cursor.pending = false;
             }
         }
@@ -528,9 +526,9 @@ impl Bank {
         if id == 0 && c.get(b'I') == 0 {
             // Anonymous Kitty images use the high ID range. Numbered images
             // and Sixel images take the lowest free positive ID instead.
-            id = self.next.max(2147483647);
+            id = wrap::automatic_start(self.next);
             while self.image(id).is_some() {
-                id = id.wrapping_add(1).max(1);
+                id = wrap::next_nonzero(id);
             }
             self.next = id.wrapping_add(1);
         }

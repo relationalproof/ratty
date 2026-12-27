@@ -3591,3 +3591,66 @@ fn recycled_rows_share_the_history_budget_after_resize_and_page_turnover() {
         }
     }
 }
+
+#[test]
+fn mouse_and_selection_contracts_cover_every_wire_value() {
+    for n in 0..=u16::MAX {
+        let buttons = [255, 0, 2, 1, 64, 65, 66, 67, 128, 129];
+        assert_eq!(wrap::mouse_button(n), *buttons.get(n as usize).unwrap_or(&255));
+        assert_eq!(wrap::mouse_offset(n), u32::from(n) + 32);
+        let fits = u8::try_from(u32::from(n) + 32).is_ok();
+        assert_eq!(wrap::legacy_mouse(n, 223), fits);
+        assert_eq!(wrap::legacy_mouse(223, n), fits);
+        for other in [0, 79, 80, u16::MAX] {
+            assert_eq!(wrap::selection_corners(n, other), (n.min(other), n.max(other)));
+            assert_eq!(wrap::selection_columns(n, other, 80), n.max(other) < 80);
+            let i = n as u64;
+            let end = other as u64;
+            assert_eq!(wrap::selection_step(i, end), end.clamp(i.saturating_sub(1), i + 1));
+        }
+    }
+}
+
+#[test]
+fn animation_deletion_matches_root_and_extra_frame_numbering() {
+    for count in 2..=32u64 {
+        for n in (0..=count + 2).chain([u64::MAX]) {
+            let removed = n.clamp(1, count) - 1;
+            let slot = removed.saturating_sub(1);
+            assert_eq!(wrap::frame_delete(n, count), removed);
+            assert_eq!(wrap::frame_slot(removed), slot);
+            assert_eq!(wrap::frame_insert(n, count), n.checked_sub(1).unwrap_or(count).min(count));
+            for current in 0..count {
+                let reset = current == count - 1 || slot == current;
+                let next = if reset {
+                    current.min(count - 2)
+                } else {
+                    current - u64::from(current > slot)
+                };
+                assert_eq!(wrap::frame_after_delete(current, count - 1, slot), (next, reset));
+            }
+        }
+    }
+}
+
+#[test]
+fn image_placement_and_composition_use_wide_reference_arithmetic() {
+    let values = [0, 1, 2, 79, 80, i32::MAX as u32, 1 << 31, u32::MAX];
+    for a in values {
+        assert_eq!(wrap::next_nonzero(a), a.wrapping_add(1).max(1));
+        assert_eq!(wrap::frame_gap(a), (a as i32).max(0) as u32);
+        for x in 0..80 {
+            let end = u64::from(x) + u64::from(a);
+            let dest = if end < 80 { (end as u16, false) } else { (0, true) };
+            assert_eq!(wrap::image_destination(x, a, 80), dest);
+        }
+        for b in values {
+            for size in values {
+                assert_eq!(wrap::frame_overlap(a, b, size), a.abs_diff(b) < size);
+                assert_eq!(wrap::frame_inside(a, size, b), size <= b.saturating_sub(a));
+                let lines = a.saturating_sub(1) as u64 + u64::from(b != 0);
+                assert_eq!(wrap::image_lines(a, b, size) as u64, lines.min(size as u64));
+            }
+        }
+    }
+}
