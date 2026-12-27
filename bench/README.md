@@ -83,9 +83,9 @@ The JSON records raw samples in nanoseconds, per-transition percentiles and the 
 
 The strict job also runs [a counting allocator](allocations.rs) against the portable Rust build. For each case, three warm-up cycles precede 300 height changes. The job requires zero allocation calls during the measured loop and identical snapshots before and after. This check excludes startup, width changes, and snapshot creation.
 
-Every compatibility job also runs a [paired release gate](../TESTING.md#snapshot-validation) against v0.31.0. It checks final snapshot equality and repeats any workload with sustained P50 or P95 regressions. The [portable driver](release_probe.rs) uses optimized Rust libraries. A separate [native gate](../TESTING.md#native-release-gate) compares 46 metrics across native input, full and incremental image painting, height changes, and live Neovim. A separate [cross-CPU check](../TESTING.md#cross-cpu-performance) tracks 14 short-line and height metrics per logical CPU. The compatibility artifact includes `release-gate.json`, `native-gate.json`, and `cpu-gate.json`.
+Every compatibility job also runs a [paired release gate](../TESTING.md#snapshot-validation) against v0.32.0. It checks final snapshot equality and repeats any workload with sustained P50 or P95 regressions. The [portable driver](release_probe.rs) uses optimized Rust libraries. A separate [native gate](../TESTING.md#native-release-gate) compares 46 metrics across native input, full and incremental image painting, height changes, and live Neovim. A separate [cross-CPU check](../TESTING.md#cross-cpu-performance) tracks 14 short-line and height metrics per logical CPU. The compatibility artifact includes `release-gate.json`, `native-gate.json`, `cpu-gate.json`, and [`cpu-trend.json`](../TESTING.md#cpu-trends-across-releases). The trend report compares elapsed time and the timing of the shared probe across releases when the CPU model and output match.
 
-## Compatibility in v0.32.0
+## Compatibility in v0.33.0
 
 [Width and animation checks](test_oracles.py) compare all 1,112,064 standalone scalar widths, 6,812 property and selector frames, 4,596 on-screen segmentation cases, 1,308 checkpoint splits, and 144 DEC 2027 transitions. The animation test varies playback state, loop count, frame duration, and control messages across 192 scenarios, restoring a snapshot before each control change. At 5,592 checkpoints it compares both the image and the remaining time until the next update. Another 144 schedules exercise two animations with different deadlines, including frame insertion and deletion during playback. They add 2,016 checkpoints for both images and their shared timer. Both tests use a simulated clock so the results are independent of host speed.
 
@@ -261,7 +261,7 @@ Use a native probe from the previous checkout as the baseline. The following exa
 
 ```sh
 for cpu in 11 1 10; do
-    python3 -B bench/version_pair.py ../ratty-v0.31.0/bazel-bin/bench/ratty_probe \
+    python3 -B bench/version_pair.py ../ratty-v0.32.0/bazel-bin/bench/ratty_probe \
         --pairs 10 --cpu "$cpu" --json "build/live-$cpu.json"
 done
 ```

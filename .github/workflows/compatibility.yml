@@ -47,11 +47,11 @@ jobs:
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
       - name: Compare native Ratty with libghostty-vt 1.0.0
         run: ./check.sh --reference --strict --fuzz
-      - name: Check out the v0.31.0 source
+      - name: Check out the v0.32.0 source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           path: ratty-previous
-          ref: c1c1a21ce425a0e448731f6a34fe7b5b1f681d02
+          ref: e71c29b7f160c3bceebcb7a8db84436fad225e4b
           persist-credentials: false
       - name: Exchange version 1 through 6 snapshots across releases
         run: |
@@ -65,6 +65,8 @@ jobs:
           /usr/bin/python3 -B bench/native_gate.py ../ratty-previous/bazel-bin/bench/ratty_probe
       - name: Check short writes and height changes across logical CPUs
         run: python3 -B bench/cpu_gate.py ../ratty-previous/bazel-bin/bench/ratty_probe
+      - name: Compare CPU timings with the published v0.32.0 gate
+        run: python3 -B bench/cpu_trend.py
       - name: Compare keyboard and focus bytes between WebAssembly modules
         run: |
           rustup target add wasm32-unknown-unknown
@@ -110,6 +112,7 @@ jobs:
             ratty/build/release-gate.json
             ratty/build/native-gate.json
             ratty/build/cpu-gate.json
+            ratty/build/cpu-trend.json
             ratty/build/verify.json
             ratty/build/input.json
             ratty/build/abi-input.json

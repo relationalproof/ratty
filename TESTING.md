@@ -65,7 +65,7 @@ python3 -B tests/abi_checkpoints.py --seed 20261224 --cases 5000 --round-trip-on
 python3 -B tests/abi_checkpoints.py --seed 20261224 --cases 5000 --keep-going
 ```
 
-The [release handoff test](tests/release_handoff.py) builds v0.31.0 at commit `c1c1a21` alongside the current checkout. It starts with each of the six snapshot fixtures, moves the handoff across every byte of a continuation in both directions, then compares serialized state, text, events, and encoded input. The 362 cases also compare three resizes and additional writes. Image cases check animation state and painted pixels. The test rejects identical binaries.
+The [release handoff test](tests/release_handoff.py) builds v0.32.0 at commit `e71c29b` alongside the current checkout. It starts with each of the six snapshot fixtures, moves the handoff across every byte of a continuation in both directions, then compares serialized state, text, events, and encoded input. The 362 cases also compare three resizes and additional writes. Image cases check animation state and painted pixels. The test rejects identical binaries.
 
 To reproduce on Linux x86-64, place the two checkouts next to the same pinned OSC dependency and build each ABI library with Rust 1.99.1. Run these commands from the current checkout.
 
@@ -101,7 +101,7 @@ The [native comparison](bench/native_gate.py) uses the same starting order, budg
 - Each live pair measures 93 height changes and six Neovim runs per build. The resize driver compares every frame. The PTY driver compares the input, terminal frames, and rendered pixels. The gate measures resize, Neovim feed, and total offscreen latency.
 - Image, resize, and live metrics use 15% for P50 and 25% for P95. All 46 metrics are evaluated separately.
 
-Use the [benchmark prerequisites](bench/README.md#reproduce-the-comparison) including Cairo, Pango, and Neovim. Run from the current checkout with v0.31.0 in the sibling directory.
+Use the [benchmark prerequisites](bench/README.md#reproduce-the-comparison) including Cairo, Pango, and Neovim. Run from the current checkout with v0.32.0 in the sibling directory.
 
 ```sh
 ./bench/build.sh
@@ -120,6 +120,17 @@ python3 -B bench/cpu_gate.py ../ratty-previous/bazel-bin/bench/ratty_probe
 Each CPU runs 14 metrics against the previous release. Four measure short lines in 64-byte and 16 KiB chunks with zero or 1,000 rows of history. Two more workloads alternate heights of 16, 40, and 26 rows on a 96-column screen. They use 600 numbered lines or 600 short rows. After one warmup cycle, each trial records P50 and P95 over 93 changes plus P95 for each target height. Every frame must match between engines. The output digests must also agree across CPUs and trials.
 
 The gate uses the native budgets and confirmation rule on each CPU. A metric fails when the same workload and metric show a confirmed regression on more than half of the selected CPUs. The report in `build/cpu-gate.json` retains each CPU's results, including isolated regressions. Its summary uses the median of the final per-CPU percentage changes. The original single-CPU gate still runs independently.
+
+### CPU trends across releases
+
+Run `python3 -B bench/cpu_trend.py` after the CPU comparison. The default baseline is the unmodified [v0.32.0 CPU gate](bench/results/v0.32.0/cpu-gate.json). Its SHA-256 digest identifies the one legacy report whose processor model comes from the same job's [regression report](https://github.com/relationalproof/ratty/releases/download/v0.32.0/regression.json). New gates record the processor model directly. To compare more releases, pass the gate JSON files in chronological order.
+
+The driver checks binary and frame digests, recomputes trial statistics, and validates confirmation decisions before writing `build/cpu-trend.json`. Each metric uses the median of the final attempt on each logical CPU, followed by the median across CPUs. The report keeps the gate's paired percentage separately. For each adjacent pair of reports, the processor model, shared probe digest, and output digest must match. Otherwise both historical percentage changes are null.
+
+- `anchor_change_pct` measures the time change for the same probe across the two runs.
+- `elapsed_change_pct` compares the two releases' current probes. Positive values mean the later probe took longer.
+
+Shared runners vary in load and available CPU time. Use anchor drift to judge the timing change. The trend report provides context and leaves the paired regression thresholds unchanged.
 
 ## Reference comparisons
 
