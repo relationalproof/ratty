@@ -112,6 +112,19 @@ fn triple(input: &[u8]) -> Option<char> {
     char::from_u32(cp)
 }
 
+// A CRLF can introduce a very short row in a long write. Find the
+// next control in the first word before scanning the rest in blocks.
+fn line_prefix(bytes: &[u8]) -> usize {
+    if bytes.len() < 8 {
+        return ascii_len(bytes);
+    }
+    let mask = ascii_mask(bytes);
+    if mask != 0 {
+        return mask.trailing_zeros() as usize / 8;
+    }
+    8 + ascii_len(&bytes[8..])
+}
+
 impl Terminal {
     fn ascii_run(&mut self, bytes: &[u8]) -> usize {
         if self.cursor.pending {
@@ -160,7 +173,8 @@ impl Terminal {
                 break;
             }
             let start = if crlf { i + 2 } else { i };
-            let n = ascii_len(&bytes[start..][..cols.min(bytes.len() - start)]);
+            let line = &bytes[start..][..cols.min(bytes.len() - start)];
+            let n = if crlf { line_prefix(line) } else { ascii_len(line) };
             if n == 0 {
                 break;
             }
@@ -1014,10 +1028,12 @@ fn ascii_blocks_match_scalar_scanning_for_shifted_and_partial_slices() {
             let data = &mut input[offset..offset + size];
             data.fill(b'~');
             assert_eq!(ascii_len(data), size);
+            assert_eq!(line_prefix(data), size);
             for i in 0..size {
                 for byte in [0, 13, 27, 31, 127, 128, 255] {
                     data[i] = byte;
                     assert_eq!(ascii_len(data), i);
+                    assert_eq!(line_prefix(data), i);
                 }
                 data[i] = b' ';
             }
