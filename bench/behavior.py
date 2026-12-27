@@ -101,6 +101,14 @@ def cases():
     yield from persistence_cases()
     yield from viewport_cases()
     yield from interaction_cases()
+    yield from link_overwrite_cases()
+    yield from keyboard_resume_cases()
+    yield from history_search_cases()
+    yield from alternate_height_cases()
+    yield from mouse_release_cases()
+    yield from editor_checkpoint_cases()
+    yield from movement_arity_cases()
+    yield from edit_arity_cases()
     yield from shared_anchor_cases()
     yield from line_edit_cases()
     yield from clipped_pointer_cases()
@@ -1110,6 +1118,83 @@ def shared_anchor_cases():
                     packet(f"a=T,i=7,p=1,C=1,s=2,v=2,c=1,r={rows},X={offset}", b"RGBA" * 4),
                     packet("a=p,i=7,p=2,C=1,c=2,r=2"), "image", (8, 2, 8, 8), "image",
                     (8, 5, 8, 8), "image", packet("a=d,d=i,i=7,p=2"), "image"]
+
+
+def edit_arity_cases():
+    for op in ("@", "P", "X", "L", "M", "S", "T", "b"):
+        for params in ("", "0", "1;", "1;2"):
+            for column in (1, 2, 5, 8):
+                yield "Grid, cursor, editing, and SGR", f"arity-{op}-{params}-{column}", [
+                    (8, 4), b"12345678\r\n" * 3, f"\x1b[2;{column}HQ".encode(),
+                    f"\x1b[{params}{op}".encode(), b"\x1b[6nZ"]
+
+
+def movement_arity_cases():
+    for op in "ABCDEFGHIJK`adef":
+        for params in ("0", "2", "2;", "2;3"):
+            for row in (2, 4):
+                yield "Grid, cursor, editing, and SGR", f"motion-{op}-{params}-{row}", [
+                    (8, 6), b"\x1b[2;5r", f"\x1b[{row};4H".encode(),
+                    f"\x1b[{params}{op}".encode(), b"\x1b[6nX", b"\x1b[r"]
+
+
+def editor_checkpoint_cases():
+    for width in range(3, 11):
+        for pos in range(1, 5):
+            for cut in (1, 3, 4, 5):
+                show = b"\x1b[?25h"
+                yield "Session persistence", f"editor-restore-{width}-{pos}-{cut}", [
+                    (width, 4), f"\x1b[{pos};{width}HX".encode(), b"\x1b[?25l",
+                    show[:cut], Host(b"V"), show[cut:], b"\x1b[?25$p", b"Z\x1b[6n"]
+
+
+def mouse_release_cases():
+    for mode in (9, 1000, 1002, 1003):
+        for wire in (1005, 1006, 1015, 1016):
+            for button in range(1, 9):
+                yield "Mouse wire format", f"release-edges-{mode}-{wire}-{button}", [
+                    (8, 4, 8, 16), f"\x1b[?{mode};{wire}h".encode(),
+                    Host(mouse(0, button, 63, 63, 7)), Host(mouse(2, button, 64, 64, 7, True)),
+                    Host(mouse(1, button, 65, 65, 7)), Host(mouse(0, button, -1, 0))]
+
+
+def alternate_height_cases():
+    for mode in (47, 1049):
+        for width in range(5, 13):
+            for height in (1, 2, 3, 4, 7, 8, 15, 16):
+                yield "Screen switching", f"retained-height-{mode}-{width}-{height}", [
+                    (width, 5), b"row\r\n" * 24, f"\x1b[?{mode}h\x1b[Halt".encode(),
+                    (width, height), f"\x1b[?{mode}l".encode(), (width, 4),
+                    b"\x1b[6n", b"\x1b[?47h\x1b[6n", b"\x1b[?47l"]
+
+
+def history_search_cases():
+    for width in range(4, 12):
+        for rows in (1, 3, 6, 10):
+            for query in (b"ab", b"bc", b"de", b"ef"):
+                yield "Search", f"history-search-{width}-{rows}-{query.decode()}", [
+                    (width, 4), b"abcdef\r\n" * 8, Host(b"H" + query), (width, rows),
+                    Host(b"S" + query), b"\x1b[3J", Host(b"H" + query)]
+
+
+def keyboard_resume_cases():
+    for flags in (0, 1, 2, 3, 4, 8, 16, 31):
+        for code in (51, 52, 56, 57, 59, 60, 61, 62, 90, 95, 96, 97, 98, 104, 107, 108):
+            yield "Session persistence", f"kitty-resume-{flags}-{code}", [
+                (10, 3), f"\x1b[>{flags}u".encode(), Host(key(code, 3)), Host(b"V"),
+                Host(key(code, 3, action=2)), Host(key(code, action=0)), b"\x1b[<u",
+                Host(key(code))]
+
+
+def link_overwrite_cases():
+    for column in range(1, 9):
+        for row in range(1, 5):
+            for count in (1, 2, 3, 8):
+                link = Host(bytes([76, column - 1, row - 1]))
+                pos = f"\x1b[{row};{column}H".encode()
+                yield "OSC 8 and OSC 133", f"link-erase-{column}-{row}-{count}", [
+                    (8, 4), pos, b"\x1b]8;id=k;https://example.org\x1b\\xy\x1b]8;;\a", link,
+                    pos + f"\x1b[{count}X".encode(), link, b"\x1b]133;A\a$ ", link]
 
 
 def observe(engine, step):
