@@ -134,6 +134,24 @@ class TestFrames(unittest.TestCase):
             self.assertEqual(decode(raw, row_cache=cache, rows=1, cols=cols),
                              decode(raw, rows=1, cols=cols))
 
+    def test_cached_rows_track_wraps_and_moving_text_offsets(self):
+        cache = {}
+        with session("ratty", 10) as probe:
+            cols, rows = 24, 14
+            for step in [(cols, rows), b"row\r\n" * 25, b"\x1b[H" + b"x" * cols,
+                         b"y", b"\x1b[1;1H" + "界\u0301".encode(),
+                         b"\x1b[6;23Habc", b"\x1b[13;2HX", (24, 12), (25, 13), (25, 14)]:
+                if isinstance(step, tuple):
+                    cols, rows = step
+                raw = probe(step)[2]
+                dims = dict(grouped=True, cols=cols, rows=rows)
+                expected = decode(raw, **dims)
+                for _ in range(2):
+                    self.assertEqual(decode(raw, row_cache=cache, **dims), expected)
+                for bad in [raw[:-1], raw[:len(raw) // 3], raw + b"x"]:
+                    with self.assertRaises(ValueError):
+                        decode(bad, row_cache=cache, **dims)
+
     def test_cached_viewport_preserves_history(self):
         for name in ENGINES:
             cache = {}
