@@ -117,7 +117,7 @@ python3 -B bench/input_check.py --json build/input.json
 python3 -B bench/test_tui.py
 ```
 
-The [seven TUI tests](bench/test_tui.py) use a real PTY for Bash Readline, fzf, Neovim, less, and less inside an isolated tmux server. They send host events through each encoder and check the resulting application state on screen. The [nightly loop](bench/README.md) runs 256 edit and undo cycles in Neovim and 256 navigation cycles in less. Both probes receive identical PTY traffic and host requests.
+The [eight TUI tests](bench/test_tui.py) use a real PTY for Bash Readline, fzf, Neovim, less, and less inside an isolated tmux server. They send host events through each encoder and check the resulting application state on screen. The [nightly loop](bench/README.md) runs 512 cycles each of Neovim edits and undo, less navigation, and Bash bracketed paste and command execution. Both probes receive identical PTY traffic and host requests.
 
 ## Public features and modes
 

@@ -127,6 +127,19 @@ class TestTui(unittest.TestCase):
                     moved = t.pump(t.encode(key(75 if down else 78)), quiet=0.1)
                     self.assertTrue(text(moved).startswith(f"Line {first:03d}"))
 
+    def test_shell_cycles(self):
+        with interactive_shell() as master, self.paired_host(master) as t:
+            self.assertIn("ratty>", text(t.pump()))
+            for i in range(CYCLES):
+                with self.subTest(cycle=i):
+                    # Produce a unique marker that cannot match the echoed command.
+                    command = f"printf 'row-%04d\\n' {i}".encode()
+                    keys = t.encode(b"P" + command, key(58))
+                    self.assertTrue(keys.startswith(b"\x1b[200~"))
+                    screen = text(t.pump(keys, quiet=0.1))
+                    self.assertIn(f"row-{i:04d}", screen)
+                    self.assertTrue(screen.rstrip().endswith("ratty>"))
+
     def test_readline(self):
         screens = []
         for engine in ENGINES:

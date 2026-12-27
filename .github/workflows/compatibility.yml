@@ -69,7 +69,7 @@ jobs:
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         run: |
           python3 -B bench/soak.py
-          RATTY_TUI_CYCLES=256 python3 -B bench/test_tui.py -fv TestTui.test_editor_cycles TestTui.test_pager_cycles
+          RATTY_TUI_CYCLES=512 python3 -B bench/test_tui.py -fv TestTui.test_editor_cycles TestTui.test_pager_cycles TestTui.test_shell_cycles
           python3 -B bench/cell_reads.py
           seed=$(date -u +%Y%m%d)
           echo "Interactive seed $seed"
