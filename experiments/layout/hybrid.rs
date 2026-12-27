@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 55 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 70 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -105,6 +105,36 @@ unsafe extern "C" {
     pub safe fn reflow_inline(offset: u16, extent: u16, cols: u16) -> bool;
     #[link_name = "ratty_layout_reflow_target"]
     pub safe fn reflow_target(row: u32, spare: u32) -> u64;
+    #[link_name = "ratty_layout_legacy_mouse"]
+    pub safe fn legacy_mouse(col: u16, row: u16) -> bool;
+    #[link_name = "ratty_layout_mouse_offset"]
+    pub safe fn mouse_offset(value: u16) -> u32;
+    #[link_name = "ratty_layout_mouse_button"]
+    pub safe fn mouse_button(n: u16) -> u16;
+    #[link_name = "ratty_layout_frame_insert"]
+    pub safe fn frame_insert(n: u64, count: u64) -> u64;
+    #[link_name = "ratty_layout_frame_delete"]
+    pub safe fn frame_delete(n: u64, count: u64) -> u64;
+    #[link_name = "ratty_layout_frame_inside"]
+    pub safe fn frame_inside(offset: u32, width: u32, bound: u32) -> bool;
+    #[link_name = "ratty_layout_frame_overlap"]
+    pub safe fn frame_overlap(a: u32, b: u32, width: u32) -> bool;
+    #[link_name = "ratty_layout_frame_gap"]
+    pub safe fn frame_gap(raw: u32) -> u32;
+    #[link_name = "ratty_layout_next_nonzero"]
+    pub safe fn next_nonzero(id: u32) -> u32;
+    #[link_name = "ratty_layout_automatic_start"]
+    pub safe fn automatic_start(id: u32) -> u32;
+    #[link_name = "ratty_layout_image_lines"]
+    pub safe fn image_lines(rows: u32, wrap: u32, limit: u32) -> u32;
+    #[link_name = "ratty_layout_frame_storage"]
+    pub safe fn frame_storage(used: u64, bytes: u64, available: u64) -> bool;
+    #[link_name = "ratty_layout_selection_columns"]
+    pub safe fn selection_columns(a: u16, b: u16, cols: u16) -> bool;
+    #[link_name = "ratty_layout_selection_step"]
+    pub safe fn selection_step(index: u64, target: u64) -> u64;
+    #[link_name = "ratty_layout_playback_state"]
+    pub safe fn playback_state(state: u32) -> bool;
     #[link_name = "ratty_layout_trim_floor"]
     pub safe fn trim_floor(rows: u16, cursor: u16) -> u32;
     #[link_name = "ratty_layout_next_placement"]

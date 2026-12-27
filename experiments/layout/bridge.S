@@ -250,6 +250,51 @@ BODY("reflow_inline.bin")
 ENTRY reflow_target
 BODY("reflow_target.bin")
 
+ENTRY legacy_mouse
+BODY("legacy_mouse.bin")
+
+ENTRY mouse_offset
+BODY("mouse_offset.bin")
+
+ENTRY mouse_button
+BODY("mouse_button.bin")
+
+ENTRY frame_insert
+BODY("frame_insert.bin")
+
+ENTRY frame_delete
+BODY("frame_delete.bin")
+
+ENTRY frame_inside
+BODY("frame_inside.bin")
+
+ENTRY frame_overlap
+BODY("frame_overlap.bin")
+
+ENTRY frame_gap
+BODY("frame_gap.bin")
+
+ENTRY next_nonzero
+BODY("next_nonzero.bin")
+
+ENTRY automatic_start
+BODY("automatic_start.bin")
+
+ENTRY image_lines
+BODY("image_lines.bin")
+
+ENTRY frame_storage
+BODY("frame_storage.bin")
+
+ENTRY selection_columns
+BODY("selection_columns.bin")
+
+ENTRY selection_step
+BODY("selection_step.bin")
+
+ENTRY playback_state
+BODY("playback_state.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 

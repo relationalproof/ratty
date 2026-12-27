@@ -76,6 +76,27 @@ class Layout(unittest.TestCase):
         self.check("reflow_inline", 16, 3, lambda x, end, cols: x == 0 and end <= cols,
                    ctypes.c_bool)
         self.check("reflow_target", 32, 2, lambda row, spare: row + spare + 1, ctypes.c_uint64)
+        self.check("legacy_mouse", 16, 2, lambda x, y: max(x, y) < 224,
+                   ctypes.c_bool)
+        self.check("mouse_offset", 16, 1, lambda v: v + 32, ctypes.c_uint32)
+        self.check("mouse_button", 16, 1, lambda n: [255, 0, 2, 1, 64, 65, 66, 67, 128, 129][n] if n < 10 else 255)
+        self.check("frame_insert", 64, 2, lambda n, count: min(n - 1, count) if n else count)
+        self.check("frame_delete", 64, 2, lambda n, count: max(0, min(n, count) - 1))
+        self.check("frame_inside", 32, 3, lambda x, w, b: w <= max(0, b - x),
+                   ctypes.c_bool)
+        self.check("frame_overlap", 32, 3, lambda a, b, w: abs(a - b) < w,
+                   ctypes.c_bool)
+        self.check("frame_gap", 32, 1, lambda n: max(0, ctypes.c_int32(n).value))
+        self.check("next_nonzero", 32, 1, lambda n: ((n + 1) & 0xffffffff) or 1)
+        self.check("automatic_start", 32, 1, lambda n: max(n, 0x7fffffff))
+        self.check("image_lines", 32, 3, lambda n, w, limit: min(max(n - 1, 0) + bool(w), limit))
+        self.check("frame_storage", 64, 3, lambda n, size, free: n < 1024 and size <= free,
+                   ctypes.c_bool)
+        self.check("selection_columns", 16, 3, lambda a, b, cols: max(a, b) < cols,
+                   ctypes.c_bool)
+        self.check("selection_step", 64, 2, lambda i, t: i + (i < t) - (i > t))
+        self.check("playback_state", 32, 1, lambda s: s in (1, 2, 3),
+                   ctypes.c_bool)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 

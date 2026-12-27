@@ -14,7 +14,12 @@ for name in clamp_cursor reflow_span resize_row image_budget clipped_span histor
     history_fits pool_reuse reflow_capacity reflow_floor snapshot_limit \
     snapshot_margins snapshot_frame queue_fits repeat_source restore_wrap \
     triple_scalar hangul_index repeat_scalar snapshot_field snapshot_footer \
-    snapshot_columns snapshot_style reflow_free reflow_inline reflow_target; do
+    snapshot_columns snapshot_style reflow_free reflow_inline reflow_target \
+    legacy_mouse mouse_offset mouse_button \
+    frame_insert frame_delete frame_inside \
+    frame_overlap frame_gap next_nonzero \
+    automatic_start image_lines frame_storage \
+    selection_columns selection_step playback_state; do
     exports+=("/export:ratty_layout_$name")
     cp "$name.x86" "$name.bin"
 done

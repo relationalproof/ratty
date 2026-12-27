@@ -54,7 +54,12 @@ fn main() {
                  "repeat_source", "restore_wrap",
                  "triple_scalar", "hangul_index", "repeat_scalar", "snapshot_field",
                  "snapshot_footer", "snapshot_columns", "snapshot_style", "reflow_free",
-                 "reflow_inline", "reflow_target"] {
+                 "reflow_inline", "reflow_target",
+                 "legacy_mouse", "mouse_offset", "mouse_button",
+                 "frame_insert", "frame_delete", "frame_inside",
+                 "frame_overlap", "frame_gap", "next_nonzero",
+                 "automatic_start", "image_lines", "frame_storage",
+                 "selection_columns", "selection_step", "playback_state"] {
         let id = ItemId::root("wrap").child(name);
         let x86 = x86_body(&object, id);
         let arm = aarch64_baseline::lower::compile_units(&units, limits, id, b"ratty-leaf").unwrap();
