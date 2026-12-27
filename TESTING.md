@@ -57,7 +57,7 @@ python3 -B tests/abi_checkpoints.py --seed 20261224 --cases 5000 --round-trip-on
 python3 -B tests/abi_checkpoints.py --seed 20261224 --cases 5000 --keep-going
 ```
 
-The [release handoff test](tests/release_handoff.py) builds v0.29.0 at commit `95b88cc` alongside the current checkout. It starts with each of the six snapshot fixtures, moves the handoff across every byte of a continuation in both directions, then compares serialized state, text, events, and encoded input. The 362 cases also compare three resizes and additional writes. Image cases check animation state and painted pixels. The test rejects identical binaries.
+The [release handoff test](tests/release_handoff.py) builds v0.30.0 at commit `a4ba823` alongside the current checkout. It starts with each of the six snapshot fixtures, moves the handoff across every byte of a continuation in both directions, then compares serialized state, text, events, and encoded input. The 362 cases also compare three resizes and additional writes. Image cases check animation state and painted pixels. The test rejects identical binaries.
 
 To reproduce on Linux x86-64, place the two checkouts next to the same pinned OSC dependency and build each ABI library with Rust 1.99.1. Run these commands from the current checkout.
 
@@ -83,6 +83,23 @@ RATTY_LIBRARY=/path/to/libratty.so.1 python3 -B tests/abi_checkpoints.py --round
 [Native tests](vt/src/tests.rs) restore between bytes of UTF-8, OSC, CSI, DCS, and APC streams. They check queued events, both screens, history, and resize after restoration. A legacy checkpoint with no REP source must keep that register empty when the cursor moves next to text and the state passes through version 6. Tests also truncate and mutate images, recomputing checksums to exercise the inner decoder. [Replay tests](tests/replay.py) resume in separate processes at every split of a mixed stream and check the [version 1 fixture](tests/fixtures/replay-v1.hex).
 
 For interactive sessions and the two new margin and column groups, the Ratty probe re-encodes the restored image, compares the visible state and history after each write or resize, and continues from the restored state. The libghostty-vt process runs continuously. Events are compared before restore because the probes already drained them. Native tests cover undrained events. See [the image format](SNAPSHOT.md).
+
+### Native release gate
+
+The [native comparison](bench/native_gate.py) uses the same starting order, budgets, and confirmation rule as the portable gate. Each compatibility job builds both native probes from source and pins measurements to one CPU. A failure requires the same metric to exceed its budget in at least ten of twelve pairs in both attempts. Output differences fail immediately. The report in `build/native-gate.json` contains binary digests, output signatures, per-pair timings in nanoseconds, and the decision for each metric.
+
+- The 24 input cases time a 4 MiB workload per process. The gate compares final frame bytes by digest and uses a 15% budget for elapsed feed time.
+- Four image scenes measure full and incremental painting over 31 frames after warmup. Each frame must match a full repaint. The pixel stream, damage areas, and storage counters must also agree across builds.
+- Each live pair measures 93 height changes and six Neovim runs per build. The resize driver compares every frame. The PTY driver compares the input, terminal frames, and rendered pixels. The gate measures resize, Neovim feed, and total offscreen latency.
+- Image, resize, and live metrics use 15% for P50 and 25% for P95. All 46 metrics are evaluated separately.
+
+Use the [benchmark prerequisites](bench/README.md#reproduce-the-comparison) including Cairo, Pango, and Neovim. Run from the current checkout with v0.30.0 in the sibling directory.
+
+```sh
+./bench/build.sh
+(cd ../ratty-previous && ../rattle/rattle/build/bazel build //bench:ratty_probe)
+/usr/bin/python3 -B bench/native_gate.py ../ratty-previous/bazel-bin/bench/ratty_probe
+```
 
 ## Reference comparisons
 

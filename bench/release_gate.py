@@ -20,6 +20,12 @@ def decode(raw):
     return samples, hashlib.sha256(snapshot).hexdigest()
 
 
+def assess(changes, budget):
+    count = sum(value > budget for value in changes)
+    return dict(change_pct=median(changes), over_budget=count,
+                flagged=count * 4 > len(changes) * 3)
+
+
 def evaluate(pairs):
     stats = {}
     # Nearest ranks in a sample of 31 batches.
@@ -28,9 +34,7 @@ def evaluate(pairs):
         for pair in pairs:
             old, new = (sorted(pair[key])[index] for key in PROBES)
             changes.append(100 * (new - old) / old)
-        count = sum(value > BUDGETS[metric] for value in changes)
-        stats[metric] = dict(change_pct=median(changes), over_budget=count,
-                             flagged=count * 4 > len(pairs) * 3)
+        stats[metric] = assess(changes, BUDGETS[metric])
     return stats
 
 

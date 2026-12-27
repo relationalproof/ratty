@@ -7,6 +7,62 @@ from probes import ENGINES, decode, differences, run, session
 from verify import compare, trace_info
 
 
+class TestNativeGate(unittest.TestCase):
+    @staticmethod
+    def pair(swap, current=100, tail=100):
+        rows = dict(previous=dict(feed=100, image_p95=100),
+                    current=dict(feed=current, image_p95=tail))
+        return dict(reversed(list(rows.items()))) if swap else rows
+
+    def test_requires_complete_alternating_measurements(self):
+        from native_gate import PAIRS, evaluate
+        valid = [self.pair(i % 2) for i in range(PAIRS)]
+        self.assertFalse(evaluate(valid)["feed"]["flagged"])
+        for invalid in (valid[1:], valid[::-1], [{}] * PAIRS,
+                        [self.pair(False, 0), *valid[1:]],
+                        [self.pair(False, float("nan")), *valid[1:]],
+                        [dict(previous={}, current={}), *valid[1:]]):
+            with self.assertRaises(ValueError):
+                evaluate(invalid)
+
+    def test_confirmation_requires_the_same_metric(self):
+        from native_gate import PAIRS, compare
+
+        def check(first, repeat):
+            samples = iter(first + repeat)
+            return compare("synthetic", lambda swap: ("hash", self.pair(swap, *next(samples))))
+
+        slow = [(116, 126)] * PAIRS
+        self.assertEqual(check(slow, [(115, 126)] * PAIRS)["failed"], ["image_p95"])
+        self.assertEqual(check(slow, [(116, 125)] * PAIRS)["failed"], ["feed"])
+        self.assertEqual(check([(116, 100)] * PAIRS, [(100, 126)] * PAIRS)["failed"], [])
+        noisy = slow[:9] + [(100, 100)] * 3
+        self.assertEqual(len(check(noisy, [])["attempts"]), 1)
+
+    def test_signatures_and_metrics_must_be_stable_across_attempts(self):
+        from native_gate import PAIRS, compare
+        hashes = iter(["frame"] * PAIRS + ["changed"])
+        with self.assertRaisesRegex(ValueError, "output changed"):
+            compare("synthetic", lambda swap: (next(hashes), self.pair(swap, 130)))
+        def changed(swap):
+            pair = self.pair(swap, 130)
+            if changed.calls >= PAIRS:
+                for row in pair.values():
+                    del row["image_p95"]
+            changed.calls += 1
+            return "frame", pair
+        changed.calls = 0
+        with self.assertRaisesRegex(ValueError, "metrics changed"):
+            compare("synthetic", changed)
+
+    def test_probe_mapping_is_restored_after_disagreement(self):
+        from native_gate import adjacent
+        original = dict(ENGINES)
+        with self.assertRaisesRegex(ValueError, "differs between releases"):
+            adjacent(dict(previous="a", current="b"), True, lambda: (ENGINES["ratty"], {"feed": 1}))
+        self.assertEqual(ENGINES, original)
+
+
 class TestReleaseGate(unittest.TestCase):
     def test_invalid_output(self):
         from release_gate import decode
