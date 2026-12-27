@@ -1,4 +1,4 @@
-"""Exercise long-lived terminal state with real PTY traffic and image churn."""
+"""Exercise long-lived terminal state with PTY traffic, image churn, and scrollback eviction."""
 import argparse
 import json
 import os
@@ -9,7 +9,7 @@ import termios
 from graphics_bench import usage
 from measure import resident_kib
 from pixels import render
-from probes import ROOT, replies, session
+from probes import META, ROOT, replies, session
 from test_graphics import image, packet
 from test_pty import raw_pair
 
@@ -76,6 +76,41 @@ def graphics(cycles):
     return memory
 
 
+def scrollback(lines):
+    """Exercise page eviction and height changes without restarting either probe."""
+    if lines <= 0:
+        raise ValueError("Expected at least one scrollback line")
+    memory = {}
+    batches = evicted = peak = 0
+    with session("ratty", 1000) as a, session("ghostty", 1000) as b:
+        for start in range(0, lines, 1024):
+            rows = (8, 32, 12, 24)[batches % 4]
+            if a((16, rows))[2] != b((16, rows))[2]:
+                raise AssertionError(("history resize", start, rows))
+            stop = min(start + 1024, lines)
+            data = "".join(f"{i:08d} \x1b[32m界\x1b[0m\r\n" for i in range(start, stop)).encode()
+            raw = a(data)[2]
+            if raw != b(data)[2]:
+                raise AssertionError(("history feed", start, stop))
+            # Every complete line ends in CRLF, leaving one blank cursor row.
+            _, y, _, _, _, retained = META.unpack_from(raw, 4)
+            if raw[:4] != bytes(4) or y != min(rows - 1, stop):
+                raise AssertionError(("history cursor", stop, y))
+            discarded = stop - y - retained
+            if discarded < evicted:
+                raise AssertionError(("evicted rows reappeared", stop, evicted, discarded))
+            evicted = discarded
+            peak = max(peak, retained)
+            batches += 1
+            if batches % 8 == 0 or stop == lines:
+                memory[stop] = resident_kib(a.pid)
+        if lines >= 8192 and not evicted:
+            raise AssertionError("Expected scrollback page eviction")
+        if a(b"V", host_input=True)[2] != raw[4:]:
+            raise AssertionError(("history restore", lines))
+    return dict(lines=lines, batches=batches, evicted=evicted, peak_history=peak), memory
+
+
 def growth(samples, budget=1024):
     """Bound peak private memory growth after the first sampled warmup."""
     values = list(samples.values())
@@ -89,13 +124,18 @@ def growth(samples, budget=1024):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--cycles", type=int, default=50000)
+    p.add_argument("--lines", type=int, default=1000000)
     p.add_argument("--json", type=Path, default=ROOT / "build/soak.json")
     args = p.parse_args()
     if not 1 <= args.cycles <= 10000000:
         p.error("Expected 1 to 10000000 cycles")
+    if not 1 <= args.lines <= 10000000:
+        p.error("Expected 1 to 10000000 lines")
     result = dict(cycles=args.cycles, pty_private_kib=terminal(args.cycles),
                   graphics_private_kib=graphics(args.cycles))
-    result["memory"] = {key: growth(result[key + "_private_kib"]) for key in ("pty", "graphics")}
+    result["history"], result["history_private_kib"] = scrollback(args.lines)
+    print("Scrollback", result["history"])
+    result["memory"] = {key: growth(result[key + "_private_kib"]) for key in ("pty", "graphics", "history")}
     args.json.write_text(json.dumps(result, indent=2) + "\n")
     for name, row in result["memory"].items():
         print(name, "peak private growth (KiB)", row["growth_kib"], "budget", row["budget_kib"])

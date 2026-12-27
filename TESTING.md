@@ -207,11 +207,15 @@ Each worker reuses a pair of probe processes, constructs a fresh terminal and ap
 
 Use `--cases`, `--seed`, and `--jobs` to reproduce a run. On mismatch inspect `build/fuzz/INDEX/observed.json`. The runner retries the case in isolated processes and uses the existing reducer when it reproduces. Preserve the shard range for failures that depend on prior sessions.
 
-## Persistent PTY and graphics tests
+## Persistent PTY, graphics, and scrollback tests
 
 Run `python3 -B bench/soak.py` after building the probes. The [nightly test](bench/soak.py) opens a raw PTY and uses one terminal per engine for 50,000 exchanges. It changes the kernel window size, switches screens, writes numbered Unicode output, checks frames and cursor replies, and sends each reply back through the PTY. The slave is a deterministic test driver. At each memory sample it also restores Ratty from a snapshot and checks the frame.
 
-A second terminal repeatedly displays and deletes 50,000 distinct Kitty images on a retained surface. Every cycle checks the complete painted and cleared surfaces plus all five live usage counters after deletion. The first memory sample follows cycle 100. Later samples occur every 1,000 cycles and at the end. Use `--cycles` for longer trials. These tests measure operation counts, not a fixed wall-clock duration. Nightly CI archives `soak.json` with the two private memory series in KiB. Either series exceeding its first sample by more than 1,024 KiB fails the run, even if later samples fall again.
+A second terminal repeatedly displays and deletes 50,000 distinct Kitty images on a retained surface. Every cycle checks the complete painted and cleared surfaces plus all five live usage counters after deletion. The first memory sample follows cycle 100. Later samples occur every 1,000 cycles and at the end. Use `--cycles` for longer trials. These tests measure operation counts, not a fixed wall-clock duration.
+
+The scrollback test sends one million numbered, styled lines with a wide character in 977 batches. It cycles through heights of 8, 32, 12, and 24 rows at 16 columns with a 1,000-row history budget. Both engines retain whole pages, so the observed history length can exceed the requested budget. The test compares the entire viewport and history after every resize and feed, checks cumulative evictions and restores the final Ratty snapshot. It samples private memory after every eight batches and the final partial batch, before restoring. Set `--lines` to change this workload independently of `--cycles`.
+
+Nightly CI archives `soak.json` with all three Ratty private memory series in KiB. Any series exceeding its first sample by more than 1,024 KiB fails the run, even if later samples fall again.
 
 ## Portable builds
 

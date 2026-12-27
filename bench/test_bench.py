@@ -97,6 +97,38 @@ class TestProbes(unittest.TestCase):
                     for role in ("current", "previous"):
                         self.assertEqual(len(t[role]["height_ns"]), 93)
 
+    def test_scrollback_soak(self):
+        from soak import scrollback
+
+        with self.assertRaises(ValueError):
+            scrollback(0)
+        tiny, samples = scrollback(1)
+        self.assertEqual(tiny, dict(lines=1, batches=1, evicted=0, peak_history=0))
+        self.assertGreater(samples[1], 0)
+        history, samples = scrollback(8193)
+        self.assertEqual(history["batches"], 9)
+        self.assertGreater(history["evicted"], 0)
+        self.assertGreater(history["peak_history"], 0)
+        self.assertEqual(list(samples), [8192, 8193])
+
+    def test_scrollback_soak_detects_a_changed_frame(self):
+        from contextlib import contextmanager
+        from unittest.mock import patch
+        from soak import scrollback
+
+        @contextmanager
+        def corrupt_reference(engine, history):
+            with session(engine, history) as exchange:
+                def changed(step, **options):
+                    feed, extract, raw = exchange(step, **options)
+                    if engine == "ghostty" and isinstance(step, bytes):
+                        raw = raw[:-1] + bytes([raw[-1] ^ 1])
+                    return feed, extract, raw
+                yield changed
+
+        with patch("soak.session", corrupt_reference), self.assertRaisesRegex(AssertionError, "history feed"):
+            scrollback(1024)
+
     def test_soak_growth(self):
         from soak import growth
 
