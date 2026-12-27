@@ -7,6 +7,105 @@ from probes import ENGINES, decode, differences, run, session
 from verify import compare, trace_info
 
 
+class TestCpuTrend(unittest.TestCase):
+    def baseline(self):
+        import cpu_trend
+        return cpu_trend.read_report(cpu_trend.BASELINE)
+
+    def test_published_cpu_gate(self):
+        from cpu_trend import LEGACY_SHA
+        row = self.baseline()
+        self.assertEqual(row["source_sha256"], LEGACY_SHA)
+        self.assertEqual(row["model"], "AMD EPYC 9V74 80-Core Processor")
+        self.assertEqual(len(row["metrics"]), 14)
+        self.assertEqual(len(row["metrics"]["scrollback/height_p95"]["cpus"]), 3)
+
+    def test_linked_cpu_runs(self):
+        from cpu_trend import trend
+        old, new = self.baseline(), self.baseline()
+        new["binaries"] = dict(previous=old["binaries"]["current"], current="0" * 64)
+        key = "scrollback/height_p95"
+        old["metrics"][key]["current_ns"] = 100
+        new["metrics"][key].update(previous_ns=125, current_ns=75)
+        result = trend([old, new, old])
+        self.assertEqual(len(result["links"]), 2)
+        row = result["links"][0]["metrics"][key]
+        self.assertEqual(row["anchor_change_pct"], 25)
+        self.assertEqual(row["elapsed_change_pct"], -25)
+        self.assertIsNone(result["links"][1]["metrics"][key]["elapsed_change_pct"])
+        with self.assertRaises(ValueError):
+            trend([old])
+
+    def test_skip_unrelated_measurements(self):
+        from cpu_trend import trend
+        old, new = self.baseline(), self.baseline()
+        new["binaries"]["previous"] = old["binaries"]["current"]
+        key = "populated/height_p50"
+        new["metrics"][key]["signature"] = "0" * 64
+        metrics = trend([old, new])["links"][0]["metrics"]
+        self.assertIsNone(metrics[key]["elapsed_change_pct"])
+        self.assertIsNotNone(metrics["scrollback/height_p50"]["elapsed_change_pct"])
+        for model in ["other", None]:
+            new["model"] = model
+            link = trend([old, new])["links"][0]
+            self.assertFalse(link["same_model"])
+            self.assertTrue(all(m["anchor_change_pct"] is None for m in link["metrics"].values()))
+        old["model"] = None
+        self.assertFalse(trend([old, new])["links"][0]["same_model"])
+
+    def test_missing_confirmation(self):
+        import json
+        from unittest.mock import Mock
+        from cpu_trend import BASELINE, read_report
+        from native_gate import evaluate
+        report = json.loads(BASELINE.read_bytes())
+        case = report["samples"]["0"]["short-0-64"]
+        first = case["attempts"][0]
+        for pair in first["pairs"]:
+            pair["current"]["feed"] = pair["previous"]["feed"] * 2
+        first["stats"] = evaluate(first["pairs"])
+        case.update(attempts=[first], failed=["feed"])
+        source = Mock()
+        source.read_bytes.return_value = json.dumps(report).encode()
+        with self.assertRaisesRegex(ValueError, "Missing or inconsistent confirmation"):
+            read_report(source)
+
+    def test_reject_modified_cpu_samples(self):
+        import json
+        from unittest.mock import Mock
+        from cpu_trend import BASELINE, read_report
+        for field in ("digest", "cpus", "signature", "pairs", "stats", "summary",
+                      "workloads", "failed", "attempts", "confirmation"):
+            report = json.loads(BASELINE.read_bytes())
+            cases = report["samples"]["0"]
+            case = cases["short-0-64"]
+            attempt = case["attempts"][0]
+            if field == "digest":
+                report["binaries"]["current"] = "bad"
+            elif field == "cpus":
+                report["cpus"].append(0)
+            elif field == "signature":
+                case["signature"] = "0" * 64
+            elif field == "pairs":
+                attempt["pairs"].pop()
+            elif field == "stats":
+                attempt["stats"]["feed"]["change_pct"] = 42
+            elif field == "summary":
+                report["summary"].clear()
+            elif field == "workloads":
+                cases.pop("populated")
+            elif field == "failed":
+                case["failed"] = ["feed"]
+            elif field == "attempts":
+                case["attempts"] = []
+            else:
+                case["attempts"] = [attempt, attempt]
+            source = Mock()
+            source.read_bytes.return_value = json.dumps(report).encode()
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                read_report(source)
+
+
 class TestCpuGate(unittest.TestCase):
     def test_affinity_selection(self):
         from cpu_gate import select_cpus

@@ -1,0 +1,122 @@
+"""Compare CPU gate reports across releases without mixing unrelated hosts."""
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+from statistics import median
+
+from cpu_gate import BUDGETS, summarize
+from native_gate import evaluate
+
+
+BASELINE = Path(__file__).parent / "results/v0.32.0/cpu-gate.json"
+# Only this published gate predates model recording. Its companion regression
+# report identifies the processor used by the same compatibility job.
+LEGACY_SHA = "48889a66db80c125afa207b4d5757b29435c6c3e3aae26bd753a1c2b979a5f22"
+HEIGHT = {"height_p50", "height_p95", "to_16_p95", "to_26_p95", "to_40_p95"}
+EXPECTED = {f"short-{history}-{chunk}": {"feed"}
+            for history in (0, 1000) for chunk in (64, 16384)}
+EXPECTED.update(populated=HEIGHT, scrollback=HEIGHT)
+
+
+def digest(value):
+    if not isinstance(value, str) or not re.fullmatch("[0-9a-f]{64}", value):
+        raise ValueError("Invalid SHA-256 digest")
+    return value
+
+
+def read_report(path):
+    raw = path.read_bytes()
+    source = sha256(raw).hexdigest()
+    report = json.loads(raw)
+    if path == BASELINE and source != LEGACY_SHA:
+        raise ValueError("Unexpected v0.32.0 baseline digest")
+    if source == LEGACY_SHA:
+        report["model"] = "AMD EPYC 9V74 80-Core Processor"
+    model = report.get("model")
+    if model is not None and (not isinstance(model, str) or not model.strip()):
+        raise ValueError("Invalid CPU model")
+    cpus = report["cpus"]
+    samples = report["samples"]
+    if (not cpus or any(type(cpu) is not int or cpu < 0 for cpu in cpus)
+            or len(set(cpus)) != len(cpus) or list(map(str, cpus)) != list(samples)
+            or report["budgets_pct"] != BUDGETS):
+        raise ValueError("Invalid CPU list or budgets")
+    binaries = report["binaries"]
+    if (set(binaries) != {"previous", "current"}
+            or digest(binaries["previous"]) == digest(binaries["current"])):
+        raise ValueError("Expected distinct binaries")
+
+    metrics = {}
+    for cpu, cases in samples.items():
+        if cases.keys() != EXPECTED.keys():
+            raise ValueError("Unexpected workload set")
+        for name, case in cases.items():
+            signature = digest(case["signature"])
+            attempts = case["attempts"]
+            flagged = EXPECTED[name].copy()
+            if len(attempts) not in (1, 2):
+                raise ValueError("Invalid attempt count")
+            for attempt in attempts:
+                pairs = attempt["pairs"]
+                stats = evaluate(pairs)
+                if not flagged or stats.keys() != EXPECTED[name] or stats != attempt["stats"]:
+                    raise ValueError("Invalid confirmation or timing statistics")
+                flagged &= {k for k, stat in stats.items() if stat["flagged"]}
+            if (flagged and len(attempts) != 2) or sorted(flagged) != case["failed"]:
+                raise ValueError("Missing or inconsistent confirmation")
+            # Follow the gate's final attempt. Each CPU contributes one median.
+            for key in stats:
+                row = metrics.setdefault(f"{name}/{key}", dict(signature=signature, cpus={}))
+                row["cpus"][cpu] = {role: median(pair[role][key] for pair in pairs)
+                                    for role in ("previous", "current")}
+    summary = summarize(samples)
+    if summary != report["summary"]:
+        raise ValueError("Inconsistent CPU summary")
+    for name, row in metrics.items():
+        row["paired_pct"] = summary[name]["median_pct"]
+        for role in ("previous", "current"):
+            row[role + "_ns"] = median(cpu[role] for cpu in row["cpus"].values())
+    return dict(source_sha256=source, model=model, binaries=binaries, metrics=metrics)
+
+
+def trend(reports):
+    if len(reports) < 2:
+        raise ValueError("Provide at least two CPU gate reports")
+    links = []
+    for old, new in zip(reports, reports[1:]):
+        same_model = bool(old["model"]) and old["model"] == new["model"]
+        shared_probe = old["binaries"]["current"] == new["binaries"]["previous"]
+        metrics = {}
+        for name, after in new["metrics"].items():
+            before = old["metrics"][name]
+            same_output = before["signature"] == after["signature"]
+
+            def change(role):
+                if same_model and shared_probe and same_output:
+                    return 100 * (after[role + "_ns"] / before["current_ns"] - 1)
+                return None
+
+            metrics[name] = dict(same_output=same_output, anchor_change_pct=change("previous"),
+                                 elapsed_change_pct=change("current"))
+        links.append(dict(same_model=same_model, shared_probe=shared_probe, metrics=metrics))
+    return dict(reports=reports, links=links)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("reports", type=Path, nargs="*",
+                        help="Gate reports in chronological order, including the baseline")
+    parser.add_argument("--json", type=Path, default=Path("build/cpu-trend.json"))
+    args = parser.parse_args()
+    paths = args.reports or [BASELINE, Path("build/cpu-gate.json")]
+    result = trend([read_report(path) for path in paths])
+    args.json.write_text(json.dumps(result, indent=2) + "\n")
+    for i, link in enumerate(result["links"]):
+        count = sum(r["elapsed_change_pct"] is not None for r in link["metrics"].values())
+        print(paths[i], paths[i + 1], count, "comparable metrics")
+
+
+if __name__ == "__main__":
+    main()

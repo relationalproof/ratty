@@ -110,6 +110,9 @@ def main():
         parser.error("Use distinct native probes")
     report = collect(paths, args.cpus)
     report["binaries"] = hashes
+    report["model"] = next((line.split(":", 1)[1].strip()
+                            for line in Path("/proc/cpuinfo").read_text().splitlines()
+                            if line.startswith("model name")), None)
     args.json.write_text(json.dumps(report, indent=2) + "\n")
     for name, row in report["summary"].items():
         print(name, row)
