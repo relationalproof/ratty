@@ -1538,3 +1538,266 @@ fn directional_selection_bounds() {
     let (start, end) = linear_columns(3, 1, 7, true, false);
     assert!(start == 3 && end == 6);
 }
+
+/// Kitty accepts five keyboard protocol flags, including the empty set.
+#[total]
+pub fn keyboard_mask(flags: u16) -> bool
+    ensures mask { result ≡ true ↔ flags < 32 }
+{
+    flags <= 31
+}
+
+/// Zero denotes a key outside the contiguous digit and letter ranges.
+#[total]
+pub fn physical_ascii(key: u16) -> u16
+    ensures digit { 6 ≤ key → key ≤ 15 → result ≡ key + 42 }
+    ensures letter { 20 ≤ key → key ≤ 45 → result ≡ key + 77 }
+    ensures mapped { 0 < result ↔ (6 ≤ key × key ≤ 15) ⊎ (20 ≤ key × key ≤ 45) }
+{
+    if key >= 6 && key <= 15 { key + 42 }
+    else if key >= 20 && key <= 45 { key + 77 }
+    else { 0 }
+}
+
+#[total]
+pub fn keypad_digit(key: u16) -> u16
+    ensures keypad { 0 < result ↔ 80 ≤ key × key ≤ 89 }
+    ensures numeric { 0 < result → result + 32 ≡ key }
+{
+    if key >= 80 && key <= 89 { key - 32 } else { 0 }
+}
+
+/// Extended function keys and keypad digits use separate private-use ranges.
+#[total]
+pub fn kitty_number(key: u16) -> u16
+    ensures function { 133 ≤ key → key ≤ 145 → result ≡ 57376 + (key - 133) }
+    ensures pad { 80 ≤ key → key ≤ 89 → result ≡ 57399 + (key - 80) }
+    ensures encoded { 0 < result ↔ (133 ≤ key × key ≤ 145) ⊎ (80 ≤ key × key ≤ 89) }
+{
+    if key >= 133 && key <= 145 { key + 57243 }
+    else if key >= 80 && key <= 89 { key + 57319 }
+    else { 0 }
+}
+
+#[total]
+pub fn control_digit(byte: u16) -> u16
+    ensures escape { 0 < result ↔ 51 ≤ byte × byte ≤ 55 }
+    ensures offset { 0 < result → result + 24 ≡ byte }
+{
+    if byte >= 51 && byte <= 55 { byte - 24 } else { 0 }
+}
+
+#[total]
+pub fn kitty_alternate(code: u32) -> bool
+    ensures alternate { result ≡ true ↔ 32 ≤ code × (code < 127 ⊎ 127 < code) }
+{
+    code >= 32 && code != 127
+}
+
+/// A zero tracking or format identifier represents a disabled mode.
+#[total]
+pub fn tracking_mode(mode: u16) -> bool
+    ensures tracking { result ≡ (eqb mode 0 || eqb mode 9 || eqb mode 1000 || eqb mode 1002 || eqb mode 1003) }
+{
+    mode == 0 || mode == 9 || mode == 1000 || mode == 1002 || mode == 1003
+}
+
+#[total]
+pub fn mouse_format(mode: u16) -> bool
+    ensures format { result ≡ (eqb mode 0 || eqb mode 1005 || eqb mode 1006 || eqb mode 1015 || eqb mode 1016) }
+{
+    mode == 0 || mode == 1005 || mode == 1006 || mode == 1015 || mode == 1016
+}
+
+#[total]
+pub fn cursor_shape(shape: u16) -> bool
+    ensures shape { result ≡ true ↔ 1 ≤ shape × shape ≤ 6 }
+{
+    shape > 0 && shape <= 6
+}
+
+/// The checksum follows a frame containing at least the ten-byte header.
+#[total]
+pub fn snapshot_body(length: u64) -> u64
+    ensures short { length < 18 → result ≡ 0 }
+    ensures header { 18 ≤ length → 10 ≤ result }
+    ensures checksum { 18 ≤ length → result + 8 ≡ length }
+{
+    if length < 18 { 0 } else { length - 8 }
+}
+
+#[total]
+pub fn image_limit(limit: u64, maximum: u64) -> bool
+    ensures budget { result ≡ true ↔ 1 ≤ limit × limit ≤ maximum }
+{
+    limit != 0 && limit <= maximum
+}
+
+/// A position report uses a one-based coordinate relative to the origin.
+#[total]
+pub fn report_axis(at: u16, origin: u16) -> u32
+    ensures relative { result ≡ (at - origin) + 1 }
+    ensures position { 1 ≤ result × result ≤ 65536 }
+{
+    if at > origin { (at - origin) as u32 + 1 } else { 1 }
+}
+
+#[total]
+pub fn move_up(row: u16, top: u16, count: u16) -> u16
+    ensures above { row < top → result ≡ row - count }
+    ensures within { top ≤ row → result ≡ max top (row - count) }
+    ensures monotone { result ≤ row }
+{
+    let limit = if row < top { 0 } else { top };
+    if count > row - limit { limit } else { row - count }
+}
+
+#[total]
+pub fn move_forward(at: u16, count: u16, edge: u16) -> u16
+    ensures advance { result ≡ min (at + count) edge }
+{
+    if at >= edge || count > edge - at { edge } else { at + count }
+}
+
+/// Positioning commands interpret zero and one as the first column or row.
+#[total]
+pub fn origin_position(n: u16, origin: u16, edge: u16) -> u16
+    ensures addressed { result ≡ min (origin + (n - 1)) edge }
+    ensures bounded { result ≤ edge }
+{
+    let offset = if n == 0 { 0 } else { n - 1 };
+    if origin >= edge || offset > edge - origin { edge } else { origin + offset }
+}
+
+#[total]
+pub fn left_step(col: u16, home: u16, count: u16) -> u16
+    ensures consumed { result ≡ min count (col - home) }
+    ensures safe { result ≤ col × result ≤ count }
+{
+    if col <= home { 0 } else if count > col - home { col - home } else { count }
+}
+
+#[total]
+pub fn margin_pair(first: u16, last: u16, size: u16) -> bool
+    ensures margins { result ≡ true ↔ 1 ≤ first × first < last × last ≤ size }
+{
+    first != 0 && first < last && last <= size
+}
+
+#[total]
+pub fn inside_margin(at: u16, low: u16, high: u16) -> bool
+    ensures inclusive { result ≡ true ↔ low ≤ at × at ≤ high }
+{
+    low <= at && at <= high
+}
+
+/// An exclusive edit endpoint can be one greater than the largest u16.
+#[total]
+pub fn edit_end(start: u16, count: u16, edge: u16) -> u32
+    ensures clipped { result ≡ min (start + count) (edge + 1) }
+{
+    let stop = start as u32 + count as u32;
+    let limit = edge as u32 + 1;
+    if stop < limit { stop } else { limit }
+}
+
+#[total]
+pub fn down_limit(row: u16, bottom: u16, edge: u16) -> u16
+    ensures below { bottom < row → result ≡ edge }
+    ensures region { row ≤ bottom → result ≡ bottom }
+{
+    if row <= bottom { bottom } else { edge }
+}
+
+#[total]
+pub fn snapshot_cursor(x: u16, y: u16, cols: u16, rows: u16) -> bool
+    ensures cursor { result ≡ true ↔ x < cols × y < rows }
+{
+    x < cols && y < rows
+}
+
+#[total]
+pub fn release_allowed(events: bool, all: bool, simple: bool) -> bool
+    ensures suppressed { events ≡ false → result ≡ false }
+    ensures ordinary { simple ≡ false → result ≡ events }
+    ensures special { simple ≡ true → result ≡ (events && all) }
+{
+    events && (all || !simple)
+}
+
+/// A tab must never reverse direction if the cursor starts beyond a margin.
+#[total]
+pub fn tab_limit(col: u16, home: u16, right: u16, back: bool) -> u16
+    ensures backward { back ≡ true → result ≡ min col home }
+    ensures forward { back ≡ false → result ≡ max col right }
+{
+    if back {
+        if home < col { home } else { col }
+    } else if right > col { right } else { col }
+}
+
+/// An off-screen release ends a drag even after tracking mode changes.
+#[total]
+pub fn report_outside(release: bool, tracking: u16, held: bool) -> bool
+    ensures release { release ≡ true → result ≡ true }
+    ensures drag { release ≡ false → result ≡ (leb 1002 tracking && held) }
+{
+    release || (tracking >= 1002 && held)
+}
+
+/// Return the half-open erase range, clipped even for an empty dimension.
+#[total]
+pub fn erase_span(at: u16, size: u16, mode: u16, local: bool) -> (u16, u16)
+    ensures start { result.0 ≡ cond (local && eqb mode 0) (min at size) 0 }
+    ensures stop { result.1 ≡ cond (local && eqb mode 1) (min (at + 1) size) size }
+    ensures ordered { result.0 ≤ result.1 × result.1 ≤ size }
+{
+    let first = if local && mode == 0 { if at < size { at } else { size } } else { 0 };
+    let stop = if local && mode == 1 && at < size { at + 1 } else { size };
+    (first, stop)
+}
+
+#[test]
+fn layout_and_kitty_codes() {
+    assert!(physical_ascii(6) == 48 && physical_ascii(45) == 122);
+    assert!(keypad_digit(89) == 57 && keypad_digit(90) == 0);
+    assert!(kitty_number(133) == 57376 && kitty_number(89) == 57408);
+    assert!(control_digit(51) == 27 && control_digit(55) == 31);
+    assert!(kitty_alternate(32) && !kitty_alternate(127));
+}
+
+#[test]
+fn negotiated_report_policy() {
+    assert!(keyboard_mask(31) && !keyboard_mask(32));
+    assert!(release_allowed(true, false, false) && !release_allowed(true, false, true));
+    assert!(tracking_mode(1002) && !tracking_mode(1001));
+    assert!(mouse_format(1016) && !mouse_format(1000));
+    assert!(report_outside(true, 9, false) && !report_outside(false, 1000, true));
+}
+
+#[test]
+fn restored_state_boundaries() {
+    assert!(snapshot_body(17) == 0 && snapshot_body(18) == 10);
+    assert!(cursor_shape(6) && !cursor_shape(7));
+    assert!(image_limit(1, 1) && !image_limit(0, 1));
+    assert!(snapshot_cursor(1, 2, 2, 3) && !snapshot_cursor(1, 3, 2, 3));
+}
+
+#[test]
+fn cursor_movement_limits() {
+    assert!(move_forward(65534, 4, 65535) == 65535 && move_up(2, 3, 9) == 0);
+    assert!(left_step(1, 3, 5) == 0 && left_step(8, 3, 9) == 5);
+    assert!(report_axis(65535, 0) == 65536 && report_axis(1, 3) == 1);
+    assert!(origin_position(0, 2, 7) == 2 && origin_position(65535, 2, 7) == 7);
+    assert!(down_limit(5, 4, 7) == 7 && down_limit(4, 4, 7) == 4);
+}
+
+#[test]
+fn margins_and_erase_bounds() {
+    assert!(tab_limit(4, 5, 6, true) == 4 && tab_limit(7, 5, 6, false) == 7);
+    assert!(!margin_pair(0, 3, 3) && margin_pair(1, 3, 3));
+    assert!(inside_margin(4, 4, 4) && !inside_margin(5, 3, 4));
+    assert!(edit_end(65535, 3, 65535) == 65536);
+    let (start, stop) = erase_span(65535, 65535, 1, true);
+    assert!(start == 0 && stop == 65535);
+}
