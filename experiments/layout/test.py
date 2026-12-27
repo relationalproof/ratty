@@ -157,6 +157,43 @@ class Layout(unittest.TestCase):
                    ctypes.c_bool)
         self.check("transfer_slice", 64, 3, lambda x, n, end: x + n <= end,
                    ctypes.c_bool)
+        self.check("command_key", 16, 1, lambda k: chr(k).isascii() and chr(k).isalpha(),
+                   ctypes.c_bool)
+        self.check("signed_key", 16, 1, lambda k: chr(k) in "zHV",
+                   ctypes.c_bool)
+        self.check("literal_key", 64, 2, lambda k, n: n == 1 and k in (97, 111, 100, 116),
+                   ctypes.c_bool)
+        self.check("bank_images", 16, 1, lambda n: n <= 1024,
+                   ctypes.c_bool)
+        self.check("bank_placements", 64, 1, lambda n: n <= 4096,
+                   ctypes.c_bool)
+        self.check("automatic_parent", 32, 2, lambda p, q: p > 0 and q == 0,
+                   ctypes.c_bool)
+        self.check("parent_key", 32, 3, lambda i, p, q: i == 0 or (p > 0 and q == 0),
+                   ctypes.c_bool)
+        self.check("compact_cell", 32, 2, lambda k, cp: k == 0 or (k == 1 and cp > 0) or (k == 2 and cp == 0),
+                   ctypes.c_bool)
+        self.check("padding_column", 16, 2, lambda x, n: x + 1 == n,
+                   ctypes.c_bool)
+        self.check("semantic_anchor", 16, 1, lambda a: a in (0, 1, 2, 3, 5, 6, 7),
+                   ctypes.c_bool)
+        self.check("dedicated_mode", 16, 1, lambda m: m in (6, 7, 25),
+                   ctypes.c_bool)
+        self.check("sgr_group", 16, 1, lambda n: n in (4, 38, 48, 58),
+                   ctypes.c_bool)
+        self.check("underline_variant", 16, 1, lambda n: n if n < 6 else 1)
+        self.check("indexed_color", 16, 1, lambda i: i < 256,
+                   ctypes.c_bool)
+        self.check("rgb_color", 16, 3, lambda r, g, b: max(r, g, b) < 256,
+                   ctypes.c_bool)
+        self.check("ansi_palette", 16, 1, lambda n: n % 10 + 8 * (n >= 90) if n // 10 in (3, 4, 9, 10) and n % 10 < 8 else 16)
+        self.check("transfer_budget", 64, 2, lambda s, n: s + n <= 1 << 26,
+                   ctypes.c_bool)
+        self.check("transfer_kind", 16, 1, lambda a: 2 if a == 102 else int(a in (84, 116)))
+        self.check("animation_action", 32, 2, lambda a, d: a in (97, 99, 102) or (a == 100 and d in (70, 102)),
+                   ctypes.c_bool)
+        self.check("image_ids", 32, 2, lambda i, n: min(i, n) == 0,
+                   ctypes.c_bool)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 

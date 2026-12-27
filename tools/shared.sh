@@ -84,7 +84,14 @@ if [[ -n ${hybrid_object:-} ]]; then
         png_components png_alpha sixel_color \
         sixel_values sixel_repeat sixel_aspect \
         sixel_run sixel_dots kitty_format \
-        image_eviction transfer_slice; do
+        image_eviction transfer_slice \
+        command_key signed_key literal_key \
+        bank_images bank_placements automatic_parent \
+        parent_key compact_cell padding_column \
+        semantic_anchor dedicated_mode sgr_group \
+        underline_variant indexed_color rgb_color \
+        ansi_palette transfer_budget transfer_kind \
+        animation_action image_ids; do
         grep -q "ratty_layout_${name}$" "$out/undefined"
     done
     flags+=(-C "link-arg=$hybrid_object")

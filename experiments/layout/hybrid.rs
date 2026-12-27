@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 110 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 130 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -215,6 +215,46 @@ unsafe extern "C" {
     pub safe fn image_eviction(total: u64, limit: u64, count: u64) -> bool;
     #[link_name = "ratty_layout_transfer_slice"]
     pub safe fn transfer_slice(offset: u64, count: u64, available: u64) -> bool;
+    #[link_name = "ratty_layout_command_key"]
+    pub safe fn command_key(key: u16) -> bool;
+    #[link_name = "ratty_layout_signed_key"]
+    pub safe fn signed_key(key: u16) -> bool;
+    #[link_name = "ratty_layout_literal_key"]
+    pub safe fn literal_key(key: u64, length: u64) -> bool;
+    #[link_name = "ratty_layout_bank_images"]
+    pub safe fn bank_images(count: u16) -> bool;
+    #[link_name = "ratty_layout_bank_placements"]
+    pub safe fn bank_placements(count: u64) -> bool;
+    #[link_name = "ratty_layout_automatic_parent"]
+    pub safe fn automatic_parent(parent: u32, named: u32) -> bool;
+    #[link_name = "ratty_layout_parent_key"]
+    pub safe fn parent_key(internal: u32, parent: u32, named: u32) -> bool;
+    #[link_name = "ratty_layout_compact_cell"]
+    pub safe fn compact_cell(kind: u32, scalar: u32) -> bool;
+    #[link_name = "ratty_layout_padding_column"]
+    pub safe fn padding_column(x: u16, cols: u16) -> bool;
+    #[link_name = "ratty_layout_semantic_anchor"]
+    pub safe fn semantic_anchor(anchor: u16) -> bool;
+    #[link_name = "ratty_layout_dedicated_mode"]
+    pub safe fn dedicated_mode(mode: u16) -> bool;
+    #[link_name = "ratty_layout_sgr_group"]
+    pub safe fn sgr_group(code: u16) -> bool;
+    #[link_name = "ratty_layout_underline_variant"]
+    pub safe fn underline_variant(variant: u16) -> u16;
+    #[link_name = "ratty_layout_indexed_color"]
+    pub safe fn indexed_color(index: u16) -> bool;
+    #[link_name = "ratty_layout_rgb_color"]
+    pub safe fn rgb_color(red: u16, green: u16, blue: u16) -> bool;
+    #[link_name = "ratty_layout_ansi_palette"]
+    pub safe fn ansi_palette(code: u16) -> u16;
+    #[link_name = "ratty_layout_transfer_budget"]
+    pub safe fn transfer_budget(staged: u64, incoming: u64) -> bool;
+    #[link_name = "ratty_layout_transfer_kind"]
+    pub safe fn transfer_kind(action: u16) -> u16;
+    #[link_name = "ratty_layout_animation_action"]
+    pub safe fn animation_action(action: u32, deletion: u32) -> bool;
+    #[link_name = "ratty_layout_image_ids"]
+    pub safe fn image_ids(id: u32, number: u32) -> bool;
     #[link_name = "ratty_layout_trim_floor"]
     pub safe fn trim_floor(rows: u16, cursor: u16) -> u32;
     #[link_name = "ratty_layout_next_placement"]

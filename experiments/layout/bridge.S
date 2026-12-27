@@ -415,6 +415,66 @@ BODY("image_eviction.bin")
 ENTRY transfer_slice
 BODY("transfer_slice.bin")
 
+ENTRY command_key
+BODY("command_key.bin")
+
+ENTRY signed_key
+BODY("signed_key.bin")
+
+ENTRY literal_key
+BODY("literal_key.bin")
+
+ENTRY bank_images
+BODY("bank_images.bin")
+
+ENTRY bank_placements
+BODY("bank_placements.bin")
+
+ENTRY automatic_parent
+BODY("automatic_parent.bin")
+
+ENTRY parent_key
+BODY("parent_key.bin")
+
+ENTRY compact_cell
+BODY("compact_cell.bin")
+
+ENTRY padding_column
+BODY("padding_column.bin")
+
+ENTRY semantic_anchor
+BODY("semantic_anchor.bin")
+
+ENTRY dedicated_mode
+BODY("dedicated_mode.bin")
+
+ENTRY sgr_group
+BODY("sgr_group.bin")
+
+ENTRY underline_variant
+BODY("underline_variant.bin")
+
+ENTRY indexed_color
+BODY("indexed_color.bin")
+
+ENTRY rgb_color
+BODY("rgb_color.bin")
+
+ENTRY ansi_palette
+BODY("ansi_palette.bin")
+
+ENTRY transfer_budget
+BODY("transfer_budget.bin")
+
+ENTRY transfer_kind
+BODY("transfer_kind.bin")
+
+ENTRY animation_action
+BODY("animation_action.bin")
+
+ENTRY image_ids
+BODY("image_ids.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 
