@@ -2304,3 +2304,270 @@ fn grouped_color_attributes() {
     assert!(rgb_color(0, 1, 255) && !rgb_color(0, 256, 0));
     assert!(ansi_palette(37) == 7 && ansi_palette(107) == 15 && ansi_palette(38) == 16);
 }
+
+/// SS3 digit suffix or zero outside the keypad.
+#[total]
+pub fn keypad_suffix(key: u16) -> u16
+    ensures keypad_suffix { result ≡ cond (leb 80 key && leb key 89) (key + 32) 0 }
+{
+    if key >= 80 && key <= 89 { key + 32 } else { 0 }
+}
+
+/// SS3 suffix for F1 through F4 or zero.
+#[total]
+pub fn function_suffix(key: u16) -> u16
+    ensures function_suffix { result ≡ cond (leb 121 key && leb key 124) (key - 41) 0 }
+{
+    if key >= 121 && key <= 124 { key - 41 } else { 0 }
+}
+
+/// Unmodified Backspace, Enter, or Tab byte.
+#[total]
+pub fn simple_key(code: u16) -> u16
+    ensures simple_key { result ≡ (cond (eqb code 53) 127 (cond (eqb code 58) 13 (cond (eqb code 64) 9 0))) }
+{
+    if code == 53 { 127 }
+    else if code == 58 { 13 }
+    else if code == 64 { 9 }
+    else { 0 }
+}
+
+/// Control combinations that encode NUL.
+#[total]
+pub fn control_null(code: u16) -> bool
+    ensures control_null { result ≡ (eqb code 32 || eqb code 50 || eqb code 64) }
+{
+    code == 32 || code == 50 || code == 64
+}
+
+/// Control combinations that encode DEL.
+#[total]
+pub fn control_delete(code: u16) -> bool
+    ensures control_delete { result ≡ (eqb code 56 || eqb code 63) }
+{
+    code == 56 || code == 63
+}
+
+/// Lowercase control letters excluding Tab and Enter aliases.
+#[total]
+pub fn control_letter(code: u16) -> bool
+    ensures control_letter { result ≡ true ↔ 97 ≤ code × code ≤ 122 × (code < 105 ⊎ 105 < code) × (code < 109 ⊎ 109 < code) }
+{
+    code >= 97 && code <= 122 && code != 105 && code != 109
+}
+
+/// Kitty keypad operator or zero.
+#[total]
+pub fn kitty_operator(code: u16) -> u16
+    ensures kitty_operator { result ≡ (cond (eqb code 95) 57409 (cond (eqb code 96) 57410 (cond (eqb code 104) 57411 (cond (eqb code 107) 57412 (cond (eqb code 90) 57413 (cond (eqb code 97) 57414 (cond (eqb code 98) 57415 (cond (eqb code 108) 57416 0)))))))) }
+{
+    if code == 95 { 57409 }
+    else if code == 96 { 57410 }
+    else if code == 104 { 57411 }
+    else if code == 107 { 57412 }
+    else if code == 90 { 57413 }
+    else if code == 97 { 57414 }
+    else if code == 98 { 57415 }
+    else if code == 108 { 57416 }
+    else { 0 }
+}
+
+/// Kitty left and right modifier numbers or zero.
+#[total]
+pub fn kitty_modifier(code: u16) -> u16
+    ensures kitty_modifier { result ≡ (cond (eqb code 61) 57441 (cond (eqb code 62) 57447 (cond (eqb code 56) 57442 (cond (eqb code 57) 57448 (cond (eqb code 51) 57443 (cond (eqb code 52) 57449 (cond (eqb code 59) 57444 (cond (eqb code 60) 57450 0)))))))) }
+{
+    if code == 61 { 57441 }
+    else if code == 62 { 57447 }
+    else if code == 56 { 57442 }
+    else if code == 57 { 57448 }
+    else if code == 51 { 57443 }
+    else if code == 52 { 57449 }
+    else if code == 59 { 57444 }
+    else if code == 60 { 57450 }
+    else { 0 }
+}
+
+/// Mouse protocols with distinct release suffixes.
+#[total]
+pub fn mouse_sgr(code: u16) -> bool
+    ensures mouse_sgr { result ≡ (eqb code 1006 || eqb code 1016) }
+{
+    code == 1006 || code == 1016
+}
+
+/// Buttons available in X10 tracking.
+#[total]
+pub fn x10_button(button: u16) -> bool
+    ensures x10_button { result ≡ true ↔ 0 < button × button < 4 }
+{
+    button >= 1 && button <= 3
+}
+
+/// Nonzero cell size for pointer division.
+#[total]
+pub fn pixel_divisor(pixels: u32) -> u32
+    ensures pixel_divisor { result ≡ max pixels 1 }
+{
+    if pixels == 0 { 1 } else { pixels }
+}
+
+/// Unbracketed line breaks requiring paste confirmation.
+#[total]
+pub fn paste_newline(code: u16) -> bool
+    ensures paste_newline { result ≡ (eqb code 10 || eqb code 13) }
+{
+    code == 10 || code == 13
+}
+
+/// Edit commands that preserve the screen for an explicit zero.
+#[total]
+pub fn zero_edit(code: u16) -> bool
+    ensures zero_edit { result ≡ (eqb code 80 || eqb code 76 || eqb code 77 || eqb code 83 || eqb code 84) }
+{
+    code == 80 || code == 76 || code == 77 || code == 83 || code == 84
+}
+
+/// OSC 52 selector length including an empty default.
+#[total]
+pub fn clipboard_selector(length: u64) -> bool
+    ensures clipboard_selector { result ≡ true ↔ length < 2 }
+{
+    length <= 1
+}
+
+/// OSC 5522 packet space after the prefix.
+#[total]
+pub fn clipboard_packet(length: u64) -> bool
+    ensures clipboard_packet { result ≡ true ↔ length + 5 ≤ 4096 }
+{
+    length <= 4091
+}
+
+/// Nonempty MIME type length.
+#[total]
+pub fn mime_length(length: u64) -> bool
+    ensures mime_length { result ≡ true ↔ 0 < length × length ≤ 256 }
+{
+    length > 0 && length <= 256
+}
+
+/// Clipboard grant length.
+#[total]
+pub fn grant_length(length: u64) -> bool
+    ensures grant_length { result ≡ true ↔ 0 < length × length ≤ 128 }
+{
+    length > 0 && length <= 128
+}
+
+/// Room for another clipboard entry or alias.
+#[total]
+pub fn clipboard_slot(used: u64) -> bool
+    ensures clipboard_slot { result ≡ true ↔ used + 1 ≤ 64 }
+{
+    used < 64
+}
+
+/// Bound the decoded clipboard budget to 64 MiB.
+#[total]
+pub fn clipboard_limit(requested: u64) -> u64
+    ensures clipboard_limit { result ≡ min requested 67108864 }
+{
+    if requested < 67108864 { requested } else { 67108864 }
+}
+
+/// Clipboard listing space including two separator bytes.
+#[total]
+pub fn listing_space(used: u64, length: u64) -> bool
+    ensures listing_space { result ≡ true ↔ used + length + 2 ≤ 4096 }
+{
+    used <= 4094 && length <= 4094 - used
+}
+
+#[total]
+pub fn application_pad(enabled: bool, numeric: bool) -> bool
+    ensures numeric { numeric ≡ true → result ≡ false }
+    ensures mode { numeric ≡ false → result ≡ enabled }
+{
+    enabled && !numeric
+}
+
+#[total]
+pub fn repeated_motion(motion: bool, format: u16, same: bool) -> bool
+    ensures pixel { format ≡ 1016 → result ≡ false }
+    ensures other { (format < 1016 ⊎ 1016 < format) → result ≡ (motion && same) }
+{
+    motion && format != 1016 && same
+}
+
+#[total]
+pub fn edit_parameters(separators: u64, trailing: bool) -> bool
+    ensures fields { result ≡ leb separators (cond trailing 1 0) }
+{
+    separators == 0 || (separators == 1 && trailing)
+}
+
+#[total]
+pub fn paste_line(byte: u16, bracketed: bool) -> u16
+    ensures literal { bracketed ≡ true → result ≡ byte }
+    ensures normalized { bracketed ≡ false → result ≡ cond (eqb byte 10) 13 byte }
+{
+    if byte == 10 && !bracketed { 13 } else { byte }
+}
+
+#[total]
+pub fn kitty_text(requested: bool, release: bool, modified: bool) -> bool
+    ensures omitted { (release ≡ true ⊎ modified ≡ true) → result ≡ false }
+    ensures requested { release ≡ false → modified ≡ false → result ≡ requested }
+{
+    requested && !release && !modified
+}
+
+#[test]
+fn application_key_sequences() {
+    assert!(keypad_suffix(80) == 112 && keypad_suffix(89) == 121 && keypad_suffix(90) == 0);
+    assert!(function_suffix(120) == 0 && function_suffix(124) == 83);
+    assert!(application_pad(true, false) && !application_pad(true, true));
+    assert!(simple_key(53) == 127 && simple_key(58) == 13 && simple_key(64) == 9);
+}
+
+#[test]
+fn control_combinations() {
+    assert!(control_null(64) && !control_null(65));
+    assert!(control_delete(63) && !control_delete(64));
+    assert!(control_letter(97) && !control_letter(105) && !control_letter(109));
+}
+
+#[test]
+fn kitty_operator_and_modifier_keys() {
+    assert!(kitty_operator(95) == 57409 && kitty_operator(108) == 57416);
+    assert!(kitty_modifier(52) == 57449 && kitty_modifier(62) == 57447);
+    assert!(kitty_text(true, false, false) && !kitty_text(true, true, false));
+}
+
+#[test]
+fn mouse_modes_and_repeat_filter() {
+    assert!(mouse_sgr(1006) && mouse_sgr(1016) && !mouse_sgr(1005));
+    assert!(x10_button(3) && !x10_button(4));
+    assert!(pixel_divisor(0) == 1 && pixel_divisor(8) == 8);
+    assert!(repeated_motion(true, 1006, true) && !repeated_motion(true, 1016, true));
+}
+
+#[test]
+fn paste_and_edit_fields() {
+    assert!(paste_newline(10) && paste_newline(13) && !paste_newline(11));
+    assert!(paste_line(10, false) == 13 && paste_line(10, true) == 10);
+    assert!(zero_edit(80) && !zero_edit(88));
+    assert!(edit_parameters(1, true) && !edit_parameters(1, false));
+}
+
+#[test]
+fn clipboard_envelope_limits() {
+    assert!(clipboard_selector(0) && !clipboard_selector(2));
+    assert!(clipboard_packet(4091) && !clipboard_packet(4092));
+    assert!(mime_length(256) && !mime_length(0));
+    assert!(grant_length(128) && !grant_length(129));
+    assert!(clipboard_slot(63) && !clipboard_slot(64));
+    assert!(clipboard_limit(67108865) == 67108864);
+    assert!(listing_space(4000, 94) && !listing_space(4000, 95));
+}
