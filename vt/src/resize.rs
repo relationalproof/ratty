@@ -532,6 +532,7 @@ impl Terminal {
 
     /// Reject invalid dimensions or insufficient event capacity without changing
     /// state. A host can drain events and retry after queue pressure.
+    #[inline]
     pub fn resize_with_pixels(&mut self, cols: u16, rows: u16, width: u32, height: u32) -> bool {
         let mut sync = false;
         let mut report = false;
@@ -584,6 +585,7 @@ impl Terminal {
         self.cursor.pending = false;
     }
 
+    #[inline]
     fn reshape(&mut self, cols: u16, rows: u16, budget: super::HistoryBudget) {
         if (cols, rows) != (self.cols, self.rows) {
             // Reflow can move primary rows even when the alternate screen is active.

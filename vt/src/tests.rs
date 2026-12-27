@@ -3772,3 +3772,23 @@ fn alternate_exit_keeps_the_live_autowrap_mode() {
         }
     }
 }
+
+#[test]
+fn repeated_height_changes_keep_mode_reports_and_full_history_stable() {
+    let mut t = Terminal::with_history_pages(12, 26, 100, 7).unwrap();
+    for row in 0..200 {
+        t.feed(format!("line {row}\r\n").as_bytes());
+    }
+    let mut explicit = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    for _ in 0..20 {
+        for height in [16, 40, 26] {
+            for terminal in [&mut t, &mut explicit] {
+                terminal.feed(b"\x1b[?2026;2048h");
+            }
+            assert!(t.resize(12, height));
+            assert!(explicit.resize_with_pixels(12, height, 0, 0));
+            assert_eq!(t.take_events(), explicit.take_events());
+            assert_eq!(t.snapshot().unwrap(), explicit.snapshot().unwrap());
+        }
+    }
+}
