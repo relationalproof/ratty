@@ -101,6 +101,12 @@ def cases():
     yield from persistence_cases()
     yield from viewport_cases()
     yield from interaction_cases()
+    yield from paste_restore_cases()
+    yield from cursor_report_cases()
+    yield from nested_checkpoint_cases()
+    yield from height_transfer_cases()
+    yield from keyboard_negotiation_cases()
+    yield from palette_redraw_cases()
     yield from negotiation_restore_cases()
     yield from retained_history_cases()
     yield from placement_edge_cases()
@@ -779,6 +785,80 @@ def negotiation_restore_cases():
             yield "Session persistence", f"mode-restore-{mode}-{flag}", [
                 (12, 4), f"\x1b[?{mode}{flag}".encode(), query, Host(b"V"), query,
                 f"\x1b[?{mode}{other}".encode(), Host(b"V"), query, b"a\x1b[6n"]
+
+
+def palette_redraw_cases():
+    for base in (30, 40, 90):
+        for code in range(base, base + 8):
+            pen = f"\x1b[{code}m".encode()
+            for name, body, erase in [
+                ("full", b"abcdefgh", b"\x1b[2K"),
+                ("prefix", b"abc\x1b[2G", b"\x1b[1K"),
+                ("tail", "a界bc\r".encode(), b"\x1b[2C\x1b[K"),
+                ("wrap", b"123456789", b"\x1b[1A\x1b[2K"),
+            ]:
+                yield "Grid, cursor, editing, and SGR", f"palette-{code}-{name}", [
+                    (8, 3), b"\x1b[1;4:3;48;5;12m", pen, body, erase, b"X\x1b[0mY\x1b[6n"]
+
+
+def keyboard_negotiation_cases():
+    # Keypad endpoints, extended function keys, left and right modifiers,
+    # and layout-dependent control combinations.
+    for code in (6, 15, 20, 45, 51, 52, 56, 57, 59, 60, 61, 62, 80, 89, 133, 145):
+        for flags, mods in [(1, 2), (3, 1), (5, 4), (9, 8), (17, 0), (31, 15)]:
+            events = [Host(key(code, mods, action=action)) for action in (1, 2, 0)]
+            yield "Kitty keyboard", f"negotiate-key-{code}-{flags}", [
+                events[0], f"\x1b[>{flags}u".encode(), *events, b"\x1b[<u", events[0]]
+
+
+def height_transfer_cases():
+    for name, line in [
+        ("empty", b""), ("hard", b"0123456789abcdef"), ("soft", b"one two three four"),
+        ("wide", "0123456789abcd界".encode()), ("cluster", "e\u0301界".encode()),
+        ("indexed", b"\x1b[42mgreen\x1b[0m"), ("rgb", b"\x1b[38;2;1;2;3mRGB\x1b[0m"),
+        ("link", b"\x1b]8;;https://example.org\aurl\x1b]8;;\a"),
+    ]:
+        for height in (1, 8, 15, 16, 17, 63, 64, 65):
+            yield "Resize and history", f"transfer-{name}-{height}", [
+                (16, 26), (line + b"\r\n") * 90 + b"last", (16, height),
+                b"!\x1b[6n", (16, 40), (16, 26), b"\r\nagain"]
+
+
+def nested_checkpoint_cases():
+    for name, prefix, suffix in [
+        ("color", b"\x1b[38;2;1;", b"2;3mX"), ("link", b"\x1b]8;;https://", b"example.org\aL\x1b]8;;\a"),
+        ("wide", b"\xe7", b"\x95\x8c"), ("status", b"\x1b[?", b"6n"),
+        ("underline", b"\x1b[4:", b"3mU"), ("title", b"\x1b]2;ti", b"tle\x1b\\"),
+        ("capability", b"\x1bP+q54", b"63\x1b\\"), ("keyboard", b"\x1b[>3", b"1u\x1b[?u"),
+    ]:
+        for context, setup in [
+            ("saved", b"ab\x1b7"), ("alternate", b"main\x1b[?1049halt"),
+            ("history", b"row\r\n" * 16), ("margins", b"\x1b[2;4r\x1b[?6h"),
+            ("style", b"\x1b[3;4;31mred"), ("insert", b"word\r\x1b[4h"),
+            ("nowrap", b"\x1b[?7l12345678"), ("tabs", b"\x1b[3g\x1b[3G\x1bH\r"),
+        ]:
+            yield "Session persistence", f"nested-{context}-{name}", [
+                (8, 4), setup, prefix, Host(b"V"), suffix, Host(b"V"), b"\tZ\x1b[6n"]
+
+
+def cursor_report_cases():
+    for direction in ("A", "B", "C", "D", "E", "F", "G", "d"):
+        for distance in (0, 1, 4, 99):
+            move = f"\x1b[{distance}{direction}".encode()
+            yield "Device and mode reports", f"cursor-report-{direction}-{distance}", [
+                (12, 6), b"\x1b[2;5r\x1b[?6h\x1b[3;5H", move, b"\x1b[6n\x1b[?6n",
+                b"\x1b[?6l\x1b[3;5H", move, b"\x1b[6n"]
+
+
+def paste_restore_cases():
+    for name, data in [("crlf", b"a\r\nb"), ("escape", b"\x1b[0m"), ("wide", "界".encode()),
+                       ("nul", b"a\0b"), ("lf", b"a\n"), ("tab", b"\t"), ("empty", b""),
+                       ("nested", b"\x1b[200~X\x1b[201~")]:
+        for focus in (0, 1):
+            for bracket in (0, 1):
+                modes = b"\x1b[?1004" + (b"h" if focus else b"l") + b"\x1b[?2004" + (b"h" if bracket else b"l")
+                yield "Session persistence", f"paste-restore-{name}-{focus}-{bracket}", [
+                    modes, Host(b"F\0"), Host(b"P" + data), Host(b"V"), Host(b"F\1"), Host(b"P" + data)]
 
 
 def observe(engine, step):

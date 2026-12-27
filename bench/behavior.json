@@ -13,9 +13,9 @@
     "Sixel": "bench/test_sixel.py"
   },
   "feature_count": 21,
-  "traces": 640,
-  "checkpoints": 10554,
-  "matched": 637,
+  "traces": 1024,
+  "checkpoints": 18234,
+  "matched": 1021,
   "features": {
     "Legacy keyboard": [
       {
@@ -231,6 +231,582 @@
         "steps": 4,
         "matched": true,
         "sha256": "e8b561caa74350fc1af01561842085fc7f55ffc2563378f0eaf37deb21af1419"
+      },
+      {
+        "name": "negotiate-key-6-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "d8ef1fff53f52dc808a068619144e8e40fd1b13f5c44fcd24877b1fe39560b2c"
+      },
+      {
+        "name": "negotiate-key-6-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-6-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-6-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-6-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-6-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-15-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "3eda95d9b259dc5f3198c475949c64f100763b5e05dd1c258dc205864962e8b0"
+      },
+      {
+        "name": "negotiate-key-15-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-15-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-15-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-15-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-15-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-20-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "123cad93bbfe09f09420defd58bc3f7d5b66bbcd3bed19e477cd9be09833a178"
+      },
+      {
+        "name": "negotiate-key-20-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-20-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-20-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-20-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-20-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-45-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "2e28b56505833b30fca76966d5933436959d31251e1f8306b2745daf339a52ed"
+      },
+      {
+        "name": "negotiate-key-45-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-45-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-45-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-45-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-45-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-51-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-51-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-51-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-51-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "d5556c1396330cdb6a6d20f3111b965eef7891eb018a366595ea3199538481b5"
+      },
+      {
+        "name": "negotiate-key-51-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-51-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "2e18318b6c384110b3ec03c06e913aa97defd416dc690404a8cd818b47a3977c"
+      },
+      {
+        "name": "negotiate-key-52-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-52-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-52-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-52-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "012e4e661ac835019732bc50402afd8f06d7624a11a77f72ed5580cc950afa8b"
+      },
+      {
+        "name": "negotiate-key-52-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-52-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "04f3a5c78504fa42dd01e9d4b79f5eac5925f4e00991d505e29922ebb7c741cc"
+      },
+      {
+        "name": "negotiate-key-56-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-56-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-56-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-56-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c9400e821f0d2dc6631a229dfcbaedd3fad61495075f17683bb37ff9935f0397"
+      },
+      {
+        "name": "negotiate-key-56-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-56-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "4f6f5867537778ab4539a93da4aec9bfb83eb7269ef6930812467644fd1c5ae9"
+      },
+      {
+        "name": "negotiate-key-57-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-57-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-57-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-57-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "85ac0c249e5c5e0ce6271ff5d4b7408846a6788b0f9be20d859e65b9a39499fe"
+      },
+      {
+        "name": "negotiate-key-57-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-57-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "7d3578a335710eedfdb7dbbb4d07b65ea3865b4a802ba37c30ac67d4f6fca481"
+      },
+      {
+        "name": "negotiate-key-59-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-59-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-59-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-59-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "1fb5d663acdc3a00aa91db1470e95ebb9e79822be09ba8ff7b74c781ac8b2af2"
+      },
+      {
+        "name": "negotiate-key-59-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-59-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "16f0eebd6f31e258fb9e8504358948318131a7039d6d9394eed574452ad37402"
+      },
+      {
+        "name": "negotiate-key-60-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-60-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-60-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-60-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "73ae4a3a7c2a5fb1c783e5e9dca14a1d56920dc8bfe9f1adfa37b387f3847885"
+      },
+      {
+        "name": "negotiate-key-60-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-60-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "749a475bc235dc4d357d155a5e2d5687cf79a7b26d04e3d4630d5d508ef35bae"
+      },
+      {
+        "name": "negotiate-key-61-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-61-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-61-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-61-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "9a7b34907d64576b80010a2d7591c584c0f2d32ab410195b334b527cf896dd91"
+      },
+      {
+        "name": "negotiate-key-61-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-61-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "52bc6387b85e0ee82e972d13942619493fc22fce2b257e87fd2c47f3b1b43c87"
+      },
+      {
+        "name": "negotiate-key-62-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-62-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-62-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-62-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "beacac47e1620da23a229f83e0dd0bf0bdfef9543e25beb6e3b8cae337d0b0b7"
+      },
+      {
+        "name": "negotiate-key-62-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c959b605b71bb0b7e4114ace001a9c367cd6b9aac653d8af373f03719ea4f3c3"
+      },
+      {
+        "name": "negotiate-key-62-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "86fd5931907c6890767dce433a07a48e0131a44e230a97c8ef53c371c61c11d7"
+      },
+      {
+        "name": "negotiate-key-80-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "221f6e431e41b068b0d01dc348748d8bda25b810c22cb43a8708715f3773a273"
+      },
+      {
+        "name": "negotiate-key-80-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c65f40a1e3b293595eacaecf797ffa09ee99ac9bf6b762eefea2f9b56baa0907"
+      },
+      {
+        "name": "negotiate-key-80-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "2cc457ee20e8828b6a5bfc7a7615d2d9a8b0bcafb01f38823c69a692d750d5c4"
+      },
+      {
+        "name": "negotiate-key-80-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "978cbb033e69fb3a0d9eb2d48a1edd4ea9ea9080d0153ae133aaef086d2291d5"
+      },
+      {
+        "name": "negotiate-key-80-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "2e15c546385c76c48f7355493c9db8c89ed0bbec7f581453f55e3e9e52c3f08e"
+      },
+      {
+        "name": "negotiate-key-80-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "71d14b3c81e56587c3c5755ab6336ad26a23e59f734ebde016e7a6770c3cdaa5"
+      },
+      {
+        "name": "negotiate-key-89-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "1b9fc0715587f5c6c6979b2133644b310a8c38bb6ab84fa18a7cdd22cf9a15b7"
+      },
+      {
+        "name": "negotiate-key-89-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "dd47319260de0af42fddeac8a26e44d0cb9f21b02e7867a403720f29c309a760"
+      },
+      {
+        "name": "negotiate-key-89-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "a2842ca460ae5f5f136a6cb91be4f06944dba051c8af4e216abb43b7aafdc654"
+      },
+      {
+        "name": "negotiate-key-89-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "7a7a0e9188c0aa8ff73c90db6e0bec14d5c52fd67a68fb95d3aa9f5fb956fcf1"
+      },
+      {
+        "name": "negotiate-key-89-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "aa481b741303d03709a43ce62dbbddf0fa9fee9d8386277bafec5674bfdc0c4f"
+      },
+      {
+        "name": "negotiate-key-89-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "df9992b084f93df66e0c543988d79c8f3f891095a49b9d7541e33070f70ed5d3"
+      },
+      {
+        "name": "negotiate-key-133-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "eedcd84191111f3f2bed6a2e4538d812f67e95bf61205445602612a102c223b1"
+      },
+      {
+        "name": "negotiate-key-133-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "63b33b7e7cfb62462707c19b796fbd2c5a90443fc7ea535ffdff7719af11eee8"
+      },
+      {
+        "name": "negotiate-key-133-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "f1ac9abca821fe81033af74bf3e7101edfaca28d1cf7c369204c68770dbf1113"
+      },
+      {
+        "name": "negotiate-key-133-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c63262729adce2b464c120848ea511f03f5a768073869646393d60a64551a93a"
+      },
+      {
+        "name": "negotiate-key-133-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "ed6e2930d319bee987f65964072af2da7800dfd29648786e840a7c16712632f0"
+      },
+      {
+        "name": "negotiate-key-133-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "f2065c8ebe6651584564198d272729fd1a82d2928b29d3c51d9224b98b89d75a"
+      },
+      {
+        "name": "negotiate-key-145-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "7333e8ff6c65af5b9c5cf5ee4cb7b47f37b4eb1a3430acc03bffe4ecab7451cc"
+      },
+      {
+        "name": "negotiate-key-145-3",
+        "steps": 7,
+        "matched": true,
+        "sha256": "2d60b5402ff5f18f74daa31382a258385d3741308127a88277385202f35cf33d"
+      },
+      {
+        "name": "negotiate-key-145-5",
+        "steps": 7,
+        "matched": true,
+        "sha256": "b5670f8c86a8f18b5a0f351271a3174e846e8af570f9ba8d0eabfca4232fcbdb"
+      },
+      {
+        "name": "negotiate-key-145-9",
+        "steps": 7,
+        "matched": true,
+        "sha256": "fd5882739814e6cfba684d97c52eefdd18a3a8d83d070586ebba2b8c64125f51"
+      },
+      {
+        "name": "negotiate-key-145-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "2b23736af5425d5fe18191c6adf0c05c26019b989624e537fb3da8dc9db67cd2"
+      },
+      {
+        "name": "negotiate-key-145-31",
+        "steps": 7,
+        "matched": true,
+        "sha256": "e21a541ab9debc40b9ebf0de2f2dc2f872a4700b1aadcc9f31af1276abd2288f"
       },
       {
         "name": "input-cycle-tab",
@@ -1293,6 +1869,582 @@
         "sha256": "08c8f67f45a167f097c263791a5616e251e2659b4d525a3b4dfce74f5680b094"
       },
       {
+        "name": "palette-30-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "e87799da6ddb9fb66b082016779a72eb1b5ff4206dad7197eb1a8c578d176bd4"
+      },
+      {
+        "name": "palette-30-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "be59b4122de8ba0d3768b62bceb35dfa415d867ec131352c7a683c084d145fa1"
+      },
+      {
+        "name": "palette-30-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "429a6f6ae355c78b3c0312e8951051e7e7464c0d298c245870fcd882c91d323e"
+      },
+      {
+        "name": "palette-30-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "490ff2a9dc3963964d3e757dc366678f10bd0ac68ac7baf6b006eeaa4b0368dd"
+      },
+      {
+        "name": "palette-31-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "19b08a9b1fec3f8f049ab4d3ca6af35b85ed7172a9e00036105855907f0fd443"
+      },
+      {
+        "name": "palette-31-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "b305254e3a911ba65183e644d1b7ddf5c73442dd334a2995fefdb543ad157706"
+      },
+      {
+        "name": "palette-31-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "4adbcb1e7330268ff4cc56d82a7ed3d969abc52eab542f4fbfacf9f9e7be7ed4"
+      },
+      {
+        "name": "palette-31-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "b64768897d4469582d2c9e78093c4483bdc8b85335d7e0ed00568347fa3cfe9a"
+      },
+      {
+        "name": "palette-32-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "6e68f0eb88cc8d33776d92f0a1df08617cda26b61dca62d357cab327a25a445d"
+      },
+      {
+        "name": "palette-32-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "b5264fdfb052d40a815ac91bec20daecdf48b0ff85903b796679950539d9ad4f"
+      },
+      {
+        "name": "palette-32-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "199242941e6409621bbe1f1092647dc9dc3afe673c5134a542fae0616ec50742"
+      },
+      {
+        "name": "palette-32-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "dcbfcdfb9ee51d109f159569a16c049867452c0a488d9796b79ed16512c15cb4"
+      },
+      {
+        "name": "palette-33-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "67d171584c439ac9d021a5221ce67b21fa32fdbb5673f962b6f1bea07b24d108"
+      },
+      {
+        "name": "palette-33-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "20d7aed44e88f40a06fc43a2f6d060d452246980c2acba7862f45cacae430635"
+      },
+      {
+        "name": "palette-33-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "4fd6a772234ca3538ea857b4bdacaa74248e30494d200d46c99659b6a49aa6ba"
+      },
+      {
+        "name": "palette-33-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "893ac87b02e3a6b64d1625e7b0aa9db03d60670c50fa8c8445977cfc081959a5"
+      },
+      {
+        "name": "palette-34-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "e537a34ccf9298894725ef69225e18889135dcc5a57b7460c7cbffa671610560"
+      },
+      {
+        "name": "palette-34-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "f19c7a905e5ad7690f4d28cee18ee56f857a62a470cc65d451510bf96b213142"
+      },
+      {
+        "name": "palette-34-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "f02b625ae3cbfd4b1595c8d115358ab919bf1af8dabf06df322eba9e182c7666"
+      },
+      {
+        "name": "palette-34-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "866b2eaee61f303b3705372dbb9a77c54fd5e9c62e30f6aad4c28e10da84a4b2"
+      },
+      {
+        "name": "palette-35-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "c096e23d53194d033e51090ee51f015c779121337d9c923240c9a0e5167f110f"
+      },
+      {
+        "name": "palette-35-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "719d83bec98d534e43e95d8ca288bd154c4d691d02d5a25a6709f533efb36027"
+      },
+      {
+        "name": "palette-35-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "63350916b37a9261909065bf1ee47069c1c1c1d3baf06751169755459d01a24a"
+      },
+      {
+        "name": "palette-35-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "3f51a2f757f20b8fbc14f7e6046109de37ab19f58d897e5f91a6cde89329838e"
+      },
+      {
+        "name": "palette-36-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "d8d6787de3ef8234597cabd5be3e40260973ba8eef3d446ca507153e852355e3"
+      },
+      {
+        "name": "palette-36-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "7b44e9b4a76d30013aee296b223740bfeae4365dafe14e7a259392ab30cd4e57"
+      },
+      {
+        "name": "palette-36-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "73cd403ecb64e3b197bfab1e63c449e53c9571511ad204c7fc8f3c3dc9fff784"
+      },
+      {
+        "name": "palette-36-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "f822c9fcb2a7a98ff1f54fd7fa50bdac4f07d4e73d45943de3f97914fbb81841"
+      },
+      {
+        "name": "palette-37-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "f5cc63b5a6b8b12780d007c44db8151bf901d96e4d9b6d7d92361f0df2de351c"
+      },
+      {
+        "name": "palette-37-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "ea4d4ec007327cff1440262fe6ce1cb4e3093d05e72587fed40ceec48f7b5886"
+      },
+      {
+        "name": "palette-37-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "6a9eb6c0d8e61381e1e93891162ff5ecfbb08dbba74c8a7656084abb2ed3ca06"
+      },
+      {
+        "name": "palette-37-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "f657529ff662c6c00a7bbb2a063c7963043bd0cb37dcaa39b7eb8529f8d79b4f"
+      },
+      {
+        "name": "palette-40-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "a8d0a7836676f40b4763feaf2d836a146f0fe634eb0078544a694e6dcd4e0928"
+      },
+      {
+        "name": "palette-40-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "ed49f553888209c9008a0ad5d55542a318cd802f2bcf3f32cbe9b5bc2dbe7ffc"
+      },
+      {
+        "name": "palette-40-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "316b295b5160ca3f4ad760f4aa6b38f5a6d976490fcc79a18c725b529fdae504"
+      },
+      {
+        "name": "palette-40-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "9268d78496a779f200cdb5e407981d10bdffb0a687179f971046cafb98d6e9ae"
+      },
+      {
+        "name": "palette-41-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "f3ff0a5fab222790b011d1ef006a7e7e6a40d59c94415e556c64a0ea6ca5907e"
+      },
+      {
+        "name": "palette-41-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "68686b864546ed21d2082d656f83e078472a6755877e0c510e8f481b3bc681cc"
+      },
+      {
+        "name": "palette-41-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "5adebc05f24d6ce1dc52240e2c4cbe25519020d983fe2ed097c0d4540254f947"
+      },
+      {
+        "name": "palette-41-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "8070d3e280d3ca0a8b301b5048962e12559c37d20934b1042704ec75b66f775e"
+      },
+      {
+        "name": "palette-42-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "915b8228ac88b5ad734a979ece9081064853f1adf71f750123aa0267d1b24a7e"
+      },
+      {
+        "name": "palette-42-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "e7351a533715035415b2fa685bcabe3ddec179c0ce54cba567eca7f0c6b91a54"
+      },
+      {
+        "name": "palette-42-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "905d107315eaf7d83126a037a7f8f012db8741cd126f86932e9a1656fc76cd5d"
+      },
+      {
+        "name": "palette-42-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "725fd5daf819e7c30de431ff81e62aca49a8d1e894ce514c96df4a191964df81"
+      },
+      {
+        "name": "palette-43-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "c00c7a543cd629c09c55abe32bc715af9f1fd69b51897455674318770ff6e0f3"
+      },
+      {
+        "name": "palette-43-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "a3976c9f1b15ef39a541d3d08e12fe4964aa8d784cff7da19f4e13d5948d2db1"
+      },
+      {
+        "name": "palette-43-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "cd91a62f6e6ccf6e272ecb5197e5688594ec006452109c57f3de869cc445bb2e"
+      },
+      {
+        "name": "palette-43-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "5b5971f7b51ed2b4b68057b6a64f1a45576508ab0abb8d035e6a84f042c6ce93"
+      },
+      {
+        "name": "palette-44-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "6f8dd2a270f6dbb48173c4a833b11fbef84e03964b78d5dbc75d77778c5877d0"
+      },
+      {
+        "name": "palette-44-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "1fa674cb731e0341f7014e7fc15da1f98ffd33bbf56e57bd998877d0afe90775"
+      },
+      {
+        "name": "palette-44-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "430ce94315a8e7fb3cff98e97e8b6400d11e1aa20d8b12a3b344e6d7df50681e"
+      },
+      {
+        "name": "palette-44-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "6d2b6dac9241cf855ed3649088970b8f7f2fef2f87f2e670f523b9147b52d637"
+      },
+      {
+        "name": "palette-45-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "359a66644d40e9b128797c9aa9f38b609849fcace480fb17528865f774b96c81"
+      },
+      {
+        "name": "palette-45-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "c5e2f3b96426009772e91237bdf3154c4fadbc26144e7253a9b5e71f8df9ac81"
+      },
+      {
+        "name": "palette-45-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "83d3a846ca2ac77710aae700313f06e6e5a562f98942017cb4fa5702580f3b38"
+      },
+      {
+        "name": "palette-45-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "f412845ef1872f8993b282e743909982c76d1ce7392af5c71a03c6e8b12b2ecc"
+      },
+      {
+        "name": "palette-46-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "2aeaa664214e21808dc48553f9fa4ef03eece95d6ab223a58373bbd750755f33"
+      },
+      {
+        "name": "palette-46-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "f30a331b657f3d3d6b39cf62e934ba11d9fe6b5a6f4c120c9278a23b4aed0532"
+      },
+      {
+        "name": "palette-46-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "677bb15339d0d925c5a635195eb532231764770a8b634c1923dac359bb572d04"
+      },
+      {
+        "name": "palette-46-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "c7b599714e30af99510a419e3c5ac70fcaec883f7f90cd5edbe6100830c22939"
+      },
+      {
+        "name": "palette-47-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "fccc45c5a7e73c0089af78e6225ede1f96f1439ef080727cc2356dcb14b8ec60"
+      },
+      {
+        "name": "palette-47-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "719bdd80a3d58f829723f7958f8039a1c3738add8d3d1e72d918842bed4f866c"
+      },
+      {
+        "name": "palette-47-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "4e2e0916a054c475c01a23700a3c5c852fa70308f369b04ce18f3cfb8874b9de"
+      },
+      {
+        "name": "palette-47-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "70541828dde7e74c318322be021f8c90afb22fd8e1bd3641708fc08bfb11a591"
+      },
+      {
+        "name": "palette-90-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "be45742ed038b661a46554ee9eb6a47c8d099d77045c533c8a06d7107139486e"
+      },
+      {
+        "name": "palette-90-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "265582de89d448ff883b8258690cb8c6b13471d1cf6cccd6becb9749013d0a39"
+      },
+      {
+        "name": "palette-90-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "e5f2deb3fa9f45566b8afa8e5eea64d10f00ee78b6051f673fdf7d3290a7a095"
+      },
+      {
+        "name": "palette-90-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "0718b46b86a034f38589bce1317e894eceb1d731554801faec55ec010904cfc0"
+      },
+      {
+        "name": "palette-91-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "d584eedfa89ac489e1f7077839b61f15c574d6d908eadd2a30c12dd8daa4ffc2"
+      },
+      {
+        "name": "palette-91-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "c90e9bd0612b8eb005cab76ebd43b01302e0a592be1faccc430a358ec19caf9a"
+      },
+      {
+        "name": "palette-91-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "3b174ca5c8f93dabc7c79c0da7614214fb1d32434713b2b995f8cd82e9508f68"
+      },
+      {
+        "name": "palette-91-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "aa5387720989e5a8488eeb8107d9449b4301ee862a64b597717f1ebe71499465"
+      },
+      {
+        "name": "palette-92-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "232be702ee35108e38f7c4cb91be959aa9ff34f5519579b0a2ff988dfb212e04"
+      },
+      {
+        "name": "palette-92-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "afde7159c5cfe61f8f4fbc87117e63cb4b57c0db3f6929072b1e9b0c0677373c"
+      },
+      {
+        "name": "palette-92-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "55dcdffa4c137addfacba472797e21968fe3a0ea6031fa7c905a7342e0e4a621"
+      },
+      {
+        "name": "palette-92-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "c44f3a4495cc5f1b242fadd6eefd6345ea3ff13d9618f8dcaf69d5ab3de06a94"
+      },
+      {
+        "name": "palette-93-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "4e496ec8b101b60c741205556f2d3bed5dbbbaa7611bf2671c2bb78f76e0a3a0"
+      },
+      {
+        "name": "palette-93-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "d166cd5de0aaf2e2aa5c775c7d8e7aa909c473c51f4cdcbad0725933689d085a"
+      },
+      {
+        "name": "palette-93-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "84ccd7ab5eec4979a188c65bd5323708e8f707bf1d1a188f4337b37b844755b0"
+      },
+      {
+        "name": "palette-93-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "28053319bd126c38e46e732abafbcd2787cc4db95e2cc3f27ac4722ae92c1538"
+      },
+      {
+        "name": "palette-94-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "2cdfaea50c875cbf3627bdfd3519ed68260394853e49eea8fdd2b7fbb555d15c"
+      },
+      {
+        "name": "palette-94-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "073aebb3efaa57879ddec78dbdd1ab5f7290351887fb50b4e7d3c7fc7cee1c0b"
+      },
+      {
+        "name": "palette-94-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "2a2405632cee93d28bbe5923bd0c8349ec63d4bdceafb0a49d8c018af7234801"
+      },
+      {
+        "name": "palette-94-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "1b676a9c24a40dbe3f5e56ac3808565cfa45cae6a9d82b39812bd4fdb7995ac8"
+      },
+      {
+        "name": "palette-95-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "a32f94b1206b0dd70d55c81847074f647c8cd5549a06c86a4b5ee98be2ef8d9c"
+      },
+      {
+        "name": "palette-95-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "d17f27e8573344071eda4ccfee984589b89d33643f7037c8fd26551365f829d4"
+      },
+      {
+        "name": "palette-95-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "81113cdaf993717ce8726b9b571c190fc3372415b469f29d937c09088659db0f"
+      },
+      {
+        "name": "palette-95-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "6ce78425853333a8611fbe171914a02852040933b211c1ef95bf3beab9735eaf"
+      },
+      {
+        "name": "palette-96-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "48760bf1bbb80e4a9d96bda6436a25e22f20684ec9b59ba063c014c7b770a84f"
+      },
+      {
+        "name": "palette-96-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "47a573ce36e336b3bf0644d7a0631cee25bed24a21554948c271a529bca42edb"
+      },
+      {
+        "name": "palette-96-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "dbf6bfab6b24d2b1249643b767f033b6207d0fea3289004db77e9ecd140b8b80"
+      },
+      {
+        "name": "palette-96-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "0c29cd1a384942cc14dcc26c8cf526d60403c49f9a94e57d0036a6ce9b7c4a44"
+      },
+      {
+        "name": "palette-97-full",
+        "steps": 6,
+        "matched": true,
+        "sha256": "c6a0689a2b51f05bfed8e841083ab4f0a9cf29c94e6fdaf89aaf559c27ea027b"
+      },
+      {
+        "name": "palette-97-prefix",
+        "steps": 6,
+        "matched": true,
+        "sha256": "6f4d4fd6dcb717146e27e9191f4569ffe42cc7b8c4acbd802fad5f6de3450af7"
+      },
+      {
+        "name": "palette-97-tail",
+        "steps": 6,
+        "matched": true,
+        "sha256": "f746e78228ad465259ea6e4a2cfb941c2ad8e7c84855d294bef1333d2dd8276a"
+      },
+      {
+        "name": "palette-97-wrap",
+        "steps": 6,
+        "matched": true,
+        "sha256": "924ae62aa4c9db3f7290f2db41a5fac39a2ef923b90819d2ed4f2b70f0b4d948"
+      },
+      {
         "name": "repeat-edge-cjk-punct",
         "steps": 6,
         "matched": true,
@@ -1643,6 +2795,390 @@
         "steps": 4,
         "matched": true,
         "sha256": "b4ecc2703b1c74079add705b50bf8ae3ff359ea905f98aa0f365f8bc8a88b7f4"
+      },
+      {
+        "name": "transfer-empty-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "861883b70b04bcb83897fe5d2a07bac37f6c211cc5808521251ea724c288fe62"
+      },
+      {
+        "name": "transfer-empty-8",
+        "steps": 7,
+        "matched": true,
+        "sha256": "91e545d7f88bc7e487c7ab6bbdb6ddd5196dfb59e18b1822d9ec231d740cccf6"
+      },
+      {
+        "name": "transfer-empty-15",
+        "steps": 7,
+        "matched": true,
+        "sha256": "d30f951de68371ca35372e2e57cd365c64ed6b45dac76558ad2cf021e0173a67"
+      },
+      {
+        "name": "transfer-empty-16",
+        "steps": 7,
+        "matched": true,
+        "sha256": "9286ed1eb7ea46a26cb6b4f5558879991733bea2cd77b0d913df39470e338385"
+      },
+      {
+        "name": "transfer-empty-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "b9366c08f3d0e67bf3f6ebba79160cf125a753b799aff82d21db2e35108b913f"
+      },
+      {
+        "name": "transfer-empty-63",
+        "steps": 7,
+        "matched": true,
+        "sha256": "eb188b067970020329488979612666ef0d48a578fc5f1a4fce1e1afca225317f"
+      },
+      {
+        "name": "transfer-empty-64",
+        "steps": 7,
+        "matched": true,
+        "sha256": "a18c01e6f0f4399fad877abd21ef68b85e61cb7b570855c0ff98693394237f84"
+      },
+      {
+        "name": "transfer-empty-65",
+        "steps": 7,
+        "matched": true,
+        "sha256": "f52fb05dc490f11e19ede6184a35b8b95b8aa7c941f6e400d969b15fbecf45b4"
+      },
+      {
+        "name": "transfer-hard-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "0eb7df0455dfc7cda1b874b5749f23524b48cc15a649e704671513b504d561ff"
+      },
+      {
+        "name": "transfer-hard-8",
+        "steps": 7,
+        "matched": true,
+        "sha256": "9cbe0fc310d650b7741f2b29b1b98b51256c0c52beeb2340be1d6e67fd72752b"
+      },
+      {
+        "name": "transfer-hard-15",
+        "steps": 7,
+        "matched": true,
+        "sha256": "efb6b4450062d785836d7f28488381dc7b4ac67fbf777d9923b1168788dfb21e"
+      },
+      {
+        "name": "transfer-hard-16",
+        "steps": 7,
+        "matched": true,
+        "sha256": "da13230d6531db97d694f0ec2c0c6dac650ffe39dade8ce8c17c06bb8d8f83af"
+      },
+      {
+        "name": "transfer-hard-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "40f32488bcc4f9bae65eec8c5dd8ac2f16b4b07e8dedfcce90c1802f606b304c"
+      },
+      {
+        "name": "transfer-hard-63",
+        "steps": 7,
+        "matched": true,
+        "sha256": "bb04c580a8039b0e473aef07a2d3b42d46e90cb27095a283d20e24e8da5a1af1"
+      },
+      {
+        "name": "transfer-hard-64",
+        "steps": 7,
+        "matched": true,
+        "sha256": "97295614b203336a70b29f7857388cb6fe99386107927fe2b87938f58cb42350"
+      },
+      {
+        "name": "transfer-hard-65",
+        "steps": 7,
+        "matched": true,
+        "sha256": "d36acd5e831b1d2bb51bfaee967a5dd9c63c57d3ffa01d6d24c2a48cd637caac"
+      },
+      {
+        "name": "transfer-soft-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "14b0f137fda93a4588f5693f6e17ee9f56919df486200b871780c5f74c79c7ff"
+      },
+      {
+        "name": "transfer-soft-8",
+        "steps": 7,
+        "matched": true,
+        "sha256": "2e872122e7befc6b75af8f4875bb8def24dec81463eeea30a27900a1712b7f8f"
+      },
+      {
+        "name": "transfer-soft-15",
+        "steps": 7,
+        "matched": true,
+        "sha256": "2ec48ae2393dd45db01041b79ca37af8576cc4c2ee390b5dff4cb1d486da07c8"
+      },
+      {
+        "name": "transfer-soft-16",
+        "steps": 7,
+        "matched": true,
+        "sha256": "bfa48dbc32fed5c8a61d2ea39ffd6a3c9f9dc7775cc415fcfd35e4c933bafc4f"
+      },
+      {
+        "name": "transfer-soft-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "44518b25c6cdf28df72b04bab06aeab5409f4cf48960ab14e67d5f29960efcfa"
+      },
+      {
+        "name": "transfer-soft-63",
+        "steps": 7,
+        "matched": true,
+        "sha256": "3eba02a8c017b9bdb0be06a2ca1d289b713c4025911cab81d89aa53c919ebb09"
+      },
+      {
+        "name": "transfer-soft-64",
+        "steps": 7,
+        "matched": true,
+        "sha256": "43b080f463df3e07281ca39c3d13332c4b0880f076412f69dcb3ddbc36bd066d"
+      },
+      {
+        "name": "transfer-soft-65",
+        "steps": 7,
+        "matched": true,
+        "sha256": "bf0f5be97f216548e40cc89474c78bd0bc6bfbe69dcb96e7aacc511495a06405"
+      },
+      {
+        "name": "transfer-wide-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "dda19670b4545d9cd1b4ec0b0ad3519d79a605a48e7d004f9865085f9b18385b"
+      },
+      {
+        "name": "transfer-wide-8",
+        "steps": 7,
+        "matched": true,
+        "sha256": "3cb17aec1af206fe2a636862bac639e6a51fb34ae98092dfd732ff9072021ee5"
+      },
+      {
+        "name": "transfer-wide-15",
+        "steps": 7,
+        "matched": true,
+        "sha256": "55d4fe353bf937607dd4b70eeafa3bd7eeb1ed6dfe6b21d02f7236a1ddb68a74"
+      },
+      {
+        "name": "transfer-wide-16",
+        "steps": 7,
+        "matched": true,
+        "sha256": "fa2a3606539250b682a437ffe89d9812d10dd1a98e1a0586747e21095d117c38"
+      },
+      {
+        "name": "transfer-wide-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "9c31feb1be4518b63b6457bedc63cbb5d7c957fa65a8dcf339856203715d95c9"
+      },
+      {
+        "name": "transfer-wide-63",
+        "steps": 7,
+        "matched": true,
+        "sha256": "d35a8aa738da174cd038db0f7ff49b420c2c153c628681ce1e7f3dfb0213466b"
+      },
+      {
+        "name": "transfer-wide-64",
+        "steps": 7,
+        "matched": true,
+        "sha256": "699def555b8fd1ae1eff9265d1f81372e8e38922e8c611a0cb9d1c20ab3f1fa9"
+      },
+      {
+        "name": "transfer-wide-65",
+        "steps": 7,
+        "matched": true,
+        "sha256": "7fa69661ce60cdc2861fe62b4ea07596169adaabb99cd831e70fa54b0ed9d846"
+      },
+      {
+        "name": "transfer-cluster-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "24b803411bc0744f002b2dffa22e3091f7f113d389ad9077d75f7871c9a642a6"
+      },
+      {
+        "name": "transfer-cluster-8",
+        "steps": 7,
+        "matched": true,
+        "sha256": "426058069cfcbeb9f23a5060f8f771c81259fb94ef545d95405836ee626d74a1"
+      },
+      {
+        "name": "transfer-cluster-15",
+        "steps": 7,
+        "matched": true,
+        "sha256": "e4cd6eb265349fc81cc0644930923aff518fbe9def1aa0068fbc9ab160b2e5eb"
+      },
+      {
+        "name": "transfer-cluster-16",
+        "steps": 7,
+        "matched": true,
+        "sha256": "7dc6c210286777b9ed1d35e26816bee7991d49d202d17a732325005f03db79a5"
+      },
+      {
+        "name": "transfer-cluster-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "8c33d5677998130d3b6121b8d9efe15a0b8310ef9b34282325211b5e6af52a5e"
+      },
+      {
+        "name": "transfer-cluster-63",
+        "steps": 7,
+        "matched": true,
+        "sha256": "771f2bd372348497c8281a708501bee41dddd26522118c89db536425077781fb"
+      },
+      {
+        "name": "transfer-cluster-64",
+        "steps": 7,
+        "matched": true,
+        "sha256": "8107012e1af2548100203025440eca356f75520e401a6dbfaeaf9184dbc87e35"
+      },
+      {
+        "name": "transfer-cluster-65",
+        "steps": 7,
+        "matched": true,
+        "sha256": "08b5b6806f18bb712925060ec2b0f2e2a475100ee44d5f6a18e0784a27a7b889"
+      },
+      {
+        "name": "transfer-indexed-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "3fde6dd9382ddb557582afcd4924add8e26e16c5d5cee23692e49320c0299929"
+      },
+      {
+        "name": "transfer-indexed-8",
+        "steps": 7,
+        "matched": true,
+        "sha256": "152d36305d286b4f58082cca3a1f15afa7252d68a89b2eb7abf2e9244fb1192b"
+      },
+      {
+        "name": "transfer-indexed-15",
+        "steps": 7,
+        "matched": true,
+        "sha256": "2a56accef9a21abfe5343297a3efdb6c23fbeb221c3b2f25190bd048f159c7b2"
+      },
+      {
+        "name": "transfer-indexed-16",
+        "steps": 7,
+        "matched": true,
+        "sha256": "0113209f80689f28ad5f4a5943ebd88bbfc75179860bf13b9f1fac210599c2de"
+      },
+      {
+        "name": "transfer-indexed-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "2685c6607f3379070c27736cdc91da662d475f7f41087ed7dbbadede904efd80"
+      },
+      {
+        "name": "transfer-indexed-63",
+        "steps": 7,
+        "matched": true,
+        "sha256": "73e06515bdd030fb062b90defb567efa6dcd8743ae8fc826dae2666710e51378"
+      },
+      {
+        "name": "transfer-indexed-64",
+        "steps": 7,
+        "matched": true,
+        "sha256": "f13e2a02aad0b91f09d534fded9e633c6e867829613c9551658cdbbbe11096e0"
+      },
+      {
+        "name": "transfer-indexed-65",
+        "steps": 7,
+        "matched": true,
+        "sha256": "d538a4073a94791cfb5ba811a99b587d3a251b2132be308a4b488c9b384b2211"
+      },
+      {
+        "name": "transfer-rgb-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "feb4d76e3fd4054d7dfc633ce301b009d660627278953264b03d2d44ae35271b"
+      },
+      {
+        "name": "transfer-rgb-8",
+        "steps": 7,
+        "matched": true,
+        "sha256": "dfe93fad7a24dde3a801837885e3ace75f088935fb55461670ba4377fc8253d4"
+      },
+      {
+        "name": "transfer-rgb-15",
+        "steps": 7,
+        "matched": true,
+        "sha256": "885ad3f0fe00b743638013f3c839ebdf36f37ba64a203238dcc7070942b05f19"
+      },
+      {
+        "name": "transfer-rgb-16",
+        "steps": 7,
+        "matched": true,
+        "sha256": "4b7f19f70666ae84e129ee6b884cf99677719e0fa89f92fd74ffe0cdad64e1c4"
+      },
+      {
+        "name": "transfer-rgb-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "71e5f8000e7e117a265fc6d6a995ff66a9bcb891678e3b058221136ff9a38fe6"
+      },
+      {
+        "name": "transfer-rgb-63",
+        "steps": 7,
+        "matched": true,
+        "sha256": "8703f8325e40e1f94c3dc570faf5493b3175ca8ca9e3e0f202fb133e7cb23418"
+      },
+      {
+        "name": "transfer-rgb-64",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c82f3be1dd1495ea7a47d30002e3bcb2ca1a2aed1e12b104af15d0b80b99b626"
+      },
+      {
+        "name": "transfer-rgb-65",
+        "steps": 7,
+        "matched": true,
+        "sha256": "26e650061625bbbaae124daf992ea218c9fda4b6dd22154e56a7b8c6d4a26e2e"
+      },
+      {
+        "name": "transfer-link-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "1c35386d7645c49f4e0f2247bd4d81be8668eb4ae7c642f181d0fd18aa6fc26f"
+      },
+      {
+        "name": "transfer-link-8",
+        "steps": 7,
+        "matched": true,
+        "sha256": "e6c2b5cea2a475858b94c877df0b2f6b0d2a29ca8efc6abf6086d1e843e474db"
+      },
+      {
+        "name": "transfer-link-15",
+        "steps": 7,
+        "matched": true,
+        "sha256": "f7ac011ff23565c345885afb1ba266c274f5ff3a09008cd5ba8933debe50ce41"
+      },
+      {
+        "name": "transfer-link-16",
+        "steps": 7,
+        "matched": true,
+        "sha256": "1e41a4af2b2e97c126fe913a8dd129cf6bb3464f6d23c3ce6183c65a66d53770"
+      },
+      {
+        "name": "transfer-link-17",
+        "steps": 7,
+        "matched": true,
+        "sha256": "0b60324a9c00e05a5fa02ccf24429ef6fbf30281e4db5072d25bc18dc2709ea4"
+      },
+      {
+        "name": "transfer-link-63",
+        "steps": 7,
+        "matched": true,
+        "sha256": "1108d2039ad23eadc97634a338eb3da7cf6fb0bd4bc45023b087b260213db1ca"
+      },
+      {
+        "name": "transfer-link-64",
+        "steps": 7,
+        "matched": true,
+        "sha256": "693f6bed4e8f67f9ac8989c14005c651f1a7ce37f04a8f01bb9a10b37b838d1c"
+      },
+      {
+        "name": "transfer-link-65",
+        "steps": 7,
+        "matched": true,
+        "sha256": "4d90dc5e94c3dc85619218857258e0eaf2c5bbba7f398597779ba0273fb50a37"
       },
       {
         "name": "history-cycle-plain-32",
@@ -2139,6 +3675,198 @@
         "steps": 4,
         "matched": true,
         "sha256": "ae41ec51e483cdfc1497860cb43f6064820f5bb8828b61aa3774346d454eeebd"
+      },
+      {
+        "name": "cursor-report-A-0",
+        "steps": 7,
+        "matched": true,
+        "sha256": "3fd53b1e12f555bf19eab3c6d5bad5dc0fe302d2329caf14f775ba464681a132"
+      },
+      {
+        "name": "cursor-report-A-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "3fd53b1e12f555bf19eab3c6d5bad5dc0fe302d2329caf14f775ba464681a132"
+      },
+      {
+        "name": "cursor-report-A-4",
+        "steps": 7,
+        "matched": true,
+        "sha256": "463b4ba3a060ea78f296dfab8912c2dd12d7662debd03c21654e42b6720ec88d"
+      },
+      {
+        "name": "cursor-report-A-99",
+        "steps": 7,
+        "matched": true,
+        "sha256": "463b4ba3a060ea78f296dfab8912c2dd12d7662debd03c21654e42b6720ec88d"
+      },
+      {
+        "name": "cursor-report-B-0",
+        "steps": 7,
+        "matched": true,
+        "sha256": "a13fc93e3bd2f8d8f1805e877940f160629d76caffe2816a66dfa500bc7f4f3d"
+      },
+      {
+        "name": "cursor-report-B-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "a13fc93e3bd2f8d8f1805e877940f160629d76caffe2816a66dfa500bc7f4f3d"
+      },
+      {
+        "name": "cursor-report-B-4",
+        "steps": 7,
+        "matched": true,
+        "sha256": "547e5bdcdc8d96252b91f8034831df6a6882ad0e262e96dbf1bf5dcc2d57d099"
+      },
+      {
+        "name": "cursor-report-B-99",
+        "steps": 7,
+        "matched": true,
+        "sha256": "547e5bdcdc8d96252b91f8034831df6a6882ad0e262e96dbf1bf5dcc2d57d099"
+      },
+      {
+        "name": "cursor-report-C-0",
+        "steps": 7,
+        "matched": true,
+        "sha256": "3746ea19eca20e086b506f9048906a7f7d31654eedbed18dad737dc61fc9271a"
+      },
+      {
+        "name": "cursor-report-C-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "3746ea19eca20e086b506f9048906a7f7d31654eedbed18dad737dc61fc9271a"
+      },
+      {
+        "name": "cursor-report-C-4",
+        "steps": 7,
+        "matched": true,
+        "sha256": "e59b05dab14c876488531a4d8b371aeba1416c5b27d2cc902d7fe6de7d877870"
+      },
+      {
+        "name": "cursor-report-C-99",
+        "steps": 7,
+        "matched": true,
+        "sha256": "ff7a41b903e6d761a6c1fdde580199a0aaf9127aebdc9793ae1302c6f107b229"
+      },
+      {
+        "name": "cursor-report-D-0",
+        "steps": 7,
+        "matched": true,
+        "sha256": "f6a3cb8c4e3b8c09e5ebc3aec6e00f11f8e73a0dc572525ca3b3e140ce388713"
+      },
+      {
+        "name": "cursor-report-D-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "f6a3cb8c4e3b8c09e5ebc3aec6e00f11f8e73a0dc572525ca3b3e140ce388713"
+      },
+      {
+        "name": "cursor-report-D-4",
+        "steps": 7,
+        "matched": true,
+        "sha256": "0a817ac54d92e1fdac4cdd37dee500086d3681bef7161382964fa619cc62f52b"
+      },
+      {
+        "name": "cursor-report-D-99",
+        "steps": 7,
+        "matched": true,
+        "sha256": "0a817ac54d92e1fdac4cdd37dee500086d3681bef7161382964fa619cc62f52b"
+      },
+      {
+        "name": "cursor-report-E-0",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c36d6bb189656ea00141525e8d2cb9371cd68f2dbe8f66154ec394694342215e"
+      },
+      {
+        "name": "cursor-report-E-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c36d6bb189656ea00141525e8d2cb9371cd68f2dbe8f66154ec394694342215e"
+      },
+      {
+        "name": "cursor-report-E-4",
+        "steps": 7,
+        "matched": true,
+        "sha256": "4a45925be512988929b468e6e754f4ce2bb9b7dbfdd1948d36e41510d6939a67"
+      },
+      {
+        "name": "cursor-report-E-99",
+        "steps": 7,
+        "matched": true,
+        "sha256": "4a45925be512988929b468e6e754f4ce2bb9b7dbfdd1948d36e41510d6939a67"
+      },
+      {
+        "name": "cursor-report-F-0",
+        "steps": 7,
+        "matched": true,
+        "sha256": "6edad5e83753b431bc22c7e537571ad3edc0ee2ca1189a12ac657c9b3e4ebeb1"
+      },
+      {
+        "name": "cursor-report-F-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "6edad5e83753b431bc22c7e537571ad3edc0ee2ca1189a12ac657c9b3e4ebeb1"
+      },
+      {
+        "name": "cursor-report-F-4",
+        "steps": 7,
+        "matched": true,
+        "sha256": "ca6f0b784bfb5b158b51056d67e850c947a473ea3566b369ebc085ae836ec7a0"
+      },
+      {
+        "name": "cursor-report-F-99",
+        "steps": 7,
+        "matched": true,
+        "sha256": "ca6f0b784bfb5b158b51056d67e850c947a473ea3566b369ebc085ae836ec7a0"
+      },
+      {
+        "name": "cursor-report-G-0",
+        "steps": 7,
+        "matched": true,
+        "sha256": "0a817ac54d92e1fdac4cdd37dee500086d3681bef7161382964fa619cc62f52b"
+      },
+      {
+        "name": "cursor-report-G-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "0a817ac54d92e1fdac4cdd37dee500086d3681bef7161382964fa619cc62f52b"
+      },
+      {
+        "name": "cursor-report-G-4",
+        "steps": 7,
+        "matched": true,
+        "sha256": "f6a3cb8c4e3b8c09e5ebc3aec6e00f11f8e73a0dc572525ca3b3e140ce388713"
+      },
+      {
+        "name": "cursor-report-G-99",
+        "steps": 7,
+        "matched": true,
+        "sha256": "ff7a41b903e6d761a6c1fdde580199a0aaf9127aebdc9793ae1302c6f107b229"
+      },
+      {
+        "name": "cursor-report-d-0",
+        "steps": 7,
+        "matched": true,
+        "sha256": "6881294db9cdae9229d04766df65fe6d24f162dceff75dc3c6584734c3da1c75"
+      },
+      {
+        "name": "cursor-report-d-1",
+        "steps": 7,
+        "matched": true,
+        "sha256": "6881294db9cdae9229d04766df65fe6d24f162dceff75dc3c6584734c3da1c75"
+      },
+      {
+        "name": "cursor-report-d-4",
+        "steps": 7,
+        "matched": true,
+        "sha256": "a13fc93e3bd2f8d8f1805e877940f160629d76caffe2816a66dfa500bc7f4f3d"
+      },
+      {
+        "name": "cursor-report-d-99",
+        "steps": 7,
+        "matched": true,
+        "sha256": "54615e3f627487e80b32928264915b25a00eb4d1c5b7e9ed1134f840d8a257ae"
       }
     ],
     "ANSI and DEC transitions": [
@@ -3155,6 +4883,582 @@
         ]
       },
       {
+        "name": "paste-restore-crlf-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "7ccb92e8eb10c478912debf97b6417c36ac87ff243b7577d33812497d4b2bbcc"
+      },
+      {
+        "name": "paste-restore-crlf-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "26225ed968d4558e79b3c2c361c206a789c5180d6c16969fa1aecf34bf5ca3b0"
+      },
+      {
+        "name": "paste-restore-crlf-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "04b432a8890c826fd2a350da85531d1c4692112e638fe363916cd999c83fae87"
+      },
+      {
+        "name": "paste-restore-crlf-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "af97e01b7d77741273ac30443ba5dbfe44a50793d31379493f4ca7be58da91fb"
+      },
+      {
+        "name": "paste-restore-escape-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "f91b9757e845c06ed3b632c4b18eb2c338ba8f5e5fec5988e20a719ac3102aba"
+      },
+      {
+        "name": "paste-restore-escape-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "5550ab59fea4cca9e27e817f6118f56b62bda4216f9c35681f2255c24d399955"
+      },
+      {
+        "name": "paste-restore-escape-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "1f0430a9707973c1e0bd163b54e8b707658263fa53514b66292e59039b2bfac3"
+      },
+      {
+        "name": "paste-restore-escape-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "d19f9c0166edd9323d0c5335f10c77726bfd076f889e69ad5338a20273f0cf01"
+      },
+      {
+        "name": "paste-restore-wide-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "eefc08b18c8e2022e9bca6a0f3c7edb764fc0eec6b63cbcf12b169e91cc5e1b8"
+      },
+      {
+        "name": "paste-restore-wide-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "931837832d1dd36cf2751ce991f115a88c35933bf2be378c631b2dc38cce573d"
+      },
+      {
+        "name": "paste-restore-wide-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "6dd1ea124b8855b4c2203e2da81625f3944304655790754c702e629388d5bfdb"
+      },
+      {
+        "name": "paste-restore-wide-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "57dc4e21d35afd8d65e47476cdf30be8417aeb6a14b0585f0b87a15c9d47d63e"
+      },
+      {
+        "name": "paste-restore-nul-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "3d2b9edb5c7bc3720fbeb32487b3b2f0dbc095b1301d2a6792733aa959beaacd"
+      },
+      {
+        "name": "paste-restore-nul-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "96c38e6c6132026b8d42ba2f7f6975465b1170531bc12f86e916518ee01fc435"
+      },
+      {
+        "name": "paste-restore-nul-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "acbc9a14894ca7ae8494d29960e0330659eb78103bc1a6315e1a0cd29381521c"
+      },
+      {
+        "name": "paste-restore-nul-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "10151cc3ab902ba7d2220fb5cf33f37d949bbc52b278ba300ca24cd420052a85"
+      },
+      {
+        "name": "paste-restore-lf-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "00b8003b4023fb39de281fd312cd5aba7de8749709b003a2333829bb5f31d5d9"
+      },
+      {
+        "name": "paste-restore-lf-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "a188c3090455627eb30b90f8bb77921e09597665682500fabf6bd1ab721ef235"
+      },
+      {
+        "name": "paste-restore-lf-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "5e31391db340f9cdb4d36bdd7c16285474e858412eb2f3b79faca39b0af70600"
+      },
+      {
+        "name": "paste-restore-lf-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "ab531933c0d9160399c4fb9a31648666e90c6fe30f3832510372d9c4eac8f084"
+      },
+      {
+        "name": "paste-restore-tab-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "ced8b9ef408d09d6303b70da53b35cd623bcdcf48e1b11a4fc312360ffee9b4e"
+      },
+      {
+        "name": "paste-restore-tab-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "901cfbb321eb4f689657229539f1bb2eb46703e4bef32af354ffb3135bac95ac"
+      },
+      {
+        "name": "paste-restore-tab-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "92591c78dbe564a68450bfcd242ed3a854b4313ceb2e285dd7626819351f0cb2"
+      },
+      {
+        "name": "paste-restore-tab-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "25250c9e34f340a7fae6d3d4c0f59c2531385b214e88fe0420025cbad671d158"
+      },
+      {
+        "name": "paste-restore-empty-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "33cfcae86f2c6d588882dbe8fcca8841586c856b7f733c3b858b0169193d7681"
+      },
+      {
+        "name": "paste-restore-empty-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "7ac3d489fd698c3b541379e52cf5fa35fd2662ecea1c889b0aa4fa0045149305"
+      },
+      {
+        "name": "paste-restore-empty-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "dea659a3c44d5d78592657b7dfc2933dc2ab4aeea0a59bdd184fa085e24283d5"
+      },
+      {
+        "name": "paste-restore-empty-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "918f77b169ebf995d8c9596c672c7020c9cec7928a78ec9fa503b8de9aaa0f23"
+      },
+      {
+        "name": "paste-restore-nested-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "91a0822aa63a32e25c817faaeae1a306174c24adc3128c417b94c3d0eccbe6db"
+      },
+      {
+        "name": "paste-restore-nested-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "1e371db90a278004cc23f52abb550af7a32c61472bc6e165ec27b43e07ee1f60"
+      },
+      {
+        "name": "paste-restore-nested-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "52e8ad28d39f37fca11be88ecc54287188429503df3f310214716c883c68062c"
+      },
+      {
+        "name": "paste-restore-nested-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "2043d999c40d0c502f466f34f9becb26e566541dbb2c0b0cbb8ce51484d052dd"
+      },
+      {
+        "name": "nested-saved-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "1926ea19cc707e2d80e961bdc53c5078e8cbbf362f3848383a5912d4cd9615f2"
+      },
+      {
+        "name": "nested-alternate-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "8f37a34040dcb1332f42fc603cfaf262b48a7a71f4f7163e5ab22f3372122230"
+      },
+      {
+        "name": "nested-history-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "173a80f5399dffd1b6244fe6045207b0ac2b257d58709abcd28591854b392123"
+      },
+      {
+        "name": "nested-margins-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "5bdccff8a44dc82e7ec60600d12a1cc732e1b0af6f10c910106e74ed7b012404"
+      },
+      {
+        "name": "nested-style-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "eb68d8dc87eb44d81c5a586652710acadfae7b53540bb77724a562aef21de539"
+      },
+      {
+        "name": "nested-insert-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "77ee8ebeddff9d9ddf10160c421ccd816cd3d7073a3762f00acdb768cca87340"
+      },
+      {
+        "name": "nested-nowrap-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "40a6a300e057ae469904d852ae2159b81b5a8a8fead88f91b4d6a95c042deae8"
+      },
+      {
+        "name": "nested-tabs-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "ddd7bede095882a46eb3651fd5a7b7554b7d2b65f5030e9d2eb43b53af99d297"
+      },
+      {
+        "name": "nested-saved-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "3557f34444df9a5014bf8e57fb15bd3a9e45c80beb11f6be6b75f7a7f6512e2c"
+      },
+      {
+        "name": "nested-alternate-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "59672deefd0659e006c9cae6630344cf29f78540d1bf9e6f75d9e656699c39e5"
+      },
+      {
+        "name": "nested-history-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "eea3c2e5d4ac0d8664f6d1198214a6c715575f31cafd3892bc0ab9f43b67aa27"
+      },
+      {
+        "name": "nested-margins-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c682dfe663729b9d583cea618788b490ef2b643123f13e8e8c63069f69d6caa6"
+      },
+      {
+        "name": "nested-style-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "3bc2b67adff2fbf0b5da92c313c39bb59dea65e3dab5fc76ea5450f0902d8297"
+      },
+      {
+        "name": "nested-insert-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "a23a9302862b8f45091c6a500c93e20746416c386102f1e8384baa30a775a946"
+      },
+      {
+        "name": "nested-nowrap-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "1af8e76442090dad5e35ace15f2775f0bd2abe617963ce7c886e65786f7fc152"
+      },
+      {
+        "name": "nested-tabs-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "42201849fa467f6a59208e9be1cc2b120be9bdf71fb4efcb185b34273701419d"
+      },
+      {
+        "name": "nested-saved-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "308929b423b294ff5f8dfa8cdc9f5c529e960695922ff30f3e4c36343ca1068e"
+      },
+      {
+        "name": "nested-alternate-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "021ed7b7c0f99ca6113f8e706fb140a54145e90ade629bfa3c4c9148c6f34b5e"
+      },
+      {
+        "name": "nested-history-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c92feeffcec19c83d79e21172e7c75bd0280fbf1c0227640a0c9c015b8021767"
+      },
+      {
+        "name": "nested-margins-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "00584819c9ce6868c035e14e2eea7218c024f3fc71463f124b8ea720bc45264f"
+      },
+      {
+        "name": "nested-style-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "63a1527e84f1ddbc8b1886328a0a112271b4e0cc224cbf2c5e7851cbeae8db0c"
+      },
+      {
+        "name": "nested-insert-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c692dea00f243a635d70892d6808b19f0ccbe80005e460fbeb0224cad3abb1bf"
+      },
+      {
+        "name": "nested-nowrap-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "ac311d71834912850e3b07a1326374d888b8d074633a0bac9825eb5edae5a66e"
+      },
+      {
+        "name": "nested-tabs-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "d43fcb39e11b1a2b64bbb45995d8d701fb492d5c3b870fc35cd15753b36dc6c0"
+      },
+      {
+        "name": "nested-saved-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "78da0a41b2b2477ab03344aa0ea8e5bd5409bb50dbf93065911799c8a931b484"
+      },
+      {
+        "name": "nested-alternate-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "56bd26c76024f35cfb7fbc1919ccb2bdc20ac42c361a464ff66879b572067b5a"
+      },
+      {
+        "name": "nested-history-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "d9288f6903dddbb5bd835ed4b3aa362a0a66f4d1a3a0fa753e0199a394dff757"
+      },
+      {
+        "name": "nested-margins-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "ffc6f185d090dbb998c92e6cd350bcbce8aac058b66d954cc02574311a5621fb"
+      },
+      {
+        "name": "nested-style-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "56db6e66846065290d7b8fedea780649a7d12121a1c0699c87a5fc98c91b470c"
+      },
+      {
+        "name": "nested-insert-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "96ccd983780c3560b7b1c30eb125623939f6d544023e6d67cc1f4bdb68900f9e"
+      },
+      {
+        "name": "nested-nowrap-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "d8b75835a2680100db327defa1f3a31220d82b809f78406bb0db0ad133c5551d"
+      },
+      {
+        "name": "nested-tabs-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "582d78a740dc627abb9fda4f2edf853b2412753bda2c51e5665f261060b8ddc0"
+      },
+      {
+        "name": "nested-saved-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "b46ead1a894f69f569e8d6e4f2395ff6ecacb558d909a33c937d5ac8828e0e0f"
+      },
+      {
+        "name": "nested-alternate-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "447ff82a5ffee685884664fc00ba570bb209b4110817060ce1f024a58eddf8a8"
+      },
+      {
+        "name": "nested-history-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "58503b93bf9eff9e1981da0c823f5bbba4fc2dea76fee391b31eeba210c50d48"
+      },
+      {
+        "name": "nested-margins-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "212c2684d93e3983c9990f0fc02597e49689cd92fe5875759a8c218142038c54"
+      },
+      {
+        "name": "nested-style-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "2e0ab6eda20ba30e868a651a63f93598f2dfe8e809c1b5e88b59147d51d1f8ec"
+      },
+      {
+        "name": "nested-insert-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "4fb5d2bee876716ccd926bf610b14bef6d39eaf76caa99211fb4e312f09bab5c"
+      },
+      {
+        "name": "nested-nowrap-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "414d8ceb6e1c0c5dbc5aea17ca99b67a6d3141be004454823bc8eeaa83a66d44"
+      },
+      {
+        "name": "nested-tabs-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "1be6bf1b4956c7cc32399df895fec736408e964ced329a3516a53923738763be"
+      },
+      {
+        "name": "nested-saved-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "171ce793e38365a55dce6bc2a3ef67a5658f0948bcc4d1e92074eb99c658d81b"
+      },
+      {
+        "name": "nested-alternate-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "0ee78d186135099579b10b4c77a0e4cd8a02e7a1b75f7cf4cf28db6c9e842084"
+      },
+      {
+        "name": "nested-history-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "d7cca7541d75cd7fed108777b4bdd2da90eed6d48241a0c8bd713ce5faf84182"
+      },
+      {
+        "name": "nested-margins-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "6c31c236d7773dbc5dc12384e9a272dcd9fca59acd9337c2d0e7f461690aca58"
+      },
+      {
+        "name": "nested-style-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "fbdb3ee5482632badb7fcd3e8f3bc7e8459c9df61ed2836febd44d1ce5b7b561"
+      },
+      {
+        "name": "nested-insert-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "8f0778467dc8ea20886585c7073c990ac47e04ec5cfb5bef4b33c51a11f8b0ee"
+      },
+      {
+        "name": "nested-nowrap-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "9b7069761bfbb584043604c24a2571556200dc83935ba70ef0b4b766f285b4fb"
+      },
+      {
+        "name": "nested-tabs-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "0784826fcef80c2fded803e3e159214f4efc3c1ee4d88438a405a6a9855cf68a"
+      },
+      {
+        "name": "nested-saved-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "da043e9e1cb9a37841868a36d0422d0d3e898eb8b076f7e83635818980d01d4e"
+      },
+      {
+        "name": "nested-alternate-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "aefa8b142789e73a2ed9625d7ad83ef31444f6022873ff213f5a010a8b0120c4"
+      },
+      {
+        "name": "nested-history-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "93716952b100222057090e3cfbf774cbb0483ff8867828bbd17d0e66e2939abf"
+      },
+      {
+        "name": "nested-margins-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "b9a42f7e5df6cc5992d4da7eaf58c9145861d73395dd09a356cd57d789068411"
+      },
+      {
+        "name": "nested-style-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "562415c7e8d8a804c78a9f6f695bd9411e9a5756b1a85f198d1e22370a03dedd"
+      },
+      {
+        "name": "nested-insert-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "1f64b177e2a2f06be1197d05848b7557147fe68278fd21f5221ed78576386bf3"
+      },
+      {
+        "name": "nested-nowrap-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "61bbc2d906a30375ead1a03defdd5e060b6c1d486b787e9751aa0aefc46479e2"
+      },
+      {
+        "name": "nested-tabs-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "19200939100e3192a0577de9c50337be3c74e4c8472f9e649ad09beedd23defb"
+      },
+      {
+        "name": "nested-saved-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "dc48916e4d1694fb9e48b22233067382bac12af4ae2f0606904c9abaea5e1c03"
+      },
+      {
+        "name": "nested-alternate-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "ade764c31485a686b1623c7008502349d127b1ad710fb7352a0f77e3d568b990"
+      },
+      {
+        "name": "nested-history-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "efc49a0eceecd45091d8ff5deac87d3a29abc9aac144481156a0c7da381a403b"
+      },
+      {
+        "name": "nested-margins-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "e4412e3f4800506efa8df6f75f043bafecac7f15e4bf62c7b7719c5f4e30c96a"
+      },
+      {
+        "name": "nested-style-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "65cd194b06d461776b59f73decfb10f7839c9e597ad4da522d330dfe855ecd5b"
+      },
+      {
+        "name": "nested-insert-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "f1d0c9f685709a658f478fb8838d7fd22f943da8fd9aebe1f76b5aa171465898"
+      },
+      {
+        "name": "nested-nowrap-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "384917e5522978a79136d672f33992562d95f76e6aed390e8fe51dfb7c910b42"
+      },
+      {
+        "name": "nested-tabs-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "1004111c41a8d2f468460f76990bf4ee726348732feaee5a557ad9d23c0e3f76"
+      },
+      {
         "name": "mode-restore-1-h",
         "steps": 9,
         "matched": true,
@@ -3911,8 +6215,8 @@
     ]
   },
   "ghostty_restore": {
-    "matched": 640,
-    "shared": 521,
+    "matched": 1024,
+    "shared": 809,
     "persistence": [
       {
         "name": "restore-scalar",
@@ -4147,6 +6451,582 @@
         "steps": 4,
         "matched": true,
         "sha256": "1d55ad594cb9b938210315d98275a1d966a6ebd5ce3eda0a59e9308c9c5b621b"
+      },
+      {
+        "name": "paste-restore-crlf-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "7ccb92e8eb10c478912debf97b6417c36ac87ff243b7577d33812497d4b2bbcc"
+      },
+      {
+        "name": "paste-restore-crlf-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "26225ed968d4558e79b3c2c361c206a789c5180d6c16969fa1aecf34bf5ca3b0"
+      },
+      {
+        "name": "paste-restore-crlf-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "04b432a8890c826fd2a350da85531d1c4692112e638fe363916cd999c83fae87"
+      },
+      {
+        "name": "paste-restore-crlf-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "af97e01b7d77741273ac30443ba5dbfe44a50793d31379493f4ca7be58da91fb"
+      },
+      {
+        "name": "paste-restore-escape-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "f91b9757e845c06ed3b632c4b18eb2c338ba8f5e5fec5988e20a719ac3102aba"
+      },
+      {
+        "name": "paste-restore-escape-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "5550ab59fea4cca9e27e817f6118f56b62bda4216f9c35681f2255c24d399955"
+      },
+      {
+        "name": "paste-restore-escape-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "1f0430a9707973c1e0bd163b54e8b707658263fa53514b66292e59039b2bfac3"
+      },
+      {
+        "name": "paste-restore-escape-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "d19f9c0166edd9323d0c5335f10c77726bfd076f889e69ad5338a20273f0cf01"
+      },
+      {
+        "name": "paste-restore-wide-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "eefc08b18c8e2022e9bca6a0f3c7edb764fc0eec6b63cbcf12b169e91cc5e1b8"
+      },
+      {
+        "name": "paste-restore-wide-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "931837832d1dd36cf2751ce991f115a88c35933bf2be378c631b2dc38cce573d"
+      },
+      {
+        "name": "paste-restore-wide-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "6dd1ea124b8855b4c2203e2da81625f3944304655790754c702e629388d5bfdb"
+      },
+      {
+        "name": "paste-restore-wide-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "57dc4e21d35afd8d65e47476cdf30be8417aeb6a14b0585f0b87a15c9d47d63e"
+      },
+      {
+        "name": "paste-restore-nul-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "3d2b9edb5c7bc3720fbeb32487b3b2f0dbc095b1301d2a6792733aa959beaacd"
+      },
+      {
+        "name": "paste-restore-nul-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "96c38e6c6132026b8d42ba2f7f6975465b1170531bc12f86e916518ee01fc435"
+      },
+      {
+        "name": "paste-restore-nul-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "acbc9a14894ca7ae8494d29960e0330659eb78103bc1a6315e1a0cd29381521c"
+      },
+      {
+        "name": "paste-restore-nul-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "10151cc3ab902ba7d2220fb5cf33f37d949bbc52b278ba300ca24cd420052a85"
+      },
+      {
+        "name": "paste-restore-lf-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "00b8003b4023fb39de281fd312cd5aba7de8749709b003a2333829bb5f31d5d9"
+      },
+      {
+        "name": "paste-restore-lf-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "a188c3090455627eb30b90f8bb77921e09597665682500fabf6bd1ab721ef235"
+      },
+      {
+        "name": "paste-restore-lf-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "5e31391db340f9cdb4d36bdd7c16285474e858412eb2f3b79faca39b0af70600"
+      },
+      {
+        "name": "paste-restore-lf-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "ab531933c0d9160399c4fb9a31648666e90c6fe30f3832510372d9c4eac8f084"
+      },
+      {
+        "name": "paste-restore-tab-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "ced8b9ef408d09d6303b70da53b35cd623bcdcf48e1b11a4fc312360ffee9b4e"
+      },
+      {
+        "name": "paste-restore-tab-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "901cfbb321eb4f689657229539f1bb2eb46703e4bef32af354ffb3135bac95ac"
+      },
+      {
+        "name": "paste-restore-tab-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "92591c78dbe564a68450bfcd242ed3a854b4313ceb2e285dd7626819351f0cb2"
+      },
+      {
+        "name": "paste-restore-tab-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "25250c9e34f340a7fae6d3d4c0f59c2531385b214e88fe0420025cbad671d158"
+      },
+      {
+        "name": "paste-restore-empty-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "33cfcae86f2c6d588882dbe8fcca8841586c856b7f733c3b858b0169193d7681"
+      },
+      {
+        "name": "paste-restore-empty-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "7ac3d489fd698c3b541379e52cf5fa35fd2662ecea1c889b0aa4fa0045149305"
+      },
+      {
+        "name": "paste-restore-empty-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "dea659a3c44d5d78592657b7dfc2933dc2ab4aeea0a59bdd184fa085e24283d5"
+      },
+      {
+        "name": "paste-restore-empty-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "918f77b169ebf995d8c9596c672c7020c9cec7928a78ec9fa503b8de9aaa0f23"
+      },
+      {
+        "name": "paste-restore-nested-0-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "91a0822aa63a32e25c817faaeae1a306174c24adc3128c417b94c3d0eccbe6db"
+      },
+      {
+        "name": "paste-restore-nested-0-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "1e371db90a278004cc23f52abb550af7a32c61472bc6e165ec27b43e07ee1f60"
+      },
+      {
+        "name": "paste-restore-nested-1-0",
+        "steps": 6,
+        "matched": true,
+        "sha256": "52e8ad28d39f37fca11be88ecc54287188429503df3f310214716c883c68062c"
+      },
+      {
+        "name": "paste-restore-nested-1-1",
+        "steps": 6,
+        "matched": true,
+        "sha256": "2043d999c40d0c502f466f34f9becb26e566541dbb2c0b0cbb8ce51484d052dd"
+      },
+      {
+        "name": "nested-saved-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "1926ea19cc707e2d80e961bdc53c5078e8cbbf362f3848383a5912d4cd9615f2"
+      },
+      {
+        "name": "nested-alternate-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "8f37a34040dcb1332f42fc603cfaf262b48a7a71f4f7163e5ab22f3372122230"
+      },
+      {
+        "name": "nested-history-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "173a80f5399dffd1b6244fe6045207b0ac2b257d58709abcd28591854b392123"
+      },
+      {
+        "name": "nested-margins-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "5bdccff8a44dc82e7ec60600d12a1cc732e1b0af6f10c910106e74ed7b012404"
+      },
+      {
+        "name": "nested-style-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "eb68d8dc87eb44d81c5a586652710acadfae7b53540bb77724a562aef21de539"
+      },
+      {
+        "name": "nested-insert-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "77ee8ebeddff9d9ddf10160c421ccd816cd3d7073a3762f00acdb768cca87340"
+      },
+      {
+        "name": "nested-nowrap-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "40a6a300e057ae469904d852ae2159b81b5a8a8fead88f91b4d6a95c042deae8"
+      },
+      {
+        "name": "nested-tabs-color",
+        "steps": 7,
+        "matched": true,
+        "sha256": "ddd7bede095882a46eb3651fd5a7b7554b7d2b65f5030e9d2eb43b53af99d297"
+      },
+      {
+        "name": "nested-saved-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "3557f34444df9a5014bf8e57fb15bd3a9e45c80beb11f6be6b75f7a7f6512e2c"
+      },
+      {
+        "name": "nested-alternate-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "59672deefd0659e006c9cae6630344cf29f78540d1bf9e6f75d9e656699c39e5"
+      },
+      {
+        "name": "nested-history-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "eea3c2e5d4ac0d8664f6d1198214a6c715575f31cafd3892bc0ab9f43b67aa27"
+      },
+      {
+        "name": "nested-margins-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c682dfe663729b9d583cea618788b490ef2b643123f13e8e8c63069f69d6caa6"
+      },
+      {
+        "name": "nested-style-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "3bc2b67adff2fbf0b5da92c313c39bb59dea65e3dab5fc76ea5450f0902d8297"
+      },
+      {
+        "name": "nested-insert-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "a23a9302862b8f45091c6a500c93e20746416c386102f1e8384baa30a775a946"
+      },
+      {
+        "name": "nested-nowrap-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "1af8e76442090dad5e35ace15f2775f0bd2abe617963ce7c886e65786f7fc152"
+      },
+      {
+        "name": "nested-tabs-link",
+        "steps": 7,
+        "matched": true,
+        "sha256": "42201849fa467f6a59208e9be1cc2b120be9bdf71fb4efcb185b34273701419d"
+      },
+      {
+        "name": "nested-saved-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "308929b423b294ff5f8dfa8cdc9f5c529e960695922ff30f3e4c36343ca1068e"
+      },
+      {
+        "name": "nested-alternate-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "021ed7b7c0f99ca6113f8e706fb140a54145e90ade629bfa3c4c9148c6f34b5e"
+      },
+      {
+        "name": "nested-history-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c92feeffcec19c83d79e21172e7c75bd0280fbf1c0227640a0c9c015b8021767"
+      },
+      {
+        "name": "nested-margins-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "00584819c9ce6868c035e14e2eea7218c024f3fc71463f124b8ea720bc45264f"
+      },
+      {
+        "name": "nested-style-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "63a1527e84f1ddbc8b1886328a0a112271b4e0cc224cbf2c5e7851cbeae8db0c"
+      },
+      {
+        "name": "nested-insert-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "c692dea00f243a635d70892d6808b19f0ccbe80005e460fbeb0224cad3abb1bf"
+      },
+      {
+        "name": "nested-nowrap-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "ac311d71834912850e3b07a1326374d888b8d074633a0bac9825eb5edae5a66e"
+      },
+      {
+        "name": "nested-tabs-wide",
+        "steps": 7,
+        "matched": true,
+        "sha256": "d43fcb39e11b1a2b64bbb45995d8d701fb492d5c3b870fc35cd15753b36dc6c0"
+      },
+      {
+        "name": "nested-saved-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "78da0a41b2b2477ab03344aa0ea8e5bd5409bb50dbf93065911799c8a931b484"
+      },
+      {
+        "name": "nested-alternate-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "56bd26c76024f35cfb7fbc1919ccb2bdc20ac42c361a464ff66879b572067b5a"
+      },
+      {
+        "name": "nested-history-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "d9288f6903dddbb5bd835ed4b3aa362a0a66f4d1a3a0fa753e0199a394dff757"
+      },
+      {
+        "name": "nested-margins-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "ffc6f185d090dbb998c92e6cd350bcbce8aac058b66d954cc02574311a5621fb"
+      },
+      {
+        "name": "nested-style-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "56db6e66846065290d7b8fedea780649a7d12121a1c0699c87a5fc98c91b470c"
+      },
+      {
+        "name": "nested-insert-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "96ccd983780c3560b7b1c30eb125623939f6d544023e6d67cc1f4bdb68900f9e"
+      },
+      {
+        "name": "nested-nowrap-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "d8b75835a2680100db327defa1f3a31220d82b809f78406bb0db0ad133c5551d"
+      },
+      {
+        "name": "nested-tabs-status",
+        "steps": 7,
+        "matched": true,
+        "sha256": "582d78a740dc627abb9fda4f2edf853b2412753bda2c51e5665f261060b8ddc0"
+      },
+      {
+        "name": "nested-saved-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "b46ead1a894f69f569e8d6e4f2395ff6ecacb558d909a33c937d5ac8828e0e0f"
+      },
+      {
+        "name": "nested-alternate-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "447ff82a5ffee685884664fc00ba570bb209b4110817060ce1f024a58eddf8a8"
+      },
+      {
+        "name": "nested-history-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "58503b93bf9eff9e1981da0c823f5bbba4fc2dea76fee391b31eeba210c50d48"
+      },
+      {
+        "name": "nested-margins-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "212c2684d93e3983c9990f0fc02597e49689cd92fe5875759a8c218142038c54"
+      },
+      {
+        "name": "nested-style-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "2e0ab6eda20ba30e868a651a63f93598f2dfe8e809c1b5e88b59147d51d1f8ec"
+      },
+      {
+        "name": "nested-insert-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "4fb5d2bee876716ccd926bf610b14bef6d39eaf76caa99211fb4e312f09bab5c"
+      },
+      {
+        "name": "nested-nowrap-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "414d8ceb6e1c0c5dbc5aea17ca99b67a6d3141be004454823bc8eeaa83a66d44"
+      },
+      {
+        "name": "nested-tabs-underline",
+        "steps": 7,
+        "matched": true,
+        "sha256": "1be6bf1b4956c7cc32399df895fec736408e964ced329a3516a53923738763be"
+      },
+      {
+        "name": "nested-saved-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "171ce793e38365a55dce6bc2a3ef67a5658f0948bcc4d1e92074eb99c658d81b"
+      },
+      {
+        "name": "nested-alternate-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "0ee78d186135099579b10b4c77a0e4cd8a02e7a1b75f7cf4cf28db6c9e842084"
+      },
+      {
+        "name": "nested-history-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "d7cca7541d75cd7fed108777b4bdd2da90eed6d48241a0c8bd713ce5faf84182"
+      },
+      {
+        "name": "nested-margins-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "6c31c236d7773dbc5dc12384e9a272dcd9fca59acd9337c2d0e7f461690aca58"
+      },
+      {
+        "name": "nested-style-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "fbdb3ee5482632badb7fcd3e8f3bc7e8459c9df61ed2836febd44d1ce5b7b561"
+      },
+      {
+        "name": "nested-insert-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "8f0778467dc8ea20886585c7073c990ac47e04ec5cfb5bef4b33c51a11f8b0ee"
+      },
+      {
+        "name": "nested-nowrap-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "9b7069761bfbb584043604c24a2571556200dc83935ba70ef0b4b766f285b4fb"
+      },
+      {
+        "name": "nested-tabs-title",
+        "steps": 7,
+        "matched": true,
+        "sha256": "0784826fcef80c2fded803e3e159214f4efc3c1ee4d88438a405a6a9855cf68a"
+      },
+      {
+        "name": "nested-saved-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "da043e9e1cb9a37841868a36d0422d0d3e898eb8b076f7e83635818980d01d4e"
+      },
+      {
+        "name": "nested-alternate-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "aefa8b142789e73a2ed9625d7ad83ef31444f6022873ff213f5a010a8b0120c4"
+      },
+      {
+        "name": "nested-history-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "93716952b100222057090e3cfbf774cbb0483ff8867828bbd17d0e66e2939abf"
+      },
+      {
+        "name": "nested-margins-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "b9a42f7e5df6cc5992d4da7eaf58c9145861d73395dd09a356cd57d789068411"
+      },
+      {
+        "name": "nested-style-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "562415c7e8d8a804c78a9f6f695bd9411e9a5756b1a85f198d1e22370a03dedd"
+      },
+      {
+        "name": "nested-insert-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "1f64b177e2a2f06be1197d05848b7557147fe68278fd21f5221ed78576386bf3"
+      },
+      {
+        "name": "nested-nowrap-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "61bbc2d906a30375ead1a03defdd5e060b6c1d486b787e9751aa0aefc46479e2"
+      },
+      {
+        "name": "nested-tabs-capability",
+        "steps": 7,
+        "matched": true,
+        "sha256": "19200939100e3192a0577de9c50337be3c74e4c8472f9e649ad09beedd23defb"
+      },
+      {
+        "name": "nested-saved-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "dc48916e4d1694fb9e48b22233067382bac12af4ae2f0606904c9abaea5e1c03"
+      },
+      {
+        "name": "nested-alternate-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "ade764c31485a686b1623c7008502349d127b1ad710fb7352a0f77e3d568b990"
+      },
+      {
+        "name": "nested-history-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "efc49a0eceecd45091d8ff5deac87d3a29abc9aac144481156a0c7da381a403b"
+      },
+      {
+        "name": "nested-margins-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "e4412e3f4800506efa8df6f75f043bafecac7f15e4bf62c7b7719c5f4e30c96a"
+      },
+      {
+        "name": "nested-style-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "65cd194b06d461776b59f73decfb10f7839c9e597ad4da522d330dfe855ecd5b"
+      },
+      {
+        "name": "nested-insert-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "f1d0c9f685709a658f478fb8838d7fd22f943da8fd9aebe1f76b5aa171465898"
+      },
+      {
+        "name": "nested-nowrap-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "384917e5522978a79136d672f33992562d95f76e6aed390e8fe51dfb7c910b42"
+      },
+      {
+        "name": "nested-tabs-keyboard",
+        "steps": 7,
+        "matched": true,
+        "sha256": "1004111c41a8d2f468460f76990bf4ee726348732feaee5a557ad9d23c0e3f76"
       },
       {
         "name": "mode-restore-1-h",
@@ -4629,6 +7509,6 @@
         "sha256": "0c9a5483e57f4099c316066a275dae8bdcf48c88bc72c0f30ec9668cc72c1325"
       }
     ],
-    "extra_comparisons": 2331
+    "extra_comparisons": 4251
   }
 }
