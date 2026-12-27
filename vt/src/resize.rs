@@ -596,42 +596,8 @@ impl Terminal {
                 page: budget.page_rows,
             };
             let alt = self.is_alternate();
-            // Hidden screens retain their saved coordinates in snapshots.
-            // Only the active screen resets an unused save slot below.
-            if let Some(hidden) = &mut self.inactive_alt {
-                rebuild(
-                    &mut hidden.grid,
-                    &mut hidden.history,
-                    &mut hidden.cursor,
-                    &mut hidden.saved,
-                    true,
-                    Size { limit: 0, ..size },
-                    false,
-                );
-            }
-            if let Some(primary) = &mut self.primary {
-                let mut tracked = primary.cursor;
-                rebuild(
-                    &mut primary.grid,
-                    &mut primary.history,
-                    &mut tracked,
-                    &mut primary.saved,
-                    true,
-                    size,
-                    primary.autowrap,
-                );
-                if cols == self.cols {
-                    // Growing the viewport can pull history above the hidden cursor.
-                    // The next shrink must use that updated row to preserve content.
-                    primary.cursor = tracked;
-                } else {
-                    // Width reflow preserves the original physical cursor for DECRST 1049.
-                    let y = primary.cursor.y as usize;
-                    adjust(&mut primary.cursor, y, 0, size);
-                    if self.modes.contains(&1049) {
-                        primary.saved = primary.cursor;
-                    }
-                }
+            if alt || self.inactive_alt.is_some() {
+                self.reshape_hidden(size);
             }
             let active = if alt { Size { limit: 0, ..size } } else { size };
             if self.saved_valid || cols != self.cols || !shift_height(
@@ -664,6 +630,47 @@ impl Terminal {
             self.top = 0;
             self.bottom = rows - 1;
             self.dirty.reset(self.rows);
+        }
+    }
+
+    #[inline(never)]
+    fn reshape_hidden(&mut self, size: Size) {
+        // Hidden screens retain their saved coordinates in snapshots.
+        // Only the active screen resets an unused save slot below.
+        if let Some(hidden) = &mut self.inactive_alt {
+            rebuild(
+                &mut hidden.grid,
+                &mut hidden.history,
+                &mut hidden.cursor,
+                &mut hidden.saved,
+                true,
+                Size { limit: 0, ..size },
+                false,
+            );
+        }
+        if let Some(primary) = &mut self.primary {
+            let mut tracked = primary.cursor;
+            rebuild(
+                &mut primary.grid,
+                &mut primary.history,
+                &mut tracked,
+                &mut primary.saved,
+                true,
+                size,
+                primary.autowrap,
+            );
+            if size.cols == self.cols {
+                // Growing the viewport can pull history above the hidden cursor.
+                // The next shrink must use that updated row to preserve content.
+                primary.cursor = tracked;
+            } else {
+                // Width reflow preserves the original physical cursor for DECRST 1049.
+                let y = primary.cursor.y as usize;
+                adjust(&mut primary.cursor, y, 0, size);
+                if self.modes.contains(&1049) {
+                    primary.saved = primary.cursor;
+                }
+            }
         }
     }
 

@@ -3917,3 +3917,26 @@ fn explicit_zero_edits_preserve_delayed_wrap_and_history() {
         }
     }
 }
+
+#[test]
+fn inactive_alternate_resizes_do_not_change_primary_history_transfers() {
+    let mut plain = Terminal::new(8, 6, 32).unwrap();
+    let mut retained = Terminal::new(8, 6, 32).unwrap();
+    retained.feed(b"\x1b[?47hALT\x1b7\x1b[?47l\x1b[H");
+    for t in [&mut plain, &mut retained] {
+        t.feed(&b"abcd\r\n".repeat(50));
+        t.take_dirty_rows();
+    }
+    for (width, height) in [(8, 12), (8, 3), (8, 9), (6, 5), (8, 6)] {
+        for t in [&mut plain, &mut retained] {
+            assert!(t.resize(width, height));
+        }
+        assert_eq!(plain.history(), retained.history());
+        assert_eq!(plain.viewport(), retained.viewport());
+        assert_eq!(plain.cursor(), retained.cursor());
+        assert_eq!(plain.take_dirty_rows(), retained.take_dirty_rows());
+    }
+    retained.feed(b"\x1b[?47h\x1b8");
+    assert!(retained.plain_text().starts_with("ALT"));
+    assert_eq!((retained.cursor().x, retained.cursor().y), (3, 0));
+}
