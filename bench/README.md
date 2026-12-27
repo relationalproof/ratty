@@ -83,7 +83,7 @@ The JSON records raw samples in nanoseconds, per-transition percentiles and the 
 
 The strict job also runs [a counting allocator](allocations.rs) against the portable Rust build. For each case, three warm-up cycles precede 300 height changes. The job requires zero allocation calls during the measured loop and identical snapshots before and after. This check excludes startup, width changes, and snapshot creation.
 
-Every compatibility job also runs a [paired release gate](../TESTING.md#snapshot-validation) against v0.30.0. It checks final snapshot equality and repeats any workload with sustained P50 or P95 regressions. The [portable driver](release_probe.rs) uses optimized Rust libraries. A separate [native gate](../TESTING.md#native-release-gate) compares 46 metrics across native input, full and incremental image painting, height changes, and live Neovim. The compatibility artifact includes both `release-gate.json` and `native-gate.json`.
+Every compatibility job also runs a [paired release gate](../TESTING.md#snapshot-validation) against v0.31.0. It checks final snapshot equality and repeats any workload with sustained P50 or P95 regressions. The [portable driver](release_probe.rs) uses optimized Rust libraries. A separate [native gate](../TESTING.md#native-release-gate) compares 46 metrics across native input, full and incremental image painting, height changes, and live Neovim. A separate [cross-CPU check](../TESTING.md#cross-cpu-performance) tracks 14 short-line and height metrics per logical CPU. The compatibility artifact includes `release-gate.json`, `native-gate.json`, and `cpu-gate.json`.
 
 ## Compatibility in v0.31.0
 
@@ -261,7 +261,7 @@ Use a native probe from the previous checkout as the baseline. The following exa
 
 ```sh
 for cpu in 11 1 10; do
-    python3 -B bench/version_pair.py ../ratty-v0.30.0/bazel-bin/bench/ratty_probe \
+    python3 -B bench/version_pair.py ../ratty-v0.31.0/bazel-bin/bench/ratty_probe \
         --pairs 10 --cpu "$cpu" --json "build/live-$cpu.json"
 done
 ```

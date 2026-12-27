@@ -23,7 +23,7 @@ def workloads():
     yield "alternate", lines + b"\x1b[?1049h\x1b[H" + b"status\r\n" * 25, widths
 
 
-def measure(data, sizes, runs, *, restart=False, history=1000, engines=ENGINES):
+def measure(data, sizes, runs, *, restart=False, history=1000, engines=ENGINES, frame_digest=None):
     times = {name: [] for name in engines}
     first, second = engines
     with (session(first, history, executable=engines[first]) as a,
@@ -46,6 +46,9 @@ def measure(data, sizes, runs, *, restart=False, history=1000, engines=ENGINES):
                     if cycle:
                         times[name].append(ns)
                     frame = result
+                if frame_digest is not None:
+                    frame_digest.update(len(frame).to_bytes(8, "little"))
+                    frame_digest.update(frame)
                 order.reverse()
         # The alternate frame hides primary reflow. Restore and compare it
         # outside the timed samples before discarding these terminals.

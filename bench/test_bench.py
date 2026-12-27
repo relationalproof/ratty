@@ -7,6 +7,84 @@ from probes import ENGINES, decode, differences, run, session
 from verify import compare, trace_info
 
 
+class TestCpuGate(unittest.TestCase):
+    def test_affinity_selection(self):
+        from cpu_gate import select_cpus
+        self.assertEqual(select_cpus({4}), [4])
+        self.assertEqual(select_cpus({4, 8}), [4, 8])
+        self.assertEqual(select_cpus({1, 5, 11, 13, 16}), [1, 11, 16])
+        self.assertEqual(select_cpus({3, 8, 9}, [9, 3]), [9, 3])
+        for invalid in ([], [3, 3], [7]):
+            with self.assertRaises(ValueError):
+                select_cpus({3, 8}, invalid)
+
+    def test_affinity_restored_on_failure(self):
+        from unittest.mock import patch, call
+        import cpu_gate
+        with patch.object(cpu_gate.os, "sched_getaffinity", return_value={4, 9}), \
+             patch.object(cpu_gate.os, "sched_setaffinity") as pin, \
+             patch.object(cpu_gate, "measure_cpu", side_effect=RuntimeError("mismatch")):
+            with self.assertRaisesRegex(RuntimeError, "mismatch"):
+                cpu_gate.collect({})
+            self.assertEqual(pin.call_args_list, [call(0, {4}), call(0, {4, 9})])
+
+    def test_height_frame_digest_and_role_order(self):
+        from cpu_gate import height_trial
+        from hashlib import sha256
+        paths = dict(previous=ENGINES["ratty"], current=ENGINES["ghostty"])
+        sizes = [(96, 16), (96, 40), (96, 26)]
+        a, first = height_trial(paths, b"example\r\n" * 600, sizes, False)
+        b, second = height_trial(paths, b"example\r\n" * 600, sizes, True)
+        c, _ = height_trial(paths, b"changed\r\n" * 600, sizes, False)
+        self.assertEqual(a, b)
+        self.assertNotEqual(a, c)
+        self.assertNotEqual(a, sha256().hexdigest())
+        self.assertEqual(list(first), ["previous", "current"])
+        self.assertEqual(list(second), ["current", "previous"])
+
+    def test_per_transition_nearest_ranks(self):
+        from cpu_gate import height_metrics
+        sizes = [(96, 16), (96, 40), (96, 26)]
+        times = [x for i in range(1, 32) for x in (i, i + 40, i + 80)]
+        self.assertEqual(height_metrics(times, sizes),
+                         dict(height_p50=56, height_p95=107,
+                              to_16_p95=30, to_40_p95=70, to_26_p95=110))
+        for invalid in (times[:-1], [0] + times[1:]):
+            with self.assertRaises(ValueError):
+                height_metrics(invalid, sizes)
+
+    @staticmethod
+    def cases(*failed):
+        stats = {k: dict(change_pct=40 if k in failed else 0) for k in ("a", "b")}
+        return {"case": dict(attempts=[dict(stats=stats)], failed=failed, signature="pixels")}
+
+    def test_majority_requires_the_same_metric(self):
+        from cpu_gate import summarize
+        samples = {"0": self.cases("a"), "1": self.cases("b")}
+        self.assertFalse(summarize(samples)["case/a"]["failed"])
+        samples["4"] = self.cases("a")
+        result = summarize(samples)
+        self.assertTrue(result["case/a"]["failed"])
+        self.assertEqual(result["case/a"]["median_pct"], 40)
+        self.assertEqual(result["case/b"]["confirmed"], ["1"])
+        self.assertFalse(result["case/b"]["failed"])
+
+    def test_mismatched_cpu_results_fail(self):
+        from cpu_gate import summarize
+        for key in ("signature", "stats", "workload"):
+            other = self.cases()
+            if key == "signature":
+                other["case"]["signature"] = "changed"
+            elif key == "stats":
+                del other["case"]["attempts"][0]["stats"]["a"]
+            else:
+                other["other"] = other.pop("case")
+            with self.assertRaises(ValueError):
+                summarize({"0": self.cases(), "1": other})
+        with self.assertRaises(ValueError):
+            summarize({})
+
+
 class TestNativeGate(unittest.TestCase):
     @staticmethod
     def pair(swap, current=100, tail=100):

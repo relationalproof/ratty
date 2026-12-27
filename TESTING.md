@@ -61,7 +61,7 @@ python3 -B tests/abi_checkpoints.py --seed 20261224 --cases 5000 --round-trip-on
 python3 -B tests/abi_checkpoints.py --seed 20261224 --cases 5000 --keep-going
 ```
 
-The [release handoff test](tests/release_handoff.py) builds v0.30.0 at commit `a4ba823` alongside the current checkout. It starts with each of the six snapshot fixtures, moves the handoff across every byte of a continuation in both directions, then compares serialized state, text, events, and encoded input. The 362 cases also compare three resizes and additional writes. Image cases check animation state and painted pixels. The test rejects identical binaries.
+The [release handoff test](tests/release_handoff.py) builds v0.31.0 at commit `c1c1a21` alongside the current checkout. It starts with each of the six snapshot fixtures, moves the handoff across every byte of a continuation in both directions, then compares serialized state, text, events, and encoded input. The 362 cases also compare three resizes and additional writes. Image cases check animation state and painted pixels. The test rejects identical binaries.
 
 To reproduce on Linux x86-64, place the two checkouts next to the same pinned OSC dependency and build each ABI library with Rust 1.99.1. Run these commands from the current checkout.
 
@@ -97,13 +97,25 @@ The [native comparison](bench/native_gate.py) uses the same starting order, budg
 - Each live pair measures 93 height changes and six Neovim runs per build. The resize driver compares every frame. The PTY driver compares the input, terminal frames, and rendered pixels. The gate measures resize, Neovim feed, and total offscreen latency.
 - Image, resize, and live metrics use 15% for P50 and 25% for P95. All 46 metrics are evaluated separately.
 
-Use the [benchmark prerequisites](bench/README.md#reproduce-the-comparison) including Cairo, Pango, and Neovim. Run from the current checkout with v0.30.0 in the sibling directory.
+Use the [benchmark prerequisites](bench/README.md#reproduce-the-comparison) including Cairo, Pango, and Neovim. Run from the current checkout with v0.31.0 in the sibling directory.
 
 ```sh
 ./bench/build.sh
 (cd ../ratty-previous && ../rattle/rattle/build/bazel build //bench:ratty_probe)
 /usr/bin/python3 -B bench/native_gate.py ../ratty-previous/bazel-bin/bench/ratty_probe
 ```
+
+### Cross-CPU performance
+
+The [CPU comparison](bench/cpu_gate.py) runs after the native gate. By default it uses the first, middle, and last logical CPUs in the sorted Linux affinity mask, or every available CPU when fewer than three are available. These CPUs can share physical hardware. Pass `--cpus` followed by distinct CPU numbers to reproduce a particular run.
+
+```sh
+python3 -B bench/cpu_gate.py ../ratty-previous/bazel-bin/bench/ratty_probe
+```
+
+Each CPU runs 14 metrics against the previous release. Four measure short lines in 64-byte and 16 KiB chunks with zero or 1,000 rows of history. Two more workloads alternate heights of 16, 40, and 26 rows on a 96-column screen. They use 600 numbered lines or 600 short rows. After one warmup cycle, each trial records P50 and P95 over 93 changes plus P95 for each target height. Every frame must match between engines. The output digests must also agree across CPUs and trials.
+
+The gate uses the native budgets and confirmation rule on each CPU. A metric fails when the same workload and metric show a confirmed regression on more than half of the selected CPUs. The report in `build/cpu-gate.json` retains each CPU's results, including isolated regressions. Its summary uses the median of the final per-CPU percentage changes. The original single-CPU gate still runs independently.
 
 ## Reference comparisons
 
@@ -242,7 +254,7 @@ To regenerate [the checked-in width table](vt/src/tables.rs), run `python3 tools
 
 ## Detailed compatibility and performance
 
-The [paired probes](bench/README.md) compare pending wrap, individual styles, event contents, and intermediate checkpoints. They also measure in-memory throughput and private memory under matched conditions. Run `./check.sh --coverage --reference --strict` with Neovim and the benchmark prerequisites. The strict gate matched 3,371/3,371 cases at three chunk sizes, including full history contents under the configured page policy. This establishes equality for the observed fields and streams at the tested dimensions. 31 harness tests cover paired release budgets, confirmation runs, snapshot mismatches, trace review, REP, regression reports, persistent frame reads, the decoder, exact events, styles, history, resize timing, exclusion of warmups, and memory sampling. Five additional [PTY tests](bench/test_pty.py) cover event framing, deadlines and byte limits, raw slave replies with partial writes, encoded host input, and five interactive Neovim checkpoints. These tests run separately from the strict case count. The LLVM gate above covers the VT library, cursor and pointer model, and replay driver. The benchmark adapters and Python harness have separate smoke tests.
+The [paired probes](bench/README.md) compare pending wrap, individual styles, event contents, and intermediate checkpoints. They also measure in-memory throughput and private memory under matched conditions. Run `./check.sh --coverage --reference --strict` with Neovim and the benchmark prerequisites. The strict gate matched 3,371/3,371 cases at three chunk sizes, including full history contents under the configured page policy. This establishes equality for the observed fields and streams at the tested dimensions. 37 harness tests cover paired release budgets, confirmation runs, snapshot mismatches, trace review, REP, regression reports, persistent frame reads, the decoder, exact events, styles, history, resize timing, exclusion of warmups, and memory sampling. Five additional [PTY tests](bench/test_pty.py) cover event framing, deadlines and byte limits, raw slave replies with partial writes, encoded host input, and five interactive Neovim checkpoints. These tests run separately from the strict case count. The LLVM gate above covers the VT library, cursor and pointer model, and replay driver. The benchmark adapters and Python harness have separate smoke tests.
 
 Run `./check.sh --coverage --reference --frames` to add ten optional tests with Neovim, Pango, and Cairo. They compare incremental painting with a fresh canvas, check color conversion, and exercise repeated input through both engines. The tests verify cached decoding against the uncached decoder, including changes in glyph length and viewport width, truncated headers and payloads, and invalid UTF-8. Live trials compare PTY bytes, full frames, and pixels and validate cursor progression. The tests impose no timing thresholds. See [the latency protocol](bench/README.md#interactive-and-frame-latency) for dependencies, statistics, and limits.
 
