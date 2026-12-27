@@ -194,6 +194,39 @@ class Layout(unittest.TestCase):
                    ctypes.c_bool)
         self.check("image_ids", 32, 2, lambda i, n: min(i, n) == 0,
                    ctypes.c_bool)
+        self.check("keypad_suffix", 16, 1, lambda k: 112 + k - 80 if 80 <= k <= 89 else 0)
+        self.check("function_suffix", 16, 1, lambda k: k - 121 + 80 if 121 <= k <= 124 else 0)
+        self.check("simple_key", 16, 1, lambda k: {53: 127, 58: 13, 64: 9}.get(k, 0))
+        self.check("control_null", 16, 1, lambda c: chr(c) in " 2@",
+                   ctypes.c_bool)
+        self.check("control_delete", 16, 1, lambda c: chr(c) in "8?",
+                   ctypes.c_bool)
+        self.check("control_letter", 16, 1, lambda c: 97 <= c <= 122 and chr(c) not in "im",
+                   ctypes.c_bool)
+        self.check("kitty_operator", 16, 1, lambda k: {95: 57409, 96: 57410, 104: 57411, 107: 57412, 90: 57413, 97: 57414, 98: 57415, 108: 57416}.get(k, 0))
+        self.check("kitty_modifier", 16, 1, lambda k: {61: 57441, 62: 57447, 56: 57442, 57: 57448, 51: 57443, 52: 57449, 59: 57444, 60: 57450}.get(k, 0))
+        self.check("mouse_sgr", 16, 1, lambda f: f in (1006, 1016),
+                   ctypes.c_bool)
+        self.check("x10_button", 16, 1, lambda b: b in (1, 2, 3),
+                   ctypes.c_bool)
+        self.check("pixel_divisor", 32, 1, lambda p: p or 1)
+        self.check("paste_newline", 16, 1, lambda c: c in (10, 13),
+                   ctypes.c_bool)
+        self.check("zero_edit", 16, 1, lambda c: chr(c) in "PLMST",
+                   ctypes.c_bool)
+        self.check("clipboard_selector", 64, 1, lambda n: n < 2,
+                   ctypes.c_bool)
+        self.check("clipboard_packet", 64, 1, lambda n: n + 5 <= 4096,
+                   ctypes.c_bool)
+        self.check("mime_length", 64, 1, lambda n: 0 < n <= 256,
+                   ctypes.c_bool)
+        self.check("grant_length", 64, 1, lambda n: 0 < n <= 128,
+                   ctypes.c_bool)
+        self.check("clipboard_slot", 64, 1, lambda n: n + 1 <= 64,
+                   ctypes.c_bool)
+        self.check("clipboard_limit", 64, 1, lambda n: min(n, 1 << 26))
+        self.check("listing_space", 64, 2, lambda u, n: u + n + 2 <= 4096,
+                   ctypes.c_bool)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 

@@ -91,7 +91,14 @@ if [[ -n ${hybrid_object:-} ]]; then
         semantic_anchor dedicated_mode sgr_group \
         underline_variant indexed_color rgb_color \
         ansi_palette transfer_budget transfer_kind \
-        animation_action image_ids; do
+        animation_action image_ids \
+        keypad_suffix function_suffix simple_key \
+        control_null control_delete control_letter \
+        kitty_operator kitty_modifier mouse_sgr \
+        x10_button pixel_divisor paste_newline \
+        zero_edit clipboard_selector clipboard_packet \
+        mime_length grant_length clipboard_slot \
+        clipboard_limit listing_space; do
         grep -q "ratty_layout_${name}$" "$out/undefined"
     done
     flags+=(-C "link-arg=$hybrid_object")

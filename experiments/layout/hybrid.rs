@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 130 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 150 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -255,6 +255,46 @@ unsafe extern "C" {
     pub safe fn animation_action(action: u32, deletion: u32) -> bool;
     #[link_name = "ratty_layout_image_ids"]
     pub safe fn image_ids(id: u32, number: u32) -> bool;
+    #[link_name = "ratty_layout_keypad_suffix"]
+    pub safe fn keypad_suffix(key: u16) -> u16;
+    #[link_name = "ratty_layout_function_suffix"]
+    pub safe fn function_suffix(key: u16) -> u16;
+    #[link_name = "ratty_layout_simple_key"]
+    pub safe fn simple_key(code: u16) -> u16;
+    #[link_name = "ratty_layout_control_null"]
+    pub safe fn control_null(code: u16) -> bool;
+    #[link_name = "ratty_layout_control_delete"]
+    pub safe fn control_delete(code: u16) -> bool;
+    #[link_name = "ratty_layout_control_letter"]
+    pub safe fn control_letter(code: u16) -> bool;
+    #[link_name = "ratty_layout_kitty_operator"]
+    pub safe fn kitty_operator(code: u16) -> u16;
+    #[link_name = "ratty_layout_kitty_modifier"]
+    pub safe fn kitty_modifier(code: u16) -> u16;
+    #[link_name = "ratty_layout_mouse_sgr"]
+    pub safe fn mouse_sgr(code: u16) -> bool;
+    #[link_name = "ratty_layout_x10_button"]
+    pub safe fn x10_button(button: u16) -> bool;
+    #[link_name = "ratty_layout_pixel_divisor"]
+    pub safe fn pixel_divisor(pixels: u32) -> u32;
+    #[link_name = "ratty_layout_paste_newline"]
+    pub safe fn paste_newline(code: u16) -> bool;
+    #[link_name = "ratty_layout_zero_edit"]
+    pub safe fn zero_edit(code: u16) -> bool;
+    #[link_name = "ratty_layout_clipboard_selector"]
+    pub safe fn clipboard_selector(length: u64) -> bool;
+    #[link_name = "ratty_layout_clipboard_packet"]
+    pub safe fn clipboard_packet(length: u64) -> bool;
+    #[link_name = "ratty_layout_mime_length"]
+    pub safe fn mime_length(length: u64) -> bool;
+    #[link_name = "ratty_layout_grant_length"]
+    pub safe fn grant_length(length: u64) -> bool;
+    #[link_name = "ratty_layout_clipboard_slot"]
+    pub safe fn clipboard_slot(used: u64) -> bool;
+    #[link_name = "ratty_layout_clipboard_limit"]
+    pub safe fn clipboard_limit(requested: u64) -> u64;
+    #[link_name = "ratty_layout_listing_space"]
+    pub safe fn listing_space(used: u64, length: u64) -> bool;
     #[link_name = "ratty_layout_trim_floor"]
     pub safe fn trim_floor(rows: u16, cursor: u16) -> u32;
     #[link_name = "ratty_layout_next_placement"]

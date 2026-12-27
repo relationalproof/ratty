@@ -475,6 +475,66 @@ BODY("animation_action.bin")
 ENTRY image_ids
 BODY("image_ids.bin")
 
+ENTRY keypad_suffix
+BODY("keypad_suffix.bin")
+
+ENTRY function_suffix
+BODY("function_suffix.bin")
+
+ENTRY simple_key
+BODY("simple_key.bin")
+
+ENTRY control_null
+BODY("control_null.bin")
+
+ENTRY control_delete
+BODY("control_delete.bin")
+
+ENTRY control_letter
+BODY("control_letter.bin")
+
+ENTRY kitty_operator
+BODY("kitty_operator.bin")
+
+ENTRY kitty_modifier
+BODY("kitty_modifier.bin")
+
+ENTRY mouse_sgr
+BODY("mouse_sgr.bin")
+
+ENTRY x10_button
+BODY("x10_button.bin")
+
+ENTRY pixel_divisor
+BODY("pixel_divisor.bin")
+
+ENTRY paste_newline
+BODY("paste_newline.bin")
+
+ENTRY zero_edit
+BODY("zero_edit.bin")
+
+ENTRY clipboard_selector
+BODY("clipboard_selector.bin")
+
+ENTRY clipboard_packet
+BODY("clipboard_packet.bin")
+
+ENTRY mime_length
+BODY("mime_length.bin")
+
+ENTRY grant_length
+BODY("grant_length.bin")
+
+ENTRY clipboard_slot
+BODY("clipboard_slot.bin")
+
+ENTRY clipboard_limit
+BODY("clipboard_limit.bin")
+
+ENTRY listing_space
+BODY("listing_space.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 
