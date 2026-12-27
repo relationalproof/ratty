@@ -101,6 +101,11 @@ def cases():
     yield from persistence_cases()
     yield from viewport_cases()
     yield from interaction_cases()
+    yield from parser_offset_cases()
+    yield from stacked_mode_cases()
+    yield from wrap_boundary_cases()
+    yield from cropped_image_cases()
+    yield from viewport_boundary_cases()
     yield from paste_restore_cases()
     yield from cursor_report_cases()
     yield from nested_checkpoint_cases()
@@ -859,6 +864,86 @@ def paste_restore_cases():
                 modes = b"\x1b[?1004" + (b"h" if focus else b"l") + b"\x1b[?2004" + (b"h" if bracket else b"l")
                 yield "Session persistence", f"paste-restore-{name}-{focus}-{bracket}", [
                     modes, Host(b"F\0"), Host(b"P" + data), Host(b"V"), Host(b"F\1"), Host(b"P" + data)]
+
+
+def viewport_boundary_cases():
+    body = b"".join(f"{n:03d} example\r\n".encode() for n in range(145))
+    for rows in (1, 2, 63, 64, 65, 127, 128, 129):
+        for name, enter, leave in [
+            ("direct", b"!", b"\r\nend"), ("saved", b"\x1b7", b"\x1b8"),
+            ("alternate", b"\x1b[?1049halt", b"\x1b[?1049l"),
+            ("margins", b"\x1b[2;6r", b"\x1b[r"), ("origin", b"\x1b[?6h", b"\x1b[?6l"),
+            ("pending", b"0123456789ab", b"X"), ("wide", "界".encode(), b"\bY"),
+            ("top", b"\x1b[H", b"\x1bM"),
+        ]:
+            yield "Resize and history", f"viewport-{name}-{rows}", [
+                (12, 8), body, enter, (12, rows), (12, 8), leave, b"Z\x1b[6n"]
+        for width in (5, 6, 7, 8, 9, 10, 11, 12):
+            yield "Session persistence", f"viewport-resume-{width}-{rows}", [
+                (width, 6), b"0123456789abc\r\n" * 18, b"\x1b[?1049hA",
+                (width, rows), Host(b"V"), (width, 6), b"\x1b[?1049l",
+                b"\x1b[3;", Host(b"V"), b"1HZ\x1b[6n"]
+
+
+def cropped_image_cases():
+    pixels = bytes(range(256))
+    for x in range(8):
+        for y in range(8):
+            crop = f"x={x},y={y},w={8-x},h={8-y}"
+            yield "Kitty graphics", f"source-crop-{x}-{y}", [
+                (8, 4, 2, 4), b"\x1b[2;3H",
+                packet(f"a=T,i=7,s=8,v=8,C=1,{crop}", pixels), "image",
+                (8, 4, 4, 8), "image", packet("a=d,d=i,i=7"), "image"]
+
+
+def wrap_boundary_cases():
+    for pad in range(8):
+        prefix = b"." * pad
+        for name, base, suffix in [
+            ("combining", "e", "\u0301"), ("flag", "🇺", "🇸"), ("skin", "👋", "🏿"),
+            ("ideograph", "界", "字"), ("keycap", "7", "\ufe0f\u20e3"),
+            ("join", "👩", "\u200d💻"), ("heart", "❤", "\ufe0f"), ("hangul", "ᄀ", "ᅡ"),
+        ]:
+            yield "Unicode", f"boundary-{name}-{pad}", [
+                (8, 3), b"\x1b[?2027h" + prefix, base.encode(), suffix.encode(), b"!\x1b[6n"]
+        for needle in (b"word", b"WORD", b"ord", b"wordX", b"Xwo", b"d\nw", b"dwo", b"wordword"):
+            slug = needle.replace(b"\n", b"-lf-").decode()
+            yield "Search", f"boundary-search-{slug}-{pad}", [
+                (8, 3), prefix + b"wordXword\r\nwordword", Host(b"S" + needle),
+                b"\r\n1\r\n2\r\n3", Host(b"H" + needle), (8, 7), Host(b"S" + needle)]
+
+
+def stacked_mode_cases():
+    for mode in (1, 6, 7, 25, 67, 1004, 2004, 2027):
+        control = f"\x1b[?{mode}".encode()
+        query = control + b"$p"
+        for state in (b"h", b"l"):
+            other = b"l" if state == b"h" else b"h"
+            for screen in (47, 1047, 1048, 1049):
+                switch = f"\x1b[?{screen}".encode()
+                yield "ANSI and DEC transitions", f"restore-{mode}-{state.decode()}-{screen}", [
+                    (8, 4), control + state, control + b"s", switch + b"h", control + other,
+                    query, switch + b"l", query, control + b"r", query, b"a\x1b[6n"]
+    for depth in (1, 2, 3, 7, 8, 9, 15, 16):
+        pushes = b"".join(f"\x1b[>{i}u".encode() for i in range(1, depth + 1))
+        for count in (1, 2, 3, 7, 8, 9, 15, 16):
+            event = Host(key(78, 2))
+            yield "Kitty keyboard", f"stack-depth-{depth}-pop-{count}", [
+                pushes, b"\x1b[?u", event, f"\x1b[<{count}u".encode(), b"\x1b[?u",
+                event, b"\x1b[<u\x1b[?u", event]
+
+
+def parser_offset_cases():
+    for name, command in [
+        ("palette", b"\x1b]4;1;#112233\x1b\\"), ("clipboard", b"\x1b]52;c;SGVsbG8=\x07"),
+        ("link", b"\x1b]8;id=x;https://example.org\x07X\x1b]8;;\x07"),
+        ("title", b"\x1b]2;Ratty\x1b\\"), ("query", b"\x1bP+q544e\x1b\\"),
+        ("prompt", b"\x1b]133;A;cl=m\x07"), ("rgb", b"\x1b[38;2;1;2;3m!"),
+        ("underline", b"\x1b[4:3;58:5:10mU"),
+    ]:
+        for end in range(1, 9):
+            yield "Session persistence", f"parser-offset-{name}-{end}", [
+                (10, 3), b"AB", command[:-end], Host(b"V"), command[-end:], b"Z\x1b[6n"]
 
 
 def observe(engine, step):
