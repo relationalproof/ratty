@@ -3998,3 +3998,37 @@ fn clipboard_fields_and_listing_budget_never_wrap() {
         }
     }
 }
+
+#[test]
+fn editor_visibility_frames_match_streaming_parse_at_every_boundary() {
+    for data in [
+        b"\x1b[?25la\x1b[?25h".as_slice(),
+        b"\x1b[?25l\x08 \x08\x1b[?25h",
+        b"\x1b[?25l\r\n\x1b[K\x1b[?25h",
+        b"\x1b[?25l\x1b[?25h\x1b[?25$p",
+        b"\x1b[?25;7l\x1b[?250h\x1b[?25h",
+    ] {
+        let mut reference = Terminal::new(4, 3, 6).unwrap();
+        reference.feed(b"\x1b[31mabcd");
+        let initial = reference.snapshot().unwrap();
+        for &byte in data {
+            assert_eq!(reference.feed(&[byte]), 1);
+        }
+        let events = reference.take_events();
+        let expected = reference.snapshot().unwrap();
+        for split in 0..=data.len() {
+            let mut t = Terminal::restore(&initial).unwrap();
+            assert_eq!(t.feed(&data[..split]), split);
+            assert_eq!(t.feed(&data[split..]), data.len() - split);
+            assert_eq!(t.take_events(), events);
+            assert_eq!(t.snapshot().unwrap(), expected);
+        }
+    }
+    let mut t = Terminal::new(4, 3, 0).unwrap();
+    t.feed(&[7; 225]);
+    assert_eq!(t.feed(b"\x1b[?25l"), 5);
+    assert!(t.cursor().visible);
+    assert_eq!(t.take_events().len(), 225);
+    assert_eq!(t.feed(b"l"), 1);
+    assert!(!t.cursor().visible);
+}

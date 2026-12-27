@@ -306,6 +306,17 @@ impl Terminal {
                 // controls, and a nearly full queue use the streaming path.
                 if b == 27 && bytes.get(i + 1) == Some(&b'[') && self.events.len() <= 224 {
                     let rest = &bytes[i + 2..];
+                    // Editors frequently bracket small writes with DECTCEM.
+                    // Retain the same completed CSI payload for snapshots.
+                    if rest.starts_with(b"?25") && matches!(rest.get(3), Some(b'h' | b'l')) {
+                        if self.parser.payload != b"?25" {
+                            self.parser.payload.clear();
+                            self.parser.payload.extend_from_slice(b"?25");
+                        }
+                        self.cursor.visible = rest[3] == b'h';
+                        i += 6;
+                        continue;
+                    }
                     let mut end = 0;
                     while end < rest.len() && end < CSI_LIMIT && (32..64).contains(&rest[end]) {
                         end += 1;
