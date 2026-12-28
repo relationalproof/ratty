@@ -56,7 +56,16 @@ for name in clamp_cursor reflow_span resize_row image_budget clipped_span histor
     pad_suffix cursor_suffix tilde_number \
     kitty_system kitty_navigation kitty_lock \
     legacy_byte punctuation_key backspace_mods \
-    kitty_unshifted; do
+    kitty_unshifted \
+    prompt_break prompt_start prompt_input \
+    prompt_output sgr_set sgr_clear \
+    sgr_foreground sgr_background sgr_extended \
+    palette_offset indexed_fields rgb_fields \
+    hex_digit status_length sixel_parameter \
+    sixel_row sixel_opaque named_image \
+    kitty_reply reply_frame raw_dimensions \
+    inflated_length raw_frame bitmap_action \
+    image_range; do
     exports+=("/export:ratty_layout_$name")
     cp "$name.x86" "$name.bin"
 done

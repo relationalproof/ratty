@@ -107,7 +107,16 @@ if [[ -n ${hybrid_object:-} ]]; then
         pad_suffix cursor_suffix tilde_number \
         kitty_system kitty_navigation kitty_lock \
         legacy_byte punctuation_key backspace_mods \
-        kitty_unshifted; do
+        kitty_unshifted \
+        prompt_break prompt_start prompt_input \
+        prompt_output sgr_set sgr_clear \
+        sgr_foreground sgr_background sgr_extended \
+        palette_offset indexed_fields rgb_fields \
+        hex_digit status_length sixel_parameter \
+        sixel_row sixel_opaque named_image \
+        kitty_reply reply_frame raw_dimensions \
+        inflated_length raw_frame bitmap_action \
+        image_range; do
         grep -q "ratty_layout_${name}$" "$out/undefined"
     done
     flags+=(-C "link-arg=$hybrid_object")

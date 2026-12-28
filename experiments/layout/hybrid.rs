@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 175 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 200 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -345,6 +345,56 @@ unsafe extern "C" {
     pub safe fn backspace_mods(code: u16) -> bool;
     #[link_name = "ratty_layout_kitty_unshifted"]
     pub safe fn kitty_unshifted(code: u16) -> bool;
+    #[link_name = "ratty_layout_prompt_break"]
+    pub safe fn prompt_break(code: u16) -> bool;
+    #[link_name = "ratty_layout_prompt_start"]
+    pub safe fn prompt_start(code: u16) -> bool;
+    #[link_name = "ratty_layout_prompt_input"]
+    pub safe fn prompt_input(code: u16) -> bool;
+    #[link_name = "ratty_layout_prompt_output"]
+    pub safe fn prompt_output(code: u16) -> bool;
+    #[link_name = "ratty_layout_sgr_set"]
+    pub safe fn sgr_set(code: u16) -> u16;
+    #[link_name = "ratty_layout_sgr_clear"]
+    pub safe fn sgr_clear(code: u16) -> u16;
+    #[link_name = "ratty_layout_sgr_foreground"]
+    pub safe fn sgr_foreground(code: u16) -> bool;
+    #[link_name = "ratty_layout_sgr_background"]
+    pub safe fn sgr_background(code: u16) -> bool;
+    #[link_name = "ratty_layout_sgr_extended"]
+    pub safe fn sgr_extended(code: u16) -> bool;
+    #[link_name = "ratty_layout_palette_offset"]
+    pub safe fn palette_offset(index: u16) -> u16;
+    #[link_name = "ratty_layout_indexed_fields"]
+    pub safe fn indexed_fields(kind: u64, count: u64) -> bool;
+    #[link_name = "ratty_layout_rgb_fields"]
+    pub safe fn rgb_fields(kind: u64, count: u64) -> bool;
+    #[link_name = "ratty_layout_hex_digit"]
+    pub safe fn hex_digit(digit: u16) -> u16;
+    #[link_name = "ratty_layout_status_length"]
+    pub safe fn status_length(length: u64) -> bool;
+    #[link_name = "ratty_layout_sixel_parameter"]
+    pub safe fn sixel_parameter(value: u32) -> bool;
+    #[link_name = "ratty_layout_sixel_row"]
+    pub safe fn sixel_row(value: u32) -> bool;
+    #[link_name = "ratty_layout_sixel_opaque"]
+    pub safe fn sixel_opaque(background: u32) -> bool;
+    #[link_name = "ratty_layout_named_image"]
+    pub safe fn named_image(id: u32, number: u32) -> bool;
+    #[link_name = "ratty_layout_kitty_reply"]
+    pub safe fn kitty_reply(quiet: u32, success: u32) -> bool;
+    #[link_name = "ratty_layout_reply_frame"]
+    pub safe fn reply_frame(action: u32, frame: u32) -> bool;
+    #[link_name = "ratty_layout_raw_dimensions"]
+    pub safe fn raw_dimensions(width: u32, height: u32) -> bool;
+    #[link_name = "ratty_layout_inflated_length"]
+    pub safe fn inflated_length(length: u64) -> bool;
+    #[link_name = "ratty_layout_raw_frame"]
+    pub safe fn raw_frame(format: u32, action: u32) -> bool;
+    #[link_name = "ratty_layout_bitmap_action"]
+    pub safe fn bitmap_action(code: u16) -> bool;
+    #[link_name = "ratty_layout_image_range"]
+    pub safe fn image_range(id: u32, first: u32, last: u32) -> bool;
     #[link_name = "ratty_layout_trim_floor"]
     pub safe fn trim_floor(rows: u16, cursor: u16) -> u32;
     #[link_name = "ratty_layout_next_placement"]

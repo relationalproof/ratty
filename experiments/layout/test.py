@@ -269,6 +269,52 @@ class Layout(unittest.TestCase):
                    ctypes.c_bool)
         self.check("kitty_unshifted", 16, 1, lambda c: c in (55, 70),
                    ctypes.c_bool)
+        self.check("prompt_break", 16, 1, lambda c: chr(c) in 'ANL',
+                   ctypes.c_bool)
+        self.check("prompt_start", 16, 1, lambda c: chr(c) in 'ANP',
+                   ctypes.c_bool)
+        self.check("prompt_input", 16, 1, lambda c: chr(c) in 'BI',
+                   ctypes.c_bool)
+        self.check("prompt_output", 16, 1, lambda c: chr(c) in 'CD',
+                   ctypes.c_bool)
+        self.check("sgr_set", 16, 1, lambda k: {1: 1, 2: 2, 3: 4, 5: 16, 7: 32, 8: 64, 9: 128, 53: 256}.get(k, 0))
+        self.check("sgr_clear", 16, 1, lambda k: {22: 3, 23: 4, 25: 16, 27: 32, 28: 64, 29: 128, 55: 256}.get(k, 0))
+        self.check("sgr_foreground", 16, 1, lambda c: c in range(30,38) or c in range(90,98),
+                   ctypes.c_bool)
+        self.check("sgr_background", 16, 1, lambda c: c in range(40,48) or c in range(100,108),
+                   ctypes.c_bool)
+        self.check("sgr_extended", 16, 1, lambda c: c in (38, 48, 58),
+                   ctypes.c_bool)
+        self.check("palette_offset", 16, 1, lambda i: i if i < 8 else i + 52 if i < 16 else 8)
+        self.check("indexed_fields", 64, 2, lambda k, n: k == 5 and n >= 2,
+                   ctypes.c_bool)
+        self.check("rgb_fields", 64, 2, lambda k, n: k == 2 and n >= 4,
+                   ctypes.c_bool)
+        self.check("hex_digit", 16, 1, lambda d: ord("0123456789ABCDEF"[d]) if d < 16 else 0)
+        self.check("status_length", 64, 1, lambda n: n <= 2,
+                   ctypes.c_bool)
+        self.check("sixel_parameter", 32, 1, lambda x: x <= 65535,
+                   ctypes.c_bool)
+        self.check("sixel_row", 32, 1, lambda x: x <= 16384,
+                   ctypes.c_bool)
+        self.check("sixel_opaque", 32, 1, lambda p: p != 1,
+                   ctypes.c_bool)
+        self.check("named_image", 32, 2, lambda i, n: bool(i or n),
+                   ctypes.c_bool)
+        self.check("kitty_reply", 32, 2, lambda q, s: q == 0 or (q == 1 and not s),
+                   ctypes.c_bool)
+        self.check("reply_frame", 32, 2, lambda a, f: a == 102 and f != 0,
+                   ctypes.c_bool)
+        self.check("raw_dimensions", 32, 2, lambda w, h: min(w, h) != 0,
+                   ctypes.c_bool)
+        self.check("inflated_length", 64, 1, lambda n: 0 < n <= 64 * 1024 * 1024,
+                   ctypes.c_bool)
+        self.check("raw_frame", 32, 2, lambda f, a: f != 100 and a == 102,
+                   ctypes.c_bool)
+        self.check("bitmap_action", 16, 1, lambda c: chr(c) in 'tTq',
+                   ctypes.c_bool)
+        self.check("image_range", 32, 3, lambda i, a, b: a <= i <= b,
+                   ctypes.c_bool)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 

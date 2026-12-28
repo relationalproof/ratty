@@ -610,6 +610,81 @@ BODY("backspace_mods.bin")
 ENTRY kitty_unshifted
 BODY("kitty_unshifted.bin")
 
+ENTRY prompt_break
+BODY("prompt_break.bin")
+
+ENTRY prompt_start
+BODY("prompt_start.bin")
+
+ENTRY prompt_input
+BODY("prompt_input.bin")
+
+ENTRY prompt_output
+BODY("prompt_output.bin")
+
+ENTRY sgr_set
+BODY("sgr_set.bin")
+
+ENTRY sgr_clear
+BODY("sgr_clear.bin")
+
+ENTRY sgr_foreground
+BODY("sgr_foreground.bin")
+
+ENTRY sgr_background
+BODY("sgr_background.bin")
+
+ENTRY sgr_extended
+BODY("sgr_extended.bin")
+
+ENTRY palette_offset
+BODY("palette_offset.bin")
+
+ENTRY indexed_fields
+BODY("indexed_fields.bin")
+
+ENTRY rgb_fields
+BODY("rgb_fields.bin")
+
+ENTRY hex_digit
+BODY("hex_digit.bin")
+
+ENTRY status_length
+BODY("status_length.bin")
+
+ENTRY sixel_parameter
+BODY("sixel_parameter.bin")
+
+ENTRY sixel_row
+BODY("sixel_row.bin")
+
+ENTRY sixel_opaque
+BODY("sixel_opaque.bin")
+
+ENTRY named_image
+BODY("named_image.bin")
+
+ENTRY kitty_reply
+BODY("kitty_reply.bin")
+
+ENTRY reply_frame
+BODY("reply_frame.bin")
+
+ENTRY raw_dimensions
+BODY("raw_dimensions.bin")
+
+ENTRY inflated_length
+BODY("inflated_length.bin")
+
+ENTRY raw_frame
+BODY("raw_frame.bin")
+
+ENTRY bitmap_action
+BODY("bitmap_action.bin")
+
+ENTRY image_range
+BODY("image_range.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 
