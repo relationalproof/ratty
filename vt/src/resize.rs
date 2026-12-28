@@ -117,41 +117,40 @@ fn shrink_without_history(grid: &mut Grid, cols: u16, retained: usize, moved: us
     }
 }
 
-// Only the active viewport can skip tracking a saved cursor. A direct
-// transfer keeps the existing allocations and leaves the pen at the bottom.
+// A direct transfer keeps the existing allocations and leaves the pen at
+// the bottom. No rows are evicted, so the new history length is the origin
+// for translating a saved cursor, including one on a hidden screen.
 #[inline]
 fn shift_height(
     grid: &mut Grid,
     history: &mut VecDeque<Row>,
     cursor: &mut Cursor,
-    cols: u16,
-    height: u16,
-    limit: usize,
+    saved: Option<&mut Cursor>,
+    size: Size,
 ) -> bool {
-    let rows = height as usize;
+    let rows = size.rows as usize;
     let old_rows = grid.rows.len();
     let previous = history.len();
-    // Pending wrap can stay on the bottom row only at the right edge.
-    if cursor.y as usize + 1 == old_rows
-        && (!cursor.pending || cursor.x + 1 == cols)
-    {
-        if rows > old_rows && rows - old_rows <= previous {
-            let start = previous - (rows - old_rows);
-            grid.rows.splice(..0, history.drain(start..));
-            cursor.y = height - 1;
-            return true;
-        }
-        if rows < old_rows && grid.spare.is_empty() && old_rows - rows <= limit - previous {
-            history.extend(grid.rows.drain(..old_rows - rows));
-            cursor.y = height - 1;
-            return true;
-        }
+    if cursor.y as usize + 1 != old_rows || (cursor.pending && cursor.x + 1 != size.cols) {
+        return false;
     }
-    false
+    if rows > old_rows && rows - old_rows <= previous {
+        let start = previous - (rows - old_rows);
+        grid.rows.splice(..0, history.drain(start..));
+    } else if rows < old_rows && grid.spare.is_empty() && old_rows - rows <= size.limit - previous {
+        history.extend(grid.rows.drain(..old_rows - rows));
+    } else {
+        return false;
+    }
+    cursor.y = size.rows - 1;
+    if let Some(saved) = saved {
+        adjust(saved, previous + saved.y as usize, history.len(), size);
+    }
+    true
 }
 
-// Trimming blank rows, recycling storage, and clamping a saved cursor
-// require the full transfer calculation.
+// Trimming blank rows, evicting history, and recycling storage require
+// the full transfer calculation.
 #[inline(never)]
 fn reconcile_height(
     grid: &mut Grid,
@@ -272,7 +271,10 @@ fn rebuild(
     reflow: bool,
 ) {
     if size.old_cols == size.cols {
-        reconcile_height(grid, history, cursor, keep_saved.then_some(saved), size);
+        let mut tracked = keep_saved.then_some(saved);
+        if !shift_height(grid, history, cursor, tracked.as_deref_mut(), size) {
+            reconcile_height(grid, history, cursor, tracked, size);
+        }
     } else {
         grid.spare.clear();
         change_width(grid, history, cursor, saved, size, reflow);
@@ -604,19 +606,15 @@ impl Terminal {
                 self.reshape_hidden(size);
             }
             let active = if alt { Size { limit: 0, ..size } } else { size };
-            if self.saved_valid || cols != self.cols || !shift_height(
-                &mut self.grid, &mut self.history, &mut self.cursor, cols, rows, active.limit,
-            ) {
-                rebuild(
-                    &mut self.grid,
-                    &mut self.history,
-                    &mut self.cursor,
-                    &mut self.saved,
-                    self.saved_valid,
-                    active,
-                    !alt && self.autowrap,
-                );
-            }
+            rebuild(
+                &mut self.grid,
+                &mut self.history,
+                &mut self.cursor,
+                &mut self.saved,
+                self.saved_valid,
+                active,
+                !alt && self.autowrap,
+            );
             if !self.saved_valid {
                 self.saved.x = 0;
                 self.saved.y = 0;
@@ -693,5 +691,35 @@ impl Terminal {
             _ => return,
         };
         self.events.push(Event::PtyWrite(reply.into_bytes()));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn direct_transfers_match_full_reconciliation_for_every_saved_row() {
+        for (old, rows) in [(12, 4), (12, 18), (12, 1)] {
+            for y in 0..old {
+                for col in [1, 7, 8] {
+                    let mut t = Terminal::new(8, old, 128).unwrap();
+                    t.feed("界xy\r\n".repeat(40).as_bytes());
+                    t.feed(format!("\x1b[{};{col}HX\x1b7\x1b[{old};8HY", y + 1).as_bytes());
+                    let mut full = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+                    let size = Size { old_cols: 8, cols: 8, rows, limit: 128, page: 1 };
+                    assert!(shift_height(
+                        &mut t.grid, &mut t.history, &mut t.cursor, Some(&mut t.saved), size,
+                    ));
+                    reconcile_height(
+                        &mut full.grid, &mut full.history, &mut full.cursor, Some(&mut full.saved), size,
+                    );
+                    assert_eq!(t.cursor, full.cursor);
+                    assert_eq!(t.saved, full.saved);
+                    assert_eq!(t.grid, full.grid);
+                    assert_eq!(t.history, full.history);
+                }
+            }
+        }
     }
 }
