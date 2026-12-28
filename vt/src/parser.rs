@@ -939,16 +939,7 @@ impl Terminal {
                 }
                 return;
             }
-            b'S' => {
-                if wrap::full_region(self.top, self.bottom, self.rows) {
-                    for _ in 0..n.min(self.rows) {
-                        self.scroll_up();
-                    }
-                } else {
-                    self.shift_lines(self.top, n, false);
-                }
-                return;
-            }
+            b'S' => return self.scroll_up(n),
             b'T' => return self.shift_lines(self.top, n, true),
             _ => {}
         }

@@ -506,35 +506,48 @@ impl Terminal {
         self.cursor.y = y;
         self.cursor.pending = pending;
         if scroll {
-            self.scroll_up();
+            self.scroll_up(1);
         }
     }
 
-    fn scroll_up(&mut self) {
-        if self.partial_width() {
-            self.shift_lines(self.top, 1, false);
+    // A full-width region starting at row zero appends to primary
+    // history even when the bottom margin leaves a fixed footer.
+    fn scroll_up(&mut self, count: u16) {
+        if self.top != 0 || self.partial_width() {
+            self.shift_lines(self.top, count, false);
             return;
         }
-        let full = wrap::full_region(self.top, self.bottom, self.rows);
-        if full {
-            self.grid.scroll();
+        let end = self.bottom as usize + 1;
+        let moved = end.min(count as usize);
+        let limit = if self.is_alternate() { 0 } else { self.budget.limit() };
+        if wrap::full_region(self.top, self.bottom, self.rows) {
+            for _ in 0..moved {
+                self.grid.scroll();
+                let slot = self.grid.offset(self.bottom as usize);
+                if limit == 0 {
+                    self.grid.continued = self.grid.rows[slot].wrapped;
+                }
+                self.replace_scrolled_row(slot, limit);
+            }
         } else {
+            // Rotate once for a multi-row SU and archive the displaced
+            // rows in order. Keep the footer at its original position.
             self.grid.align();
-            self.grid.rows[self.top as usize..=self.bottom as usize].rotate_left(1);
+            self.grid.rows[..end].rotate_left(moved);
+            for slot in end - moved..end {
+                self.replace_scrolled_row(slot, limit);
+            }
         }
-        let limit = if full && !self.is_alternate() { self.budget.limit() } else { 0 };
-        let keep = limit != 0;
-        if full && !keep {
-            self.grid.continued = self.grid[self.bottom as usize].wrapped;
+        self.dirty.mark_range(0, self.bottom);
+    }
+
+    fn replace_scrolled_row(&mut self, slot: usize, limit: usize) {
+        if limit != 0 {
+            self.archive_scrolled_row(slot, limit);
         }
-        let bottom = self.grid.offset(self.bottom as usize);
-        if keep {
-            self.archive_scrolled_row(bottom, limit);
-        }
-        let row = &mut self.grid.rows[bottom];
+        let row = &mut self.grid.rows[slot];
         row.cells.reset(self.style.bg);
         row.wrapped = false;
-        self.dirty.mark_range(self.top, self.bottom);
     }
 
     // The old top row now occupies the bottom slot. Preserve it before

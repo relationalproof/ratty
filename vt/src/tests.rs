@@ -116,6 +116,41 @@ fn primary_screen_survives_alternate_history_clear() {
 }
 
 #[test]
+fn top_aligned_scroll_keeps_history_above_a_fixed_footer() {
+    for command in [b"\x1b[2S".as_slice(), b"\n\n", b"\x1bD\x1bD"] {
+        let mut t = Terminal::new(4, 4, 2).unwrap();
+        t.feed(b"A\r\nB\r\nC\r\nD\x1b[1;3r\x1b[3;2H");
+        let cursor = t.cursor();
+        t.take_dirty_rows();
+        assert_eq!(t.feed_with_history(command), (command.len(), Some(2)));
+        assert_eq!(t.cursor(), cursor);
+        assert_eq!(t.take_dirty_rows(), vec![0, 1, 2]);
+        assert_eq!(t.history()[0].cells[0].text, "A");
+        assert_eq!(t.history()[1].cells[0].text, "B");
+        assert_eq!(t.viewport()[0].cells[0].text, "C");
+        assert_eq!(t.viewport()[3].cells[0].text, "D");
+        assert_eq!(t.feed_with_history(b"\x1b[99S"), (5, Some(3)));
+        assert_eq!(t.history().len(), 2);
+        assert_eq!(t.viewport()[3].cells[0].text, "D");
+    }
+}
+
+#[test]
+fn deletions_and_inset_scroll_regions_do_not_append_history() {
+    for prefix in [b"\x1b[2;3r".as_slice(), b"\x1b[?69h\x1b[2;3s", b"\x1b[?1049h"] {
+        let mut t = Terminal::new(4, 4, 8).unwrap();
+        t.feed(prefix);
+        t.feed(b"\x1b[1;1HABCD");
+        assert_eq!(t.feed_with_history(b"\x1b[2S"), (4, Some(0)));
+        assert!(t.history().is_empty());
+    }
+    let mut t = Terminal::new(4, 4, 8).unwrap();
+    t.feed(b"\x1b[1;3r");
+    assert_eq!(t.feed_with_history(b"\x1b[2M"), (4, Some(0)));
+    assert!(t.history().is_empty());
+}
+
+#[test]
 fn cursor_edits_and_exact_replies() {
     let mut t = Terminal::new(4, 2, 0).unwrap();
     t.feed(b"abcd\x1b[A!\x1b[6n\x1b[K?\x1b[31mY");
