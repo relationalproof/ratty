@@ -101,6 +101,11 @@ def cases():
     yield from persistence_cases()
     yield from viewport_cases()
     yield from interaction_cases()
+    yield from standalone_style_cases()
+    yield from destructive_backspace_cases()
+    yield from step_height_cases()
+    yield from editor_key_cases()
+    yield from pointer_redraw_cases()
     yield from saved_height_cases()
     yield from visibility_input_cases()
     yield from mouse_resize_cases()
@@ -1130,6 +1135,62 @@ def shared_anchor_cases():
                     packet(f"a=T,i=7,p=1,C=1,s=2,v=2,c=1,r={rows},X={offset}", b"RGBA" * 4),
                     packet("a=p,i=7,p=2,C=1,c=2,r=2"), "image", (8, 2, 8, 8), "image",
                     (8, 5, 8, 8), "image", packet("a=d,d=i,i=7,p=2"), "image"]
+
+
+def standalone_style_cases():
+    for code in (*range(30, 38), *range(40, 48), *range(90, 98), 0, 38, 39, 48, 49, 98, 100, 107):
+        for width in (2, 4, 6, 8):
+            name = f"standalone-{code}-{width}"
+            prefix = [(width, 3), b"\x1b[1;4;48;5;5m" + b"x" * width]
+            style = f"\x1b[{code}m".encode()
+            suffix = [b"\x1b[2b", b"\r\x1b[2Kok\x1b[0m", b"\x1b[6n"]
+            yield "Grid, cursor, editing, and SGR", name, prefix + [style] + suffix
+            yield "Session persistence", f"resume-{name}", prefix + [
+                style[:-1], Host(b"V"), style[-1:]] + suffix
+
+
+def destructive_backspace_cases():
+    for column in range(1, 9):
+        for row in range(1, 5):
+            for mode in ("?45h", "?1045h", "?7l", "4h"):
+                name = f"backspace-{row}-{column}-{mode}"
+                prefix = [(8, 4), b"abcdefgh\r\n" * 4, f"\x1b[{row};{column}H\x1b[{mode}".encode()]
+                suffix = [b"\x1b[2b\x1b[6n", b"\r\n\x1b[K", b"Z\x1b[6n"]
+                yield "Grid, cursor, editing, and SGR", name, prefix + [b"\x08 \x08"] + suffix
+                yield "Session persistence", f"resume-{name}", prefix + [
+                    b"\x08 ", Host(b"V"), b"\x08"] + suffix
+
+
+def step_height_cases():
+    for width in (3, 4, 7, 8):
+        for row in range(1, 9):
+            for first in (7, 9):
+                for column in (1, width):
+                    name = f"step-height-{width}-{row}-{column}-{first}"
+                    prefix = [(width, 8), b"ab\r\n" * 32,
+                              f"\x1b[{row};{column}HX\x1b7\x1b[8;1H".encode(), (width, first)]
+                    suffix = [(width, 8), (width, 16 - first), b"\x1b8\x1b[6n", b"!\x1b[6n"]
+                    yield "Resize and history", name, prefix + suffix
+                    yield "Session persistence", f"resume-{name}", prefix + [Host(b"V")] + suffix
+
+
+def editor_key_cases():
+    for code in (6, 20, 45, 51, 52, 53, 55, 68, 69, 70, 74, 80, 89, 108, 121, 133):
+        for flags in (0, 1, 2, 3, 4, 8, 16, 31):
+            event = Host(key(code, 3))
+            yield "Kitty keyboard", f"edit-flags-{code}-{flags}", [
+                b"\x1b[>2u", f"\x1b[={flags};2u".encode(), event, b"\x1b[?u",
+                f"\x1b[={flags};3u".encode(), event, b"\x1b[?u\x1b[<u"]
+
+
+def pointer_redraw_cases():
+    for wire in (1005, 1006, 1015, 1016):
+        for column in range(8):
+            for row in range(4):
+                drag = Host(mouse(2, 1, column * 8 + 1, row * 16 + 2, held=True))
+                yield "Mouse tracking", f"mouse-redraw-{wire}-{column}-{row}", [
+                    (8, 4, 8, 16), f"\x1b[?1002;{wire}h".encode(), drag, drag,
+                    b"\r\x1b[2K\x1b[36mworking\x1b[0m", drag, (8, 5, 8, 16), drag]
 
 
 def saved_height_cases():
