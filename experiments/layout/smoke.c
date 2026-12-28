@@ -273,6 +273,11 @@ int main(void) {
   assert(!ratty_layout_delete_layer('q', 0, UINT32_MAX));
   assert(ratty_layout_external_medium(0, 'q', 'f'));
   assert(ratty_layout_recheck_pins(7, 2, 0));
+  // The fourth parameter is a 64-bit height. Check both sides of the
+  // trim boundary with high bits that differ from the old width.
+  assert(ratty_layout_trim_outside(8, 4, 3, 3));
+  assert(!ratty_layout_trim_outside(8, 4, 3, 4));
+  assert(!ratty_layout_trim_outside(8, 4, 9, UINT64_C(4294967297)));
   assert(ratty_layout_trim_floor(1, UINT16_MAX) == 65536);
   assert(ratty_layout_trim_floor(19, 0) == 19);
   assert(ratty_layout_next_placement(UINT32_MAX) == 0);

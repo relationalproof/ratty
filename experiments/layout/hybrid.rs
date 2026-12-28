@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 258 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 266 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -511,6 +511,22 @@ unsafe extern "C" {
     pub safe fn source_area(width: u32, height: u32) -> bool;
     #[link_name = "ratty_layout_clipped_anchor"]
     pub safe fn clipped_anchor(absolute: u64, first: u64) -> bool;
+    #[link_name = "ratty_layout_steady_column"]
+    pub safe fn steady_column(column: u16, cols: u16, pending: u16) -> bool;
+    #[link_name = "ratty_layout_trim_outside"]
+    pub safe fn trim_outside(old: u64, cols: u64, last: u64, rows: u64) -> bool;
+    #[link_name = "ratty_layout_complete_height"]
+    pub safe fn complete_height(old: u64, rows: u64, last: u64) -> bool;
+    #[link_name = "ratty_layout_spare_reset"]
+    pub safe fn spare_reset(trimmed: u64, styles: u64, expanded: u64) -> bool;
+    #[link_name = "ratty_layout_vertical_zoom"]
+    pub safe fn vertical_zoom(destination: u32, source: u32) -> bool;
+    #[link_name = "ratty_layout_first_deadline"]
+    pub safe fn first_deadline(prior: u32, next: u32) -> u32;
+    #[link_name = "ratty_layout_event_suffix"]
+    pub safe fn event_suffix(enabled: u16, action: u16) -> bool;
+    #[link_name = "ratty_layout_empty_modifier"]
+    pub safe fn empty_modifier(reported: u16, modifier: u16) -> bool;
     #[link_name = "ratty_layout_trim_floor"]
     pub safe fn trim_floor(rows: u16, cursor: u16) -> u32;
     #[link_name = "ratty_layout_next_placement"]

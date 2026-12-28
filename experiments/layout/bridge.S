@@ -36,7 +36,7 @@ cset w2, ne
 // Rattle's baseline calling convention uses RDI, RSI, RDX, and RCX.
 // R15 holds the stack limit. Each frame fits in one page.
 #ifdef _WIN32
-#define ENTER pushq %rdi ; pushq %rsi ; movq %rcx, %rdi ; movq %rdx, %rsi ; movq %r8, %rdx
+#define ENTER pushq %rdi ; pushq %rsi ; movq %rcx, %rdi ; movq %rdx, %rsi ; movq %r8, %rdx ; movq %r9, %rcx
 #define LEAVE popq %rsi ; popq %rdi
 #else
 #define ENTER
@@ -824,10 +824,6 @@ ENTRY implicit_placement
 BODY("implicit_placement.bin")
 
 ENTRY parent_cycle
-#ifdef _WIN32
-// ENTER has already saved the first argument from RCX in RDI.
-movq %r9, %rcx
-#endif
 BODY("parent_cycle.bin")
 
 ENTRY delete_layer
@@ -862,6 +858,30 @@ BODY("source_area.bin")
 
 ENTRY clipped_anchor
 BODY("clipped_anchor.bin")
+
+ENTRY steady_column
+BODY("steady_column.bin")
+
+ENTRY trim_outside
+BODY("trim_outside.bin")
+
+ENTRY complete_height
+BODY("complete_height.bin")
+
+ENTRY spare_reset
+BODY("spare_reset.bin")
+
+ENTRY vertical_zoom
+BODY("vertical_zoom.bin")
+
+ENTRY first_deadline
+BODY("first_deadline.bin")
+
+ENTRY event_suffix
+BODY("event_suffix.bin")
+
+ENTRY empty_modifier
+BODY("empty_modifier.bin")
 
 ENTRY trim_floor
 BODY("trim_floor.bin")

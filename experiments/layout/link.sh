@@ -86,7 +86,10 @@ for name in clamp_cursor reflow_span resize_row image_budget clipped_span histor
     recheck_pins \
     bulk_growth scroll_count anchors_fit \
     reusable_rows stack_depth numeric_suffix \
-    source_area clipped_anchor; do
+    source_area clipped_anchor \
+    steady_column trim_outside complete_height \
+    spare_reset vertical_zoom first_deadline \
+    event_suffix empty_modifier; do
     exports+=("/export:ratty_layout_$name")
     cp "$name.x86" "$name.bin"
 done

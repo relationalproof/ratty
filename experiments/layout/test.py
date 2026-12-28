@@ -422,6 +422,21 @@ class Layout(unittest.TestCase):
                    ctypes.c_bool)
         self.check("source_area", 32, 2, lambda w, h: w > 0 and h > 0,
                    ctypes.c_bool)
+        self.check("steady_column", 16, 3, lambda x,c,p: not p and x < c,
+                   ctypes.c_bool)
+        self.check("trim_outside", 64, 4, lambda o,c,l,r: c < o and l >= r,
+                   ctypes.c_bool)
+        self.check("complete_height", 64, 3, lambda o,r,l: o == r == l + 1,
+                   ctypes.c_bool)
+        self.check("spare_reset", 64, 3, lambda t,s,e: not t or s > 0 or e > 0,
+                   ctypes.c_bool)
+        self.check("vertical_zoom", 32, 2, lambda d,s: d > s,
+                   ctypes.c_bool)
+        self.check("first_deadline", 32, 2, lambda a,b: min(a,b))
+        self.check("event_suffix", 16, 2, lambda e,a: bool(e) and a > 1,
+                   ctypes.c_bool)
+        self.check("empty_modifier", 16, 2, lambda r,m: not r and m == 1,
+                   ctypes.c_bool)
         self.check("clipped_anchor", 64, 2, lambda i, start: i < start,
                    ctypes.c_bool)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
