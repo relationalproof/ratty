@@ -17,6 +17,25 @@ def event(tag, payload):
 
 
 class Oracles(unittest.TestCase):
+    def test_scrolling_above_fixed_footers(self):
+        actions = (b"\n", b"\x1bD", b"\x1b[0S", b"\x1b[2S", b"\x1b[99S", b"\x1b[2M")
+        checked = 0
+        for history, chunk in product((0, 1, 2, 128), (1, 16384)):
+            with session("ratty", history, chunk=chunk) as a, session("ghostty", history, chunk=chunk) as b:
+                for top, bottom, action, style in product((1, 2), (3, 4, 5), actions, (b"", b"\x1b[44m")):
+                    with self.subTest(history=history, chunk=chunk, margins=(top, bottom),
+                                      action=action, style=style):
+                        for engine in (a, b):
+                            engine.restart(history, chunk)
+                        region = f"\x1b[{top};{bottom}r\x1b[{bottom};1H".encode()
+                        # Grow after resetting margins so retained rows can
+                        # reappear above the cursor and the original footer.
+                        for step in ((6, 5), b"A\r\nB\r\nC\r\nD\r\nE", region + style,
+                                     action, b"\x1b[6n", b"\x1b[r", (6, 7)):
+                            self.assertEqual(a(step)[2], b(step)[2], step)
+                        checked += 1
+        self.assertEqual(checked, 576)
+
     def test_clipped_active_and_saved_cursor_wrap(self):
         widths = (1, 2, 4, 8)
         with session("ratty", 128, chunk=1) as a, session("ghostty", 128, chunk=1) as b:
