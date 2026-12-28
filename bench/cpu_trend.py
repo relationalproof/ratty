@@ -24,6 +24,8 @@ PUBLISHED = {
         "711ac790a389f6b221423fb60ecf75630a1476bc7ce52ccea92f24f0d159ad0c",
     BASELINE.parents[1] / "v0.36.0/cpu-gate.json":
         "415d555d8264869d772c3cf0d5063edb50140b7ef4eccadc3d75f9010e9dd5ba",
+    BASELINE.parents[1] / "v0.37.0/cpu-gate.json":
+        "4d206d9db74d3972018706c1d37bf8a4a05dba5830d9a83ff21a78cd8226f574",
 }
 HEIGHT = {"height_p50", "height_p95", "to_16_p95", "to_26_p95", "to_40_p95"}
 EXPECTED = {f"short-{history}-{chunk}": {"feed"}
