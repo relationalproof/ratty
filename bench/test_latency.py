@@ -113,6 +113,23 @@ class TestFrames(unittest.TestCase):
                     full.paint(decode(raw))
                     self.assertEqual(pixels(canvas), pixels(full), (col, step))
 
+    def test_cursor_edits_check_both_sides_and_restore_paper(self):
+        for name in ENGINES:
+            canvas = Canvas()
+            cache = {}
+            with session(name) as exchange:
+                for step in (b"abc", b"d", b"\x1b[44mE", b"\x1b[D", b"\x1b[mX",
+                             b"\x1b[7mY", b"\x1b[mZ\x1b[1;1HQ", b"A\x1b[90GB",
+                             b"\x1b[96G", b"!", b"\x1b[?25l", b"\x1b[?25h", b"\x1b[2J"):
+                    raw = exchange(step)[2]
+                    view = decode(raw, row_cache=cache, grouped=True)
+                    canvas.paint(view)
+                    fresh = Canvas()
+                    fresh.paint(decode(raw))
+                    self.assertEqual(pixels(canvas), pixels(fresh), (name, step))
+                    canvas.paint(view)
+                    self.assertEqual(pixels(canvas), pixels(fresh), (name, step))
+
     def test_partial_row_cache_handles_variable_lengths_and_widths(self):
         from probes import CELL, META
 

@@ -61,12 +61,14 @@ class Canvas:
         cx, cy, visible = state["cursor"]
         grouped = state.get("cell_rows")
         for row in range(ROWS):
-            y = row * H
             cells = grouped[row] if grouped is not None else tuple(state["cells"][row * COLS:(row + 1) * COLS])
             cursor = cx if visible and row == cy else None
+            previous = self.previous[row]
+            if previous is not None and cells is previous[0] and cursor == previous[1]:
+                continue
             left, right = 0, COLS
-            if self.previous[row] is not None:
-                old, old_cursor = self.previous[row]
+            if previous is not None:
+                old, old_cursor = previous
                 # Grouped frames reuse immutable row tuples. Check cursor
                 # damage even when the decoder reused all the glyphs.
                 if cells is old or cells == old:
@@ -78,6 +80,12 @@ class Canvas:
                         right = 0
                     else:
                         left, right = old_cursor, old_cursor + 1
+                elif (old_cursor is not None and cells[old_cursor] != old[old_cursor]
+                      and cells[:old_cursor] == old[:old_cursor]
+                      and cells[old_cursor+1:] == old[old_cursor+1:]):
+                    # A single typed glyph often replaces the cursor cell.
+                    # Validate both sides before skipping the boundary scans.
+                    left, right = old_cursor, old_cursor + 1
                 else:
                     while cells[left] == old[left]:
                         left += 1
@@ -97,6 +105,7 @@ class Canvas:
                     left -= 1
                 if 0 < right < COLS and cells[right - 1][1] == 1:
                     right += 1
+            y = row * H
             self.previous[row] = cells, cursor
             ctx.set_source_rgb(*rgb(0, 0))
             ctx.rectangle(left * W, y, (right - left) * W, H)
@@ -112,8 +121,10 @@ class Canvas:
                 ctx.save()
                 ctx.rectangle(x, y, span, H)
                 ctx.clip()
-                ctx.set_source_rgb(*paper)
-                ctx.paint()
+                # The entire damage span already has the default background.
+                if bg != 256 or flags & 32:
+                    ctx.set_source_rgb(*paper)
+                    ctx.paint()
                 if text and not flags & 64:
                     ctx.set_source_rgba(*ink, 0.6 if flags & 2 else 1)
                     ctx.move_to(x, y + 1)
