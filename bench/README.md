@@ -76,12 +76,12 @@ Each pair alternates which release starts first. It compares two sets of 93 indi
 
 ### Height changes on both screens
 
-[resize_pools.py](resize_pools.py) runs 31 measured cycles per pair after one warm-up cycle. It compares every frame, including the primary screen after leaving the alternate screen. The fifth case, `saved`, saves a cursor on row four before shrinking from 26 to 16 rows. After the final resize it restores the cursor and checks the position report outside the timed samples. Pass `--single-row` to cycle through heights 25, 26, 27, and 26. The report separates the two returns to 26 by their starting height. Run all five cases against libghostty-vt and v0.36.0. For v0.21.0, select the three cases with equivalent output. That release loses a history row in the hidden-primary case, so the full comparison stops with an error.
+[resize_pools.py](resize_pools.py) runs 31 measured cycles per pair after one warm-up cycle. It compares every frame, including the primary screen after leaving the alternate screen. The fifth case, `saved`, saves a cursor on row four before shrinking from 26 to 16 rows. After the final resize it restores the cursor and checks the position report outside the timed samples. Pass `--single-row` to cycle through heights 25, 26, 27, and 26. The report separates the two returns to 26 by their starting height. Run all five cases against libghostty-vt and v0.37.0. For v0.21.0, select the three cases with equivalent output. That release loses a history row in the hidden-primary case, so the full comparison stops with an error.
 
 ```sh
 python3 -B bench/resize_pools.py --pairs 30 --cpu 4
 python3 -B bench/resize_pools.py --single-row --pairs 30 --cpu 4 --json build/single-row.json
-python3 -B bench/resize_pools.py --pairs 30 --cpu 4 --previous ../ratty-v0.36.0/bazel-bin/bench/ratty_probe \
+python3 -B bench/resize_pools.py --pairs 30 --cpu 4 --previous ../ratty-v0.37.0/bazel-bin/bench/ratty_probe \
     --json build/pools-previous.json
 ```
 
@@ -89,7 +89,7 @@ The JSON records raw samples in nanoseconds, per-transition percentiles and the 
 
 The strict job also runs [a counting allocator](allocations.rs) against the portable Rust build. For each case, three warm-up cycles precede 300 height changes. The job requires zero allocation calls during the measured loop and identical snapshots before and after. This check excludes startup, width changes, and snapshot creation.
 
-Every compatibility job also runs a [paired release gate](../TESTING.md#snapshot-validation) against v0.36.0. It checks final snapshot equality and repeats any workload with sustained P50 or P95 regressions. The [portable driver](release_probe.rs) uses optimized Rust libraries. A separate [native gate](../TESTING.md#native-release-gate) compares 46 metrics across native input, full and incremental image painting, height changes, and live Neovim. A separate [cross-CPU check](../TESTING.md#cross-cpu-performance) tracks 14 short-line and height metrics per logical CPU. The compatibility artifact includes `release-gate.json`, `native-gate.json`, `cpu-gate.json`, and [`cpu-trend.json`](../TESTING.md#cpu-trends-across-releases). The trend report retains two previous releases and computes cumulative changes only when all adjacent measurements agree on CPU model, shared probe, and output.
+Every compatibility job also runs a [paired release gate](../TESTING.md#snapshot-validation) against v0.37.0. It checks final snapshot equality and repeats any workload with sustained P50 or P95 regressions. The [portable driver](release_probe.rs) uses optimized Rust libraries. A separate [native gate](../TESTING.md#native-release-gate) compares 46 metrics across native input, full and incremental image painting, height changes, and live Neovim. A separate [cross-CPU check](../TESTING.md#cross-cpu-performance) tracks 14 short-line and height metrics per logical CPU. The compatibility artifact includes `release-gate.json`, `native-gate.json`, `cpu-gate.json`, and [`cpu-trend.json`](../TESTING.md#cpu-trends-across-releases). The trend report retains six previous releases and computes cumulative changes only when all adjacent measurements agree on CPU model, shared probe, and output.
 
 ### Progress line redraws
 
@@ -271,7 +271,7 @@ Use a native probe from the previous checkout as the baseline. The following exa
 
 ```sh
 for cpu in 11 1 10; do
-    python3 -B bench/version_pair.py ../ratty-v0.36.0/bazel-bin/bench/ratty_probe \
+    python3 -B bench/version_pair.py ../ratty-v0.37.0/bazel-bin/bench/ratty_probe \
         --pairs 10 --cpu "$cpu" --json "build/live-$cpu.json"
 done
 ```
