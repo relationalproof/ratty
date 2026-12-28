@@ -341,6 +341,31 @@ impl Terminal {
                         }
                         continue;
                     }
+                    // Avoid scanning, copying a variable-length slice, and
+                    // building the parameter table for common standalone SGR.
+                    // Snapshots still include the exact completed parameters.
+                    match rest {
+                        [b'0', b'm', ..] => {
+                            self.parser.payload.clear();
+                            self.parser.payload.push(b'0');
+                            self.style = super::Style::plain();
+                            i += 4;
+                            continue;
+                        }
+                        [kind @ (b'3' | b'4' | b'9'), digit @ b'0'..=b'7', b'm', ..] => {
+                            let color = super::Color::Indexed(*digit - b'0' + if *kind == b'9' { 8 } else { 0 });
+                            if *kind == b'4' {
+                                self.style.bg = color;
+                            } else {
+                                self.style.fg = color;
+                            }
+                            self.parser.payload.clear();
+                            self.parser.payload.extend_from_slice(&rest[..2]);
+                            i += 5;
+                            continue;
+                        }
+                        _ => {}
+                    }
                     let mut end = 0;
                     while end < rest.len() && end < CSI_LIMIT && (32..64).contains(&rest[end]) {
                         end += 1;
@@ -775,22 +800,6 @@ impl Terminal {
     fn csi(&mut self, op: u8) {
         let data = &self.parser.payload;
         match op {
-            // A standalone SGR reset needs no parameter buffer or cursor work.
-            b'm' if data.is_empty() || data == b"0" => {
-                self.style = super::Style::plain();
-                return;
-            }
-            // Standalone ANSI palette changes leave the other pen fields intact.
-            b'm' if data.len() == 2 && (b'0'..=b'7').contains(&data[1])
-                && matches!(data[0], b'3' | b'4' | b'9') => {
-                let color = super::Color::Indexed(data[1] - b'0' + if data[0] == b'9' { 8 } else { 0 });
-                if data[0] == b'4' {
-                    self.style.bg = color;
-                } else {
-                    self.style.fg = color;
-                }
-                return;
-            }
             // A whole-line erase needs no margin arithmetic. With images
             // enabled, the general path also preserves placement pins.
             b'K' if data == b"2" && self.rasters.is_none() => {

@@ -4333,3 +4333,24 @@ fn transfer_limits_use_widened_arithmetic() {
         }
     }
 }
+
+#[test]
+fn standalone_sgr_snapshots_keep_exact_parameters_at_every_split() {
+    for code in ["", "0", "00", "30", "37", "38", "39", "40", "47", "48", "49", "90", "97", "98", "99", "100", "107", "36;1"] {
+        let data = format!("\x1b[{code}m");
+        let mut reference = Terminal::new(3, 2, 0).unwrap();
+        reference.feed(b"\x1b[1;4:3;48;5;7;58;5;6mxyz");
+        let start = reference.snapshot().unwrap();
+        for b in data.bytes() {
+            reference.feed(&[b]);
+        }
+        let expected = reference.snapshot().unwrap();
+        for cut in 0..=data.len() {
+            let mut t = Terminal::restore(&start).unwrap();
+            t.feed(&data.as_bytes()[..cut]);
+            t.feed(&data.as_bytes()[cut..]);
+            assert_eq!(t.parser.payload, code.as_bytes());
+            assert_eq!(t.snapshot().unwrap(), expected, "SGR {code} at {cut}");
+        }
+    }
+}
