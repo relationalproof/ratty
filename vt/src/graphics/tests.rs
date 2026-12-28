@@ -1191,3 +1191,52 @@ fn shared_anchor_tracks_history_and_eviction() {
     }
     assert!(t.placements().iter().all(|d| !d.visible));
 }
+
+#[test]
+fn independent_surfaces_follow_text_scroll_and_cell_metrics() {
+    let mut t = term(128);
+    let mut a = ImageSurface::new(32, 16).unwrap();
+    let mut b = ImageSurface::new(32, 16).unwrap();
+    let check = |surface: &mut ImageSurface, t: &Terminal| {
+        assert!(!surface.repaint(t, 0..=0).is_empty());
+        let mut pixels = vec![0; 32 * 16 * 4];
+        assert!(t.paint_images(32, 16, &mut pixels, 0..=0));
+        assert_eq!(surface.pixels(), pixels);
+        assert!(surface.repaint(t, 0..=0).is_empty());
+    };
+    t.feed(b"\x1b[2;3H");
+    send(&mut t, "a=T,i=1,p=1,C=1,c=2,r=1,s=1,v=1;/wAA/w==");
+    let before = t.snapshot().unwrap();
+    check(&mut a, &t);
+    check(&mut b, &t);
+    assert_eq!(before, t.snapshot().unwrap());
+    assert!(t.resize_with_pixels(8, 4, 4, 4));
+    check(&mut a, &t);
+    check(&mut b, &t);
+    t.feed(b"\x1b[4;1H\n");
+    check(&mut b, &t);
+    check(&mut a, &t);
+    t.set_image_limit(0);
+    check(&mut a, &t);
+    assert!(a.pixels().iter().all(|&v| v == 0));
+    check(&mut b, &t);
+}
+
+#[test]
+fn a_surface_can_switch_between_terminals_and_layer_ranges() {
+    let mut a = term(128);
+    let mut b = term(128);
+    send(&mut a, "a=T,i=1,p=1,C=1,s=1,v=1;/wAA/w==");
+    send(&mut b, "a=T,i=1,p=1,C=1,s=1,v=1;AP8A/w==");
+    let mut surface = ImageSurface::new(16, 8).unwrap();
+    for (t, z, color) in [
+        (&a, 0, [255, 0, 0, 255]),
+        (&b, 0, [0, 255, 0, 255]),
+        (&b, 1, [0; 4]),
+        (&a, 0, [255, 0, 0, 255]),
+    ] {
+        assert!(!surface.repaint(t, z..=z).is_empty());
+        assert_eq!(&surface.pixels()[..4], &color);
+        assert!(surface.repaint(t, z..=z).is_empty());
+    }
+}

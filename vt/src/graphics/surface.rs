@@ -165,6 +165,7 @@ pub struct ImageSurface {
     previous: Vec<Layer>,
     damage: Vec<Rect>,
     initialized: bool,
+    observed: Option<(Arc<()>, RangeInclusive<i32>)>,
 }
 
 impl ImageSurface {
@@ -177,6 +178,7 @@ impl ImageSurface {
             previous: Vec::new(),
             damage: Vec::new(),
             initialized: false,
+            observed: None,
         })
     }
     pub fn dimensions(&self) -> (u32, u32) {
@@ -189,6 +191,17 @@ impl ImageSurface {
     /// Update the transparent layer and return disjoint rectangles for upload.
     /// The first call reports the entire surface, including uncovered pixels.
     pub fn repaint(&mut self, t: &Terminal, layers: RangeInclusive<i32>) -> &[Rect] {
+        self.damage.clear();
+        if let Some(engine) = &t.rasters {
+            if let Some((revision, range)) = &self.observed {
+                if Arc::ptr_eq(revision, &engine.revision) && *range == layers {
+                    return &self.damage;
+                }
+            }
+            self.observed = Some((engine.revision.clone(), layers.clone()));
+        } else {
+            self.observed = None;
+        }
         // Keep the common prefix in place. An unchanged frame needs no
         // temporary layer list, even when many placements are visible.
         let mut start = 0;
@@ -213,7 +226,6 @@ impl ImageSurface {
             width: self.width,
             height: self.height,
         };
-        self.damage.clear();
         if !self.initialized {
             self.initialized = true;
             self.damage.push(full);

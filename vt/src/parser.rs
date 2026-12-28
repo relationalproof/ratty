@@ -271,6 +271,10 @@ impl Terminal {
         bytes: &[u8],
         sources: &[super::graphics::Source<'_>],
     ) -> usize {
+        // Even plain text can move image anchors or replace virtual tiles.
+        if let Some(engine) = &mut self.rasters {
+            engine.invalidate();
+        }
         let mut i = 0;
         while i < bytes.len() {
             let b = bytes[i];

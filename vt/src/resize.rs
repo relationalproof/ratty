@@ -549,6 +549,10 @@ impl Terminal {
         {
             return false;
         }
+        // A metrics-only resize can change image projections too.
+        if let Some(engine) = &mut self.rasters {
+            engine.invalidate();
+        }
         self.reshape(cols, rows, budget);
         self.metrics = Some((width, height, cols));
         if sync {

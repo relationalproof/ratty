@@ -160,14 +160,24 @@ pub(crate) struct Engine {
     pub limit: usize,
     pub banks: [Bank; 2],
     pub sixel: super::SixelDecoder,
+    // Surfaces retain only the identity of the last observed state. This
+    // token has no semantic value and is never written to snapshots.
+    pub(super) revision: std::sync::Arc<()>,
 }
 
 impl Engine {
+    // Detach from any observing surfaces. Repeated writes between repaints
+    // reuse the unique token, including when there is no renderer.
+    pub(crate) fn invalidate(&mut self) {
+        std::sync::Arc::make_mut(&mut self.revision);
+    }
+
     pub fn new(limit: usize) -> Self {
         Self {
             limit: limit.min(MAX_BYTES),
             banks: Default::default(),
             sixel: Default::default(),
+            revision: std::sync::Arc::new(()),
         }
     }
 }

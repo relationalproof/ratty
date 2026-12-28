@@ -231,6 +231,7 @@ impl Terminal {
             }
         }
         if changed {
+            engine.invalidate();
             self.dirty.reset(self.rows);
         }
         (changed, earliest)
