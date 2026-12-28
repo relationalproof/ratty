@@ -75,6 +75,8 @@ impl Layout {
 
 fn adjust(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
     if absolute < first {
+        // A cursor clipped above the viewport loses its old right edge.
+        c.pending = false;
         c.x = 0;
     }
     assert!(size.rows > 0);
@@ -720,6 +722,25 @@ mod tests {
                     assert_eq!(t.history, full.history);
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn clipped_saved_wrap_starts_at_the_new_origin() {
+    for width in [1, 2, 4, 8] {
+        for cols in [1, 2, 4, 8] {
+            let mut t = Terminal::new(width, 4, 128).unwrap();
+            t.feed(&vec![b'X'; width as usize]);
+            t.feed(b"\x1b7\x1b[4;1H");
+            assert!(t.resize(cols, 1));
+            t.feed(b"\x1b8");
+            assert_eq!((t.cursor.x, t.cursor.y, t.cursor.pending), (0, 0, false));
+            let history = t.history().len();
+            t.feed(b"Y");
+            assert_eq!(t.history().len(), history);
+            assert_eq!(t.grid[0].cells[0].text, "Y");
         }
     }
 }
