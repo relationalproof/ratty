@@ -74,7 +74,7 @@ impl Layout {
 }
 
 fn adjust(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
-    if absolute < first {
+    if wrap::clipped_anchor(absolute as u64, first as u64) {
         c.x = 0;
     }
     assert!(size.rows > 0);
@@ -92,7 +92,7 @@ fn adjust(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
 fn adjust_saved(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
     // Ghostty resets a saved position that scrolled above the viewport.
     // The live cursor still applies delayed wrap to its clipped column.
-    if absolute < first {
+    if wrap::clipped_anchor(absolute as u64, first as u64) {
         c.pending = false;
     }
     adjust(c, absolute, first, size);
@@ -151,7 +151,7 @@ fn shift_height(
         // Avoid constructing a splice and two drains for that transfer.
         if wrap::one_more_row(start as u64, previous as u64) {
             grid.rows.insert(0, history.pop_back().unwrap());
-        } else if rows - old_rows >= old_rows {
+        } else if wrap::bulk_growth(old_rows as u64, rows as u64) {
             // At least half of the new viewport comes from history.
             // Pop newest first. Reversing the old viewport before the
             // combined sequence keeps its original display order.
@@ -214,7 +214,7 @@ fn reconcile_height(
             let pool = &mut grid.spare;
             let free = wrap::spare_slots(size.limit as u64, first as u64, pool.len() as u64);
             pool.truncate(size.limit.saturating_sub(first));
-            let reuse = (old_rows - retained).min(free as usize);
+            let reuse = wrap::reusable_rows(old_rows as u64, retained as u64, free) as usize;
             if reuse != 0 {
                 pool.extend(grid.rows.drain(old_rows - reuse..).map(|row| {
                     let blank = row.cells.storage.palette.is_empty()
@@ -359,8 +359,7 @@ fn change_width(
         && history_len <= size.limit
         && reflow
         && !grid.continued
-        && cx < cols
-        && sx < cols
+        && wrap::anchors_fit(cursor.x, saved.x, size.cols)
         && history
             .iter()
             .chain(grid.rows.iter())

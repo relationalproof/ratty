@@ -333,7 +333,7 @@ fn kitty(e: KeyEvent<'_>, flags: u8) -> Vec<u8> {
         KeyAction::Repeat => 2,
         KeyAction::Release => 3,
     };
-    if end != 'u' && end != '~' {
+    if !wrap::numeric_suffix(end as u32) {
         return if events {
             format!("\x1b[1;{m}:{kind}{end}")
         } else if m > 1 {

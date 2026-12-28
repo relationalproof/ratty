@@ -372,7 +372,9 @@ impl<'a> Reader<'a> {
             return None;
         }
         let keys = self.bytes(8)?.to_vec();
-        if keys.is_empty() || keys.iter().any(|&n| !wrap::keyboard_mask(n as u16)) {
+        if !wrap::stack_depth(keys.len() as u64)
+            || keys.iter().any(|&n| !wrap::keyboard_mask(n as u16))
+        {
             return None;
         }
         let cursor = self.cursor(cols, rows)?;

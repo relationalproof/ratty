@@ -187,7 +187,7 @@ impl Terminal {
                 .push(Event::PtyWrite(format!("\x1b[?{flags}u").into_bytes())),
             b'>' if wrap::keyboard_mask(n) => {
                 let len = self.keys.len();
-                assert!(len > 0 && len <= 8);
+                assert!(wrap::stack_depth(len as u64));
                 let (evict, depth) = wrap::push_stack(len as u16);
                 if evict {
                     self.keys.remove(0);
@@ -197,7 +197,7 @@ impl Terminal {
             }
             b'<' => {
                 let len = self.keys.len();
-                assert!(len > 0 && len <= 8);
+                assert!(wrap::stack_depth(len as u64));
                 let (reset, depth) = wrap::pop_stack(len as u16, n);
                 self.keys.truncate(depth as usize);
                 if reset {

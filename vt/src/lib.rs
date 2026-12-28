@@ -518,7 +518,7 @@ impl Terminal {
             return;
         }
         let end = self.bottom as usize + 1;
-        let moved = end.min(count as usize);
+        let moved = wrap::scroll_count(count, self.bottom) as usize;
         let limit = if self.is_alternate() { 0 } else { self.budget.limit() };
         if wrap::full_region(self.top, self.bottom, self.rows) {
             for _ in 0..moved {

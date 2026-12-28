@@ -66,7 +66,7 @@ impl Projection {
             right = right.min(a + cw as i64);
             bottom = bottom.min(b + ch as i64);
         }
-        if right <= x || bottom <= y || d.source_width == 0 || d.source_height == 0 {
+        if right <= x || bottom <= y || !wrap::source_area(d.source_width, d.source_height) {
             return None;
         }
         let bounds = Rect {
