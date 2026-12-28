@@ -265,7 +265,11 @@ int main(void) {
   assert(ratty_layout_compose_extent(0, 7) == 7);
   assert(!ratty_layout_animation_running(1, 2));
   assert(ratty_layout_implicit_placement(1, 0));
+  // Vary the placement IDs independently. Reading the original first
+  // argument in its place would miss the cycle or report a false one.
   assert(ratty_layout_parent_cycle(3, 3, 7, 7));
+  assert(!ratty_layout_parent_cycle(3, 3, 7, 3));
+  assert(!ratty_layout_parent_cycle(3, 3, 3, 7));
   assert(!ratty_layout_delete_layer('q', 0, UINT32_MAX));
   assert(ratty_layout_external_medium(0, 'q', 'f'));
   assert(ratty_layout_recheck_pins(7, 2, 0));

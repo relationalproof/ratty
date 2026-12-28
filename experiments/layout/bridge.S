@@ -33,8 +33,8 @@ cmp w2, #0
 cset w2, ne
 .endm
 #else
-// Rattle's baseline calling convention passes these arguments in RDI,
-// RSI, and RDX. R15 holds the stack limit. Each frame fits in one page.
+// Rattle's baseline calling convention uses RDI, RSI, RDX, and RCX.
+// R15 holds the stack limit. Each frame fits in one page.
 #ifdef _WIN32
 #define ENTER pushq %rdi ; pushq %rsi ; movq %rcx, %rdi ; movq %rdx, %rsi ; movq %r8, %rdx
 #define LEAVE popq %rsi ; popq %rdi
@@ -824,6 +824,10 @@ ENTRY implicit_placement
 BODY("implicit_placement.bin")
 
 ENTRY parent_cycle
+#ifdef _WIN32
+// ENTER has already saved the first argument from RCX in RDI.
+movq %r9, %rcx
+#endif
 BODY("parent_cycle.bin")
 
 ENTRY delete_layer
