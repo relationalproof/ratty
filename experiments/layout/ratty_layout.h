@@ -262,6 +262,14 @@ bool ratty_layout_parent_cycle(uint32_t image, uint32_t ancestor, uint32_t named
 bool ratty_layout_delete_layer(uint32_t mode, uint32_t actual, uint32_t target);
 bool ratty_layout_external_medium(uint32_t kind, uint32_t action, uint32_t medium);
 bool ratty_layout_recheck_pins(uint64_t before, uint64_t after, uint64_t pending);
+bool ratty_layout_bulk_growth(uint64_t old, uint64_t rows);
+uint16_t ratty_layout_scroll_count(uint16_t count, uint16_t bottom);
+bool ratty_layout_anchors_fit(uint16_t active, uint16_t saved, uint16_t cols);
+uint64_t ratty_layout_reusable_rows(uint64_t old, uint64_t retained, uint64_t free);
+bool ratty_layout_stack_depth(uint64_t depth);
+bool ratty_layout_numeric_suffix(uint32_t code);
+bool ratty_layout_source_area(uint32_t width, uint32_t height);
+bool ratty_layout_clipped_anchor(uint64_t absolute, uint64_t first);
 uint32_t ratty_layout_trim_floor(uint16_t rows, uint16_t cursor);
 uint32_t ratty_layout_next_placement(uint32_t current);
 uint64_t ratty_layout_placement_rank(uint32_t named, uint32_t internal);

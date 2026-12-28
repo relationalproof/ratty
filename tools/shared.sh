@@ -134,7 +134,10 @@ if [[ -n ${hybrid_object:-} ]]; then
         navigation_physical modifier_physical frame_number \
         compose_extent animation_running implicit_placement \
         parent_cycle delete_layer external_medium \
-        recheck_pins; do
+        recheck_pins \
+        bulk_growth scroll_count anchors_fit \
+        reusable_rows stack_depth numeric_suffix \
+        source_area clipped_anchor; do
         grep -q "ratty_layout_${name}$" "$out/undefined"
     done
     flags+=(-C "link-arg=$hybrid_object")

@@ -839,6 +839,30 @@ BODY("external_medium.bin")
 ENTRY recheck_pins
 BODY("recheck_pins.bin")
 
+ENTRY bulk_growth
+BODY("bulk_growth.bin")
+
+ENTRY scroll_count
+BODY("scroll_count.bin")
+
+ENTRY anchors_fit
+BODY("anchors_fit.bin")
+
+ENTRY reusable_rows
+BODY("reusable_rows.bin")
+
+ENTRY stack_depth
+BODY("stack_depth.bin")
+
+ENTRY numeric_suffix
+BODY("numeric_suffix.bin")
+
+ENTRY source_area
+BODY("source_area.bin")
+
+ENTRY clipped_anchor
+BODY("clipped_anchor.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 

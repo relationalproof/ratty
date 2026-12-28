@@ -410,6 +410,20 @@ class Layout(unittest.TestCase):
                    ctypes.c_bool)
         self.check("recheck_pins", 64, 3, lambda b,a,p: b > 0 and a <= b and not p,
                    ctypes.c_bool)
+        self.check("bulk_growth", 64, 2, lambda old, rows: 2 * old <= rows,
+                   ctypes.c_bool)
+        self.check("scroll_count", 16, 2, lambda n, bottom: min(n, bottom + 1))
+        self.check("anchors_fit", 16, 3, lambda x, y, cols: max(x, y) < cols,
+                   ctypes.c_bool)
+        self.check("reusable_rows", 64, 3, lambda old, kept, free: min(max(0, old - kept), free))
+        self.check("stack_depth", 64, 1, lambda n: 1 <= n <= 8,
+                   ctypes.c_bool)
+        self.check("numeric_suffix", 32, 1, lambda c: c in (117, 126),
+                   ctypes.c_bool)
+        self.check("source_area", 32, 2, lambda w, h: w > 0 and h > 0,
+                   ctypes.c_bool)
+        self.check("clipped_anchor", 64, 2, lambda i, start: i < start,
+                   ctypes.c_bool)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 

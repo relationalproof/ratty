@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 250 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 258 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -495,6 +495,22 @@ unsafe extern "C" {
     pub safe fn external_medium(kind: u32, action: u32, medium: u32) -> bool;
     #[link_name = "ratty_layout_recheck_pins"]
     pub safe fn recheck_pins(before: u64, after: u64, pending: u64) -> bool;
+    #[link_name = "ratty_layout_bulk_growth"]
+    pub safe fn bulk_growth(old: u64, rows: u64) -> bool;
+    #[link_name = "ratty_layout_scroll_count"]
+    pub safe fn scroll_count(count: u16, bottom: u16) -> u16;
+    #[link_name = "ratty_layout_anchors_fit"]
+    pub safe fn anchors_fit(active: u16, saved: u16, cols: u16) -> bool;
+    #[link_name = "ratty_layout_reusable_rows"]
+    pub safe fn reusable_rows(old: u64, retained: u64, free: u64) -> u64;
+    #[link_name = "ratty_layout_stack_depth"]
+    pub safe fn stack_depth(depth: u64) -> bool;
+    #[link_name = "ratty_layout_numeric_suffix"]
+    pub safe fn numeric_suffix(code: u32) -> bool;
+    #[link_name = "ratty_layout_source_area"]
+    pub safe fn source_area(width: u32, height: u32) -> bool;
+    #[link_name = "ratty_layout_clipped_anchor"]
+    pub safe fn clipped_anchor(absolute: u64, first: u64) -> bool;
     #[link_name = "ratty_layout_trim_floor"]
     pub safe fn trim_floor(rows: u16, cursor: u16) -> u32;
     #[link_name = "ratty_layout_next_placement"]
