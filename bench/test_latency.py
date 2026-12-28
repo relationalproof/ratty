@@ -27,19 +27,25 @@ class TestFrames(unittest.TestCase):
                 self.assertEqual(len(trial[role]["blank_ns"]), 93)
                 self.assertGreater(trial[role]["static_ns"]["p95"], 0)
 
-    def test_previous_decoder_follows_the_previous_binary(self):
+    def test_previous_decoder_and_renderer_follow_the_previous_binary(self):
         from unittest.mock import Mock, patch
         from version_pair import trial
 
         baseline = Mock(wraps=decode)
+        previous = Mock(wraps=Canvas)
         for swap in (False, True):
             baseline.reset_mock()
+            previous.reset_mock()
             height = {field: {name: 0 for name in ENGINES} for field in ("ns", "median_us")}
             with patch("version_pair.resize_bench.measure", return_value=height), \
                     patch("version_pair.latency.measure", wraps=measure) as live:
-                trial(ENGINES["ratty"], ENGINES["ratty"], swap, baseline)
+                trial(ENGINES["ratty"], ENGINES["ratty"], swap, baseline, previous)
             mapping = live.call_args.kwargs["decoders"]
             self.assertIs(mapping["ghostty" if swap else "ratty"], baseline)
+            renderers = live.call_args.kwargs["renderers"]
+            self.assertIs(renderers["ghostty" if swap else "ratty"], previous)
+            self.assertIs(renderers["ratty" if swap else "ghostty"], Canvas)
+            self.assertEqual(previous.call_count, 6)
             self.assertEqual(baseline.call_count, (len(KEYS) + 1) * 6)
 
     def test_version_ratios_preserve_pairing_and_reject_output_drift(self):

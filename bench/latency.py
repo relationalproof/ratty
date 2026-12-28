@@ -88,14 +88,14 @@ def trial(exchange, canvas, inputs, master=None, *, decoder=decode):
     return samples, signatures
 
 
-def measure(inputs, runs, live=False, *, decoders=None):
+def measure(inputs, runs, live=False, *, decoders=None, renderers=None):
     samples = {name: [] for name in ENGINES}
     expected = None
     order = list(ENGINES)
     for _ in range(runs):
         for name in order:
             decoder = decode if decoders is None else decoders[name]
-            canvas = Canvas()
+            canvas = Canvas() if renderers is None else renderers[name]()
             with session(name) as exchange:
                 if live:
                     with editor("set noshowmode noruler laststatus=0", "startinsert") as master:
