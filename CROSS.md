@@ -11,7 +11,7 @@ The [standalone ABI checks](abi/cross.rs) compile the [same implementation](abi/
 
 ## Reproduce on Linux
 
-Start with an empty parent directory, the [native prerequisites](README.md#quick-start), Rustup with a Linux x86-64 toolchain, Clang with the integrated assembler, GNU patch, and a C toolchain. Run these commands from Ratty.
+Start with an empty parent directory, the [native prerequisites](README.md#quick-start), Rustup with a Linux x86-64 toolchain, Clang with the integrated assembler, GNU objcopy with x86-64 COFF support, GNU patch, and a C toolchain. Run these commands from Ratty.
 
 ```sh
 ./tools/bootstrap.sh
@@ -376,6 +376,8 @@ python3 -B experiments/layout/test.py
 ```
 
 The [Rattle export driver](experiments/layout/export.rt) reads the same `wrap.rto` and `wrap.rtm` used by replay. On x86-64 it resolves the stack guard to a local trap and rejects other relocations. The [AArch64 extension](experiments/layout/leaf.patch) runs only in the temporary compiler tree after replay and probe compilation. It returns one function after local branch resolution and rejects additional functions or external relocations. The [assembly bridge](experiments/layout/bridge.S) adapts the integer calling conventions and checks the nonempty grid preconditions. Clang assembles the bridge and Rust's bundled LLD links each library. The [linker stub](experiments/layout/libSystem.tbd) names the system library provided by macOS.
+
+The Linux cross build also runs the C consumer against the Windows bridge object. GNU objcopy converts the COFF container to ELF, and Clang calls the exported functions with the Microsoft x64 calling convention. The placement cycle test varies the fourth argument independently to check the transfer from R9 to RCX. The Windows job still loads the actual DLL and runs the full hybrid suite.
 
 Run the [loader checks](experiments/layout/test.py) from the checkout with the target library in `build/cross`. Use `python` on Windows. Each host compares 2,056,193 calls against independent calculations, including a null pointer, neighboring guard words, empty dimensions, and unsigned limits. The Windows and macOS jobs also compile and run the C consumer. This experiment is restricted to the 251 pinned leaf functions. A compiler change requires a new review of registers, stack usage, and relocations. The Linux AnTT verdict covers source contracts only. These libraries have no stable ABI or unwind support.
 

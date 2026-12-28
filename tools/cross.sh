@@ -89,3 +89,13 @@ cp -L bazel-bin/replay/cross/wrap.rt{m,o} "$tree/"
 cc -Wall -Wextra -Werror "$layout/smoke.c" -L"$out" -lratty_layout -o "$tree/smoke"
 LD_LIBRARY_PATH="$out" "$tree/smoke"
 python3 -B "$layout/test.py"
+
+# Exercise the actual Windows bridge before handing it to the destination
+# jobs. Change only the object container and use Microsoft's x64 ABI at
+# every call site in a temporary copy of the same C consumer.
+objcopy -I pe-x86-64 -O elf64-x86-64 "$out/ratty_layout.windows.obj" "$tree/windows-abi.o"
+sed -E 's/ (ratty_layout_[[:alnum:]_]+\()/ __attribute__((ms_abi)) \1/' \
+    "$layout/ratty_layout.h" >"$tree/ratty_layout.h"
+cp "$layout/smoke.c" "$tree/"
+clang -std=c11 -Wall -Wextra -Werror "$tree/smoke.c" "$tree/windows-abi.o" -Wl,-z,noexecstack -o "$tree/smoke-win"
+"$tree/smoke-win"
