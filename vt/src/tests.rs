@@ -4258,3 +4258,29 @@ fn malformed_prompt_markers_leave_the_current_region_intact() {
         assert_eq!(t.semantic(), Semantic::Output);
     }
 }
+
+#[test]
+fn visibility_wrapped_keystrokes_preserve_modes_and_repeat_source() {
+    for initial in [
+        b"\x1b[2;4H!".as_slice(),
+        b"ab\x1b[4h\r",
+        b"\x1b[?7l1234",
+        b"\x1b[?69h\x1b[2;3s",
+        b"\x1b]8;;https://example.org\x07",
+        "界\r".as_bytes(),
+    ] {
+        for op in [b'h', b'l'] {
+            let mut t = Terminal::new(4, 2, 3).unwrap();
+            t.feed(initial);
+            let mut step = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+            let mut data = *b"\x1b[?25hZ\x1b[?25l\x1b[2b\x1b[?25$p";
+            data[12] = op;
+            for &ch in &data {
+                assert_eq!(step.feed(&[ch]), 1);
+            }
+            assert_eq!(t.feed(&data), data.len());
+            assert_eq!(t.take_events(), step.take_events());
+            assert_eq!(t.snapshot().unwrap(), step.snapshot().unwrap());
+        }
+    }
+}

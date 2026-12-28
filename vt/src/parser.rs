@@ -126,6 +126,16 @@ fn line_prefix(bytes: &[u8]) -> usize {
 }
 
 impl Terminal {
+    #[inline]
+    fn can_print_ascii(&self, b: u8) -> bool {
+        (32..=126).contains(&b)
+            && !self.partial_width()
+            && (!self.cursor.pending || self.cursor.x + 1 == self.cols)
+            && self.autowrap
+            && !self.annotating()
+            && self.ansi & (1 << 4) == 0
+    }
+
     fn ascii_run(&mut self, bytes: &[u8]) -> usize {
         if self.cursor.pending {
             self.grid[self.cursor.y as usize].wrapped = true;
@@ -136,18 +146,7 @@ impl Terminal {
         let x = self.cursor.x as usize;
         let y = self.cursor.y as usize;
         let n = ascii_len(&bytes[..bytes.len().min(self.cols as usize - x)]);
-        if (x < 2 && y > 0 && self.grid[y - 1].cells.has_padding())
-            || !self.grid[y].cells.ascii(x, &bytes[..n], self.style)
-        {
-            for &b in &bytes[..n] {
-                self.print_scalar(b as char, false);
-            }
-        } else {
-            self.dirty.mark(y);
-            self.cursor.pending = x + n == self.cols as usize;
-            self.cursor.x = ((x + n) as u16).min(self.cols - 1);
-        }
-        self.previous_char = Some(bytes[n - 1] as char);
+        self.write_ascii(x, y, &bytes[..n]);
         if n < bytes.len()
             && self.cursor.y + 1 == self.rows
             && self.top == 0
@@ -158,6 +157,23 @@ impl Terminal {
             return n + self.scroll_ascii(&bytes[n..]);
         }
         n
+    }
+
+    #[inline]
+    fn write_ascii(&mut self, x: usize, y: usize, bytes: &[u8]) {
+        let n = bytes.len();
+        if (x < 2 && y > 0 && self.grid[y - 1].cells.has_padding())
+            || !self.grid[y].cells.ascii(x, bytes, self.style)
+        {
+            for &b in bytes {
+                self.print_scalar(b as char, false);
+            }
+        } else {
+            self.dirty.mark(y);
+            self.cursor.pending = x + n == self.cols as usize;
+            self.cursor.x = ((x + n) as u16).min(self.cols - 1);
+        }
+        self.previous_char = Some(bytes[n - 1] as char);
     }
 
     // Recycle the top row directly or exchange it with scrollback.
@@ -296,13 +312,7 @@ impl Terminal {
                 break;
             }
             if self.parser.state == State::Ground && self.parser.utf.is_empty() {
-                if (32..=126).contains(&b)
-                    && !self.partial_width()
-                    && (!self.cursor.pending || self.cursor.x + 1 == self.cols)
-                    && self.autowrap
-                    && !self.annotating()
-                    && self.ansi & (1 << 4) == 0
-                {
+                if self.can_print_ascii(b) {
                     i += self.ascii_run(&bytes[i..]);
                     continue;
                 }
@@ -319,6 +329,16 @@ impl Terminal {
                         }
                         self.cursor.visible = rest[3] == b'h';
                         i += 6;
+                        // A printable keystroke between two visibility commands
+                        // cannot emit events or change the completed CSI payload.
+                        if let [ch, 27, b'[', b'?', b'2', b'5', op @ (b'h' | b'l'), ..] = &rest[4..] {
+                            if !self.cursor.pending && self.can_print_ascii(*ch) {
+                                let cursor = self.cursor;
+                                self.write_ascii(cursor.x as usize, cursor.y as usize, &rest[4..5]);
+                                self.cursor.visible = *op == b'h';
+                                i += 7;
+                            }
+                        }
                         continue;
                     }
                     let mut end = 0;
