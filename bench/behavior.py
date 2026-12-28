@@ -101,6 +101,12 @@ def cases():
     yield from persistence_cases()
     yield from viewport_cases()
     yield from interaction_cases()
+    yield from saved_height_cases()
+    yield from visibility_input_cases()
+    yield from mouse_resize_cases()
+    yield from keyboard_replace_cases()
+    yield from saved_color_cases()
+    yield from placement_height_cases()
     yield from redraw_cases()
     yield from height_cycle_cases()
     yield from prompt_redraw_cases()
@@ -1124,6 +1130,70 @@ def shared_anchor_cases():
                     packet(f"a=T,i=7,p=1,C=1,s=2,v=2,c=1,r={rows},X={offset}", b"RGBA" * 4),
                     packet("a=p,i=7,p=2,C=1,c=2,r=2"), "image", (8, 2, 8, 8), "image",
                     (8, 5, 8, 8), "image", packet("a=d,d=i,i=7,p=2"), "image"]
+
+
+def saved_height_cases():
+    for row in range(1, 9):
+        for height in (1, 2, 4, 7, 9, 12, 16, 24):
+            for column in (2, 8):
+                name = f"saved-height-{row}-{height}-{column}"
+                prefix = [(8, 8), b"row\r\n" * 36,
+                          f"\x1b[{row};{column}HX\x1b7\x1b[8;1H".encode(), (8, height)]
+                tail = [b"\x1b8\x1b[6n", b"Y", (8, 8), b"\x1b[6n"]
+                yield "Resize and history", name, prefix + tail
+                yield "Session persistence", f"resume-{name}", prefix + [Host(b"V")] + tail
+
+
+def visibility_input_cases():
+    for width in range(4, 12):
+        for row in (1, 4):
+            for mode in ("4h", "4l", "?7l", "?7h"):
+                for op in "hl":
+                    name = f"visible-input-{width}-{row}-{mode}-{op}"
+                    prefix = [(width, 4), f"\x1b[{row};{width}H!\x1b[{mode}".encode()]
+                    frame = f"\x1b[?25lZ\x1b[?25{op}".encode()
+                    tail = [b"\x1b[2b", b"\x1b[?25$p\x1b[6n"]
+                    yield "Grid, cursor, editing, and SGR", name, prefix + [frame] + tail
+                    yield "Session persistence", f"resume-{name}", prefix + [
+                        frame[:7], Host(b"V"), frame[7:]] + tail
+
+
+def mouse_resize_cases():
+    for wire in (1005, 1006, 1015, 1016):
+        for height in (1, 3, 5, 8):
+            for mods in range(8):
+                yield "Mouse wire format", f"pointer-height-{wire}-{height}-{mods}", [
+                    (8, 4, 8, 16), f"\x1b[?1003;{wire}h".encode(),
+                    Host(mouse(0, 1, 56, 60, mods)), (8, height, 9, 12),
+                    Host(mouse(2, 1, 56, 60, mods, True)), Host(mouse(1, 1, 56, 60, mods))]
+
+
+def keyboard_replace_cases():
+    for flags in (0, 1, 2, 3, 4, 8, 16, 31):
+        for code in (6, 20, 45, 51, 52, 53, 55, 68, 69, 70, 74, 80, 89, 108, 121, 133):
+            event = Host(key(code, 5))
+            yield "VT keyboard modes", f"replace-flags-{flags}-{code}", [
+                b"\x1b[>3u", event, f"\x1b[={flags}u".encode(), event,
+                b"\x1b[?u", Host(key(code, 5, action=0)), b"\x1b[<u", event]
+
+
+def saved_color_cases():
+    for fg in range(16):
+        for bg in range(8):
+            yield "Control strings", f"saved-color-{fg}-{bg}", [
+                (8, 4), f"\x1b[38;5;{fg};{40 + bg}mX\x1b7".encode(),
+                b"\x1b[0m\x1bP$qm\x1b\\", b"\x1b8\x1bP$qm\x1b\\", b"Y"]
+
+
+def placement_height_cases():
+    for row in range(1, 5):
+        for height in (1, 2, 3, 5, 6, 7, 8, 9):
+            for action in ("i", "I", "a", "A"):
+                yield "Kitty graphics", f"delete-height-{row}-{height}-{action}", [
+                    (8, 4, 8, 16), f"\x1b[{row};2H".encode(),
+                    packet("a=T,i=7,p=1,C=1,s=2,v=2,c=1,r=2", b"RGBA" * 4),
+                    (8, height, 8, 16), "image", packet(f"a=d,d={action},i=7"),
+                    (8, 4, 8, 16), b"\x1b[6n"]
 
 
 def redraw_cases():
