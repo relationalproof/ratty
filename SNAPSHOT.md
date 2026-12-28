@@ -68,6 +68,8 @@ Version 6 preserves the last printed base scalar for REP after an edit, a screen
 
 Versions 1 through 5 recover the previous character from the cell before the cursor, or the current cell with a pending wrap. A wide tail refers to its head. Blank and padding cells have no base. The writer keeps this older encoding whenever the inferred value is exact. An older reader cannot receive a displaced value. Keep the original terminal running if negotiation fails.
 
+Starting with v0.35.0, a resize that moves a saved cursor above the viewport resets the saved column and clears pending wrap. A live cursor clipped by the same resize still applies pending wrap to its new column. Hosts exchanging snapshots with older versions can avoid a difference by processing that resize on the newer side before handoff. The [continuation tests](TESTING.md#snapshot-validation) cover both paths.
+
 By default, restore preserves pending wrap after a backward tab. Native hosts that need the libghostty-vt 1.0.0 restore rule can call `Terminal::restore_with_ghostty_wrap(image, limit)`. It accepts Ratty images and clears pending wrap on active and saved cursors away from the last column on either screen. This changes where the next printable character appears.
 
 Retained renderer surfaces belong to the host and can be rebuilt from the terminal. A large terminal can exceed the 128 MiB snapshot ceiling even when each screen is within its own pixel budget. Handle `TooLarge` before discarding the live terminal.

@@ -58,7 +58,9 @@ During reflow, `retain_row` specifies the eviction batch and proves that retaine
 
 [ABI checkpoints](tests/abi_checkpoints.py) pass the middle of each stream through the Python binding. A native replay snapshot supplies the initial state. ABI 1 resizes the terminal, drains mode reports, accepts more input, and writes a second snapshot. The test compares this entire envelope and the final native dump against a native control. Inputs include compressed Kitty transfers and Sixel palette updates. Run `./check.sh --strict --fuzz` for 512 cases with seed 20261223. Scheduled and manual runs add 5,000 with the UTC date.
 
-The v0.34.0 Linux x86-64 package matched all 5,000 snapshot round trips and all 5,000 continuations with seed 20261228. To repeat this run, use the commands below with `--seed 20261228`.
+The v0.34.0 Linux x86-64 package preserved all 5,000 snapshot round trips with seed 20261228. When the older library performed the resize and continued the session, 4,997 checkpoints matched. Cases 1256, 3021, and 4462 differ because v0.34.0 carries pending wrap through a saved cursor clipped above the viewport. Applying just the saved cursor correction to a local v0.34.0 build made all 5,000 continuations match. The current ABI and native replay also matched all 5,000. Use the commands below with `--seed 20261228` to reproduce the comparison. Rebuild the current replay before loading the older library.
+
+The [cursor comparison](bench/test_oracles.py) checks 96 combinations against libghostty-vt, including single-column displays. It compares the viewport after resize, the position reply, and the next write for active and saved cursors separately.
 
 The v0.33.0 Linux x86-64 package matched all 5,000 snapshot round trips and all 5,000 continuations with seed 20261227. To repeat this run, use the commands below with `--seed 20261227`.
 
