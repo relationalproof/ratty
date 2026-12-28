@@ -100,6 +100,19 @@ class TestFrames(unittest.TestCase):
                     self.assertNotEqual(previous, pixels(canvas))
                     previous = pixels(canvas)
 
+    def test_damage_across_suffix_blocks_and_cursor_only_updates(self):
+        canvas = Canvas()
+        cache = {}
+        with session("ratty") as exchange:
+            for col in (1, 15, 16, 17, 31, 32, 33, 79, 80, 81, 95):
+                move = f"\x1b[2;{col}H".encode()
+                for step in (move + "界".encode(), b"\x1b[D", move, b"X", b"\x1b[K"):
+                    raw = exchange(step)[2]
+                    canvas.paint(decode(raw, row_cache=cache, grouped=True))
+                    full = Canvas()
+                    full.paint(decode(raw))
+                    self.assertEqual(pixels(canvas), pixels(full), (col, step))
+
     def test_partial_row_cache_handles_variable_lengths_and_widths(self):
         from probes import CELL, META
 

@@ -67,7 +67,9 @@ class Canvas:
             left, right = 0, COLS
             if self.previous[row] is not None:
                 old, old_cursor = self.previous[row]
-                if cells == old:
+                # Grouped frames reuse immutable row tuples. Check cursor
+                # damage even when the decoder reused all the glyphs.
+                if cells is old or cells == old:
                     if cursor == old_cursor:
                         continue
                     # The new cursor is an opaque overlay. A jump across a
@@ -79,6 +81,11 @@ class Canvas:
                 else:
                     while cells[left] == old[left]:
                         left += 1
+                    # A short insert often leaves most of the row intact.
+                    # Compare the common suffix in blocks before finding
+                    # its exact boundary, including wide cell tails.
+                    while right - left > 16 and cells[right-16:right] == old[right-16:right]:
+                        right -= 16
                     while cells[right - 1] == old[right - 1]:
                         right -= 1
                     if old_cursor is not None:
