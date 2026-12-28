@@ -198,7 +198,7 @@ Update exhaustive matches for `Event::KittyClipboard` and `Event::Graphics`. Eac
 
 | Area | Current behavior |
 | --- | --- |
-| Parser | Incremental UTF-8 and seven-bit escapes. CSI accepts up to 128 payload bytes and 32 parameters. OSC, DCS queries, and raw graphics packets accept up to 5,120 payload bytes. Built-in graphics allow up to 8 MiB per DCS or APC packet. SOS and PM are opaque. |
+| Parser | Incremental UTF-8 and seven-bit escapes. CSI accepts up to 128 payload bytes and 32 parameters. OSC, DCS queries, and raw graphics packets accept up to 4,096 payload bytes. Built-in graphics allow up to 8 MiB per DCS or APC packet. SOS and PM are opaque. |
 | Reports | Device attributes and status, DEC mode queries, cell and viewport size reports (CSI 14/16/18 t and mode 2048), and per-screen Kitty keyboard flags. DCS supports DECRQSS for SGR, vertical and horizontal margins, and cursor shape plus a subset of XTGETTCAP with up to 256 requested names. Some mode switches only track negotiation state. |
 | Screen | CR, LF, BS, HT, cursor positioning, save and restore, delayed wrap, erase, character and line insertion and deletion, reverse index, explicit scrolling, origin mode, vertical and horizontal margins, 80/132-column switching, custom tabs, insert and newline modes, reverse wrap, and DEC modes 47, 1047, 1048, and 1049. |
 | Storage | Nonzero u16 dimensions. The primary viewport and configured history together may cover up to 1,048,576 cells. The alternate viewport is separate and has no history. The limit counts cells, not heap bytes. |
