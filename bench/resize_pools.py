@@ -13,11 +13,15 @@ from resize_bench import measure
 
 SIZES = [(96, 16), (96, 40), (96, 26)]
 CASES = [("primary", 0, False), ("alternate", 0, True),
-         ("scrollback", 1000, False), ("hidden-primary", 1000, True)]
+         ("scrollback", 1000, False), ("hidden-primary", 1000, True),
+         ("saved", 1000, False)]
 
 
-def compare(previous, pairs, history, alternate):
+def compare(previous, pairs, history, alternate, *, saved=False):
     data = b"example\r\n" * 600
+    if saved:
+        # Save above the first shrink, then return the live cursor to the bottom.
+        data += b"\x1b[4;6H\x1b7\x1b[26;1H"
     if alternate:
         data += b"\x1b[?1049h\x1b[Hheader"
     trials = []
@@ -27,7 +31,8 @@ def compare(previous, pairs, history, alternate):
         if i % 2:
             engines = dict(reversed(list(engines.items())))
         # measure checks every complete frame, including the restored primary.
-        ns = measure(data, SIZES, 31, history=history, engines=engines)["ns"]
+        ns = measure(data, SIZES, 31, history=history, engines=engines,
+                     restore_cursor=saved)["ns"]
         trials.append(dict(first=next(iter(engines)),
                            **{role: dict(height_ns=values) for role, values in ns.items()}))
 
@@ -37,7 +42,7 @@ def compare(previous, pairs, history, alternate):
         b = [metric(t["previous"]["height_ns"]) for t in trials]
         summary[key] = dict(current_ns=median(a), previous_ns=median(b),
                             change_pct=100 * (median(x / y for x, y in zip(a, b, strict=True)) - 1))
-    return dict(history=history, alternate=alternate, summary=summary,
+    return dict(history=history, alternate=alternate, saved=saved, summary=summary,
                 transitions=height_transitions(SIZES, trials), trials=trials)
 
 
@@ -61,7 +66,7 @@ if __name__ == "__main__":
     for name, history, alternate in CASES:
         if args.case and name not in args.case:
             continue
-        result = compare(previous, args.pairs, history, alternate)
+        result = compare(previous, args.pairs, history, alternate, saved=name == "saved")
         results[name] = result
         print(name, result["summary"], flush=True)
     report = dict(logical_cpu=args.cpu, pairs=args.pairs, sizes=SIZES, binaries=hashes,

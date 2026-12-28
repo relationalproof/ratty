@@ -470,12 +470,34 @@ class TestProbes(unittest.TestCase):
 
         for name, history, alternate in resize_pools.CASES:
             with self.subTest(name=name):
-                result = resize_pools.compare(ENGINES["ghostty"], 2, history, alternate)
+                result = resize_pools.compare(ENGINES["ghostty"], 2, history, alternate,
+                                              saved=name == "saved")
+                self.assertEqual(result["saved"], name == "saved")
                 self.assertEqual([t["first"] for t in result["trials"]], ["previous", "current"])
                 self.assertEqual([t["after"] for t in result["transitions"]], resize_pools.SIZES)
                 for t in result["trials"]:
                     for role in ("current", "previous"):
                         self.assertEqual(len(t[role]["height_ns"]), 93)
+
+    def test_hidden_cursor_mismatch_fails_after_timed_resizes(self):
+        from contextlib import contextmanager
+        from unittest.mock import patch
+        from resize_bench import measure
+        from probes import session
+
+        @contextmanager
+        def change_reply(name, *args, **kwargs):
+            with session(name, *args, **kwargs) as exchange:
+                def changed(step):
+                    ns, extract, frame = exchange(step)
+                    if name == "ghostty" and step == b"\x1b8\x1b[6n":
+                        frame += b"!"
+                    return ns, extract, frame
+                yield changed
+
+        with patch("resize_bench.session", change_reply), self.assertRaisesRegex(
+                RuntimeError, "Unequal restored cursor"):
+            measure(b"save\x1b7", [(96, 26)], 1, restore_cursor=True)
 
     def test_scrollback_soak(self):
         from soak import scrollback

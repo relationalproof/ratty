@@ -23,7 +23,8 @@ def workloads():
     yield "alternate", lines + b"\x1b[?1049h\x1b[H" + b"status\r\n" * 25, widths
 
 
-def measure(data, sizes, runs, *, restart=False, history=1000, engines=ENGINES, frame_digest=None):
+def measure(data, sizes, runs, *, restart=False, history=1000, engines=ENGINES, frame_digest=None,
+            restore_cursor=False):
     times = {name: [] for name in engines}
     first, second = engines
     with (session(first, history, executable=engines[first]) as a,
@@ -54,6 +55,11 @@ def measure(data, sizes, runs, *, restart=False, history=1000, engines=ENGINES, 
         # outside the timed samples before discarding these terminals.
         if b"\x1b[?1049h" in data and a(b"\x1b[?1049l")[2] != b(b"\x1b[?1049l")[2]:
             raise RuntimeError("Unequal restored primary frames")
+        if restore_cursor:
+            # A saved cursor is invisible in the timed viewport frames.
+            restore = b"\x1b8\x1b[6n"
+            if a(restore)[2] != b(restore)[2]:
+                raise RuntimeError("Unequal restored cursor frames")
     return dict(restart=restart, bytes=len(data), sha256=sha256(data).hexdigest(), sizes=sizes, ns=times,
                 median_us={name: median(samples) / 1000 for name, samples in times.items()})
 

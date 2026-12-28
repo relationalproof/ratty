@@ -73,15 +73,15 @@ Each pair alternates which release starts first. It compares two sets of 93 indi
 
 ### Height changes on both screens
 
-[resize_pools.py](resize_pools.py) runs 31 measured cycles per pair after one warm-up cycle. It compares every frame, including the primary screen after leaving the alternate screen. Run all four cases against libghostty-vt and v0.22.0. For v0.21.0, select the three cases with equivalent output. That release loses a history row in the hidden-primary case, so the full comparison stops with an error.
+[resize_pools.py](resize_pools.py) runs 31 measured cycles per pair after one warm-up cycle. It compares every frame, including the primary screen after leaving the alternate screen. The fifth case, `saved`, saves a cursor on row four before shrinking from 26 to 16 rows. After the final resize it restores the cursor and checks the position report outside the timed samples. Run all five cases against libghostty-vt and v0.34.0. For v0.21.0, select the three cases with equivalent output. That release loses a history row in the hidden-primary case, so the full comparison stops with an error.
 
 ```sh
 python3 -B bench/resize_pools.py --pairs 30 --cpu 4
-python3 -B bench/resize_pools.py --pairs 30 --cpu 4 --previous ../ratty-v0.22.0/bazel-bin/bench/ratty_probe \
+python3 -B bench/resize_pools.py --pairs 30 --cpu 4 --previous ../ratty-v0.34.0/bazel-bin/bench/ratty_probe \
     --json build/pools-previous.json
 ```
 
-The JSON records raw samples in nanoseconds, per-transition percentiles and the median paired percentage change. Negative values mean Ratty took less time. The primary and alternate cases disable history. The scrollback and hidden-primary cases set a 1,000-row budget. Each screen without scrollback can retain up to 64 cleared rows totaling at most 16,384 compact cells. Width changes discard those rows. The cache is absent from snapshots.
+The JSON records raw samples in nanoseconds, per-transition percentiles and the median paired percentage change. Negative values mean Ratty took less time. The primary and alternate cases disable history. The scrollback, saved, and hidden-primary cases set a 1,000-row budget. Each screen without scrollback can retain up to 64 cleared rows totaling at most 16,384 compact cells. Width changes discard those rows. The cache is absent from snapshots.
 
 The strict job also runs [a counting allocator](allocations.rs) against the portable Rust build. For each case, three warm-up cycles precede 300 height changes. The job requires zero allocation calls during the measured loop and identical snapshots before and after. This check excludes startup, width changes, and snapshot creation.
 
