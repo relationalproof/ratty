@@ -4284,3 +4284,52 @@ fn visibility_wrapped_keystrokes_preserve_modes_and_repeat_source() {
         }
     }
 }
+
+#[test]
+fn input_and_edit_classifiers_cover_all_wire_codes() {
+    for code in 0..=u16::MAX {
+        assert_eq!(wrap::vertical_up(code), matches!(code, 65 | 70));
+        assert_eq!(wrap::vertical_down(code), matches!(code, 66 | 69 | 101));
+        assert_eq!(wrap::absolute_row(code), matches!(code, 100 | 72 | 102));
+        assert_eq!(wrap::edit_cells(code), matches!(code, 64 | 80 | 88));
+        assert_eq!(wrap::edit_lines(code), matches!(code, 76 | 77));
+        assert_eq!(wrap::delete_named(code), matches!(code, 105 | 110));
+        assert_eq!(wrap::delete_position(code), matches!(code, 120 | 121 | 112 | 113));
+        assert_eq!(wrap::mode_state(code), if code == 0 { 2 } else { 1 });
+        assert_eq!(wrap::margin_end(code, 80), if code == 0 { 80 } else { code });
+        assert_eq!(wrap::paste_space(code),
+            matches!(code, 0 | 3..=5 | 8 | 15 | 17..=19 | 21..=23 | 26..=28 | 127));
+        assert_eq!(wrap::shift_scalar(code as u32), matches!(code, 32 | 64..=127));
+        assert_eq!(wrap::kitty_numeric(code), matches!(code, 80..=89 | 133..=145));
+        assert_eq!(wrap::kitty_function(code), matches!(code, 121 | 122 | 124));
+        assert_eq!(wrap::physical_alnum(code), matches!(code, 6..=15 | 20..=45));
+        for mode in [0, 1, 2, 3, 65535] {
+            assert_eq!(wrap::legacy_function(code, mode),
+                matches!(code, 121..=124) && (mode == 0 || code != 123));
+            assert_eq!(wrap::erase_request(code, mode), matches!(code, 74 | 75) && mode < 3);
+        }
+    }
+}
+
+#[test]
+fn transfer_limits_use_widened_arithmetic() {
+    for a in [0, 1, 2, 70, 256, 257, u64::MAX] {
+        assert_eq!(wrap::alias_length(a), a <= 256);
+        for b in [0, 1, 2, 70, u64::MAX] {
+            assert_eq!(wrap::base64_padding(a, b), a == 0 || (a <= 2 && b == 0));
+            assert_eq!(wrap::delete_last_frame(a, b), a == 1 && b == 70);
+            for n in [0, 1, 128, u64::MAX] {
+                assert_eq!(wrap::height_growth(a, b, n), b > a && b as u128 <= a as u128 + n as u128);
+                assert_eq!(wrap::height_shrink(a, b, n), b < a && a as u128 <= b as u128 + n as u128);
+            }
+        }
+    }
+    for a in [0, 1, 2, 65535, 65536, u32::MAX] {
+        assert_eq!(wrap::mouse_index(a), a.min(65535));
+        for b in [0, 1, 2, 65536, u32::MAX] {
+            assert_eq!(wrap::bottom_anchor(a, b), a as u64 + 1 == b as u64);
+            assert_eq!(wrap::placement_matches(a, b), a == 0 || a == b);
+            assert_eq!(wrap::replace_by_id(a, b), a == 1 && b == 0);
+        }
+    }
+}

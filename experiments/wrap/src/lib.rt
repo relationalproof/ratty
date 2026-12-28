@@ -3153,3 +3153,267 @@ fn kitty_bitmap_and_deletion_limits() {
     assert!(bitmap_action(113) && !bitmap_action(112));
     assert!(image_range(5, 5, 5) && !image_range(5, 6, 4));
 }
+
+/// Full viewport growth supplied by history.
+#[total]
+pub fn height_growth(old: u64, rows: u64, previous: u64) -> bool
+    ensures height_growth { result ≡ true ↔ old < rows × rows ≤ old + previous }
+{
+    old < rows && rows - old <= previous
+}
+
+/// Full viewport shrink without history eviction.
+#[total]
+pub fn height_shrink(old: u64, rows: u64, free: u64) -> bool
+    ensures height_shrink { result ≡ true ↔ rows < old × old ≤ rows + free }
+{
+    rows < old && old - rows <= free
+}
+
+/// Cursor on the final physical row.
+#[total]
+pub fn bottom_anchor(row: u32, height: u32) -> bool
+    ensures bottom_anchor { result ≡ true ↔ row + 1 ≡ height }
+{
+    height > 0 && row == height - 1
+}
+
+/// Default lower or right margin when omitted or zero.
+#[total]
+pub fn margin_end(value: u16, size: u16) -> u16
+    ensures margin_end { result ≡ cond (eqb value 0) size value }
+{
+    if value == 0 { size } else { value }
+}
+
+/// DECRQM status of a mutable mode.
+#[total]
+pub fn mode_state(enabled: u16) -> u16
+    ensures mode_state { result ≡ cond (eqb enabled 0) 2 1 }
+{
+    if enabled == 0 { 2 } else { 1 }
+}
+
+/// CUU and CPL move toward the upper margin.
+#[total]
+pub fn vertical_up(code: u16) -> bool
+    ensures vertical_up { result ≡ (eqb code 65 || eqb code 70) }
+{
+    code == 65 || code == 70
+}
+
+/// CUD, CNL, and VPR move down.
+#[total]
+pub fn vertical_down(code: u16) -> bool
+    ensures vertical_down { result ≡ (eqb code 66 || eqb code 69 || eqb code 101) }
+{
+    code == 66 || code == 69 || code == 101
+}
+
+/// Absolute row addressing with optional column.
+#[total]
+pub fn absolute_row(code: u16) -> bool
+    ensures absolute_row { result ≡ (eqb code 100 || eqb code 72 || eqb code 102) }
+{
+    code == 100 || code == 72 || code == 102
+}
+
+/// Insert, delete, and erase characters.
+#[total]
+pub fn edit_cells(code: u16) -> bool
+    ensures edit_cells { result ≡ (eqb code 64 || eqb code 80 || eqb code 88) }
+{
+    code == 64 || code == 80 || code == 88
+}
+
+/// Insert and delete lines inside margins.
+#[total]
+pub fn edit_lines(code: u16) -> bool
+    ensures edit_lines { result ≡ (eqb code 76 || eqb code 77) }
+{
+    code == 76 || code == 77
+}
+
+/// ED and EL requests with ordinary erase parameters.
+#[total]
+pub fn erase_request(op: u16, mode: u16) -> bool
+    ensures erase_request { result ≡ true ↔ (op ≡ 74 ⊎ op ≡ 75) × mode ≤ 2 }
+{
+    (op == 74 || op == 75) && mode <= 2
+}
+
+/// Paste controls replaced with a space.
+#[total]
+pub fn paste_space(code: u16) -> bool
+    ensures paste_space { result ≡ (eqb code 0 || eqb code 3 || eqb code 4 || eqb code 5 || eqb code 8 || eqb code 15 || eqb code 17 || eqb code 18 || eqb code 19 || eqb code 21 || eqb code 22 || eqb code 23 || eqb code 26 || eqb code 27 || eqb code 28 || eqb code 127) }
+{
+    code == 0 || code == 3 || code == 4 || code == 5 || code == 8 || code == 15 || code == 17 || code == 18 || code == 19 || code == 21 || code == 22 || code == 23 || code == 26 || code == 27 || code == 28 || code == 127
+}
+
+/// Clamp a pixel quotient to the cell index domain.
+#[total]
+pub fn mouse_index(value: u32) -> u32
+    ensures mouse_index { result ≡ min value 65535 }
+{
+    if value > 65535 { 65535 } else { value }
+}
+
+/// Legacy SS3 function keys except modified F3.
+#[total]
+pub fn legacy_function(key: u16, mods: u16) -> bool
+    ensures legacy_function { result ≡ true ↔ (121 ≤ key × key ≤ 122) ⊎ key ≡ 124 ⊎ (key ≡ 123 × mods ≡ 0) }
+{
+    (key >= 121 && key <= 122) || key == 124 || (key == 123 && mods == 0)
+}
+
+/// Shift-only character eligible for modifyOtherKeys.
+#[total]
+pub fn shift_scalar(scalar: u32) -> bool
+    ensures shift_scalar { result ≡ true ↔ scalar ≡ 32 ⊎ (64 ≤ scalar × scalar ≤ 127) }
+{
+    scalar == 32 || (scalar >= 64 && scalar <= 127)
+}
+
+/// Kitty numeric keypad and extended function key ranges.
+#[total]
+pub fn kitty_numeric(code: u16) -> bool
+    ensures kitty_numeric { result ≡ true ↔ (80 ≤ code × code ≤ 89) ⊎ (133 ≤ code × code ≤ 145) }
+{
+    (code >= 80 && code <= 89) || (code >= 133 && code <= 145)
+}
+
+/// Kitty function keys with a nonnumeric suffix.
+#[total]
+pub fn kitty_function(code: u16) -> bool
+    ensures kitty_function { result ≡ (eqb code 121 || eqb code 122 || eqb code 124) }
+{
+    code == 121 || code == 122 || code == 124
+}
+
+/// Physical digit and letter key ranges.
+#[total]
+pub fn physical_alnum(code: u16) -> bool
+    ensures physical_alnum { result ≡ true ↔ (6 ≤ code × code ≤ 15) ⊎ (20 ≤ code × code ≤ 45) }
+{
+    (code >= 6 && code <= 15) || (code >= 20 && code <= 45)
+}
+
+/// Base64 padding permitted by the encoded length modulo four.
+#[total]
+pub fn base64_padding(padding: u64, residue: u64) -> bool
+    ensures base64_padding { result ≡ true ↔ padding ≡ 0 ⊎ (padding ≤ 2 × residue ≡ 0) }
+{
+    padding == 0 || (padding <= 2 && residue == 0)
+}
+
+/// Maximum byte length of a clipboard MIME alias.
+#[total]
+pub fn alias_length(length: u64) -> bool
+    ensures alias_length { result ≡ true ↔ length ≤ 256 }
+{
+    length <= 256
+}
+
+/// Kitty deletion by image ID or number.
+#[total]
+pub fn delete_named(code: u16) -> bool
+    ensures delete_named { result ≡ (eqb code 105 || eqb code 110) }
+{
+    code == 105 || code == 110
+}
+
+/// Kitty deletion by row, column, point, or point and z index.
+#[total]
+pub fn delete_position(code: u16) -> bool
+    ensures delete_position { result ≡ (eqb code 120 || eqb code 121 || eqb code 112 || eqb code 113) }
+{
+    code == 120 || code == 121 || code == 112 || code == 113
+}
+
+/// Zero placement ID selects every placement of the image.
+#[total]
+pub fn placement_matches(wanted: u32, actual: u32) -> bool
+    ensures placement_matches { result ≡ true ↔ wanted ≡ 0 ⊎ wanted ≡ actual }
+{
+    wanted == 0 || wanted == actual
+}
+
+/// Deleting the last frame also removes the image with selector F.
+#[total]
+pub fn delete_last_frame(frames: u64, selector: u64) -> bool
+    ensures delete_last_frame { result ≡ true ↔ frames ≡ 1 × selector ≡ 70 }
+{
+    frames == 1 && selector == 70
+}
+
+/// Start an image replacement by ID without an image number.
+#[total]
+pub fn replace_by_id(kind: u32, number: u32) -> bool
+    ensures replace_by_id { result ≡ true ↔ kind ≡ 1 × number ≡ 0 }
+{
+    kind == 1 && number == 0
+}
+
+#[test]
+fn direct_viewport_transfer_limits() {
+    assert!(bottom_anchor(7, 8) && !bottom_anchor(0, 0));
+    assert!(height_growth(8, 12, 4) && !height_growth(8, 12, 3));
+    assert!(height_shrink(12, 8, 4) && !height_shrink(12, 8, 3));
+    assert!(!height_growth(8, 8, 4) && !height_shrink(8, 8, 4));
+}
+
+#[test]
+fn margin_defaults_and_mode_status() {
+    assert_eq!(margin_end(0, 80), 80);
+    assert_eq!(margin_end(100, 80), 100);
+    assert_eq!(mode_state(0), 2);
+    assert_eq!(mode_state(1), 1);
+}
+
+#[test]
+fn vertical_and_absolute_cursor_groups() {
+    assert!(vertical_up(70) && !vertical_up(69));
+    assert!(vertical_down(101) && !vertical_down(100));
+    assert!(absolute_row(102) && !absolute_row(101));
+}
+
+#[test]
+fn character_line_and_erase_groups() {
+    assert!(edit_cells(64) && !edit_cells(76));
+    assert!(edit_lines(77) && !edit_lines(80));
+    assert!(erase_request(74, 2) && !erase_request(74, 3));
+    assert!(!erase_request(76, 1));
+}
+
+#[test]
+fn paste_and_pointer_limits() {
+    assert!(paste_space(27) && !paste_space(9));
+    assert_eq!(mouse_index(65536), 65535);
+    assert_eq!(mouse_index(63), 63);
+}
+
+#[test]
+fn function_key_protocols() {
+    assert!(legacy_function(123, 0) && !legacy_function(123, 1));
+    assert!(kitty_function(124) && !kitty_function(123));
+    assert!(kitty_numeric(133) && !kitty_numeric(132));
+    assert!(physical_alnum(45) && !physical_alnum(46));
+    assert!(shift_scalar(127) && !shift_scalar(128));
+}
+
+#[test]
+fn clipboard_field_bounds() {
+    assert!(base64_padding(0, 2) && base64_padding(2, 0));
+    assert!(!base64_padding(3, 0) && !base64_padding(1, 3));
+    assert!(alias_length(256) && !alias_length(257));
+}
+
+#[test]
+fn image_deletion_and_replacement() {
+    assert!(delete_named(110) && !delete_named(112));
+    assert!(delete_position(112) && !delete_position(110));
+    assert!(placement_matches(0, 8) && placement_matches(8, 8));
+    assert!(!placement_matches(8, 0));
+    assert!(delete_last_frame(1, 70) && !delete_last_frame(2, 70));
+    assert!(replace_by_id(1, 0) && !replace_by_id(1, 7));
+}
