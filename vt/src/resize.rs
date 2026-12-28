@@ -147,11 +147,21 @@ fn shift_height(
     }
     if wrap::height_growth(old_rows as u64, rows as u64, previous as u64) {
         let start = previous - (rows - old_rows);
-        grid.rows.splice(..0, history.drain(start..));
+        // A host dragging a border often moves a single row per event.
+        // Avoid constructing a splice and two drains for that transfer.
+        if start + 1 == previous {
+            grid.rows.insert(0, history.pop_back().unwrap());
+        } else {
+            grid.rows.splice(..0, history.drain(start..));
+        }
     } else if grid.spare.is_empty()
         && wrap::height_shrink(old_rows as u64, rows as u64, (size.limit - previous) as u64)
     {
-        history.extend(grid.rows.drain(..old_rows - rows));
+        if rows + 1 == old_rows {
+            history.push_back(grid.rows.remove(0));
+        } else {
+            history.extend(grid.rows.drain(..old_rows - rows));
+        }
     } else {
         return false;
     }
@@ -715,7 +725,7 @@ mod tests {
 
     #[test]
     fn direct_transfers_match_full_reconciliation_for_every_saved_row() {
-        for (old, rows) in [(12, 4), (12, 18), (12, 1)] {
+        for (old, rows) in [(12, 4), (12, 18), (12, 1), (12, 11), (12, 13)] {
             for y in 0..old {
                 for col in [1, 7, 8] {
                     let mut t = Terminal::new(8, old, 128).unwrap();
