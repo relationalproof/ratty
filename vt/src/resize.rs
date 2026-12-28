@@ -75,8 +75,6 @@ impl Layout {
 
 fn adjust(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
     if absolute < first {
-        // A cursor clipped above the viewport loses its old right edge.
-        c.pending = false;
         c.x = 0;
     }
     assert!(size.rows > 0);
@@ -89,6 +87,15 @@ fn adjust(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
     let (x, pending) = wrap::resize_column(c.x, size.cols, c.pending);
     c.x = x;
     c.pending = pending;
+}
+
+fn adjust_saved(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
+    // Ghostty resets a saved position that scrolled above the viewport.
+    // The live cursor still applies delayed wrap to its clipped column.
+    if absolute < first {
+        c.pending = false;
+    }
+    adjust(c, absolute, first, size);
 }
 
 // A screen without history can reuse at most 64 rows and 16,384
@@ -150,7 +157,7 @@ fn shift_height(
     }
     cursor.y = size.rows - 1;
     if let Some(saved) = saved {
-        adjust(saved, previous + saved.y as usize, history.len(), size);
+        adjust_saved(saved, previous + saved.y as usize, history.len(), size);
     }
     true
 }
@@ -262,7 +269,7 @@ fn reconcile_height(
         adjust(cursor, active, first, size);
     }
     if let Some(saved) = saved {
-        adjust(saved, previous + saved.y as usize, first, size);
+        adjust_saved(saved, previous + saved.y as usize, first, size);
     }
 }
 
@@ -346,7 +353,7 @@ fn change_width(
             row.cells.resize(cols);
         }
         adjust(cursor, active, history_len, size);
-        adjust(saved, saved_row, history_len, size);
+        adjust_saved(saved, saved_row, history_len, size);
         return;
     }
     let mut out = Layout {
@@ -522,7 +529,7 @@ fn change_width(
     let (first, old) = wrap::reflow_split(emitted, kept, height);
     let first = first as usize;
     adjust(cursor, anchors[0], first, size);
-    adjust(saved, anchors[1], first, size);
+    adjust_saved(saved, anchors[1], first, size);
     grid.continued = out.continued;
     assert!(old <= kept);
     grid.rows = Vec::from(wrap::partition_rows(&mut out.lines, old as usize));

@@ -17,6 +17,21 @@ def event(tag, payload):
 
 
 class Oracles(unittest.TestCase):
+    def test_clipped_active_and_saved_cursor_wrap(self):
+        widths = (1, 2, 4, 8)
+        with session("ratty", 128, chunk=1) as a, session("ghostty", 128, chunk=1) as b:
+            for width, cols, rows, saved in product(widths, widths, (1, 2, 3), (False, True)):
+                with self.subTest(width=width, cols=cols, rows=rows, saved=saved):
+                    for engine in (a, b):
+                        engine.restart(128, 1)
+                    # Keep the last row occupied so the first row moves into history.
+                    data = b"\x1b[4;1HX\x1b[1;1H" + b"Z" * width
+                    if saved:
+                        data += b"\x1b7\x1b[4;1H"
+                    query = (b"\x1b8" if saved else b"") + b"\x1b[6n"
+                    for step in ((width, 4), data, (cols, rows), query, b"Y"):
+                        self.assertEqual(a(step)[2], b(step)[2], step)
+
     def test_kitty_metric_transitions(self):
         from test_graphics import image, packet
 
