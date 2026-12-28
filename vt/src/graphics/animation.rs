@@ -88,16 +88,16 @@ impl Image {
 
     pub(super) fn compose(&mut self, c: &Command) -> Result<()> {
         let (r, d) = (c.get(b'r') as usize, c.get(b'c') as usize);
-        if r == 0 || r > self.frames.len() {
+        if !wrap::frame_number(r as u64, self.frames.len() as u64) {
             return Err("ENOENT: source frame not found");
         }
-        if d == 0 || d > self.frames.len() {
+        if !wrap::frame_number(d as u64, self.frames.len() as u64) {
             return Err("ENOENT: destination frame not found");
         }
         let (w, h) = (self.bitmap().width, self.bitmap().height);
         let (x, y, sx, sy) = (c.get(b'x'), c.get(b'y'), c.get(b'X'), c.get(b'Y'));
-        let width = if c.get(b'w') == 0 { w } else { c.get(b'w') };
-        let height = if c.get(b'h') == 0 { h } else { c.get(b'h') };
+        let width = wrap::compose_extent(c.get(b'w'), w);
+        let height = wrap::compose_extent(c.get(b'h'), h);
         if !wrap::frame_inside(x, width, w) || !wrap::frame_inside(y, height, h) {
             return Err("EINVAL: destination rectangle out of bounds");
         }
@@ -121,7 +121,7 @@ impl Image {
 
     pub(super) fn control(&mut self, c: &Command) {
         let n = c.get(b'r') as usize;
-        if n > 0 && n <= self.frames.len() && c.get(b'z') != 0 {
+        if wrap::frame_number(n as u64, self.frames.len() as u64) && c.get(b'z') != 0 {
             self.frames[n - 1].1 = wrap::frame_gap(c.get(b'z'));
         }
         let current = wrap::select_frame(self.current as u32, c.get(b'c'), self.frames.len() as u32);
@@ -220,7 +220,7 @@ impl Terminal {
         let mut changed = false;
         let bank = &mut engine.banks[active];
         for image in &mut bank.images {
-            if image.state != 1 && image.frames.len() > 1
+            if wrap::animation_running(image.state as u64, image.frames.len() as u64)
                 && bank.placements.iter().any(|p| p.image == image.id)
             {
                 let (updated, delay) = image.tick(elapsed_ms);

@@ -262,17 +262,13 @@ fn kitty_code(event: KeyEvent<'_>) -> Option<(u32, char, bool)> {
     let n = k.0 as u16;
     let code = match k {
         Key::ESCAPE => 27,
-        Key::ENTER | Key::TAB | Key::BACKSPACE => wrap::simple_key(n) as u32,
-        Key::CAPS_LOCK | Key::SCROLL_LOCK | Key::NUM_LOCK | Key::PRINT_SCREEN
-        | Key::PAUSE => wrap::kitty_system(n) as u32,
+        _ if wrap::simple_physical(n) => wrap::simple_key(n) as u32,
+        _ if wrap::system_physical(n) => wrap::kitty_system(n) as u32,
         _ if wrap::kitty_function(n) => return Some((1, wrap::function_suffix(n) as u8 as char, false)),
         _ if wrap::kitty_numeric(n) => wrap::kitty_number(n) as u32,
-        Key::NUMPAD_DECIMAL | Key::NUMPAD_DIVIDE | Key::NUMPAD_MULTIPLY
-        | Key::NUMPAD_SUBTRACT | Key::NUMPAD_ADD | Key::NUMPAD_ENTER
-        | Key::NUMPAD_EQUAL | Key::NUMPAD_SEPARATOR => wrap::kitty_operator(n) as u32,
-        Key(109..=119) => wrap::kitty_navigation(n) as u32,
-        Key::SHIFT_LEFT | Key::SHIFT_RIGHT | Key::CONTROL_LEFT | Key::CONTROL_RIGHT
-        | Key::ALT_LEFT | Key::ALT_RIGHT | Key::META_LEFT | Key::META_RIGHT => {
+        _ if wrap::operator_physical(n) => wrap::kitty_operator(n) as u32,
+        _ if wrap::navigation_physical(n) => wrap::kitty_navigation(n) as u32,
+        _ if wrap::modifier_physical(n) => {
             return Some((wrap::kitty_modifier(n) as u32, 'u', true));
         }
         _ if wrap::kitty_unshifted(n) => event.unshifted? as u32,

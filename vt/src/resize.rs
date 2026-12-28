@@ -149,7 +149,7 @@ fn shift_height(
         let start = previous - (rows - old_rows);
         // A host dragging a border often moves a single row per event.
         // Avoid constructing a splice and two drains for that transfer.
-        if start + 1 == previous {
+        if wrap::one_more_row(start as u64, previous as u64) {
             grid.rows.insert(0, history.pop_back().unwrap());
         } else {
             grid.rows.splice(..0, history.drain(start..));
@@ -157,7 +157,7 @@ fn shift_height(
     } else if grid.spare.is_empty()
         && wrap::height_shrink(old_rows as u64, rows as u64, (size.limit - previous) as u64)
     {
-        if rows + 1 == old_rows {
+        if wrap::one_more_row(rows as u64, old_rows as u64) {
             history.push_back(grid.rows.remove(0));
         } else {
             history.extend(grid.rows.drain(..old_rows - rows));

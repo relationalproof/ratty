@@ -301,13 +301,13 @@ impl Terminal {
                     && b == b'c'
                     && self.modes.contains(&2026))
                 || (!self.events.is_empty()
-                    && matches!(b, 24 | 26 | 27)
+                    && wrap::dcs_interruption(b as u16)
                     && self.parser.state == State::Dcs
                     && self.parser.payload.starts_with(b"+q")
                     && self.parser.payload.len() / 5 + self.events.len() > 256)
                 || (self.events.len() > 224
                     && self.parser.state == State::Csi
-                    && matches!(b, b'h' | b'l' | b'r'))
+                    && wrap::mode_burst(b as u16))
             {
                 break;
             }
@@ -550,15 +550,15 @@ impl Terminal {
             }
             OscEsc => self.parser.state = Esc,
             Osc => {
-                match b {
-                    7 => self.finish_osc(false),
-                    27 => {
-                        // The reference delivers OSC on ESC. Leave the parser
-                        // ready for a final backslash or the next escape.
-                        self.finish_osc(true);
+                if wrap::osc_terminator(b as u16) {
+                    // Dispatch on ESC and leave the parser ready for the
+                    // final backslash or the next escape command.
+                    self.finish_osc(b == 27);
+                    if b == 27 {
                         self.parser.state = Esc;
                     }
-                    _ => self.parser.collect(b, OSC_LIMIT),
+                } else {
+                    self.parser.collect(b, OSC_LIMIT);
                 }
                 return;
             }
@@ -911,7 +911,7 @@ impl Terminal {
                 }
                 return;
             }
-            b'I' | b'Z' => {
+            _ if wrap::tab_command(op as u16) => {
                 self.tab(if data.is_empty() { 1 } else { args[0] }, op == b'Z');
                 return;
             }
@@ -940,7 +940,7 @@ impl Terminal {
                 return;
             }
             b'S' => {
-                if self.top == 0 && self.bottom + 1 == self.rows {
+                if wrap::full_region(self.top, self.bottom, self.rows) {
                     for _ in 0..n.min(self.rows) {
                         self.scroll_up();
                     }
@@ -980,8 +980,8 @@ impl Terminal {
                     c.x = home;
                 }
             }
-            b'C' | b'a' => c.x = wrap::move_forward(c.x, n, edge),
-            b'G' | b'\x60' => c.x = column(n),
+            _ if wrap::horizontal_forward(op as u16) => c.x = wrap::move_forward(c.x, n, edge),
+            _ if wrap::absolute_column(op as u16) => c.x = column(n),
             _ if wrap::absolute_row(op as u16) => {
                 c.y = if self.origin {
                     wrap::origin_position(n, self.top, self.bottom)
@@ -1079,7 +1079,7 @@ impl Terminal {
                             cell.annotation.pin = pin;
                         }
                         row.repair(self.style.bg);
-                    } else if start == 0 && end == self.cols {
+                    } else if wrap::whole_row(start, end, self.cols) {
                         row.cells.reset(self.style.bg);
                     } else if !row.cells.erase(start as usize, end as usize, self.style.bg) {
                         row.cells[start as usize..end as usize]

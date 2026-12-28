@@ -515,7 +515,7 @@ impl Terminal {
             self.shift_lines(self.top, 1, false);
             return;
         }
-        let full = self.top == 0 && self.bottom + 1 == self.rows;
+        let full = wrap::full_region(self.top, self.bottom, self.rows);
         if full {
             self.grid.scroll();
         } else {

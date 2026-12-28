@@ -82,13 +82,13 @@ impl Terminal {
             }
             7 => self.autowrap = on,
             25 => self.cursor.visible = on,
-            47 | 1047 | 1049 => {
+            _ if wrap::alternate_mode(code) => {
                 self.set_private(code, on);
                 self.alternate(code, on);
             }
             1048 => {
                 self.set_private(code, on);
-                self.escape(if on { b'7' } else { b'8' });
+                self.escape(wrap::cursor_escape(on as u16) as u8);
             }
             id if PRIVATE.contains(&id) => {
                 if id == 2048 && on {
@@ -227,7 +227,7 @@ fn hex(out: &mut Vec<u8>, data: &[u8]) {
 
 fn capability(key: &[u8]) -> Option<Event> {
     // Decode names case-insensitively in hex, preserving case in terminfo names.
-    if key.len() > 16 || key.len() % 2 != 0 {
+    if !wrap::capability_length(key.len() as u64) {
         return None;
     }
     let mut name = Vec::new();

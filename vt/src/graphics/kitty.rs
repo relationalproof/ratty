@@ -190,7 +190,7 @@ impl Bank {
 
     pub fn allocate_placement(&mut self, cmd: &Command) -> u32 {
         // Sixel uses an empty command and has no Kitty placement identity.
-        if cmd.0.is_empty() || cmd.get(b'p') != 0 {
+        if !wrap::implicit_placement(cmd.0.len() as u64, cmd.get(b'p') as u64) {
             return 0;
         }
         let id = self.next_placement;
@@ -204,7 +204,7 @@ impl Bank {
             if p.parent_internal != 0 {
                 return true;
             }
-            if !p.cmd.0.is_empty() && p.cmd.get(b'p') == 0 {
+            if wrap::implicit_placement(p.cmd.0.len() as u64, p.cmd.get(b'p') as u64) {
                 if p.internal != next {
                     return true;
                 }
@@ -296,7 +296,7 @@ impl Bank {
         c.set(b'Q', ancestor.cmd.get(b'p') as i64);
         let pid = c.get(b'p');
         for depth in 1..=8 {
-            if pid != 0 && ancestor.image == id && ancestor.cmd.get(b'p') == pid {
+            if wrap::parent_cycle(id, ancestor.image, pid, ancestor.cmd.get(b'p')) {
                 return Err(if depth == 1 {
                     "EINVAL: placement cannot be its own parent"
                 } else {
@@ -433,7 +433,8 @@ impl Bank {
                     } else {
                         (c.get(b'y') as i32).saturating_sub(1)
                     };
-                    draw.contains(x, y) && (mode != b'q' || draw.z == c.get(b'z') as i32)
+                    draw.contains(x, y)
+                        && wrap::delete_layer(mode as u32, draw.z as u32, c.get(b'z'))
                 }
                 _ => false,
             };
@@ -573,7 +574,7 @@ impl Bank {
             self.discard_image(c.get(b'i'));
         }
         let medium = c.byte(b't', b'd');
-        if (transfer || c.get(b'a') == b'q' as u32) && medium != b'd' {
+        if wrap::external_medium(kind as u32, c.get(b'a'), medium as u32) {
             self.pending = None;
             let name =
                 clipboard::decode(std::str::from_utf8(fields.next().unwrap_or_default()).ok()?)?;
@@ -723,7 +724,9 @@ impl Terminal {
                 }
             }
         }
-        if previous > 0 && bank.placements.len() <= previous && bank.pending.is_none() {
+        if wrap::recheck_pins(
+            previous as u64, bank.placements.len() as u64, bank.pending.is_some() as u64,
+        ) {
             bank.reconcile(self.history.iter_mut().chain(&mut self.grid.rows));
         }
         self.dirty.reset(self.rows);
