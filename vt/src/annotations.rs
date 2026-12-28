@@ -50,18 +50,24 @@ impl Terminal {
     }
 
     pub(super) fn prompt(&mut self, value: &str) {
-        let marker = value.split(';').next().unwrap();
-        if matches!(marker, "A" | "N" | "L") && self.cursor.x != 0 {
+        let [marker] = value.split(';').next().unwrap().as_bytes() else {
+            return;
+        };
+        let code = *marker as u16;
+        if wrap::prompt_break(code) && self.cursor.x != 0 {
             self.cursor.x = 0;
             self.line_feed();
         }
-        self.pen.annotation.semantic = match marker {
-            "A" | "N" | "P" => Semantic::Prompt,
-            "B" | "I" => Semantic::Input,
-            "C" | "D" => Semantic::Output,
-            _ => return,
+        self.pen.annotation.semantic = if wrap::prompt_start(code) {
+            Semantic::Prompt
+        } else if wrap::prompt_input(code) {
+            Semantic::Input
+        } else if wrap::prompt_output(code) {
+            Semantic::Output
+        } else {
+            return;
         };
-        self.pen.clear_eol = marker == "I";
+        self.pen.clear_eol = *marker == b'I';
     }
 
     /// Report the current semantic region, including an empty prompt.

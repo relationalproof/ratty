@@ -218,10 +218,9 @@ impl Terminal {
 }
 
 fn hex(out: &mut Vec<u8>, data: &[u8]) {
-    const DIGITS: &[u8] = b"0123456789ABCDEF";
     for &b in data {
-        out.push(DIGITS[(b >> 4) as usize]);
-        out.push(DIGITS[(b & 15) as usize]);
+        out.push(wrap::hex_digit((b >> 4) as u16) as u8);
+        out.push(wrap::hex_digit((b & 15) as u16) as u8);
     }
 }
 
@@ -277,7 +276,7 @@ impl Terminal {
                 }
                 b"r" => format!("{};{}r", self.top + 1, self.bottom + 1),
                 b" q" => format!("{} q", self.cursor_shape),
-                _ if setting.len() > 2 => return,
+                _ if !wrap::status_length(setting.len() as u64) => return,
                 _ => String::new(),
             };
             let ok = !status.is_empty() as u8;

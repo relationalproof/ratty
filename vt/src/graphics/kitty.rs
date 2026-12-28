@@ -60,7 +60,7 @@ impl Command {
             self.get(b'p'),
             self.get(b'q'),
         );
-        if id == 0 && number == 0 || q >= 2 || q == 1 && status == "OK" {
+        if !wrap::named_image(id, number) || !wrap::kitty_reply(q, (status == "OK") as u32) {
             return None;
         }
         let mut s = String::from("\x1b_G");
@@ -72,7 +72,7 @@ impl Command {
                 write!(s, "{key}={n}").unwrap();
             }
         }
-        if self.byte(b'a', b't') == b'f' && self.get(b'r') > 0 {
+        if wrap::reply_frame(self.byte(b'a', b't') as u32, self.get(b'r')) {
             write!(s, ",r={}", self.get(b'r')).unwrap();
         }
         Some(Event::PtyWrite(format!("{s};{status}\x1b\\").into_bytes()))
@@ -84,7 +84,7 @@ impl Command {
             return Err(FORMAT);
         }
         let raw = if format != 100 {
-            if width == 0 || height == 0 {
+            if !wrap::raw_dimensions(width, height) {
                 return Err("EINVAL: dimensions required");
             }
             size(width, height, limit).ok_or(LARGE)? / 4 * (format / 8) as usize
@@ -94,13 +94,13 @@ impl Command {
         let inflated;
         let bytes = match self.get(b'o') {
             0 => data,
-            122 if raw > 0 && raw <= MAX_BYTES => {
+            122 if wrap::inflated_length(raw as u64) => {
                 inflated = inflate(data, raw).ok_or(ZLIB)?;
                 &inflated
             }
             _ => return Err(ZLIB),
         };
-        let bytes = if format != 100 && self.get(b'a') == b'f' as u32 {
+        let bytes = if wrap::raw_frame(format, self.get(b'a')) {
             &bytes[..bytes.len().min(raw)]
         } else {
             bytes
@@ -407,7 +407,7 @@ impl Bank {
             let hit = match mode {
                 b'a' => draw.visible && self.placements[index].pin != 0,
                 b'i' | b'n' => draw.image == id && (pid == 0 || pid == self.placements[index].cmd.get(b'p')),
-                b'r' => (c.get(b'x')..=c.get(b'y')).contains(&draw.image),
+                b'r' => wrap::image_range(draw.image, c.get(b'x'), c.get(b'y')),
                 b'z' => !draw.virtual_image && draw.z == c.get(b'z') as i32,
                 b'c' => draw.contains(t.cursor.x as i32, t.cursor.y as i32),
                 b'x' | b'y' | b'p' | b'q' => {
@@ -437,7 +437,7 @@ impl Bank {
             self.images.retain(|img| {
                 let targeted = match mode {
                     b'i' | b'n' => id == img.id && (pid == 0 || ids.contains(&img.id)),
-                    b'r' => (c.get(b'x')..=c.get(b'y')).contains(&img.id),
+                    b'r' => wrap::image_range(img.id, c.get(b'x'), c.get(b'y')),
                     _ => ids.contains(&img.id),
                 };
                 !targeted || self.placements.iter().any(|p| p.image == img.id)
@@ -513,7 +513,7 @@ impl Bank {
             self.place(t, id, c.clone())?;
             return Ok(true);
         }
-        if !matches!(action, b't' | b'T' | b'q') {
+        if !wrap::bitmap_action(action as u16) {
             return Ok(false);
         }
         let img = c.bitmap(bytes, limit)?;
@@ -521,7 +521,7 @@ impl Bank {
             return Ok(true);
         }
         let mut id = c.get(b'i');
-        if id == 0 && c.get(b'I') == 0 {
+        if !wrap::named_image(id, c.get(b'I')) {
             // Anonymous Kitty images use the high ID range. Numbered images
             // and Sixel images take the lowest free positive ID instead.
             id = wrap::automatic_start(self.next);

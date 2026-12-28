@@ -73,21 +73,15 @@ impl Style {
                     self.underline = 0;
                     self.flags &= !Self::UNDERLINE;
                 }
-                53 => self.flags |= Self::OVERLINE,
-                55 => self.flags &= !Self::OVERLINE,
                 59 => self.underline_color = Color::Default,
-                1..=3 | 5 => self.flags |= 1 << (p - 1),
-                7..=9 => self.flags |= 1 << (p - 2),
-                22 => self.flags &= !(Self::BOLD | Self::FAINT),
-                23 | 25 => self.flags &= !(1 << (p - 21)),
-                27..=29 => self.flags &= !(1 << (p - 22)),
-                30..=37 | 90..=97 => self.fg = Color::Indexed(wrap::ansi_palette(p) as u8),
-                40..=47 | 100..=107 => self.bg = Color::Indexed(wrap::ansi_palette(p) as u8),
+                _ if wrap::sgr_foreground(p) => self.fg = Color::Indexed(wrap::ansi_palette(p) as u8),
+                _ if wrap::sgr_background(p) => self.bg = Color::Indexed(wrap::ansi_palette(p) as u8),
                 39 => self.fg = Color::Default,
                 49 => self.bg = Color::Default,
-                38 | 48 | 58 => {
+                _ if wrap::sgr_extended(p) => {
                     // Do not interpret an incomplete color's components as attributes.
                     let tail = &params[i..];
+                    let kind = tail.first().copied().unwrap_or(0) as u64;
                     let color = if group != 0 {
                         i += group;
                         match &tail[..group] {
@@ -98,13 +92,13 @@ impl Style {
                             }
                             _ => continue,
                         }
-                    } else if tail.starts_with(&[5]) && tail.len() >= 2 {
+                    } else if wrap::indexed_fields(kind, tail.len() as u64) {
                         i += 2;
                         if !wrap::indexed_color(tail[1]) {
                             continue;
                         }
                         Color::Indexed(tail[1] as u8)
-                    } else if tail.starts_with(&[2]) && tail.len() >= 4 {
+                    } else if wrap::rgb_fields(kind, tail.len() as u64) {
                         i += 4;
                         if !wrap::rgb_color(tail[1], tail[2], tail[3]) {
                             continue;
@@ -119,7 +113,10 @@ impl Style {
                         _ => self.underline_color = color,
                     }
                 }
-                _ => {}
+                _ => {
+                    self.flags &= !wrap::sgr_clear(p);
+                    self.flags |= wrap::sgr_set(p);
+                }
             }
         }
     }
@@ -150,8 +147,9 @@ impl Style {
         for (color, base) in [(self.fg, 30u8), (self.bg, 40)] {
             let value = match color {
                 Color::Default => continue,
-                Color::Indexed(i) if i < 8 => format!(";{}", base + i),
-                Color::Indexed(i) if i < 16 => format!(";{}", base + 52 + i),
+                Color::Indexed(i) if i < 16 => {
+                    format!(";{}", base + wrap::palette_offset(i as u16) as u8)
+                }
                 Color::Indexed(i) => format!(";{}:5:{i}", base + 8),
                 Color::Rgb(r, g, b) => format!(";{}:2::{r}:{g}:{b}", base + 8),
             };

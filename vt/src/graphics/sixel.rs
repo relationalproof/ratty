@@ -9,7 +9,7 @@ fn params(data: &mut &[u8]) -> Option<[u32; 5]> {
             b'0'..=b'9' => {
                 let v = values.get_mut(i)?;
                 *v = *v * 10 + (b - b'0') as u32;
-                if *v > 65535 {
+                if !wrap::sixel_parameter(*v) {
                     return None;
                 }
             }
@@ -108,7 +108,7 @@ fn scan(
             b'-' => {
                 x = 0;
                 y += 6;
-                if y > 16384 {
+                if !wrap::sixel_row(y) {
                     return None;
                 }
                 continue;
@@ -185,7 +185,7 @@ impl SixelDecoder {
         };
         let bytes = size(width, out_h, limit)?;
         let mut rgba = vec![0; size(width, height, limit)?];
-        if header[1] != 1 {
+        if wrap::sixel_opaque(header[1]) {
             for pixel in rgba.chunks_exact_mut(4) {
                 pixel.copy_from_slice(&colors[0]);
             }

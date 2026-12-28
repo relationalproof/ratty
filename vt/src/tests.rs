@@ -4175,3 +4175,71 @@ fn redraw_stops_at_a_full_event_queue() {
     assert_eq!(t.feed(b"Z"), 1);
     assert_eq!(t.plain_text(), "Z\n");
 }
+
+#[test]
+fn prompt_and_style_tables_cover_every_u16() {
+    for code in 0..=u16::MAX {
+        let member = |set: &[u8]| code <= 255 && set.contains(&(code as u8));
+        assert_eq!(wrap::prompt_break(code), member(b"ANL"));
+        assert_eq!(wrap::prompt_start(code), member(b"ANP"));
+        assert_eq!(wrap::prompt_input(code), member(b"BI"));
+        assert_eq!(wrap::prompt_output(code), member(b"CD"));
+        assert_eq!(wrap::bitmap_action(code), member(b"tTq"));
+        let set = match code {
+            1..=3 | 5 => 1 << (code - 1),
+            7..=9 => 1 << (code - 2),
+            53 => Style::OVERLINE,
+            _ => 0,
+        };
+        let clear = match code {
+            22 => Style::BOLD | Style::FAINT,
+            23 | 25 => 1 << (code - 21),
+            27..=29 => 1 << (code - 22),
+            55 => Style::OVERLINE,
+            _ => 0,
+        };
+        assert_eq!(wrap::sgr_set(code), set);
+        assert_eq!(wrap::sgr_clear(code), clear);
+        assert_eq!(wrap::sgr_foreground(code), matches!(code, 30..=37 | 90..=97));
+        assert_eq!(wrap::sgr_background(code), matches!(code, 40..=47 | 100..=107));
+        assert_eq!(wrap::sgr_extended(code), matches!(code, 38 | 48 | 58));
+        let palette = [0, 1, 2, 3, 4, 5, 6, 7, 60, 61, 62, 63, 64, 65, 66, 67];
+        assert_eq!(wrap::palette_offset(code), *palette.get(code as usize).unwrap_or(&8));
+        let hex = b"0123456789ABCDEF".get(code as usize).copied().unwrap_or(0);
+        assert_eq!(wrap::hex_digit(code), hex as u16);
+    }
+}
+
+#[test]
+fn status_and_color_lengths_include_overflow_edges() {
+    for count in [0, 1, 2, 3, 4, 5, u64::MAX] {
+        assert_eq!(wrap::status_length(count), count <= 2);
+        for kind in [0, 1, 2, 3, 5, u64::MAX] {
+            assert_eq!(wrap::indexed_fields(kind, count), kind == 5 && count > 1);
+            assert_eq!(wrap::rgb_fields(kind, count), kind == 2 && count > 3);
+        }
+    }
+}
+
+#[test]
+fn graphics_request_bounds_and_reply_rules() {
+    for n in [0, 1, 2, 3, 100, 102, 16384, 16385, 65535, 65536, u32::MAX] {
+        assert_eq!(wrap::sixel_parameter(n), u16::try_from(n).is_ok());
+        assert_eq!(wrap::sixel_row(n), n <= 16384);
+        assert_eq!(wrap::sixel_opaque(n), n != 1);
+        for m in [0, 1, 2, 32, 100, 102, u32::MAX] {
+            assert_eq!(wrap::named_image(n, m), (n, m) != (0, 0));
+            assert_eq!(wrap::kitty_reply(n, m), n == 0 || (n, m) == (1, 0));
+            assert_eq!(wrap::reply_frame(n, m), n == b'f' as u32 && m != 0);
+            assert_eq!(wrap::raw_dimensions(n, m), n.min(m) != 0);
+            assert_eq!(wrap::raw_frame(n, m), n != 100 && m == b'f' as u32);
+            for id in [0, 1, 2, 100, n, m, u32::MAX] {
+                assert_eq!(wrap::image_range(id, n, m), (n..=m).contains(&id));
+            }
+        }
+    }
+    let limit = graphics::MAX_BYTES as u64;
+    for n in [0, 1, limit, limit + 1, u64::MAX] {
+        assert_eq!(wrap::inflated_length(n), (1..=limit).contains(&n));
+    }
+}
