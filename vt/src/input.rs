@@ -58,7 +58,7 @@ impl Terminal {
         }
         for &b in bytes {
             out.push(match b {
-                0 | 3..=5 | 8 | 15 | 17..=19 | 21..=23 | 26..=28 | 127 => b' ',
+                _ if wrap::paste_space(b as u16) => b' ',
                 _ => wrap::paste_line(b as u16, bracketed) as u8,
             });
         }
@@ -136,7 +136,7 @@ impl MouseEncoder {
             assert!(count > 0);
             let size = wrap::pixel_divisor(pixels);
             let outside = position < 0 || position as u32 > size.saturating_mul(count as u32);
-            let index = (position.max(0) as u32 / size).min(u16::MAX as u32);
+            let index = wrap::mouse_index(position.max(0) as u32 / size);
             (wrap::report_cell(index as u16, count), outside)
         };
         let (col, out_x) = axis(x, w, terminal.cols);

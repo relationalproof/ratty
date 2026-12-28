@@ -50,7 +50,7 @@ impl Key {
         let n = self.0;
         let c = match self {
             Key(1..=5 | 46..=50) | Key::EQUAL | Key::NUMPAD_EQUAL => wrap::punctuation_key(n as u16) as u8,
-            Key(6..=15 | 20..=45) => wrap::physical_ascii(n as u16) as u8,
+            _ if wrap::physical_alnum(n as u16) => wrap::physical_ascii(n as u16) as u8,
             Key::NUMPAD_ENTER => return None,
             Key::SPACE => b' ',
             Key::TAB => b'\t',
@@ -162,7 +162,7 @@ impl Terminal {
                 format!("\x1b[1;{m}{end}").into_bytes()
             });
         }
-        if (121..=124).contains(&k.0) && (mods == 0 || k != Key::F3) {
+        if wrap::legacy_function(k.0 as u16, mods as u16) {
             let end = wrap::function_suffix(k.0 as u16) as u8 as char;
             return Some(if mods == 0 {
                 vec![27, b'O', end as u8]
@@ -220,7 +220,7 @@ impl Terminal {
         let single = chars.next().filter(|_| chars.next().is_none());
         if self.input.modify_other && mods != 0 {
             if let Some(c) = single {
-                if mods != SHIFT || ('@'..='\u{7f}').contains(&c) || c == ' ' {
+                if mods != SHIFT || wrap::shift_scalar(c as u32) {
                     return format!("\x1b[27;{};{}~", modifier(mods), c as u32).into_bytes();
                 }
             }
@@ -265,8 +265,8 @@ fn kitty_code(event: KeyEvent<'_>) -> Option<(u32, char, bool)> {
         Key::ENTER | Key::TAB | Key::BACKSPACE => wrap::simple_key(n) as u32,
         Key::CAPS_LOCK | Key::SCROLL_LOCK | Key::NUM_LOCK | Key::PRINT_SCREEN
         | Key::PAUSE => wrap::kitty_system(n) as u32,
-        Key(121..=124) if k != Key::F3 => return Some((1, wrap::function_suffix(n) as u8 as char, false)),
-        Key(80..=89 | 133..=145) => wrap::kitty_number(n) as u32,
+        _ if wrap::kitty_function(n) => return Some((1, wrap::function_suffix(n) as u8 as char, false)),
+        _ if wrap::kitty_numeric(n) => wrap::kitty_number(n) as u32,
         Key::NUMPAD_DECIMAL | Key::NUMPAD_DIVIDE | Key::NUMPAD_MULTIPLY
         | Key::NUMPAD_SUBTRACT | Key::NUMPAD_ADD | Key::NUMPAD_ENTER
         | Key::NUMPAD_EQUAL | Key::NUMPAD_SEPARATOR => wrap::kitty_operator(n) as u32,

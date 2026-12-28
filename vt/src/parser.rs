@@ -870,7 +870,7 @@ impl Terminal {
         };
         match op {
             b's' if self.modes.contains(&69) && i < 2 => {
-                let right = if args[1] == 0 { self.cols } else { args[1] };
+                let right = wrap::margin_end(args[1], self.cols);
                 if wrap::margin_pair(n, right, self.cols) {
                     assert!(n > 0 && n < right && right <= self.cols);
                     (self.left_margin, self.right_margin) = wrap::margins(n, right, self.cols);
@@ -898,7 +898,7 @@ impl Terminal {
                 return;
             },
             b'D' => return self.left(n),
-            b'L' | b'M' => {
+            _ if wrap::edit_lines(op as u16) => {
                 if wrap::inside_margin(self.cursor.y, self.top, self.bottom)
                     && wrap::inside_margin(self.cursor.x, self.left_margin, self.right_margin)
                 {
@@ -932,13 +932,13 @@ impl Terminal {
         };
         let c = &mut self.cursor;
         match op {
-            b'A' | b'F' => {
+            _ if wrap::vertical_up(op as u16) => {
                 c.y = wrap::move_up(c.y, self.top, n);
                 if op == b'F' {
                     c.x = home;
                 }
             }
-            b'B' | b'E' | b'e' => {
+            _ if wrap::vertical_down(op as u16) => {
                 let limit = if op == b'e' && !self.origin {
                     self.rows - 1
                 } else {
@@ -951,7 +951,7 @@ impl Terminal {
             }
             b'C' | b'a' => c.x = wrap::move_forward(c.x, n, edge),
             b'G' | b'\x60' => c.x = column(n),
-            b'd' | b'H' | b'f' => {
+            _ if wrap::absolute_row(op as u16) => {
                 c.y = if self.origin {
                     wrap::origin_position(n, self.top, self.bottom)
                 } else {
@@ -962,7 +962,7 @@ impl Terminal {
                 }
             }
             b'r' => {
-                let bottom = if args[1] == 0 { self.rows } else { args[1] };
+                let bottom = wrap::margin_end(args[1], self.rows);
                 if !wrap::margin_pair(n, bottom, self.rows) {
                     return;
                 }
@@ -971,7 +971,7 @@ impl Terminal {
                 c.x = column(1);
                 c.y = if self.origin { self.top } else { 0 };
             }
-            b'@' | b'P' | b'X' => {
+            _ if wrap::edit_cells(op as u16) => {
                 if op != b'X' && !wrap::inside_margin(c.x, self.left_margin, self.right_margin) {
                     return;
                 }
@@ -1033,7 +1033,7 @@ impl Terminal {
                 row.repair(self.style.bg);
                 self.dirty.mark(c.y as usize);
             }
-            b'J' | b'K' if args[0] <= 2 => {
+            _ if wrap::erase_request(op as u16, args[0]) => {
                 let mode = args[0];
                 // EL always visits one row. ED visits a contiguous range
                 // that includes the cursor row in either direction.

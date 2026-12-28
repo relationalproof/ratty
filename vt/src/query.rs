@@ -151,10 +151,11 @@ impl Terminal {
         let enabled = self.mode_enabled(private, id).unwrap_or(false);
         let state = match (private, id) {
             (true, 5522) if !self.clipboard_host => 0,
-            (true, 6 | 7 | 25) => 2 - enabled as u8,
-            (true, _) if PRIVATE.contains(&id) => 2 - enabled as u8,
+            (true, _) if wrap::dedicated_mode(id) || PRIVATE.contains(&id) => {
+                wrap::mode_state(enabled as u16)
+            }
             (false, _) if wrap::fixed_reset(id) => 4,
-            (false, _) if wrap::ansi_mode(id) => 2 - enabled as u8,
+            (false, _) if wrap::ansi_mode(id) => wrap::mode_state(enabled as u16),
             _ => 0,
         };
         let marker = if private { "?" } else { "" };

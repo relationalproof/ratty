@@ -133,13 +133,17 @@ fn shift_height(
     let rows = size.rows as usize;
     let old_rows = grid.rows.len();
     let previous = history.len();
-    if cursor.y as usize + 1 != old_rows || (cursor.pending && cursor.x + 1 != size.cols) {
+    if !wrap::bottom_anchor(cursor.y as u32, old_rows as u32)
+        || (cursor.pending && cursor.x + 1 != size.cols)
+    {
         return false;
     }
-    if rows > old_rows && rows - old_rows <= previous {
+    if wrap::height_growth(old_rows as u64, rows as u64, previous as u64) {
         let start = previous - (rows - old_rows);
         grid.rows.splice(..0, history.drain(start..));
-    } else if rows < old_rows && grid.spare.is_empty() && old_rows - rows <= size.limit - previous {
+    } else if grid.spare.is_empty()
+        && wrap::height_shrink(old_rows as u64, rows as u64, (size.limit - previous) as u64)
+    {
         history.extend(grid.rows.drain(..old_rows - rows));
     } else {
         return false;

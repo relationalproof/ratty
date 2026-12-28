@@ -83,7 +83,9 @@ pub(super) fn decode(payload: &str) -> Option<Vec<u8>> {
 fn decode_into(payload: &str, data: &mut Vec<u8>) -> Option<()> {
     let digits = payload.trim_end_matches('=');
     let padding = payload.len() - digits.len();
-    if padding > 2 || (padding != 0 && payload.len() % 4 != 0) || digits.len() % 4 == 1 {
+    if !wrap::base64_padding(padding as u64, (payload.len() % 4) as u64)
+        || digits.len() % 4 == 1
+    {
         return None;
     }
     let mut pending = 0;
@@ -213,7 +215,7 @@ impl KittyClipboard {
                     target,
                     names: names
                         .split_ascii_whitespace()
-                        .filter(|s| s.len() <= 256)
+                        .filter(|s| wrap::alias_length(s.len() as u64))
                         .map(str::to_string)
                         .collect(),
                 }

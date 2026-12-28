@@ -416,11 +416,13 @@ impl Bank {
         for (index, draw) in self.draws(t).iter().enumerate() {
             let hit = match mode {
                 b'a' => draw.visible && self.placements[index].pin != 0,
-                b'i' | b'n' => draw.image == id && (pid == 0 || pid == self.placements[index].cmd.get(b'p')),
+                _ if wrap::delete_named(mode as u16) => {
+                    draw.image == id && wrap::placement_matches(pid, self.placements[index].cmd.get(b'p'))
+                }
                 b'r' => wrap::image_range(draw.image, c.get(b'x'), c.get(b'y')),
                 b'z' => !draw.virtual_image && draw.z == c.get(b'z') as i32,
                 b'c' => draw.contains(t.cursor.x as i32, t.cursor.y as i32),
-                b'x' | b'y' | b'p' | b'q' => {
+                _ if wrap::delete_position(mode as u16) => {
                     let x = if mode == b'y' {
                         draw.col
                     } else {
@@ -446,7 +448,7 @@ impl Bank {
         if key.is_ascii_uppercase() {
             self.images.retain(|img| {
                 let targeted = match mode {
-                    b'i' | b'n' => id == img.id && (pid == 0 || ids.contains(&img.id)),
+                    _ if wrap::delete_named(mode as u16) => id == img.id && (pid == 0 || ids.contains(&img.id)),
                     b'r' => wrap::image_range(img.id, c.get(b'x'), c.get(b'y')),
                     _ => ids.contains(&img.id),
                 };
@@ -501,7 +503,7 @@ impl Bank {
                 }
                 b'c' => img.compose(c)?,
                 _ => {
-                    if img.frames.len() == 1 && c.get(b'd') == 70 {
+                    if wrap::delete_last_frame(img.frames.len() as u64, c.get(b'd') as u64) {
                         self.placements.retain(|p| p.image != id);
                         self.images.retain(|i| i.id != id);
                         self.remove_orphans(true);
@@ -567,7 +569,7 @@ impl Bank {
         let more = c.get(b'm') == 1;
         let kind = wrap::transfer_kind(c.byte(b'a', b't') as u16);
         let transfer = kind != 0;
-        if self.pending.is_none() && kind == 1 && c.get(b'I') == 0 {
+        if self.pending.is_none() && wrap::replace_by_id(kind as u32, c.get(b'I')) {
             self.discard_image(c.get(b'i'));
         }
         let medium = c.byte(b't', b'd');
