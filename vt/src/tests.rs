@@ -4243,3 +4243,18 @@ fn graphics_request_bounds_and_reply_rules() {
         assert_eq!(wrap::inflated_length(n), (1..=limit).contains(&n));
     }
 }
+
+#[test]
+fn malformed_prompt_markers_leave_the_current_region_intact() {
+    for marker in ["", "AA", "I0", "Lx", "界", "?"] {
+        let mut t = Terminal::new(8, 3, 0).unwrap();
+        t.feed(b"\x1b]133;A\x07$ \x1b]133;I\x07");
+        let cursor = t.cursor();
+        let packet = format!("\x1b]133;{marker};cl=m\x07");
+        assert_eq!(t.feed(packet.as_bytes()), packet.len());
+        assert_eq!(t.semantic(), Semantic::Input);
+        assert_eq!(t.cursor(), cursor);
+        t.feed(b"\r\n");
+        assert_eq!(t.semantic(), Semantic::Output);
+    }
+}
