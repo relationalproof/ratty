@@ -75,12 +75,27 @@ def focused(versions, pairs):
                 height_sha256=result["sha256"], sizes=sizes)
 
 
+def redraw_workloads(size):
+    """Include complete and interrupted redraws with several row representations."""
+    patterns = {
+        "plain": b"\r\x1b[2KProcessing files 37%",
+        "indexed": b"\x1b[44m\r\x1b[2K\x1b[97mSearching...\x1b[0m",
+        "rgb": b"\x1b[48;2;32;48;64m\r\x1b[2K\x1b[1mDownloading 50%\x1b[0m",
+        "wide": "\r\x1b[2K執行中 75%".encode(),
+    }
+    for name, row in patterns.items():
+        yield name, row * (size // len(row))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("previous", type=Path)
     parser.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)))
-    parser.add_argument("--focus", action="store_true",
-                        help="Compare only height changes and static incremental painting")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--focus", action="store_true",
+                       help="Compare only height changes and static incremental painting")
+    modes.add_argument("--redraw", action="store_true",
+                       help="Compare progress line redraws across styles and write sizes")
     parser.add_argument("--pairs", type=int, default=10)
     parser.add_argument("--json", type=Path, default=ROOT / "build/paired.json")
     args = parser.parse_args()
@@ -91,9 +106,9 @@ def main():
     report = dict(logical_cpu=args.cpu, pairs=args.pairs, ingestion={}, graphics={},
                   binaries={key: sha256(path.read_bytes()).hexdigest() for key, path in versions.items()})
 
+    if (args.focus or args.redraw) and len(set(report["binaries"].values())) != 2:
+        parser.error("Use two distinct probe builds")
     if args.focus:
-        if report["binaries"]["current"] == report["binaries"]["previous"]:
-            parser.error("Use two distinct probe builds")
         report["focus"] = focused(versions, args.pairs)
         print(report["focus"]["change_pct"])
         args.json.write_text(json.dumps(report, indent=2) + "\n")
@@ -104,8 +119,8 @@ def main():
         metrics = {}
         for i in range(args.pairs):
             for label in list(versions)[::1 if i % 2 == 0 else -1]:
-                ENGINES["ratty"] = versions[label]
-                checksum, timings = measure()
+                with patch.dict(ENGINES, ratty=versions[label]):
+                    checksum, timings = measure()
                 checks.add(checksum)
                 for key, value in timings.items():
                     metrics.setdefault(key, dict(previous=[], current=[]))[label].append(value)
@@ -118,7 +133,7 @@ def main():
             print(name, key, f"{samples['change_pct']:+.1f}%")
         target[name] = dict(output_sha256=checks.pop(), timings=metrics)
 
-    for name in SCENES:
+    for name in (() if args.redraw else SCENES):
         def measure_image():
             result = scene(name, 31)
             checks = [result[k] for k in ("sha256", "damaged_pixels", "usage")]
@@ -127,9 +142,10 @@ def main():
             return sha256(json.dumps(checks, sort_keys=True).encode()).hexdigest(), times
         compare(report["graphics"], name, measure_image)
 
+    inputs = redraw_workloads if args.redraw else workloads
     for history in (0, 1000):
         for chunk in (64, 16384):
-            for name, data in workloads(4 * MIB):
+            for name, data in inputs(4 * MIB):
                 def measure_feed():
                     ns, frame = run("ratty", data, chunk, history)
                     return sha256(frame).hexdigest(), {"feed_ns": ns}

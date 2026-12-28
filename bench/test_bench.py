@@ -7,6 +7,55 @@ from probes import ENGINES, decode, differences, run, session
 from verify import compare, trace_info
 
 
+class TestRedraw(unittest.TestCase):
+    def test_redraw_outputs_across_chunk_sizes(self):
+        from paired import redraw_workloads
+        patterns = dict(redraw_workloads(4096))
+        self.assertEqual(set(patterns), {"plain", "indexed", "rgb", "wide"})
+        for name, data in patterns.items():
+            self.assertIn(b"\r\x1b[2K", data)
+            self.assertLessEqual(len(data), 4096)
+            self.assertGreater(len(data), 4000)
+            outputs = [run(engine, data, chunk, 0)[1]
+                       for engine in ENGINES for chunk in (1, 64, 16384)]
+            self.assertEqual(len(set(outputs)), 1, name)
+
+    def test_paired_redraw_order_and_mismatch(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        import paired
+
+        original = ENGINES["ratty"]
+        old = ENGINES["ghostty"].resolve()
+        order = []
+
+        def trial(*args):
+            order.append(ENGINES["ratty"])
+            return (75 if order[-1] == original else 100), b"ok"
+
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "report.json"
+            args = ["paired", str(old), "--redraw", "--pairs", "2", "--json", str(path)]
+            with patch("sys.argv", args), patch("paired.os.sched_setaffinity"), \
+                    patch("paired.run", side_effect=trial), patch("builtins.print"):
+                paired.main()
+            report = json.loads(path.read_text())
+            self.assertFalse(report["graphics"])
+            self.assertEqual(len(report["ingestion"]), 16)
+            self.assertEqual(order, [old, original, original, old] * 16)
+            for case in report["ingestion"].values():
+                self.assertEqual(case["timings"]["feed_ns"]["change_pct"], -25)
+            path.unlink()
+            with patch("sys.argv", args), patch("paired.os.sched_setaffinity"), \
+                    patch("paired.run", side_effect=[(1, b"x"), (1, b"y")] * 2):
+                with self.assertRaisesRegex(ValueError, "Different outputs"):
+                    paired.main()
+            self.assertFalse(path.exists())
+            self.assertEqual(ENGINES["ratty"], original)
+
+
 class TestCpuTrend(unittest.TestCase):
     def baseline(self):
         import cpu_trend
