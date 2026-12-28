@@ -578,7 +578,10 @@ impl Terminal {
         } else {
             self.budget.resized(cols)
         };
-        if !budget.fits(cols, rows)
+        // An admitted grid already fits at its current width. Reducing
+        // only the height cannot exhaust the cell budget.
+        let height_fits = cols == self.cols && rows > 0 && rows <= self.rows;
+        if (!height_fits && !budget.fits(cols, rows))
             || !wrap::queue_fits(self.events.len() as u64, sync as u64 + report as u64)
         {
             return false;
@@ -815,4 +818,32 @@ fn clipped_saved_wrap_starts_at_the_new_origin() {
             assert_eq!(t.grid[0].cells[0].text, "Y");
         }
     }
+}
+
+#[cfg(test)]
+#[test]
+fn height_only_resize_respects_existing_capacity_and_event_limits() {
+    let cols = 16;
+    let limit = super::MAX_CELLS / cols as usize - 4;
+    let mut t = Terminal::new(cols, 4, limit).unwrap();
+    t.feed(b"abc\x1b[?2048h\x1b[?2026h");
+    t.take_events();
+    t.take_dirty_rows();
+    t.feed(&[7; 255]);
+    // The unchanged width cannot waive the two pending notification slots.
+    assert!(!t.resize(cols, 3));
+    assert_eq!(t.dimensions(), (cols, 4));
+    assert_eq!(t.take_events().len(), 255);
+    for (width, height) in [(cols, 0), (cols, 5), (cols + 1, 3)] {
+        assert!(!t.resize(width, height));
+        assert_eq!(t.dimensions(), (cols, 4));
+        assert!(t.take_events().is_empty());
+        assert!(t.take_dirty_rows().is_empty());
+    }
+    assert!(t.resize(cols, 3));
+    assert_eq!(t.take_events().len(), 2);
+    assert_eq!(t.take_dirty_rows(), vec![0, 1, 2]);
+    assert!(t.resize(cols, 4));
+    assert!(!t.resize(cols, 5));
+    assert!(t.plain_text().starts_with("abc"));
 }
