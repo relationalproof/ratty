@@ -218,7 +218,7 @@ impl Terminal {
             return (false, None);
         };
         let mut changed = false;
-        let bank = &mut engine.banks[active];
+        let bank = &mut engine.data.banks[active];
         for image in &mut bank.images {
             if wrap::animation_running(image.state as u64, image.frames.len() as u64)
                 && bank.placements.iter().any(|p| p.image == image.id)

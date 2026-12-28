@@ -156,10 +156,17 @@ pub(crate) struct Bank {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Engine {
+pub(crate) struct RasterData {
     pub limit: usize,
     pub banks: [Bank; 2],
     pub sixel: super::SixelDecoder,
+}
+
+// A static repaint only needs the revision. Keep it in the terminal so
+// checking it does not require fetching the banks or the Sixel palette.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Engine {
+    pub data: Box<RasterData>,
     // Surfaces retain only the identity of the last observed state. This
     // token has no semantic value and is never written to snapshots.
     pub(super) revision: std::sync::Arc<()>,
@@ -174,9 +181,11 @@ impl Engine {
 
     pub fn new(limit: usize) -> Self {
         Self {
-            limit: limit.min(MAX_BYTES),
-            banks: Default::default(),
-            sixel: Default::default(),
+            data: Box::new(RasterData {
+                limit: limit.min(MAX_BYTES),
+                banks: Default::default(),
+                sixel: Default::default(),
+            }),
             revision: std::sync::Arc::new(()),
         }
     }
@@ -666,7 +675,7 @@ impl Terminal {
     pub(crate) fn prune_images(&mut self, clear: bool) {
         let alt = self.is_alternate() as usize;
         if let Some(engine) = &mut self.rasters {
-            let bank = &mut engine.banks[alt];
+            let bank = &mut engine.data.banks[alt];
             if clear {
                 bank.clear_screen();
             }
@@ -689,12 +698,12 @@ impl Terminal {
             self.parser.payload.truncate(4097);
         }
         self.graphics_host = limit != 0;
-        self.rasters = (limit != 0).then(|| Box::new(Engine::new(limit)));
+        self.rasters = (limit != 0).then(|| Engine::new(limit));
         self.dirty.reset(self.rows);
     }
 
     pub(super) fn bank(&self) -> Option<&Bank> {
-        Some(&self.rasters.as_ref()?.banks[self.is_alternate() as usize])
+        Some(&self.rasters.as_ref()?.data.banks[self.is_alternate() as usize])
     }
 
     pub fn image(&self, id: u32) -> Option<&Bitmap> {
@@ -706,8 +715,8 @@ impl Terminal {
             self.events.push(Event::Graphics(packet));
             return;
         };
-        let limit = engine.limit;
-        let bank = &mut engine.banks[self.is_alternate() as usize];
+        let limit = engine.data.limit;
+        let bank = &mut engine.data.banks[self.is_alternate() as usize];
         let previous = bank.placements.len();
         match packet {
             Graphics::Overflow => bank.pending = None,
@@ -717,7 +726,7 @@ impl Terminal {
                 }
             }
             Graphics::Sixel(data) => {
-                if let Some(bitmap) = engine.sixel.decode(&data, limit, false) {
+                if let Some(bitmap) = engine.data.sixel.decode(&data, limit, false) {
                     // Preserve the stored Sixel interval in version 2 and 3 snapshots.
                     let id = bank.insert(0, 0, bitmap, 40, limit);
                     let _ = bank.place(self, id, Command::default());

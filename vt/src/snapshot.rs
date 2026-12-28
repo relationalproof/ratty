@@ -563,11 +563,11 @@ impl Terminal {
     fn base_version(&self) -> u16 {
         match &self.rasters {
             None => 1,
-            Some(engine) if engine.banks.iter().any(|bank| bank.needs_placement_ids()) => 5,
-            Some(engine) if engine.banks.iter().any(|bank| {
+            Some(engine) if engine.data.banks.iter().any(|bank| bank.needs_placement_ids()) => 5,
+            Some(engine) if engine.data.banks.iter().any(|bank| {
                 bank.images.iter().any(|image| image.completed != 0)
             }) => 4,
-            Some(engine) if engine.sixel == graphics::SixelDecoder::default() => 2,
+            Some(engine) if engine.data.sixel == graphics::SixelDecoder::default() => 2,
             Some(_) => 3,
         }
     }
@@ -657,19 +657,19 @@ impl Terminal {
         if let Some(e) = &self.rasters {
             w.engine(e)?;
             if version >= 3 {
-                for color in &e.sixel.0 {
+                for color in &e.data.sixel.0 {
                     w.data.extend_from_slice(&color[..3]);
                 }
             }
             if version >= 4 {
-                for bank in &e.banks {
+                for bank in &e.data.banks {
                     for image in &bank.images {
                         w.number(image.completed);
                     }
                 }
             }
             if version >= 5 {
-                for bank in &e.banks {
+                for bank in &e.data.banks {
                     w.number(bank.next_placement);
                     for p in &bank.placements {
                         w.number(p.internal);
@@ -909,19 +909,19 @@ impl Reader<'_> {
         let rasters = if self.raster {
             let mut engine = self.engine()?;
             if version >= 3 {
-                for color in &mut engine.sixel.0 {
+                for color in &mut engine.data.sixel.0 {
                     color[..3].copy_from_slice(self.take(3)?);
                 }
             }
             if version >= 4 {
-                for bank in &mut engine.banks {
+                for bank in &mut engine.data.banks {
                     for image in &mut bank.images {
                         image.completed = self.number()?;
                     }
                 }
             }
             if version >= 5 {
-                for bank in &mut engine.banks {
+                for bank in &mut engine.data.banks {
                     bank.next_placement = self.number()?;
                     let mut keys = std::collections::BTreeSet::new();
                     for p in &mut bank.placements {
@@ -941,7 +941,7 @@ impl Reader<'_> {
                     }
                 }
             }
-            Some(Box::new(engine))
+            Some(engine)
         } else {
             None
         };
@@ -1000,8 +1000,8 @@ impl Writer {
     }
 
     fn engine(&mut self, e: &Engine) -> Result<(), SnapshotError> {
-        self.number(e.limit as u32);
-        for b in &e.banks {
+        self.number(e.data.limit as u32);
+        for b in &e.data.banks {
             self.number(b.next);
             self.number(b.pin);
             self.flag(b.pending.is_some());
@@ -1069,7 +1069,7 @@ impl Reader<'_> {
             return None;
         }
         let mut e = Engine::new(limit);
-        for bank in &mut e.banks {
+        for bank in &mut e.data.banks {
             bank.next = self.number()?;
             bank.pin = self.number()?;
             if self.flag()? {

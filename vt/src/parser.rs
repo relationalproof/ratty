@@ -733,7 +733,7 @@ impl Terminal {
                 let events = self.take_events();
                 let clipboard_host = self.clipboard_host;
                 let graphics_host = self.graphics_host;
-                let limit = self.rasters.as_ref().map(|e| e.limit);
+                let limit = self.rasters.as_ref().map(|e| e.data.limit);
                 let padded = self.padded_queries;
                 let metrics = self.metrics;
                 *self = Self::with_budget(self.cols, self.rows, self.budget).unwrap();

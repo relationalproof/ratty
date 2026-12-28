@@ -392,7 +392,7 @@ impl Terminal {
     pub fn image_usage(&self) -> Option<ImageUsage> {
         let b = self.bank()?;
         Some(ImageUsage {
-            limit: self.rasters.as_ref()?.limit,
+            limit: self.rasters.as_ref()?.data.limit,
             decoded_bytes: b.images.iter().map(|img| img.cost()).sum(),
             pending_bytes: b.pending.as_ref().map_or(0, |(_, data)| data.len()),
             images: b.images.len(),

@@ -220,7 +220,7 @@ pub struct Terminal {
     input: input::InputModes,
     clipboard_host: bool,
     graphics_host: bool,
-    rasters: Option<Box<graphics::kitty::Engine>>,
+    rasters: Option<graphics::kitty::Engine>,
     padded_queries: bool,
     parser: parser::Parser,
     previous_char: Option<char>,
@@ -423,7 +423,7 @@ impl Terminal {
         }
         if (on && mode == 1049) || (!on && mode == 1047 && self.is_alternate()) {
             if let Some(engine) = &mut self.rasters {
-                engine.banks[1].clear_screen();
+                engine.data.banks[1].clear_screen();
             }
         }
         if (!on && mode == 1047 || on && mode == 1049) && self.is_alternate() {

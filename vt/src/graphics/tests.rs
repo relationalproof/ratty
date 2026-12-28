@@ -577,14 +577,14 @@ fn enforce_image_and_placement_caps_before_copying() {
     );
     send(&mut t, "a=q,i=1,t=x");
     large.pop();
-    t.rasters.as_mut().unwrap().banks[0].pending = Some((Command::default(), large));
+    t.rasters.as_mut().unwrap().data.banks[0].pending = Some((Command::default(), large));
     send(&mut t, "m=0;AQID");
-    assert!(t.rasters.as_ref().unwrap().banks[0].pending.is_none());
+    assert!(t.rasters.as_ref().unwrap().data.banks[0].pending.is_none());
     send(&mut t, "a=T,i=7,s=1,v=1,U=1;YWJjZA==");
     send(&mut t, "a=d,i=7,d=f,r=99");
     t.feed("\x1b[38;5;7m\u{10eeee}\u{305}\u{305}\u{a8e6}".as_bytes());
     assert!(t.image_tiles().is_empty());
-    let bank = &mut t.rasters.as_mut().unwrap().banks[0];
+    let bank = &mut t.rasters.as_mut().unwrap().data.banks[0];
     bank.placements.resize_with(4096, || kitty::Placement {
         internal: 0,
         parent_internal: 0,
@@ -609,7 +609,7 @@ fn sixel_palette_checkpoint_and_pixel_aspect() {
     t.feed(b"\x1bP0;1q#4;2;100;0;0@\x1b\\");
     assert_eq!(t.snapshot().unwrap()[8], 3);
     restore(&mut t);
-    let bank = &t.rasters.as_ref().unwrap().banks[0];
+    let bank = &t.rasters.as_ref().unwrap().data.banks[0];
     assert_eq!(bank.image(1).unwrap().frames[0].1, 40);
     t.feed(b"\x1bP0;1q#4;2;0;100;0!300@\x1b\\\x1bP0;1q#4@\x1b\\");
     assert_eq!(t.image(2).unwrap().pixels(), [255, 0, 0, 255]);
@@ -1040,7 +1040,7 @@ fn relative_placement_keeps_its_automatic_parent() {
 fn wrapping_automatic_ids_replace_only_the_matching_internal_key() {
     let mut t = term(64);
     send(&mut t, "a=T,i=7,s=1,v=1,C=1;AQIDBA==");
-    t.rasters.as_mut().unwrap().banks[0].next_placement = u32::MAX;
+    t.rasters.as_mut().unwrap().data.banks[0].next_placement = u32::MAX;
     restore(&mut t);
     send(&mut t, "a=p,i=7,C=1");
     assert_eq!(t.placements()[1].placement, u32::MAX);
@@ -1059,16 +1059,16 @@ fn snapshot_rejects_inconsistent_placement_keys() {
     send(&mut t, "a=p,i=7,p=1,C=1");
     send(&mut t, "a=T,i=8,P=7,Q=1,s=1,v=1;AQIDBA==");
     // Force the explicit ID table without editing the wire commands.
-    t.rasters.as_mut().unwrap().banks[0].next_placement = 99;
+    t.rasters.as_mut().unwrap().data.banks[0].next_placement = 99;
     let valid = t.snapshot().unwrap();
     for (index, id, parent) in [(1, 0, 0), (2, 3, 0), (0, 0, 4), (3, 2, 1)] {
         let mut t = Terminal::restore(&valid).unwrap();
-        let p = &mut t.rasters.as_mut().unwrap().banks[0].placements[index];
+        let p = &mut t.rasters.as_mut().unwrap().data.banks[0].placements[index];
         p.internal = id;
         p.parent_internal = parent;
         assert!(matches!(Terminal::restore(&t.snapshot().unwrap()), Err(crate::SnapshotError::Invalid)));
     }
-    let p = &mut t.rasters.as_mut().unwrap().banks[0].placements[3];
+    let p = &mut t.rasters.as_mut().unwrap().data.banks[0].placements[3];
     p.cmd.set(b'Q', 0);
     p.parent_internal = 42;
     assert!(matches!(Terminal::restore(&t.snapshot().unwrap()), Err(crate::SnapshotError::Invalid)));
@@ -1262,4 +1262,19 @@ fn static_repaints_do_not_repeat_damage_when_the_engine_changes() {
     // the same empty set of layers.
     assert!(surface.repaint(&image, 3..=4).is_empty());
     assert!(surface.pixels().iter().all(|&byte| byte == 0));
+}
+
+#[test]
+fn exhausted_layer_ranges_do_not_reuse_visible_pixels() {
+    let mut t = term(128);
+    send(&mut t, "a=T,i=1,p=1,C=1,s=1,v=1;/wAA/w==");
+    let mut surface = ImageSurface::new(16, 8).unwrap();
+    let mut exhausted = 0..=0;
+    assert_eq!(exhausted.next(), Some(0));
+    for range in [0..=0, exhausted, i32::MIN..=0, 1..=i32::MAX, -1..=i32::MAX] {
+        let visible = range.contains(&0);
+        assert!(!surface.repaint(&t, range.clone()).is_empty());
+        assert_eq!(surface.pixels()[3] == 255, visible);
+        assert!(surface.repaint(&t, range).is_empty());
+    }
 }
