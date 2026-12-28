@@ -101,6 +101,11 @@ def cases():
     yield from persistence_cases()
     yield from viewport_cases()
     yield from interaction_cases()
+    yield from bulk_height_cases()
+    yield from overwrite_glyph_cases()
+    yield from layer_replacement_cases()
+    yield from key_stack_screen_cases()
+    yield from scroll_region_edit_cases()
     yield from standalone_style_cases()
     yield from destructive_backspace_cases()
     yield from step_height_cases()
@@ -1135,6 +1140,69 @@ def shared_anchor_cases():
                     packet(f"a=T,i=7,p=1,C=1,s=2,v=2,c=1,r={rows},X={offset}", b"RGBA" * 4),
                     packet("a=p,i=7,p=2,C=1,c=2,r=2"), "image", (8, 2, 8, 8), "image",
                     (8, 5, 8, 8), "image", packet("a=d,d=i,i=7,p=2"), "image"]
+
+
+def bulk_height_cases():
+    # Number every row so a permutation is visible even after restoring.
+    lines = b"".join(f"{i:02d}\r\n".encode() for i in range(48))
+    for old in (4, 5, 7, 8):
+        for new in (old + 2, 2 * old - 1, 2 * old, 2 * old + 1):
+            for saved in (1, old):
+                for col in (1, 6):
+                    for final in (1, old):
+                        name = f"bulk-{old}-{new}-{saved}-{col}-{final}"
+                        prefix = [(6, old), lines, f"\x1b[{saved};{col}HX\x1b7\x1b[{old};1H".encode(),
+                                  (6, new)]
+                        suffix = [(6, final), b"\x1b8\x1b[6nY", (6, old + 1), b"\x1b[6n"]
+                        yield "Resize and history", name, prefix + suffix
+                        yield "Session persistence", f"resume-{name}", prefix + [Host(b"V")] + suffix
+
+
+def overwrite_glyph_cases():
+    for column in range(1, 9):
+        for row in (1, 4):
+            for glyph in ("界", "e\u0301", "中", "🦀"):
+                for command in ("X", "P"):
+                    name = f"overwrite-{column}-{row}-{ord(glyph[0])}-{command}"
+                    prefix = [(8, 4), f"\x1b[{row};1Hab{glyph}def\x1b[{row};{column}H".encode()]
+                    suffix = [f"\x1b[{command}".encode(), b"\x1b[6n", b"\x1b[33mZ\x1b[0m"]
+                    yield "Grid, cursor, editing, and SGR", name, prefix + suffix
+                    yield "Session persistence", f"resume-{name}", prefix + [Host(b"V")] + suffix
+
+
+def layer_replacement_cases():
+    for row in range(1, 5):
+        for col in range(1, 9):
+            for z in (-2, -1, 0, 1):
+                yield "Kitty graphics", f"move-layer-{row}-{col}-{z}", [
+                    (8, 4, 8, 16), packet(f"a=T,i=7,p=1,C=1,s=2,v=2,c=2,r=1,z={z}", b"RGBA" * 4),
+                    "image", f"\x1b[{row};{col}H".encode(),
+                    packet(f"a=p,i=7,p=1,C=1,c=1,r=2,z={1-z}"), "image",
+                    packet("a=d,d=i,i=7,p=1"), "image"]
+
+
+def key_stack_screen_cases():
+    for flags in (0, 1, 2, 3, 4, 8, 16, 31):
+        for code in (51, 56, 68, 73, 78, 88, 95, 107):
+            for mode in (47, 1049):
+                event = Host(key(code, 5))
+                yield "Kitty keyboard", f"stack-screen-{flags}-{code}-{mode}", [
+                    (8, 4), f"\x1b[>{flags}u".encode(), event, f"\x1b[?{mode}h".encode(),
+                    b"\x1b[>9u", event, b"\x1b[<u", f"\x1b[?{mode}l\x1b[?u".encode(),
+                    event, b"\x1b[<u", event]
+
+
+def scroll_region_edit_cases():
+    for top in range(1, 5):
+        for bottom in range(5, 9):
+            for op in ("L", "M", "S", "T"):
+                for origin in ("h", "l"):
+                    name = f"region-edit-{top}-{bottom}-{op}-{origin}"
+                    prefix = [(8, 8), b"1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n7\r\n8",
+                              f"\x1b[{top};{bottom}r\x1b[?6{origin}\x1b[2;2H".encode()]
+                    suffix = [f"\x1b[2{op}".encode(), b"\x1b[6n", b"\x1b[?6l\x1b[rZ"]
+                    yield "Grid, cursor, editing, and SGR", name, prefix + suffix
+                    yield "Session persistence", f"resume-{name}", prefix + [Host(b"V")] + suffix
 
 
 def standalone_style_cases():
