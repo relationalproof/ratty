@@ -479,6 +479,16 @@ class TestProbes(unittest.TestCase):
                     for role in ("current", "previous"):
                         self.assertEqual(len(t[role]["height_ns"]), 93)
 
+    def test_single_row_resizes_keep_both_directions_separate(self):
+        import resize_pools
+        sizes = resize_pools.SINGLE_ROW
+        result = resize_pools.compare(ENGINES["ghostty"], 2, 1000, False, saved=True, sizes=sizes)
+        steps = [(t["before"][1], t["after"][1]) for t in result["transitions"]]
+        self.assertEqual(steps, [(26, 25), (25, 26), (26, 27), (27, 26)])
+        for t in result["trials"]:
+            for role in ("current", "previous"):
+                self.assertEqual(len(t[role]["height_ns"]), 124)
+
     def test_hidden_cursor_mismatch_fails_after_timed_resizes(self):
         from contextlib import contextmanager
         from unittest.mock import patch

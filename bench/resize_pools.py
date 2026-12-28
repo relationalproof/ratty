@@ -12,12 +12,13 @@ from probes import ENGINES, ROOT
 from resize_bench import measure
 
 SIZES = [(96, 16), (96, 40), (96, 26)]
+SINGLE_ROW = [(96, 25), (96, 26), (96, 27), (96, 26)]
 CASES = [("primary", 0, False), ("alternate", 0, True),
          ("scrollback", 1000, False), ("hidden-primary", 1000, True),
          ("saved", 1000, False)]
 
 
-def compare(previous, pairs, history, alternate, *, saved=False):
+def compare(previous, pairs, history, alternate, *, saved=False, sizes=SIZES):
     data = b"example\r\n" * 600
     if saved:
         # Save above the first shrink, then return the live cursor to the bottom.
@@ -31,7 +32,7 @@ def compare(previous, pairs, history, alternate, *, saved=False):
         if i % 2:
             engines = dict(reversed(list(engines.items())))
         # measure checks every complete frame, including the restored primary.
-        ns = measure(data, SIZES, 31, history=history, engines=engines,
+        ns = measure(data, sizes, 31, history=history, engines=engines,
                      restore_cursor=saved)["ns"]
         trials.append(dict(first=next(iter(engines)),
                            **{role: dict(height_ns=values) for role, values in ns.items()}))
@@ -43,13 +44,15 @@ def compare(previous, pairs, history, alternate, *, saved=False):
         summary[key] = dict(current_ns=median(a), previous_ns=median(b),
                             change_pct=100 * (median(x / y for x, y in zip(a, b, strict=True)) - 1))
     return dict(history=history, alternate=alternate, saved=saved, summary=summary,
-                transitions=height_transitions(SIZES, trials), trials=trials)
+                transitions=height_transitions(sizes, trials), trials=trials)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)))
     parser.add_argument("--pairs", type=int, default=10)
+    parser.add_argument("--single-row", action="store_true",
+                        help="Move the lower border one row at a time around the initial height")
     parser.add_argument("--case", action="append", choices=[name for name, *_ in CASES])
     parser.add_argument("--previous", type=Path, help="Use an earlier Ratty probe in place of libghostty-vt.")
     parser.add_argument("--json", type=Path, default=ROOT / "build/resize-pools.json")
@@ -62,14 +65,15 @@ if __name__ == "__main__":
     hashes = {key: sha256(path.read_bytes()).hexdigest() for key, path in paths.items()}
     if hashes["current"] == hashes["previous"]:
         parser.error("Use distinct probe builds")
+    sizes = SINGLE_ROW if args.single_row else SIZES
     results = {}
     for name, history, alternate in CASES:
         if args.case and name not in args.case:
             continue
-        result = compare(previous, args.pairs, history, alternate, saved=name == "saved")
+        result = compare(previous, args.pairs, history, alternate, saved=name == "saved", sizes=sizes)
         results[name] = result
         print(name, result["summary"], flush=True)
-    report = dict(logical_cpu=args.cpu, pairs=args.pairs, sizes=SIZES, binaries=hashes,
+    report = dict(logical_cpu=args.cpu, pairs=args.pairs, sizes=sizes, binaries=hashes,
                   reference="Ratty" if args.previous else "libghostty-vt 1.0.0", cases=results)
     args.json.parent.mkdir(parents=True, exist_ok=True)
     args.json.write_text(json.dumps(report, indent=2) + "\n")
