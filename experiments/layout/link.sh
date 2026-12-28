@@ -74,7 +74,16 @@ for name in clamp_cursor reflow_span resize_row image_budget clipped_span histor
     kitty_numeric kitty_function physical_alnum \
     base64_padding alias_length delete_named \
     delete_position placement_matches delete_last_frame \
-    replace_by_id; do
+    replace_by_id \
+    one_more_row full_region whole_row \
+    horizontal_forward absolute_column tab_command \
+    mode_burst dcs_interruption alternate_mode \
+    cursor_escape capability_length osc_terminator \
+    simple_physical system_physical operator_physical \
+    navigation_physical modifier_physical frame_number \
+    compose_extent animation_running implicit_placement \
+    parent_cycle delete_layer external_medium \
+    recheck_pins; do
     exports+=("/export:ratty_layout_$name")
     cp "$name.x86" "$name.bin"
 done

@@ -760,6 +760,81 @@ BODY("delete_last_frame.bin")
 ENTRY replace_by_id
 BODY("replace_by_id.bin")
 
+ENTRY one_more_row
+BODY("one_more_row.bin")
+
+ENTRY full_region
+BODY("full_region.bin")
+
+ENTRY whole_row
+BODY("whole_row.bin")
+
+ENTRY horizontal_forward
+BODY("horizontal_forward.bin")
+
+ENTRY absolute_column
+BODY("absolute_column.bin")
+
+ENTRY tab_command
+BODY("tab_command.bin")
+
+ENTRY mode_burst
+BODY("mode_burst.bin")
+
+ENTRY dcs_interruption
+BODY("dcs_interruption.bin")
+
+ENTRY alternate_mode
+BODY("alternate_mode.bin")
+
+ENTRY cursor_escape
+BODY("cursor_escape.bin")
+
+ENTRY capability_length
+BODY("capability_length.bin")
+
+ENTRY osc_terminator
+BODY("osc_terminator.bin")
+
+ENTRY simple_physical
+BODY("simple_physical.bin")
+
+ENTRY system_physical
+BODY("system_physical.bin")
+
+ENTRY operator_physical
+BODY("operator_physical.bin")
+
+ENTRY navigation_physical
+BODY("navigation_physical.bin")
+
+ENTRY modifier_physical
+BODY("modifier_physical.bin")
+
+ENTRY frame_number
+BODY("frame_number.bin")
+
+ENTRY compose_extent
+BODY("compose_extent.bin")
+
+ENTRY animation_running
+BODY("animation_running.bin")
+
+ENTRY implicit_placement
+BODY("implicit_placement.bin")
+
+ENTRY parent_cycle
+BODY("parent_cycle.bin")
+
+ENTRY delete_layer
+BODY("delete_layer.bin")
+
+ENTRY external_medium
+BODY("external_medium.bin")
+
+ENTRY recheck_pins
+BODY("recheck_pins.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 

@@ -362,6 +362,54 @@ class Layout(unittest.TestCase):
                    ctypes.c_bool)
         self.check("replace_by_id", 32, 2, lambda k,n: k == 1 and not n,
                    ctypes.c_bool)
+        self.check("one_more_row", 64, 2, lambda a,b: b == a + 1,
+                   ctypes.c_bool)
+        self.check("full_region", 16, 3, lambda t,b,r: t == 0 and b+1 == r,
+                   ctypes.c_bool)
+        self.check("whole_row", 16, 3, lambda a,b,c: a == 0 and b == c,
+                   ctypes.c_bool)
+        self.check("horizontal_forward", 16, 1, lambda c: chr(c) in 'Ca',
+                   ctypes.c_bool)
+        self.check("absolute_column", 16, 1, lambda c: c in (71, 96),
+                   ctypes.c_bool)
+        self.check("tab_command", 16, 1, lambda c: chr(c) in 'IZ',
+                   ctypes.c_bool)
+        self.check("mode_burst", 16, 1, lambda c: chr(c) in 'hlr',
+                   ctypes.c_bool)
+        self.check("dcs_interruption", 16, 1, lambda c: c in (24, 26, 27),
+                   ctypes.c_bool)
+        self.check("alternate_mode", 16, 1, lambda c: c in (47, 1047, 1049),
+                   ctypes.c_bool)
+        self.check("cursor_escape", 16, 1, lambda on: 55 if on else 56)
+        self.check("capability_length", 64, 1, lambda n: 0 < n <= 16 and n % 2 == 0,
+                   ctypes.c_bool)
+        self.check("osc_terminator", 16, 1, lambda c: c in (7, 27),
+                   ctypes.c_bool)
+        self.check("simple_physical", 16, 1, lambda c: c in (53, 58, 64),
+                   ctypes.c_bool)
+        self.check("system_physical", 16, 1, lambda c: c in (54, 79, 148, 149, 150),
+                   ctypes.c_bool)
+        self.check("operator_physical", 16, 1, lambda c: c in (90, 95, 96, 97, 98, 104, 107, 108),
+                   ctypes.c_bool)
+        self.check("navigation_physical", 16, 1, lambda c: 109 <= c <= 119,
+                   ctypes.c_bool)
+        self.check("modifier_physical", 16, 1, lambda c: c in (51, 52, 56, 57, 59, 60, 61, 62),
+                   ctypes.c_bool)
+        self.check("frame_number", 64, 2, lambda n,c: 0 < n <= c,
+                   ctypes.c_bool)
+        self.check("compose_extent", 32, 2, lambda r,f: r or f)
+        self.check("animation_running", 64, 2, lambda s,n: s != 1 and n > 1,
+                   ctypes.c_bool)
+        self.check("implicit_placement", 64, 2, lambda f,n: f > 0 and not n,
+                   ctypes.c_bool)
+        self.check("parent_cycle", 32, 4, lambda i,a,n,o: n != 0 and i == a and n == o,
+                   ctypes.c_bool)
+        self.check("delete_layer", 32, 3, lambda m,a,t: m != 113 or a == t,
+                   ctypes.c_bool)
+        self.check("external_medium", 32, 3, lambda k,a,m: (k or a == 113) and m != 100,
+                   ctypes.c_bool)
+        self.check("recheck_pins", 64, 3, lambda b,a,p: b > 0 and a <= b and not p,
+                   ctypes.c_bool)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 

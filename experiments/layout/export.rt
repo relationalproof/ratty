@@ -114,7 +114,16 @@ fn main() {
                  "kitty_numeric", "kitty_function", "physical_alnum",
                  "base64_padding", "alias_length", "delete_named",
                  "delete_position", "placement_matches", "delete_last_frame",
-                 "replace_by_id"] {
+                 "replace_by_id",
+                 "one_more_row", "full_region", "whole_row",
+                 "horizontal_forward", "absolute_column", "tab_command",
+                 "mode_burst", "dcs_interruption", "alternate_mode",
+                 "cursor_escape", "capability_length", "osc_terminator",
+                 "simple_physical", "system_physical", "operator_physical",
+                 "navigation_physical", "modifier_physical", "frame_number",
+                 "compose_extent", "animation_running", "implicit_placement",
+                 "parent_cycle", "delete_layer", "external_medium",
+                 "recheck_pins"] {
         let id = ItemId::root("wrap").child(name);
         let x86 = x86_body(&object, id);
         let arm = aarch64_baseline::lower::compile_units(&units, limits, id, b"ratty-leaf").unwrap();

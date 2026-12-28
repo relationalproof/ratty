@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 225 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 250 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -445,6 +445,56 @@ unsafe extern "C" {
     pub safe fn delete_last_frame(frames: u64, selector: u64) -> bool;
     #[link_name = "ratty_layout_replace_by_id"]
     pub safe fn replace_by_id(kind: u32, number: u32) -> bool;
+    #[link_name = "ratty_layout_one_more_row"]
+    pub safe fn one_more_row(smaller: u64, larger: u64) -> bool;
+    #[link_name = "ratty_layout_full_region"]
+    pub safe fn full_region(top: u16, bottom: u16, rows: u16) -> bool;
+    #[link_name = "ratty_layout_whole_row"]
+    pub safe fn whole_row(start: u16, end: u16, cols: u16) -> bool;
+    #[link_name = "ratty_layout_horizontal_forward"]
+    pub safe fn horizontal_forward(code: u16) -> bool;
+    #[link_name = "ratty_layout_absolute_column"]
+    pub safe fn absolute_column(code: u16) -> bool;
+    #[link_name = "ratty_layout_tab_command"]
+    pub safe fn tab_command(code: u16) -> bool;
+    #[link_name = "ratty_layout_mode_burst"]
+    pub safe fn mode_burst(code: u16) -> bool;
+    #[link_name = "ratty_layout_dcs_interruption"]
+    pub safe fn dcs_interruption(code: u16) -> bool;
+    #[link_name = "ratty_layout_alternate_mode"]
+    pub safe fn alternate_mode(code: u16) -> bool;
+    #[link_name = "ratty_layout_cursor_escape"]
+    pub safe fn cursor_escape(enabled: u16) -> u16;
+    #[link_name = "ratty_layout_capability_length"]
+    pub safe fn capability_length(length: u64) -> bool;
+    #[link_name = "ratty_layout_osc_terminator"]
+    pub safe fn osc_terminator(code: u16) -> bool;
+    #[link_name = "ratty_layout_simple_physical"]
+    pub safe fn simple_physical(code: u16) -> bool;
+    #[link_name = "ratty_layout_system_physical"]
+    pub safe fn system_physical(code: u16) -> bool;
+    #[link_name = "ratty_layout_operator_physical"]
+    pub safe fn operator_physical(code: u16) -> bool;
+    #[link_name = "ratty_layout_navigation_physical"]
+    pub safe fn navigation_physical(code: u16) -> bool;
+    #[link_name = "ratty_layout_modifier_physical"]
+    pub safe fn modifier_physical(code: u16) -> bool;
+    #[link_name = "ratty_layout_frame_number"]
+    pub safe fn frame_number(number: u64, count: u64) -> bool;
+    #[link_name = "ratty_layout_compose_extent"]
+    pub safe fn compose_extent(requested: u32, full: u32) -> u32;
+    #[link_name = "ratty_layout_animation_running"]
+    pub safe fn animation_running(state: u64, count: u64) -> bool;
+    #[link_name = "ratty_layout_implicit_placement"]
+    pub safe fn implicit_placement(fields: u64, named: u64) -> bool;
+    #[link_name = "ratty_layout_parent_cycle"]
+    pub safe fn parent_cycle(image: u32, ancestor: u32, named: u32, other: u32) -> bool;
+    #[link_name = "ratty_layout_delete_layer"]
+    pub safe fn delete_layer(mode: u32, actual: u32, target: u32) -> bool;
+    #[link_name = "ratty_layout_external_medium"]
+    pub safe fn external_medium(kind: u32, action: u32, medium: u32) -> bool;
+    #[link_name = "ratty_layout_recheck_pins"]
+    pub safe fn recheck_pins(before: u64, after: u64, pending: u64) -> bool;
     #[link_name = "ratty_layout_trim_floor"]
     pub safe fn trim_floor(rows: u16, cursor: u16) -> u32;
     #[link_name = "ratty_layout_next_placement"]
