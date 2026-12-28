@@ -101,6 +101,12 @@ def cases():
     yield from persistence_cases()
     yield from viewport_cases()
     yield from interaction_cases()
+    yield from redraw_cases()
+    yield from height_cycle_cases()
+    yield from prompt_redraw_cases()
+    yield from alternate_key_cases()
+    yield from palette_status_cases()
+    yield from tab_screen_cases()
     yield from link_overwrite_cases()
     yield from keyboard_resume_cases()
     yield from history_search_cases()
@@ -1118,6 +1124,71 @@ def shared_anchor_cases():
                     packet(f"a=T,i=7,p=1,C=1,s=2,v=2,c=1,r={rows},X={offset}", b"RGBA" * 4),
                     packet("a=p,i=7,p=2,C=1,c=2,r=2"), "image", (8, 2, 8, 8), "image",
                     (8, 5, 8, 8), "image", packet("a=d,d=i,i=7,p=2"), "image"]
+
+
+def redraw_cases():
+    for width in range(4, 12):
+        for bg in (0, 41, 47, 104):
+            for label, text in (("empty", b"\r"), ("full", b"x" * width),
+                                ("wide", "界".encode()), ("wrap", b"y" * (width + 1))):
+                yield "Grid, cursor, editing, and SGR", f"redraw-{width}-{bg}-{label}", [
+                    (width, 4), text, f"\x1b[{bg}m\r\x1b[2K".encode(), b"\x1b[6n",
+                    b"\x1b[36mRun\x1b[0m\r\x1b[2Kok", b"\x1b[6n"]
+    update = b"\r\x1b[2K\x1b[32mOK"
+    for width in range(5, 13):
+        for row in (1, 4):
+            for cut in range(1, 9):
+                yield "Session persistence", f"resume-redraw-{width}-{row}-{cut}", [
+                    (width, 4), f"\x1b[{row};{width}H!\x1b[44m".encode(),
+                    update[:cut], Host(b"V"), update[cut:], b"\x1b[6n"]
+
+
+def height_cycle_cases():
+    for width in (4, 8, 12, 16):
+        for height in (1, 2, 3, 5, 7, 8, 15, 16):
+            for lines in (0, 1, 8, 24):
+                prefix = [(width, 6), b"row\r\n" * lines + b"X", (width, height)]
+                suffix = [(width, 6), b"\x1b[6n", (width, 3), b"\r\x1b[2Klast"]
+                name = f"height-cycle-{width}-{height}-{lines}"
+                yield "Resize and history", name, prefix + suffix
+                yield "Session persistence", f"resume-{name}", prefix + [Host(b"V")] + suffix
+
+
+def prompt_redraw_cases():
+    for marker in "ANLPBICD":
+        for column in (1, 2, 4, 8):
+            for row in range(1, 5):
+                yield "OSC 8 and OSC 133", f"prompt-redraw-{marker}-{column}-{row}", [
+                    (8, 4), f"\x1b[{row};{column}H\x1b]133;{marker}\x07x".encode(),
+                    Host(bytes([76, column - 1, row - 1])), b"\r\x1b[2K$ ",
+                    Host(bytes([76, 0, row - 1])), b"\x1b[6n"]
+
+
+def alternate_key_cases():
+    for code in (68, 69, 71, 72, 73, 74, 75, 78, 109, 112, 113, 114, 115, 116, 117, 119):
+        for mods in range(8):
+            event = Host(key(code, mods))
+            yield "VT keyboard modes", f"alternate-key-{code}-{mods}", [
+                (8, 4), event, b"\x1b[?1h\x1b[?1049h", event, b"\x1b[>9u", event,
+                b"\x1b[?1049l", event, b"\x1b[?1l", event]
+
+
+def palette_status_cases():
+    for index in range(16):
+        for attr, reset in ((1, 22), (2, 22), (3, 23), (5, 25), (7, 27), (8, 28), (9, 29), (53, 55)):
+            yield "Control strings", f"palette-status-{index}-{attr}", [
+                (8, 4), f"\x1b[{attr};38;5;{index};48;5;{15 - index}mX".encode(),
+                b"\x1bP$qm\x1b\\", f"\x1b[{reset}mY".encode(), b"\x1bP$qm\x1b\\"]
+
+
+def tab_screen_cases():
+    for mode in (47, 1049):
+        for width in range(8, 16):
+            for column in range(1, 9):
+                yield "Screen switching", f"tab-switch-{mode}-{width}-{column}", [
+                    (width, 4), f"\x1b[3g\x1b[{column}G\x1bH\r\tX".encode(),
+                    f"\x1b[?{mode}h\x1b[H\tA\x1b[6n".encode(),
+                    f"\x1b[?{mode}l\r\tB\x1b[6n".encode()]
 
 
 def edit_arity_cases():

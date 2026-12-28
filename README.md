@@ -17,7 +17,7 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
 - Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.33.0 improves cursor command compatibility, adds a fast path for editor cursor visibility, and tracks CPU timings across releases.** Ratty matches libghostty-vt 1.0.0 on 4,093 of 4,096 [named traces](bench/README.md#feature-traces) with the default reader and all 4,096 under the optional Ghostty restore rule. The [three differences](COMPATIBILITY.md#measuring-coverage) involve pending wrap on active, saved and hidden cursors. ABI 1 and snapshot versions 1 through 6 are unchanged.
+**v0.33.0 improves cursor command compatibility, adds a fast path for editor cursor visibility, and tracks CPU timings across releases.** Ratty matches libghostty-vt 1.0.0 on 5,117 of 5,120 [named traces](bench/README.md#feature-traces) with the default reader and all 5,120 under the optional Ghostty restore rule. The [three differences](COMPATIBILITY.md#measuring-coverage) involve pending wrap on active, saved and hidden cursors. ABI 1 and snapshot versions 1 through 6 are unchanged.
 
 [Unicode checks](TESTING.md#unicode-conformance) match libghostty-vt 1.0.0 on all 1,112,064 standalone scalar widths and replay 766 segmentation vectors in both display modes at three cursor positions. The probes also compare 1,308 interrupted Unicode sequences before and after a Ratty restore. [AnTT](TESTING.md#native-rattle) checks 225 function contracts. The [hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) use 175 native Rattle operations on Linux x86-64, Windows x86-64, and Apple Silicon.
 
@@ -198,7 +198,7 @@ Update exhaustive matches for `Event::KittyClipboard` and `Event::Graphics`. Eac
 
 | Area | Current behavior |
 | --- | --- |
-| Parser | Incremental UTF-8 and seven-bit escapes. CSI accepts up to 128 payload bytes and 32 parameters. OSC, DCS queries, and raw graphics packets accept up to 4,096 payload bytes. Built-in graphics allow up to 8 MiB per DCS or APC packet. SOS and PM are opaque. |
+| Parser | Incremental UTF-8 and seven-bit escapes. CSI accepts up to 128 payload bytes and 32 parameters. OSC, DCS queries, and raw graphics packets accept up to 5,120 payload bytes. Built-in graphics allow up to 8 MiB per DCS or APC packet. SOS and PM are opaque. |
 | Reports | Device attributes and status, DEC mode queries, cell and viewport size reports (CSI 14/16/18 t and mode 2048), and per-screen Kitty keyboard flags. DCS supports DECRQSS for SGR, vertical and horizontal margins, and cursor shape plus a subset of XTGETTCAP with up to 256 requested names. Some mode switches only track negotiation state. |
 | Screen | CR, LF, BS, HT, cursor positioning, save and restore, delayed wrap, erase, character and line insertion and deletion, reverse index, explicit scrolling, origin mode, vertical and horizontal margins, 80/132-column switching, custom tabs, insert and newline modes, reverse wrap, and DEC modes 47, 1047, 1048, and 1049. |
 | Storage | Nonzero u16 dimensions. The primary viewport and configured history together may cover up to 1,048,576 cells. The alternate viewport is separate and has no history. The limit counts cells, not heap bytes. |
