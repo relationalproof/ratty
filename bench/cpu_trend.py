@@ -14,6 +14,11 @@ BASELINE = Path(__file__).parent / "results/v0.32.0/cpu-gate.json"
 # Only this published gate predates model recording. Its companion regression
 # report identifies the processor used by the same compatibility job.
 LEGACY_SHA = "48889a66db80c125afa207b4d5757b29435c6c3e3aae26bd753a1c2b979a5f22"
+PUBLISHED = {
+    BASELINE: LEGACY_SHA,
+    BASELINE.parents[1] / "v0.33.0/cpu-gate.json":
+        "f69f9eaefc26a095998cf8e6f1667cebdee580cc6da196bc8c61c5da06ab2e1a",
+}
 HEIGHT = {"height_p50", "height_p95", "to_16_p95", "to_26_p95", "to_40_p95"}
 EXPECTED = {f"short-{history}-{chunk}": {"feed"}
             for history in (0, 1000) for chunk in (64, 16384)}
@@ -30,8 +35,8 @@ def read_report(path):
     raw = path.read_bytes()
     source = sha256(raw).hexdigest()
     report = json.loads(raw)
-    if path == BASELINE and source != LEGACY_SHA:
-        raise ValueError("Unexpected v0.32.0 baseline digest")
+    if path in PUBLISHED and source != PUBLISHED[path]:
+        raise ValueError(f"Unexpected {path.parent.name} baseline digest")
     if source == LEGACY_SHA:
         report["model"] = "AMD EPYC 9V74 80-Core Processor"
     model = report.get("model")
@@ -101,7 +106,13 @@ def trend(reports):
             metrics[name] = dict(same_output=same_output, anchor_change_pct=change("previous"),
                                  elapsed_change_pct=change("current"))
         links.append(dict(same_model=same_model, shared_probe=shared_probe, metrics=metrics))
-    return dict(reports=reports, links=links)
+    # A gap invalidates the cumulative figure even when the endpoints match.
+    cumulative = {}
+    for name, first in reports[0]["metrics"].items():
+        complete = all(link["metrics"][name]["elapsed_change_pct"] is not None for link in links)
+        last = reports[-1]["metrics"][name]
+        cumulative[name] = 100 * (last["current_ns"] / first["current_ns"] - 1) if complete else None
+    return dict(reports=reports, links=links, cumulative_elapsed_pct=cumulative)
 
 
 def main():
@@ -110,7 +121,7 @@ def main():
                         help="Gate reports in chronological order, including the baseline")
     parser.add_argument("--json", type=Path, default=Path("build/cpu-trend.json"))
     args = parser.parse_args()
-    paths = args.reports or [BASELINE, Path("build/cpu-gate.json")]
+    paths = args.reports or [*PUBLISHED, Path("build/cpu-gate.json")]
     result = trend([read_report(path) for path in paths])
     args.json.write_text(json.dumps(result, indent=2) + "\n")
     for i, link in enumerate(result["links"]):

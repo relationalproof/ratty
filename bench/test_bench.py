@@ -20,6 +20,37 @@ class TestCpuTrend(unittest.TestCase):
         self.assertEqual(len(row["metrics"]), 14)
         self.assertEqual(len(row["metrics"]["scrollback/height_p95"]["cpus"]), 3)
 
+    def test_published_gates_share_the_release_probe(self):
+        from cpu_trend import PUBLISHED, read_report, trend
+        reports = [read_report(path) for path in PUBLISHED]
+        self.assertEqual([r["source_sha256"] for r in reports], list(PUBLISHED.values()))
+        result = trend(reports)
+        self.assertTrue(all(link["shared_probe"] for link in result["links"]))
+        self.assertTrue(all(v is None for v in result["cumulative_elapsed_pct"].values()))
+
+    def test_cumulative_change_requires_unbroken_history(self):
+        from cpu_trend import trend
+        reports = [self.baseline() for _ in range(3)]
+        key = "scrollback/height_p95"
+        for i, report in enumerate(reports):
+            report["binaries"] = dict(previous=str(i) * 64, current=str(i + 1) * 64)
+            report["metrics"][key]["current_ns"] = (100, 150, 120)[i]
+        self.assertAlmostEqual(trend(reports)["cumulative_elapsed_pct"][key], 20)
+        reports[1]["metrics"][key]["signature"] = "0" * 64
+        changes = trend(reports)["cumulative_elapsed_pct"]
+        self.assertIsNone(changes[key])
+        self.assertEqual(changes["populated/height_p50"], 0)
+        reports[1]["model"] = None
+        self.assertTrue(all(v is None for v in trend(reports)["cumulative_elapsed_pct"].values()))
+
+    def test_published_gate_tampering(self):
+        from unittest.mock import patch
+        from cpu_trend import PUBLISHED, read_report
+        for path in PUBLISHED:
+            with patch.object(type(path), "read_bytes", return_value=b"{}"):
+                with self.assertRaisesRegex(ValueError, "baseline digest"):
+                    read_report(path)
+
     def test_linked_cpu_runs(self):
         from cpu_trend import trend
         old, new = self.baseline(), self.baseline()
