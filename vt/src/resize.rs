@@ -750,6 +750,28 @@ mod tests {
     }
 
     #[test]
+    fn border_drags_preserve_order_across_history_and_damage_boundaries() {
+        for height in [2, 26, 64, 65, 128] {
+            for limit in [0, 1, 8, 256] {
+                let mut t = Terminal::new(6, height, limit).unwrap();
+                for n in 0..height + 3 {
+                    t.feed(format!("{n:03}界\r\n").as_bytes());
+                }
+                let mut full = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+                for rows in [height - 1, height, height + 1, height] {
+                    let size = Size { old_cols: 6, cols: 6, rows, limit, page: 1 };
+                    reconcile_height(&mut full.grid, &mut full.history, &mut full.cursor, None, size);
+                    assert!(t.resize(6, rows));
+                    assert_eq!(t.cursor, full.cursor);
+                    assert_eq!(t.grid, full.grid);
+                    assert_eq!(t.history, full.history);
+                    assert_eq!(t.take_dirty_rows(), (0..rows).collect::<Vec<_>>());
+                }
+            }
+        }
+    }
+
+    #[test]
     fn direct_transfers_match_full_reconciliation_for_every_saved_row() {
         for (old, rows) in [(12, 4), (12, 18), (12, 1), (12, 11), (12, 13)] {
             for y in 0..old {
