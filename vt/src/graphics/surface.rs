@@ -93,12 +93,29 @@ impl Projection {
         let phase = start % width;
         let step = (d.source_width as u64 / width) as usize;
         let fraction = d.source_width as u64 % width;
-        for y in area.y..area.bottom() {
-            let sy = d.source_y as u64
-                + (y as i64 - self.top) as u64 * d.source_height as u64 / d.height as u64;
+        let source_y = |y: u32| {
+            d.source_y as u64
+                + (y as i64 - self.top) as u64 * d.source_height as u64 / d.height as u64
+        };
+        let mut y = area.y;
+        while y < area.bottom() {
+            let sy = source_y(y);
             let base = (sy * bitmap.width as u64 + d.source_x as u64) as usize;
             let range = area.row(y, stride, out.len());
-            let row = &mut out[range];
+            // Vertical scaling can sample one source row several times.
+            // Compare the underlying pixels before blending so translucent
+            // layers still respect differences in the destination.
+            let mut end = y + 1;
+            if d.height > d.source_height {
+                while end < area.bottom() && source_y(end) == sy {
+                    let next = area.row(end, stride, out.len());
+                    if out[range.clone()] != out[next] {
+                        break;
+                    }
+                    end += 1;
+                }
+            }
+            let row = &mut out[range.clone()];
             let mut column = base + first;
             let mut error = phase;
             for dst in row.chunks_exact_mut(4) {
@@ -108,6 +125,12 @@ impl Projection {
                 let carry = error >= width;
                 error -= if carry { width } else { 0 };
                 column += step + carry as usize;
+            }
+            y += 1;
+            while y < end {
+                let next = area.row(y, stride, out.len());
+                out.copy_within(range.clone(), next.start);
+                y += 1;
             }
         }
     }

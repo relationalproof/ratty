@@ -36,3 +36,51 @@ fn clipped_sampling_matches_direct_division() {
         }
     }
 }
+
+#[test]
+fn repeated_samples_preserve_distinct_backgrounds_and_clipped_edges() {
+    let bitmap = Bitmap {
+        width: 2,
+        height: 3,
+        rgba: Arc::new(vec![
+            1, 2, 3, 4, 5, 6, 7, 8,
+            255, 0, 0, 127, 0, 255, 0, 0,
+            0, 0, 255, 128, 100, 90, 80, 255,
+        ]),
+    };
+    for height in [2, 3, 7, 14, u32::MAX] {
+        let draw = Draw {
+            width: 7,
+            height,
+            row: -1,
+            source_y: 1,
+            source_width: 2,
+            source_height: 2,
+            ..Draw::default()
+        };
+        let p = Projection::new(draw, (1, 1), 8, 12).unwrap();
+        let bottom = p.bounds.bottom();
+        for top in 0..bottom {
+            let area = Rect { x: 1, y: top, width: 5, height: bottom - top };
+            let mut actual = [0; 8 * 12 * 4];
+            for y in 0..12 {
+                // Only the last pixel in the clipped span differs on
+                // some rows. Its source can be completely transparent.
+                actual[(y * 8 + 5) * 4] = (y / 3) as u8;
+                actual[(y * 8 + 2) * 4 + 3] = (y / 4 * 80) as u8;
+                actual[(y * 8 + 7) * 4] = y as u8;
+            }
+            let mut expected = actual;
+            for y in top..bottom {
+                let sy = 1 + (y + 1) * 2 / height;
+                for x in 1..6 {
+                    let src = ((sy * 2 + x * 2 / 7) * 4) as usize;
+                    let dst = ((y * 8 + x) * 4) as usize;
+                    blend(&mut expected[dst..dst + 4], &bitmap.rgba[src..src + 4]);
+                }
+            }
+            p.paint(&bitmap, area, 8, &mut actual);
+            assert_eq!(actual, expected);
+        }
+    }
+}
