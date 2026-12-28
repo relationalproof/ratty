@@ -360,7 +360,7 @@ fn kitty(e: KeyEvent<'_>, flags: u8) -> Vec<u8> {
             }
         }
     }
-    let report_kind = events && kind > 1;
+    let report_kind = wrap::event_suffix(events as u16, kind);
     if report_kind || m > 1 {
         seq.push_str(&format!(";{m}"));
         if report_kind {
@@ -369,7 +369,7 @@ fn kitty(e: KeyEvent<'_>, flags: u8) -> Vec<u8> {
     }
     if wrap::kitty_text(flags & REPORT_TEXT != 0, release, e.mods & (ALT | CTRL | SUPER) != 0) {
         for (i, c) in e.text.chars().filter(|c| !c.is_ascii_control()).enumerate() {
-            if i == 0 && !report_kind && m == 1 {
+            if i == 0 && wrap::empty_modifier(report_kind as u16, m as u16) {
                 seq.push(';');
             }
             seq.push(if i == 0 { ';' } else { ':' });

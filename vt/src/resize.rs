@@ -80,7 +80,7 @@ fn adjust(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
     assert!(size.rows > 0);
     c.y = wrap::resize_row(absolute as u64, first as u64, size.rows as u64) as u16;
     // An in-bounds column only needs adjustment if a wrap is pending.
-    if !c.pending && c.x < size.cols {
+    if wrap::steady_column(c.x, size.cols, c.pending as u16) {
         return;
     }
     assert!(size.cols > 0);
@@ -106,7 +106,9 @@ fn recycled_blank(mut row: Row, trimmed: bool) -> Option<SpareRow> {
     if storage.codes.capacity() > storage.codes.len() {
         return None;
     }
-    if !trimmed || !storage.palette.is_empty() || storage.expanded.get().is_some() {
+    if wrap::spare_reset(
+        trimmed as u64, storage.palette.len() as u64, storage.expanded.get().is_some() as u64,
+    ) {
         row.cells.reset(Color::Default);
         row.wrapped = false;
     }
@@ -337,7 +339,7 @@ fn change_width(
     while last > cursor.y as usize && !grid.rows[last].wrapped {
         // Without reflow the width changes first. Text entirely beyond
         // the new right edge cannot keep an otherwise empty row alive.
-        if !reflow && cols < old_cols && last >= rows {
+        if !reflow && wrap::trim_outside(old_cols as u64, cols as u64, last as u64, rows as u64) {
             grid.rows[last].cells.resize(cols);
         }
         let cells = &grid.rows[last].cells;
@@ -354,8 +356,7 @@ fn change_width(
     // A width-only resize of independent hard lines needs no new row
     // containers. Check the entire suffix before mutating any row. A saved
     // cursor beyond the new margin can itself cause a wrap.
-    if rows == old_rows
-        && last + 1 == rows
+    if wrap::complete_height(old_rows as u64, rows as u64, last as u64)
         && history_len <= size.limit
         && reflow
         && !grid.continued

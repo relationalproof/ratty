@@ -226,7 +226,7 @@ impl Terminal {
                 let (updated, delay) = image.tick(elapsed_ms);
                 changed |= updated;
                 if let Some(ms) = delay {
-                    earliest = Some(earliest.unwrap_or(ms).min(ms));
+                    earliest = Some(wrap::first_deadline(earliest.unwrap_or(ms), ms));
                 }
             }
         }

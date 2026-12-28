@@ -106,7 +106,7 @@ impl Projection {
             // Compare the underlying pixels before blending so translucent
             // layers still respect differences in the destination.
             let mut end = y + 1;
-            if d.height > d.source_height {
+            if wrap::vertical_zoom(d.height, d.source_height) {
                 while end < area.bottom() && source_y(end) == sy {
                     let next = area.row(end, stride, out.len());
                     if out[range.clone()] != out[next] {
