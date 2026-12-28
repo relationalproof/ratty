@@ -262,7 +262,9 @@ fn reconcile_height(
     }
 }
 
-#[inline]
+// Keep the direct transfer in the active resize path. The two larger
+// fallback operations are out of line.
+#[inline(always)]
 fn rebuild(
     grid: &mut Grid,
     history: &mut VecDeque<Row>,
