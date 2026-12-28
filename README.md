@@ -17,9 +17,9 @@ Ratty is a headless terminal emulation engine for [Rattle](https://github.com/re
 - [Decode and paint Kitty images and Sixel](GRAPHICS.md), advance animations, and [negotiate clipboard transactions](HOST.md#kitty-clipboard-and-graphics).
 - Inspect [AnTT proofs for grid, pointer, image, and keyboard operations](experiments/wrap/src/lib.rt), [test coverage](TESTING.md), and [benchmarks against libghostty-vt 1.0.0](bench/README.md).
 
-**v0.35.0 fixes saved cursor placement after shrinking the viewport and processes isolated editor keystrokes between cursor visibility commands in one pass.** Ratty matches libghostty-vt 1.0.0 on 6,141 of 6,144 [named traces](bench/README.md#feature-traces) with the default reader and all 6,144 under the optional Ghostty restore rule. The [three differences](COMPATIBILITY.md#measuring-coverage) involve pending wrap on active, saved and hidden cursors. ABI 1 and snapshot versions 1 through 6 are unchanged.
+**v0.36.0 speeds up progress line redraws, editor erasures, and single-row resizing.** Ratty matches libghostty-vt 1.0.0 on 7,165 of 7,168 [named traces](bench/README.md#feature-traces) with the default reader and all 7,168 under the optional Ghostty restore rule. The [three differences](COMPATIBILITY.md#measuring-coverage) involve pending wrap on active, saved and hidden cursors. ABI 1 and snapshot versions 1 through 6 are unchanged.
 
-[Unicode checks](TESTING.md#unicode-conformance) match libghostty-vt 1.0.0 on all 1,112,064 standalone scalar widths and replay 766 segmentation vectors in both display modes at three cursor positions. The probes also compare 1,308 interrupted Unicode sequences before and after a Ratty restore. [AnTT](TESTING.md#native-rattle) checks 275 function contracts. The [hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) use 250 native Rattle operations on Linux x86-64, Windows x86-64, and Apple Silicon.
+[Unicode checks](TESTING.md#unicode-conformance) match libghostty-vt 1.0.0 on all 1,112,064 standalone scalar widths and replay 766 segmentation vectors in both display modes at three cursor positions. The probes also compare 1,308 interrupted Unicode sequences before and after a Ratty restore. [AnTT](TESTING.md#native-rattle) checks 300 function contracts. The [hybrid ABI 1 libraries](CROSS.md#hybrid-abi-1-libraries) use 250 native Rattle operations on Linux x86-64, Windows x86-64, and Apple Silicon.
 
 The [reference tests](COMPATIBILITY.md) directly reference all 214 public libghostty-vt functions across native and WebAssembly builds. This measures API use. The feature matrix describes the behavior tested for each feature and the remaining limits.
 
@@ -32,7 +32,7 @@ The native API has a [documented core](ABI.md#compatibility-contract). Ratty mat
 Use an empty parent directory on x86-64 Linux with Bash, Git, curl, tar, GNU coreutils, Python 3.11 or later, and a C/C++ build toolchain. Run these commands to build the tagged release.
 
 ```sh
-git clone --branch v0.35.0 https://github.com/relationalproof/ratty.git
+git clone --branch v0.36.0 https://github.com/relationalproof/ratty.git
 cd ratty
 ./tools/bootstrap.sh
 ./check.sh
@@ -58,7 +58,7 @@ The replay command takes optional positional arguments in order, with defaults o
 A sibling consumer can add the following declarations to its root `MODULE.bazel`. Adjust relative paths for a nested checkout. The root module supplies the transitive overrides.
 
 ```starlark
-bazel_dep(name = "ratty", version = "0.35.0")
+bazel_dep(name = "ratty", version = "0.36.0")
 bazel_dep(name = "rattle")
 bazel_dep(name = "rattle_osc7501", version = "0.9.0")
 local_path_override(module_name = "ratty", path = "../ratty")
