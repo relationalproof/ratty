@@ -101,6 +101,11 @@ def cases():
     yield from persistence_cases()
     yield from viewport_cases()
     yield from interaction_cases()
+    yield from drag_resize_cases()
+    yield from footer_motion_cases()
+    yield from editor_span_cases()
+    yield from layer_metric_cases()
+    yield from keyboard_stack_edit_cases()
     yield from bulk_height_cases()
     yield from overwrite_glyph_cases()
     yield from layer_replacement_cases()
@@ -1140,6 +1145,73 @@ def shared_anchor_cases():
                     packet(f"a=T,i=7,p=1,C=1,s=2,v=2,c=1,r={rows},X={offset}", b"RGBA" * 4),
                     packet("a=p,i=7,p=2,C=1,c=2,r=2"), "image", (8, 2, 8, 8), "image",
                     (8, 5, 8, 8), "image", packet("a=d,d=i,i=7,p=2"), "image"]
+
+
+def drag_resize_cases():
+    for cols in (4, 7):
+        for rows in (3, 4, 7, 8):
+            for direction in (-1, 1):
+                for saved in (1, rows):
+                    for col in (1, cols):
+                        for glyph in ("A", "界", "e\u0301", "🦀"):
+                            name = f"drag-{cols}-{rows}-{direction}-{saved}-{col}-{ord(glyph[0])}"
+                            lines = "".join(f"{i}{glyph}\r\n" for i in range(10))
+                            prefix = [(cols, rows), lines.encode(),
+                                      f"\x1b[{saved};{col}HX\x1b7\x1b[{rows};1H".encode(),
+                                      (cols, rows + direction), (cols, rows)]
+                            suffix = [(cols, rows - direction), (cols, rows), b"\x1b8\x1b[6nZ", b"\x1b[6n"]
+                            yield "Resize and history", name, prefix + suffix
+                            yield "Session persistence", f"resume-{name}", prefix + [Host(b"V")] + suffix
+
+
+def footer_motion_cases():
+    for bottom in range(2, 6):
+        for count in (1, 2, 4, 8):
+            for op in ("S", "T", "M", "L"):
+                for origin in ("h", "l"):
+                    for bg in (42, 49):
+                        name = f"footer-motion-{bottom}-{count}-{op}-{origin}-{bg}"
+                        prefix = [(6, 6), b"A\r\nB\r\nC\r\nD\r\nE\r\nF",
+                                  f"\x1b[1;{bottom}r\x1b[?6{origin}\x1b[{bg}m\x1b[{count}{op}".encode()]
+                        suffix = [f"\x1b[{bottom};1H".encode(), b"\x1bD\x1b[6n", b"\x1b[r", (6, 10)]
+                        yield "Grid, cursor, editing, and SGR", name, prefix + suffix
+                        yield "Session persistence", f"resume-{name}", prefix + [Host(b"V")] + suffix
+
+
+def editor_span_cases():
+    for col in (1, 11, 12, 13, 16, 17, 23, 24):
+        for glyph in ("x", "e\u0301", "界", "⚡"):
+            for count in (1, 2):
+                for op in ("@", "X", "P", "K"):
+                    name = f"edit-span-{col}-{ord(glyph[0])}-{count}-{op}"
+                    prefix = [(28, 3), b"abcdefghijklmnopqrstuvwxyz",
+                              f"\x1b[{col}G\x1b[35m{glyph}\x1b[m\x1b[{col}G".encode()]
+                    suffix = [f"\x1b[{count}{op}".encode(), b"\x1b[6n", b"Z\x1b[6n"]
+                    yield "Grid, cursor, editing, and SGR", name, prefix + suffix
+                    yield "Session persistence", f"resume-{name}", prefix + [Host(b"V")] + suffix
+
+
+def layer_metric_cases():
+    for row in (1, 2, 3, 4):
+        for col in (1, 2, 7, 8):
+            for z in (-2, -1, 0, 1):
+                for cell in (2, 4, 8, 16):
+                    yield "Kitty graphics", f"layer-metric-{row}-{col}-{z}-{cell}", [
+                        (8, 4, 8, 16), f"\x1b[{row};{col}H".encode(),
+                        packet(f"a=T,i=7,p=1,C=1,s=2,v=2,c=2,r=1,z={z}", b"RGBA" * 4),
+                        "image", (8, 4, cell, 9), "image", packet("a=d,d=i,i=7,p=1"), "image"]
+
+
+def keyboard_stack_edit_cases():
+    for flags in (0, 1, 2, 3, 4, 8, 16, 31):
+        for code in (6, 20, 45, 51, 52, 53, 55, 68):
+            for action in (1, 2):
+                for pop in (1, 2):
+                    event = Host(key(code, 5))
+                    yield "Kitty keyboard", f"stack-edit-{flags}-{code}-{action}-{pop}", [
+                        b"\x1b[>3u", f"\x1b[>{flags}u".encode(), event,
+                        f"\x1b[=9;{action}u\x1b[?u".encode(), event,
+                        f"\x1b[<{pop}u\x1b[?u".encode(), event]
 
 
 def bulk_height_cases():
