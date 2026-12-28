@@ -6,11 +6,13 @@ After the [quick start](README.md#quick-start), run `./check.sh` to check the na
 
 | Suite | Checks |
 | --- | --- |
-| [Cursor and pointer model](experiments/wrap/src/lib.rt) | 73 tests cover the right margin, width one, the largest u16 width, pointer bounds, resize, wide tails, margins, stack depth, image crops, and scrollback pulls. |
-| [VT library](vt/src/tests.rs) | 231 tests exercise snapshots, [decoders, placement, and compositing](vt/src/graphics/tests.rs), horizontal margins, selection, search, links, clipboard, prompts, tabs, keyboard and mouse encoding, focus, paste, compact cell visits, wide runs and their split points, cursor origin, line editing, paged eviction, device and mode queries, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. ASCII tests cover every byte value in each of 24 positions, shifted slices, partial blocks and control boundaries. Scrollback tests compare pooled and freshly restored rows through page eviction and height changes. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. Another test checks wide pairs, cursor bounds, history, and row lengths after 2,000 interleaved resizes and edits. |
+| [Cursor and pointer model](experiments/wrap/src/lib.rt) | 81 tests cover the right margin, width one, the largest u16 width, pointer bounds, resize, wide tails, margins, stack depth, image crops, and scrollback pulls. |
+| [VT library](vt/src/tests.rs) | 236 tests exercise snapshots, [decoders, placement, and compositing](vt/src/graphics/tests.rs), horizontal margins, selection, search, links, clipboard, prompts, tabs, keyboard and mouse encoding, focus, paste, compact cell visits, wide runs and their split points, cursor origin, line editing, paged eviction, device and mode queries, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. ASCII tests cover every byte value in each of 24 positions, shifted slices, partial blocks and control boundaries. Scrollback tests compare pooled and freshly restored rows through page eviction and height changes. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. Another test checks wide pairs, cursor bounds, history, and row lengths after 2,000 interleaved resizes and edits. |
 | [Replay integration](tests/replay.py) | Sixteen tests cover replay checkpoints in versions 1, 2, 3, and 6, resize before input, mode 2048 reports at EOF, the public consumer, invalid arguments, Linux I/O errors, binary output, chunk sizes, and OSC 7501. They replay 139 terminal-facing fixtures from two initial states, including the whitespace query. Six reply-direction fixtures belong to the program side. |
 
-All 250 total functions have explicit postconditions. `reflow_advance` proves progress and the exact clipped source position. `damage_span` bounds the visible part of a row mask to 64 bits. `placement_end` includes the pixel offset without unsigned overflow. In separate builds, returning an unchanged source position, allowing 65 bits, and returning zero on overflow each failed the corresponding proof. The VT tests compare damage ranges against individual flags up to 65,535 rows and restore a partial scroll across word boundaries.
+All 275 total functions have explicit postconditions. `reflow_advance` proves progress and the exact clipped source position. `damage_span` bounds the visible part of a row mask to 64 bits. `placement_end` includes the pixel offset without unsigned overflow. In separate builds, returning an unchanged source position, allowing 65 bits, and returning zero on overflow each failed the corresponding proof. The VT tests compare damage ranges against individual flags up to 65,535 rows and restore a partial scroll across word boundaries.
+
+The 25 contracts added in v0.35.0 cover direct height transfers, bottom-row detection, default margins, mode reports, cursor commands, edits, keyboard and pointer input, clipboard fields, and Kitty image deletion and replacement. AnTT rejected a separate incorrect implementation for each contract. The restored model passed 81 tests. The VT suite compares the 16-bit command classifiers with independent tables and checks transfer limits using widened arithmetic.
 
 The 25 contracts added in v0.34.0 cover OSC 133 markers, SGR flags and color fields, status responses, Sixel limits, and Kitty replies and image selection. AnTT rejected an independent implementation mutation for each contract. The restored model passed all 73 tests. VT tests cover the complete 16-bit input domain of each new unary mapping and classifier, plus boundary cases for larger inputs.
 
@@ -56,6 +58,8 @@ During reflow, `retain_row` specifies the eviction batch and proves that retaine
 
 [ABI checkpoints](tests/abi_checkpoints.py) pass the middle of each stream through the Python binding. A native replay snapshot supplies the initial state. ABI 1 resizes the terminal, drains mode reports, accepts more input, and writes a second snapshot. The test compares this entire envelope and the final native dump against a native control. Inputs include compressed Kitty transfers and Sixel palette updates. Run `./check.sh --strict --fuzz` for 512 cases with seed 20261223. Scheduled and manual runs add 5,000 with the UTC date.
 
+The v0.34.0 Linux x86-64 package matched all 5,000 snapshot round trips and all 5,000 continuations with seed 20261228. To repeat this run, use the commands below with `--seed 20261228`.
+
 The v0.33.0 Linux x86-64 package matched all 5,000 snapshot round trips and all 5,000 continuations with seed 20261227. To repeat this run, use the commands below with `--seed 20261227`.
 
 The v0.32.0 Linux x86-64 package matched all 5,000 snapshot round trips and all 5,000 continuations with seed 20261226. To repeat this run, use the commands below with `--seed 20261226`.
@@ -73,7 +77,7 @@ python3 -B tests/abi_checkpoints.py --seed 20261224 --cases 5000 --round-trip-on
 python3 -B tests/abi_checkpoints.py --seed 20261224 --cases 5000 --keep-going
 ```
 
-The [release handoff test](tests/release_handoff.py) builds v0.33.0 at commit `0a306ac` alongside the current checkout. It starts with each of the six snapshot fixtures, moves the handoff across every byte of a continuation in both directions, then compares serialized state, text, events, and encoded input. The 362 cases also compare three resizes and additional writes. Image cases check animation state and painted pixels. The test rejects identical binaries.
+The [release handoff test](tests/release_handoff.py) builds v0.34.0 at commit `9389ecd` alongside the current checkout. It starts with each of the six snapshot fixtures, moves the handoff across every byte of a continuation in both directions, then compares serialized state, text, events, and encoded input. The 362 cases also compare three resizes and additional writes. Image cases check animation state and painted pixels. The test rejects identical binaries.
 
 To reproduce on Linux x86-64, place the two checkouts next to the same pinned OSC dependency and build each ABI library with Rust 1.99.1. Run these commands from the current checkout.
 
@@ -109,7 +113,7 @@ The [native comparison](bench/native_gate.py) uses the same starting order, budg
 - Each live pair measures 93 height changes and six Neovim runs per build. The resize driver compares every frame. The PTY driver compares the input, terminal frames, and rendered pixels. The gate measures resize, Neovim feed, and total offscreen latency.
 - Image, resize, and live metrics use 15% for P50 and 25% for P95. All 46 metrics are evaluated separately.
 
-Use the [benchmark prerequisites](bench/README.md#reproduce-the-comparison) including Cairo, Pango, and Neovim. Run from the current checkout with v0.33.0 in the sibling directory.
+Use the [benchmark prerequisites](bench/README.md#reproduce-the-comparison) including Cairo, Pango, and Neovim. Run from the current checkout with v0.34.0 in the sibling directory.
 
 ```sh
 ./bench/build.sh
@@ -131,12 +135,13 @@ The gate uses the native budgets and confirmation rule on each CPU. A metric fai
 
 ### CPU trends across releases
 
-Run `python3 -B bench/cpu_trend.py` after the CPU comparison. The default history includes the unmodified [v0.32.0 gate](bench/results/v0.32.0/cpu-gate.json) and [v0.33.0 gate](bench/results/v0.33.0/cpu-gate.json) followed by the current gate. The driver pins both published reports by SHA-256. The first digest identifies the legacy report whose processor model comes from the same job's [regression report](https://github.com/relationalproof/ratty/releases/download/v0.32.0/regression.json). New gates record the processor model directly. To compare more releases, pass the gate JSON files in chronological order.
+Run `python3 -B bench/cpu_trend.py` after the CPU comparison. The default history includes the unmodified [v0.32.0 gate](bench/results/v0.32.0/cpu-gate.json), [v0.33.0 gate](bench/results/v0.33.0/cpu-gate.json), and [v0.34.0 gate](bench/results/v0.34.0/cpu-gate.json) followed by the current gate. The driver pins all three published reports by SHA-256. The first digest identifies the legacy report whose processor model comes from the same job's [regression report](https://github.com/relationalproof/ratty/releases/download/v0.32.0/regression.json). New gates record the processor model directly. To compare more releases, pass the gate JSON files in chronological order.
 
 The driver checks binary and frame digests, recomputes trial statistics, and validates confirmation decisions before writing `build/cpu-trend.json`. Each metric uses the median of the final attempt on each logical CPU, followed by the median across CPUs. The report keeps the gate's paired percentage separately. For each adjacent pair of reports, the processor model, shared probe digest, and output digest must match. Otherwise both historical percentage changes are null.
 
 - `anchor_change_pct` measures the time change for the same probe across the two runs.
 - `elapsed_change_pct` compares the two releases' current probes. Positive values mean the later probe took longer.
+- `comparable_ranges` lists consecutive runs of two or more comparable reports for each metric. Each range includes the zero-based indices of its first and last reports and the elapsed time change between their current probes. A gap ends the range for the affected metric. For example, v0.33.0 and v0.34.0 ran on the same CPU model and form a range even though v0.32.0 used a different model.
 - `cumulative_elapsed_pct` compares the first and last current probes for each metric. It stays null when any intermediate comparison is unavailable, even if the first and last CPU models match.
 
 Shared runners vary in load and available CPU time. Use anchor drift to judge the timing change. The trend report provides context and leaves the paired regression thresholds unchanged.
@@ -244,7 +249,7 @@ To include native verification, run `./check.sh --coverage` with rustc supportin
 | --- | ---: | ---: |
 | Lines | 99% | 99.91% |
 | Functions | 100% | 100% |
-| Regions | 97% | 99.22% |
+| Regions | 97% | 99.24% |
 
 LLVM instruments the shared VT and replay sources plus a line-preserving copy of the cursor and pointer model with proof annotations removed. It excludes the OSC dependency, test code, toolchain, and external libraries. Install the zlib development package (`zlib1g-dev` on Ubuntu) for the [host adapter](tools/zip.rs). Native builds test the Rattle zlib implementation directly. This measures the Rust compatibility build. Rattle machine code, AnTT proofs, and branch coverage have no LLVM percentage here.
 
@@ -278,7 +283,7 @@ To regenerate [the checked-in width table](vt/src/tables.rs), run `python3 tools
 
 ## Detailed compatibility and performance
 
-The [paired probes](bench/README.md) compare pending wrap, individual styles, event contents, and intermediate checkpoints. They also measure in-memory throughput and private memory under matched conditions. Run `./check.sh --coverage --reference --strict` with Neovim and the benchmark prerequisites. The strict gate matched 3,371/3,371 cases at three chunk sizes, including full history contents under the configured page policy. This establishes equality for the observed fields and streams at the tested dimensions. 47 harness tests cover progress line redraws, CPU trend validation, paired release budgets, confirmation runs, snapshot mismatches, trace review, REP, regression reports, persistent frame reads, the decoder, exact events, styles, history, resize timing, exclusion of warmups, and memory sampling. Five additional [PTY tests](bench/test_pty.py) cover event framing, deadlines and byte limits, raw slave replies with partial writes, encoded host input, and five interactive Neovim checkpoints. These tests run separately from the strict case count. The LLVM gate above covers the VT library, cursor and pointer model, and replay driver. The benchmark adapters and Python harness have separate smoke tests.
+The [paired probes](bench/README.md) compare pending wrap, individual styles, event contents, and intermediate checkpoints. They also measure in-memory throughput and private memory under matched conditions. Run `./check.sh --coverage --reference --strict` with Neovim and the benchmark prerequisites. The strict gate matched 3,371/3,371 cases at three chunk sizes, including full history contents under the configured page policy. This establishes equality for the observed fields and streams at the tested dimensions. 48 harness tests cover progress line redraws, CPU trend validation, paired release budgets, confirmation runs, snapshot mismatches, trace review, REP, regression reports, persistent frame reads, the decoder, exact events, styles, history, resize timing, exclusion of warmups, and memory sampling. Five additional [PTY tests](bench/test_pty.py) cover event framing, deadlines and byte limits, raw slave replies with partial writes, encoded host input, and five interactive Neovim checkpoints. These tests run separately from the strict case count. The LLVM gate above covers the VT library, cursor and pointer model, and replay driver. The benchmark adapters and Python harness have separate smoke tests.
 
 Run `./check.sh --coverage --reference --frames` to add ten optional tests with Neovim, Pango, and Cairo. They compare incremental painting with a fresh canvas, check color conversion, and exercise repeated input through both engines. The tests verify cached decoding against the uncached decoder, including changes in glyph length and viewport width, truncated headers and payloads, and invalid UTF-8. Live trials compare PTY bytes, full frames, and pixels and validate cursor progression. The tests impose no timing thresholds. See [the latency protocol](bench/README.md#interactive-and-frame-latency) for dependencies, statistics, and limits.
 
