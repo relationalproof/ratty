@@ -190,18 +190,23 @@ impl ImageSurface {
 
     /// Update the transparent layer and return disjoint rectangles for upload.
     /// The first call reports the entire surface, including uncovered pixels.
+    #[inline]
     pub fn repaint(&mut self, t: &Terminal, layers: RangeInclusive<i32>) -> &[Rect] {
-        self.damage.clear();
-        if let Some(engine) = &t.rasters {
-            if let Some((revision, range)) = &self.observed {
-                if Arc::ptr_eq(revision, &engine.revision) && *range == layers {
-                    return &self.damage;
-                }
-            }
-            self.observed = Some((engine.revision.clone(), layers.clone()));
-        } else {
-            self.observed = None;
+        // A cache hit must not return damage left by the last update.
+        // Without a raster engine every layer range is transparent.
+        match (&t.rasters, &self.observed) {
+            (Some(engine), Some((revision, range)))
+                if Arc::ptr_eq(revision, &engine.revision) && *range == layers => return &[],
+            (None, None) if self.initialized => return &[],
+            _ => {}
         }
+        self.update(t, layers)
+    }
+
+    #[inline(never)]
+    fn update(&mut self, t: &Terminal, layers: RangeInclusive<i32>) -> &[Rect] {
+        self.damage.clear();
+        self.observed = t.rasters.as_ref().map(|engine| (engine.revision.clone(), layers.clone()));
         // Keep the common prefix in place. An unchanged frame needs no
         // temporary layer list, even when many placements are visible.
         let mut start = 0;

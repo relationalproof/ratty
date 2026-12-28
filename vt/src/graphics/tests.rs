@@ -1240,3 +1240,23 @@ fn a_surface_can_switch_between_terminals_and_layer_ranges() {
         assert!(surface.repaint(t, z..=z).is_empty());
     }
 }
+
+#[test]
+fn static_repaints_do_not_repeat_damage_when_the_engine_changes() {
+    let blank = Terminal::new(8, 4, 0).unwrap();
+    let mut image = term(128);
+    send(&mut image, "a=T,i=1,p=1,C=1,s=1,v=1;/wAA/w==");
+    let mut surface = ImageSurface::new(16, 8).unwrap();
+    for t in [&blank, &image, &blank, &image] {
+        assert!(!surface.repaint(t, 0..=0).is_empty());
+        let pixels = surface.pixels().to_vec();
+        assert_eq!(pixels[3] != 0, t.rasters.is_some());
+        for _ in 0..3 {
+            assert!(surface.repaint(t, 0..=0).is_empty());
+            assert_eq!(surface.pixels(), pixels);
+        }
+    }
+    assert!(!surface.repaint(&image, 1..=2).is_empty());
+    assert!(surface.repaint(&image, 1..=2).is_empty());
+    assert!(surface.pixels().iter().all(|&byte| byte == 0));
+}
