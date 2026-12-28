@@ -1258,5 +1258,8 @@ fn static_repaints_do_not_repeat_damage_when_the_engine_changes() {
     }
     assert!(!surface.repaint(&image, 1..=2).is_empty());
     assert!(surface.repaint(&image, 1..=2).is_empty());
+    // A different range misses the revision cache but still projects
+    // the same empty set of layers.
+    assert!(surface.repaint(&image, 3..=4).is_empty());
     assert!(surface.pixels().iter().all(|&byte| byte == 0));
 }
