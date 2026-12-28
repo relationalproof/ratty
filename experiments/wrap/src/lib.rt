@@ -2888,3 +2888,268 @@ fn kitty_navigation_and_locks() {
     assert!(kitty_lock(54) && !kitty_lock(149));
     assert!(kitty_unshifted(55) && !kitty_unshifted(54));
 }
+
+/// OSC 133 markers that start a fresh line away from column zero.
+#[total]
+pub fn prompt_break(code: u16) -> bool
+    ensures prompt_break { result ≡ (eqb code 65 || eqb code 78 || eqb code 76) }
+{
+    code == 65 || code == 78 || code == 76
+}
+
+/// OSC 133 prompt markers.
+#[total]
+pub fn prompt_start(code: u16) -> bool
+    ensures prompt_start { result ≡ (eqb code 65 || eqb code 78 || eqb code 80) }
+{
+    code == 65 || code == 78 || code == 80
+}
+
+/// OSC 133 input markers.
+#[total]
+pub fn prompt_input(code: u16) -> bool
+    ensures prompt_input { result ≡ (eqb code 66 || eqb code 73) }
+{
+    code == 66 || code == 73
+}
+
+/// OSC 133 output markers.
+#[total]
+pub fn prompt_output(code: u16) -> bool
+    ensures prompt_output { result ≡ (eqb code 67 || eqb code 68) }
+{
+    code == 67 || code == 68
+}
+
+/// Style bits enabled by independent SGR attributes.
+#[total]
+pub fn sgr_set(code: u16) -> u16
+    ensures sgr_set { result ≡ (cond (eqb code 1) 1 (cond (eqb code 2) 2 (cond (eqb code 3) 4 (cond (eqb code 5) 16 (cond (eqb code 7) 32 (cond (eqb code 8) 64 (cond (eqb code 9) 128 (cond (eqb code 53) 256 0)))))))) }
+{
+    if code == 1 { 1 }
+    else if code == 2 { 2 }
+    else if code == 3 { 4 }
+    else if code == 5 { 16 }
+    else if code == 7 { 32 }
+    else if code == 8 { 64 }
+    else if code == 9 { 128 }
+    else if code == 53 { 256 }
+    else { 0 }
+}
+
+/// Style bits cleared by independent SGR resets.
+#[total]
+pub fn sgr_clear(code: u16) -> u16
+    ensures sgr_clear { result ≡ (cond (eqb code 22) 3 (cond (eqb code 23) 4 (cond (eqb code 25) 16 (cond (eqb code 27) 32 (cond (eqb code 28) 64 (cond (eqb code 29) 128 (cond (eqb code 55) 256 0))))))) }
+{
+    if code == 22 { 3 }
+    else if code == 23 { 4 }
+    else if code == 25 { 16 }
+    else if code == 27 { 32 }
+    else if code == 28 { 64 }
+    else if code == 29 { 128 }
+    else if code == 55 { 256 }
+    else { 0 }
+}
+
+/// Basic and bright foreground parameters.
+#[total]
+pub fn sgr_foreground(code: u16) -> bool
+    ensures sgr_foreground { result ≡ true ↔ (30 ≤ code × code ≤ 37) ⊎ (90 ≤ code × code ≤ 97) }
+{
+    (code >= 30 && code <= 37) || (code >= 90 && code <= 97)
+}
+
+/// Basic and bright background parameters.
+#[total]
+pub fn sgr_background(code: u16) -> bool
+    ensures sgr_background { result ≡ true ↔ (40 ≤ code × code ≤ 47) ⊎ (100 ≤ code × code ≤ 107) }
+{
+    (code >= 40 && code <= 47) || (code >= 100 && code <= 107)
+}
+
+/// Extended foreground, background, and underline colors.
+#[total]
+pub fn sgr_extended(code: u16) -> bool
+    ensures sgr_extended { result ≡ (eqb code 38 || eqb code 48 || eqb code 58) }
+{
+    code == 38 || code == 48 || code == 58
+}
+
+/// Status report offset from the ANSI color base or eight for indexed color.
+#[total]
+pub fn palette_offset(index: u16) -> u16
+    ensures palette_offset { result ≡ cond (leb index 7) index (cond (leb index 15) (index + 52) 8) }
+{
+    if index < 8 { index } else if index < 16 { index + 52 } else { 8 }
+}
+
+/// Complete semicolon-delimited indexed color fields.
+#[total]
+pub fn indexed_fields(kind: u64, count: u64) -> bool
+    ensures indexed_fields { result ≡ true ↔ kind ≡ 5 × 2 ≤ count }
+{
+    kind == 5 && count >= 2
+}
+
+/// Complete semicolon-delimited RGB color fields.
+#[total]
+pub fn rgb_fields(kind: u64, count: u64) -> bool
+    ensures rgb_fields { result ≡ true ↔ kind ≡ 2 × 4 ≤ count }
+{
+    kind == 2 && count >= 4
+}
+
+/// Uppercase hexadecimal digit or zero outside the nibble range.
+#[total]
+pub fn hex_digit(digit: u16) -> u16
+    ensures hex_digit { result ≡ cond (leb digit 9) (digit + 48) (cond (leb digit 15) (digit + 55) 0) }
+{
+    if digit < 10 { digit + 48 } else if digit < 16 { digit + 55 } else { 0 }
+}
+
+/// Maximum length of an unrecognized status string request.
+#[total]
+pub fn status_length(length: u64) -> bool
+    ensures status_length { result ≡ true ↔ length ≤ 2 }
+{
+    length <= 2
+}
+
+/// Sixel parameter bound.
+#[total]
+pub fn sixel_parameter(value: u32) -> bool
+    ensures sixel_parameter { result ≡ true ↔ value ≤ 65535 }
+{
+    value <= 65535
+}
+
+/// Sixel row offset bound after advancing six rows.
+#[total]
+pub fn sixel_row(value: u32) -> bool
+    ensures sixel_row { result ≡ true ↔ value ≤ 16384 }
+{
+    value <= 16384
+}
+
+/// Sixel background modes that fill untouched pixels.
+#[total]
+pub fn sixel_opaque(background: u32) -> bool
+    ensures sixel_opaque { result ≡ true ↔ background < 1 ⊎ 1 < background }
+{
+    background != 1
+}
+
+/// Kitty image addressed by ID or number.
+#[total]
+pub fn named_image(id: u32, number: u32) -> bool
+    ensures named_image { result ≡ true ↔ 0 < id ⊎ 0 < number }
+{
+    id > 0 || number > 0
+}
+
+/// Kitty reply allowed by the quiet level and success flag.
+#[total]
+pub fn kitty_reply(quiet: u32, success: u32) -> bool
+    ensures kitty_reply { result ≡ true ↔ quiet ≡ 0 ⊎ (quiet ≡ 1 × success ≡ 0) }
+{
+    quiet == 0 || (quiet == 1 && success == 0)
+}
+
+/// Include the frame number in a Kitty frame reply.
+#[total]
+pub fn reply_frame(action: u32, frame: u32) -> bool
+    ensures reply_frame { result ≡ true ↔ action ≡ 102 × 0 < frame }
+{
+    action == 102 && frame > 0
+}
+
+/// Required dimensions for raw Kitty pixels.
+#[total]
+pub fn raw_dimensions(width: u32, height: u32) -> bool
+    ensures raw_dimensions { result ≡ true ↔ 0 < width × 0 < height }
+{
+    width > 0 && height > 0
+}
+
+/// Nonempty decompression target up to 64 MiB.
+#[total]
+pub fn inflated_length(length: u64) -> bool
+    ensures inflated_length { result ≡ true ↔ 0 < length × length ≤ 67108864 }
+{
+    length > 0 && length <= 67108864
+}
+
+/// Clip raw animation frames to the declared pixel length.
+#[total]
+pub fn raw_frame(format: u32, action: u32) -> bool
+    ensures raw_frame { result ≡ true ↔ (format < 100 ⊎ 100 < format) × action ≡ 102 }
+{
+    format != 100 && action == 102
+}
+
+/// Kitty actions that decode a complete bitmap.
+#[total]
+pub fn bitmap_action(code: u16) -> bool
+    ensures bitmap_action { result ≡ (eqb code 116 || eqb code 84 || eqb code 113) }
+{
+    code == 116 || code == 84 || code == 113
+}
+
+/// Inclusive Kitty image deletion range.
+#[total]
+pub fn image_range(id: u32, first: u32, last: u32) -> bool
+    ensures image_range { result ≡ true ↔ first ≤ id × id ≤ last }
+{
+    first <= id && id <= last
+}
+
+#[test]
+fn prompt_line_and_region_markers() {
+    assert!(prompt_break(76) && !prompt_start(76));
+    assert!(prompt_start(80) && !prompt_break(80));
+    assert!(prompt_input(73) && !prompt_input(67));
+    assert!(prompt_output(67) && !prompt_output(73));
+}
+
+#[test]
+fn attribute_bits_and_color_ranges() {
+    assert!(sgr_set(53) == 256 && sgr_clear(55) == 256);
+    assert!(sgr_set(4) == 0 && sgr_clear(22) == 3);
+    assert!(sgr_foreground(97) && !sgr_foreground(98));
+    assert!(sgr_background(100) && !sgr_background(99));
+    assert!(sgr_extended(58) && !sgr_extended(59));
+}
+
+#[test]
+fn color_reports_and_parameter_counts() {
+    assert!(palette_offset(7) == 7 && palette_offset(8) == 60);
+    assert!(palette_offset(15) == 67 && palette_offset(16) == 8);
+    assert!(indexed_fields(5, 2) && !indexed_fields(5, 1));
+    assert!(rgb_fields(2, 4) && !rgb_fields(2, 3));
+    assert!(hex_digit(9) == 57 && hex_digit(10) == 65 && hex_digit(16) == 0);
+    assert!(status_length(2) && !status_length(3));
+}
+
+#[test]
+fn sixel_parser_bounds_and_fill() {
+    assert!(sixel_parameter(65535) && !sixel_parameter(65536));
+    assert!(sixel_row(16384) && !sixel_row(16385));
+    assert!(sixel_opaque(0) && !sixel_opaque(1) && sixel_opaque(2));
+}
+
+#[test]
+fn kitty_reply_fields() {
+    assert!(named_image(0, 1) && !named_image(0, 0));
+    assert!(kitty_reply(1, 0) && !kitty_reply(1, 1) && !kitty_reply(2, 0));
+    assert!(reply_frame(102, 1) && !reply_frame(102, 0));
+}
+
+#[test]
+fn kitty_bitmap_and_deletion_limits() {
+    assert!(raw_dimensions(1, 1) && !raw_dimensions(0, 1));
+    assert!(inflated_length(67108864) && !inflated_length(67108865));
+    assert!(raw_frame(32, 102) && !raw_frame(100, 102));
+    assert!(bitmap_action(113) && !bitmap_action(112));
+    assert!(image_range(5, 5, 5) && !image_range(5, 6, 4));
+}
