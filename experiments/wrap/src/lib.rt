@@ -3417,3 +3417,262 @@ fn image_deletion_and_replacement() {
     assert!(delete_last_frame(1, 70) && !delete_last_frame(2, 70));
     assert!(replace_by_id(1, 0) && !replace_by_id(1, 7));
 }
+
+/// Single-row change between adjacent viewport heights.
+#[total]
+pub fn one_more_row(smaller: u64, larger: u64) -> bool
+    ensures one_more_row { result ≡ true ↔ smaller + 1 ≡ larger }
+{
+    larger > 0 && smaller == larger - 1
+}
+
+/// Vertical scroll region spanning the entire screen.
+#[total]
+pub fn full_region(top: u16, bottom: u16, rows: u16) -> bool
+    ensures full_region { result ≡ true ↔ top ≡ 0 × bottom + 1 ≡ rows }
+{
+    top == 0 && rows > 0 && bottom == rows - 1
+}
+
+/// Erase interval covering all columns.
+#[total]
+pub fn whole_row(start: u16, end: u16, cols: u16) -> bool
+    ensures whole_row { result ≡ true ↔ start ≡ 0 × end ≡ cols }
+{
+    start == 0 && end == cols
+}
+
+/// CUF and HPR advance the cursor horizontally.
+#[total]
+pub fn horizontal_forward(code: u16) -> bool
+    ensures horizontal_forward { result ≡ (eqb code 67 || eqb code 97) }
+{
+    code == 67 || code == 97
+}
+
+/// CHA and HPA address an absolute column.
+#[total]
+pub fn absolute_column(code: u16) -> bool
+    ensures absolute_column { result ≡ (eqb code 71 || eqb code 96) }
+{
+    code == 71 || code == 96
+}
+
+/// Forward and backward tab commands.
+#[total]
+pub fn tab_command(code: u16) -> bool
+    ensures tab_command { result ≡ (eqb code 73 || eqb code 90) }
+{
+    code == 73 || code == 90
+}
+
+/// Commands that can generate a batch of mode reports.
+#[total]
+pub fn mode_burst(code: u16) -> bool
+    ensures mode_burst { result ≡ (eqb code 104 || eqb code 108 || eqb code 114) }
+{
+    code == 104 || code == 108 || code == 114
+}
+
+/// CAN, SUB, and ESC end a pending DCS request.
+#[total]
+pub fn dcs_interruption(code: u16) -> bool
+    ensures dcs_interruption { result ≡ (eqb code 24 || eqb code 26 || eqb code 27) }
+{
+    code == 24 || code == 26 || code == 27
+}
+
+/// DEC modes that switch screen buffers.
+#[total]
+pub fn alternate_mode(code: u16) -> bool
+    ensures alternate_mode { result ≡ (eqb code 47 || eqb code 1047 || eqb code 1049) }
+{
+    code == 47 || code == 1047 || code == 1049
+}
+
+/// DECSC or DECRC selected by mode 1048.
+#[total]
+pub fn cursor_escape(enabled: u16) -> u16
+    ensures cursor_escape { result ≡ cond (eqb enabled 0) 56 55 }
+{
+    if enabled == 0 { 56 } else { 55 }
+}
+
+/// Nonempty hexadecimal names of up to eight bytes.
+#[total]
+pub fn capability_length(length: u64) -> bool
+    ensures capability_length { result ≡ (eqb length 2 || eqb length 4 || eqb length 6 || eqb length 8 || eqb length 10 || eqb length 12 || eqb length 14 || eqb length 16) }
+{
+    length == 2 || length == 4 || length == 6 || length == 8 || length == 10 || length == 12 || length == 14 || length == 16
+}
+
+/// BEL and ESC terminate an OSC payload.
+#[total]
+pub fn osc_terminator(code: u16) -> bool
+    ensures osc_terminator { result ≡ (eqb code 7 || eqb code 27) }
+{
+    code == 7 || code == 27
+}
+
+/// Physical Backspace, Enter, and Tab keys.
+#[total]
+pub fn simple_physical(code: u16) -> bool
+    ensures simple_physical { result ≡ (eqb code 53 || eqb code 58 || eqb code 64) }
+{
+    code == 53 || code == 58 || code == 64
+}
+
+/// Physical lock, print, and pause keys.
+#[total]
+pub fn system_physical(code: u16) -> bool
+    ensures system_physical { result ≡ (eqb code 54 || eqb code 79 || eqb code 148 || eqb code 149 || eqb code 150) }
+{
+    code == 54 || code == 79 || code == 148 || code == 149 || code == 150
+}
+
+/// Physical keypad operator and separator keys.
+#[total]
+pub fn operator_physical(code: u16) -> bool
+    ensures operator_physical { result ≡ (eqb code 90 || eqb code 95 || eqb code 96 || eqb code 97 || eqb code 98 || eqb code 104 || eqb code 107 || eqb code 108) }
+{
+    code == 90 || code == 95 || code == 96 || code == 97 || code == 98 || code == 104 || code == 107 || code == 108
+}
+
+/// Physical keypad navigation keys.
+#[total]
+pub fn navigation_physical(code: u16) -> bool
+    ensures navigation_physical { result ≡ true ↔ 109 ≤ code × code ≤ 119 }
+{
+    code >= 109 && code <= 119
+}
+
+/// Left and right Alt, Control, Meta, and Shift keys.
+#[total]
+pub fn modifier_physical(code: u16) -> bool
+    ensures modifier_physical { result ≡ (eqb code 51 || eqb code 52 || eqb code 56 || eqb code 57 || eqb code 59 || eqb code 60 || eqb code 61 || eqb code 62) }
+{
+    code == 51 || code == 52 || code == 56 || code == 57 || code == 59 || code == 60 || code == 61 || code == 62
+}
+
+/// One-based source or destination frame number.
+#[total]
+pub fn frame_number(number: u64, count: u64) -> bool
+    ensures frame_number { result ≡ true ↔ 0 < number × number ≤ count }
+{
+    number > 0 && number <= count
+}
+
+/// Zero composition extent selects the full image dimension.
+#[total]
+pub fn compose_extent(requested: u32, full: u32) -> u32
+    ensures compose_extent { result ≡ cond (eqb requested 0) full requested }
+{
+    if requested == 0 { full } else { requested }
+}
+
+/// Multiple frames in a playback state other than stopped.
+#[total]
+pub fn animation_running(state: u64, count: u64) -> bool
+    ensures animation_running { result ≡ true ↔ (state < 1 ⊎ 1 < state) × 1 < count }
+{
+    state != 1 && count > 1
+}
+
+/// Nonempty Kitty command without an explicit placement ID.
+#[total]
+pub fn implicit_placement(fields: u64, named: u64) -> bool
+    ensures implicit_placement { result ≡ true ↔ 0 < fields × named ≡ 0 }
+{
+    fields > 0 && named == 0
+}
+
+/// Named ancestor that would create a placement cycle.
+#[total]
+pub fn parent_cycle(image: u32, ancestor: u32, named: u32, other: u32) -> bool
+    ensures parent_cycle { result ≡ true ↔ 0 < named × image ≡ ancestor × named ≡ other }
+{
+    named != 0 && image == ancestor && named == other
+}
+
+/// Only point deletion with selector q requires a matching layer.
+#[total]
+pub fn delete_layer(mode: u32, actual: u32, target: u32) -> bool
+    ensures delete_layer { result ≡ true ↔ mode < 113 ⊎ 113 < mode ⊎ actual ≡ target }
+{
+    mode != 113 || actual == target
+}
+
+/// External media on image transfers and capability queries.
+#[total]
+pub fn external_medium(kind: u32, action: u32, medium: u32) -> bool
+    ensures external_medium { result ≡ true ↔ (0 < kind ⊎ action ≡ 113) × (medium < 100 ⊎ 100 < medium) }
+{
+    (kind != 0 || action == 113) && medium != 100
+}
+
+/// Reconcile existing pins after a completed command without placement growth.
+#[total]
+pub fn recheck_pins(before: u64, after: u64, pending: u64) -> bool
+    ensures recheck_pins { result ≡ true ↔ 0 < before × after ≤ before × pending ≡ 0 }
+{
+    before > 0 && after <= before && pending == 0
+}
+
+#[test]
+fn incremental_row_and_erase_bounds() {
+    assert!(one_more_row(25, 26) && !one_more_row(26, 25));
+    assert!(full_region(0, 25, 26) && !full_region(1, 25, 26));
+    assert!(whole_row(0, 80, 80) && !whole_row(0, 79, 80));
+}
+
+#[test]
+fn horizontal_and_tab_motion_groups() {
+    assert!(horizontal_forward(67) && horizontal_forward(97));
+    assert!(absolute_column(71) && absolute_column(96));
+    assert!(tab_command(73) && tab_command(90) && !tab_command(72));
+}
+
+#[test]
+fn control_string_and_queue_boundaries() {
+    assert!(mode_burst(114) && !mode_burst(110));
+    assert!(dcs_interruption(24) && !dcs_interruption(7));
+    assert!(osc_terminator(7) && osc_terminator(27));
+    assert!(capability_length(16) && !capability_length(15) && !capability_length(18));
+}
+
+#[test]
+fn alternate_screen_mode_routing() {
+    assert!(alternate_mode(47) && alternate_mode(1049) && !alternate_mode(1048));
+    assert_eq!(cursor_escape(1), 55);
+    assert_eq!(cursor_escape(0), 56);
+}
+
+#[test]
+fn kitty_physical_key_groups() {
+    assert!(simple_physical(53) && !simple_physical(54));
+    assert!(system_physical(54) && !system_physical(53));
+    assert!(operator_physical(108) && !operator_physical(109));
+    assert!(navigation_physical(109) && !navigation_physical(120));
+    assert!(modifier_physical(51) && !modifier_physical(54));
+}
+
+#[test]
+fn animation_frame_defaults_and_playback() {
+    assert!(frame_number(2, 2) && !frame_number(0, 2) && !frame_number(3, 2));
+    assert_eq!(compose_extent(0, 64), 64);
+    assert_eq!(compose_extent(8, 64), 8);
+    assert!(animation_running(2, 2) && !animation_running(1, 2));
+}
+
+#[test]
+fn placement_identity_and_z_order() {
+    assert!(implicit_placement(2, 0) && !implicit_placement(0, 0));
+    assert!(parent_cycle(1, 1, 2, 2) && !parent_cycle(1, 1, 0, 0));
+    assert!(delete_layer(112, 1, 2) && !delete_layer(113, 1, 2));
+}
+
+#[test]
+fn media_dispatch_and_pin_cleanup() {
+    assert!(external_medium(0, 113, 102) && !external_medium(1, 116, 100));
+    assert!(recheck_pins(2, 1, 0) && !recheck_pins(2, 1, 1));
+}

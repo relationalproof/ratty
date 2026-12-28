@@ -4386,3 +4386,37 @@ fn editor_erasures_match_bytewise_input_including_wrap_and_margins() {
         }
     }
 }
+
+#[test]
+fn physical_key_routes_match_the_protocol_tables_for_every_code() {
+    for code in 0..=u16::MAX {
+        assert_eq!(wrap::simple_physical(code), wrap::simple_key(code) != 0);
+        assert_eq!(wrap::system_physical(code), wrap::kitty_system(code) != 0);
+        assert_eq!(wrap::operator_physical(code), wrap::kitty_operator(code) != 0);
+        assert_eq!(wrap::navigation_physical(code), wrap::kitty_navigation(code) != 0);
+        assert_eq!(wrap::modifier_physical(code), wrap::kitty_modifier(code) != 0);
+        assert_eq!(wrap::horizontal_forward(code), matches!(code, 67 | 97));
+        assert_eq!(wrap::absolute_column(code), matches!(code, 71 | 96));
+        assert_eq!(wrap::tab_command(code), matches!(code, 73 | 90));
+        assert_eq!(wrap::mode_burst(code), matches!(code, 104 | 108 | 114));
+        assert_eq!(wrap::dcs_interruption(code), matches!(code, 24 | 26 | 27));
+        assert_eq!(wrap::osc_terminator(code), matches!(code, 7 | 27));
+        assert_eq!(wrap::alternate_mode(code), matches!(code, 47 | 1047 | 1049));
+        assert_eq!(wrap::capability_length(code as u64), (1..=16).contains(&code) && code % 2 == 0);
+    }
+}
+
+#[test]
+fn resize_and_frame_contracts_reject_wrapping_indices() {
+    for n in [0, 1, 2, 25, 26, u64::MAX - 1, u64::MAX] {
+        for m in [0, 1, 2, 25, 26, u64::MAX - 1, u64::MAX] {
+            assert_eq!(wrap::one_more_row(n, m), n.checked_add(1) == Some(m));
+            assert_eq!(wrap::frame_number(n, m), (1..=m).contains(&n));
+            assert_eq!(wrap::animation_running(n, m), n != 1 && m > 1);
+        }
+    }
+    assert!(!wrap::full_region(0, u16::MAX, 0));
+    assert!(wrap::full_region(0, u16::MAX - 1, u16::MAX));
+    assert!(wrap::delete_layer(113, u32::MAX, u32::MAX));
+    assert!(!wrap::delete_layer(113, u32::MAX, 0));
+}
