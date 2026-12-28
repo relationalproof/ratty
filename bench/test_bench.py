@@ -79,6 +79,8 @@ class TestCpuTrend(unittest.TestCase):
         # pair uses a different one, so a range cannot skip over them.
         self.assertEqual(reports[0]["model"], reports[3]["model"])
         self.assertNotEqual(reports[0]["model"], reports[1]["model"])
+        self.assertNotEqual(reports[3]["model"], reports[4]["model"])
+        self.assertEqual(len(result["links"]), 4)
         for spans in result["comparable_ranges"].values():
             self.assertEqual([(s["first_report"], s["last_report"]) for s in spans], [(1, 2)])
         self.assertTrue(all(v is None for v in result["cumulative_elapsed_pct"].values()))

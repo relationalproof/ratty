@@ -81,7 +81,7 @@ python3 -B tests/abi_checkpoints.py --seed 20261224 --cases 5000 --round-trip-on
 python3 -B tests/abi_checkpoints.py --seed 20261224 --cases 5000 --keep-going
 ```
 
-The [release handoff test](tests/release_handoff.py) builds v0.35.0 at commit `b87c2a5` alongside the current checkout. It starts with each of the six snapshot fixtures, moves the handoff across every byte of a continuation in both directions, then compares serialized state, text, events, and encoded input. The 362 cases also compare three resizes and additional writes. Image cases check animation state and painted pixels. The test rejects identical binaries.
+The [release handoff test](tests/release_handoff.py) builds v0.36.0 at commit `ff014cf` alongside the current checkout. It starts with each of the six snapshot fixtures, moves the handoff across every byte of a continuation in both directions, then compares serialized state, text, events, and encoded input. The 362 cases also compare three resizes and additional writes. Image cases check animation state and painted pixels. The test rejects identical binaries.
 
 To reproduce on Linux x86-64, place the two checkouts next to the same pinned OSC dependency and build each ABI library with Rust 1.99.1. Run these commands from the current checkout.
 
@@ -117,7 +117,7 @@ The [native comparison](bench/native_gate.py) uses the same starting order, budg
 - Each live pair measures 93 height changes and six Neovim runs per build. The resize driver compares every frame. The PTY driver compares the input, terminal frames, and rendered pixels. The gate measures resize, Neovim feed, and total offscreen latency.
 - Image, resize, and live metrics use 15% for P50 and 25% for P95. All 46 metrics are evaluated separately.
 
-Use the [benchmark prerequisites](bench/README.md#reproduce-the-comparison) including Cairo, Pango, and Neovim. Run from the current checkout with v0.35.0 in the sibling directory.
+Use the [benchmark prerequisites](bench/README.md#reproduce-the-comparison) including Cairo, Pango, and Neovim. Run from the current checkout with v0.36.0 in the sibling directory.
 
 ```sh
 ./bench/build.sh
@@ -139,7 +139,7 @@ The gate uses the native budgets and confirmation rule on each CPU. A metric fai
 
 ### CPU trends across releases
 
-Run `python3 -B bench/cpu_trend.py` after the CPU comparison. The default history includes the unmodified [v0.32.0 gate](bench/results/v0.32.0/cpu-gate.json), [v0.33.0 gate](bench/results/v0.33.0/cpu-gate.json), [v0.34.0 gate](bench/results/v0.34.0/cpu-gate.json), and [v0.35.0 gate](bench/results/v0.35.0/cpu-gate.json) followed by the current gate. The driver pins all four published reports by SHA-256. The first digest identifies the legacy report whose processor model comes from the same job's [regression report](https://github.com/relationalproof/ratty/releases/download/v0.32.0/regression.json). New gates record the processor model directly. To compare more releases, pass the gate JSON files in chronological order.
+Run `python3 -B bench/cpu_trend.py` after the CPU comparison. The default history includes the unmodified [v0.32.0 gate](bench/results/v0.32.0/cpu-gate.json), [v0.33.0 gate](bench/results/v0.33.0/cpu-gate.json), [v0.34.0 gate](bench/results/v0.34.0/cpu-gate.json), [v0.35.0 gate](bench/results/v0.35.0/cpu-gate.json), and [v0.36.0 gate](bench/results/v0.36.0/cpu-gate.json) followed by the current gate. The driver pins all five published reports by SHA-256. The first digest identifies the legacy report whose processor model comes from the same job's [regression report](https://github.com/relationalproof/ratty/releases/download/v0.32.0/regression.json). New gates record the processor model directly. To compare more releases, pass the gate JSON files in chronological order.
 
 The driver checks binary and frame digests, recomputes trial statistics, and validates confirmation decisions before writing `build/cpu-trend.json`. Each metric uses the median of the final attempt on each logical CPU, followed by the median across CPUs. The report keeps the gate's paired percentage separately. For each adjacent pair of reports, the processor model, shared probe digest, and output digest must match. Otherwise both historical percentage changes are null.
 
