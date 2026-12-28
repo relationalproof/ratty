@@ -151,6 +151,13 @@ fn shift_height(
         // Avoid constructing a splice and two drains for that transfer.
         if wrap::one_more_row(start as u64, previous as u64) {
             grid.rows.insert(0, history.pop_back().unwrap());
+        } else if rows - old_rows >= old_rows {
+            // At least half of the new viewport comes from history.
+            // Pop newest first. Reversing the old viewport before the
+            // combined sequence keeps its original display order.
+            grid.rows.resize_with(rows, || history.pop_back().unwrap());
+            grid.rows[..old_rows].reverse();
+            grid.rows.reverse();
         } else {
             grid.rows.splice(..0, history.drain(start..));
         }
@@ -722,6 +729,26 @@ impl Terminal {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn growing_across_the_halfway_point_preserves_each_physical_row() {
+        for old in [1, 2, 3, 8, 17] {
+            for rows in [2 * old - 1, 2 * old, 2 * old + 1, old + 48] {
+                let mut t = Terminal::new(8, old, 128).unwrap();
+                for i in 0..80 {
+                    t.feed(format!("{i:02}界\r\n").as_bytes());
+                }
+                let before: Vec<_> = t.history().iter().chain(t.viewport()).cloned().collect();
+                for height in [rows, old, rows] {
+                    assert!(t.resize(8, height));
+                    let split = before.len() - height as usize;
+                    assert!(t.history().iter().eq(before[..split].iter()));
+                    assert_eq!(t.viewport(), &before[split..]);
+                    assert_eq!(t.cursor().y, height - 1);
+                }
+            }
+        }
+    }
 
     #[test]
     fn direct_transfers_match_full_reconciliation_for_every_saved_row() {
