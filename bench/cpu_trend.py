@@ -106,13 +106,26 @@ def trend(reports):
             metrics[name] = dict(same_output=same_output, anchor_change_pct=change("previous"),
                                  elapsed_change_pct=change("current"))
         links.append(dict(same_model=same_model, shared_probe=shared_probe, metrics=metrics))
-    # A gap invalidates the cumulative figure even when the endpoints match.
+    # Preserve every contiguous comparison even if a runner change prevents
+    # a single percentage from spanning the complete release history.
+    ranges = {}
     cumulative = {}
-    for name, first in reports[0]["metrics"].items():
-        complete = all(link["metrics"][name]["elapsed_change_pct"] is not None for link in links)
-        last = reports[-1]["metrics"][name]
-        cumulative[name] = 100 * (last["current_ns"] / first["current_ns"] - 1) if complete else None
-    return dict(reports=reports, links=links, cumulative_elapsed_pct=cumulative)
+    for name in reports[0]["metrics"]:
+        spans = ranges[name] = []
+        start = 0
+        for end in range(len(reports)):
+            if end < len(links) and links[end]["metrics"][name]["elapsed_change_pct"] is not None:
+                continue
+            if end > start:
+                first = reports[start]["metrics"][name]["current_ns"]
+                last = reports[end]["metrics"][name]["current_ns"]
+                spans.append(dict(first_report=start, last_report=end,
+                                  elapsed_change_pct=100 * (last / first - 1)))
+            start = end + 1
+        complete = spans and spans[0]["first_report"] == 0 and spans[0]["last_report"] == len(links)
+        cumulative[name] = spans[0]["elapsed_change_pct"] if complete else None
+    return dict(reports=reports, links=links, cumulative_elapsed_pct=cumulative,
+                comparable_ranges=ranges)
 
 
 def main():

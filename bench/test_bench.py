@@ -92,6 +92,27 @@ class TestCpuTrend(unittest.TestCase):
         reports[1]["model"] = None
         self.assertTrue(all(v is None for v in trend(reports)["cumulative_elapsed_pct"].values()))
 
+    def test_comparable_ranges_stop_at_gaps_and_resume_independently(self):
+        from cpu_trend import trend
+        reports = [self.baseline() for _ in range(6)]
+        key = "scrollback/height_p95"
+        for i, r in enumerate(reports):
+            r["binaries"] = dict(previous=str(i) * 64, current=str(i + 1) * 64)
+            r["metrics"][key]["current_ns"] = 100 * (i + 1)
+        reports[2]["binaries"]["previous"] = "a" * 64
+        reports[3]["metrics"][key]["signature"] = "b" * 64
+        result = trend(reports)
+        spans = result["comparable_ranges"][key]
+        self.assertEqual([(s["first_report"], s["last_report"]) for s in spans], [(0, 1), (4, 5)])
+        self.assertAlmostEqual(spans[0]["elapsed_change_pct"], 100)
+        self.assertAlmostEqual(spans[1]["elapsed_change_pct"], 20)
+        self.assertIsNone(result["cumulative_elapsed_pct"][key])
+        other = result["comparable_ranges"]["populated/height_p50"]
+        self.assertEqual([(s["first_report"], s["last_report"]) for s in other], [(0, 1), (2, 5)])
+        reports[1]["model"] = None
+        reports[4]["model"] = None
+        self.assertEqual(trend(reports)["comparable_ranges"][key], [])
+
     def test_published_gate_tampering(self):
         from unittest.mock import patch
         from cpu_trend import PUBLISHED, read_report
