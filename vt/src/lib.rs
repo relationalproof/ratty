@@ -202,7 +202,7 @@ struct Screen {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Terminal {
     pen: annotations::Pen,
-    primary: Option<Screen>,
+    primary: Option<Box<Screen>>,
     inactive_alt: Option<Box<Screen>>,
     metrics: Option<(u32, u32, u16)>,
     origin: bool,
@@ -396,25 +396,24 @@ impl Terminal {
 
     // The current cursor and pen cross the screen boundary. Saved
     // cursors, keyboard stacks, grids, and history belong to each screen.
-    fn switch_screen(&mut self, next: Screen) -> Screen {
+    fn switch_screen(&mut self, mut next: Box<Screen>) -> Box<Screen> {
         // A switch can hide a scrolled grid before feed aligns its rows.
         // Both retained screens must be stored in logical order.
         self.grid.align();
-        let old = Screen {
-            pen: std::mem::replace(&mut self.pen, next.pen),
-            keys: std::mem::replace(&mut self.keys, next.keys),
-            grid: std::mem::replace(&mut self.grid, next.grid),
-            history: std::mem::replace(&mut self.history, next.history),
-            cursor: self.cursor,
-            saved: std::mem::replace(&mut self.saved, next.saved),
-            saved_valid: std::mem::replace(&mut self.saved_valid, next.saved_valid),
-            saved_style: std::mem::replace(&mut self.saved_style, next.saved_style),
-            saved_origin: std::mem::replace(&mut self.saved_origin, next.saved_origin),
-            autowrap: self.autowrap,
-        };
-        // The cursor carries a delayed wrap through an ordinary switch.
+        // Retain one allocation for whichever screen is hidden. The live
+        // cursor and autowrap mode carry over to the newly visible screen.
+        std::mem::swap(&mut self.pen, &mut next.pen);
+        std::mem::swap(&mut self.keys, &mut next.keys);
+        std::mem::swap(&mut self.grid, &mut next.grid);
+        std::mem::swap(&mut self.history, &mut next.history);
+        std::mem::swap(&mut self.saved, &mut next.saved);
+        std::mem::swap(&mut self.saved_valid, &mut next.saved_valid);
+        std::mem::swap(&mut self.saved_style, &mut next.saved_style);
+        std::mem::swap(&mut self.saved_origin, &mut next.saved_origin);
+        next.cursor = self.cursor;
+        next.autowrap = self.autowrap;
         self.dirty.reset(self.rows);
-        old
+        next
     }
 
     fn alternate(&mut self, mode: u16, on: bool) {
@@ -438,8 +437,7 @@ impl Terminal {
             let mut alt = self
                 .inactive_alt
                 .take()
-                .map(|alt| *alt)
-                .unwrap_or_else(|| Screen {
+                .unwrap_or_else(|| Box::new(Screen {
                     pen: annotations::Pen::default(),
                     keys: vec![0],
                     grid: Grid::new(self.cols, self.rows),
@@ -455,7 +453,7 @@ impl Terminal {
                     saved_style: Style::plain(),
                     saved_origin: false,
                     autowrap: true,
-                });
+                }));
             if mode == 1049 {
                 for row in &mut alt.grid.rows {
                     row.cells.reset(Color::Default);
@@ -467,7 +465,7 @@ impl Terminal {
             if let Some(old) = self.primary.take() {
                 // DECAWM remains live across screen changes. The hidden screen
                 // retains its entry value only for reflow while inactive.
-                self.inactive_alt = Some(Box::new(self.switch_screen(old)));
+                self.inactive_alt = Some(self.switch_screen(old));
             }
             if mode == 1049 {
                 self.escape(b'8');

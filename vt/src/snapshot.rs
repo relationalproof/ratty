@@ -651,7 +651,7 @@ impl Terminal {
         w.flag(self.is_alternate());
         w.screen(self.screen_ref())?;
         w.flag(self.primary.is_some() || self.inactive_alt.is_some());
-        if let Some(screen) = self.primary.as_ref().or(self.inactive_alt.as_deref()) {
+        if let Some(screen) = self.primary.as_ref().or(self.inactive_alt.as_ref()) {
             w.screen(screen.screen_ref())?;
         }
         if let Some(e) = &self.rasters {
@@ -703,7 +703,7 @@ impl Terminal {
         };
         normalize(&mut t.cursor);
         normalize(&mut t.saved);
-        for screen in t.primary.iter_mut().chain(t.inactive_alt.as_deref_mut()) {
+        for screen in t.primary.iter_mut().chain(t.inactive_alt.as_mut()) {
             normalize(&mut screen.cursor);
             normalize(&mut screen.saved);
         }
@@ -899,7 +899,7 @@ impl Reader<'_> {
         let mut inactive_alt = None;
         if self.flag()? {
             if alt {
-                primary = Some(self.screen(cols, rows, budget.limit())?);
+                primary = Some(Box::new(self.screen(cols, rows, budget.limit())?));
             } else {
                 inactive_alt = Some(Box::new(self.screen(cols, rows, 0)?));
             }

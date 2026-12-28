@@ -690,7 +690,7 @@ impl Terminal {
             for s in self
                 .primary
                 .iter_mut()
-                .chain(self.inactive_alt.as_deref_mut())
+                .chain(self.inactive_alt.as_mut())
             {
                 Bank::default().reconcile(s.history.iter_mut().chain(&mut s.grid.rows));
             }

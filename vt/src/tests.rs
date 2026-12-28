@@ -4455,3 +4455,23 @@ fn resize_and_frame_contracts_reject_wrapping_indices() {
     assert!(wrap::delete_layer(113, u32::MAX, u32::MAX));
     assert!(!wrap::delete_layer(113, u32::MAX, 0));
 }
+
+#[test]
+fn hidden_screen_survives_repeated_switches_and_resize_checkpoints() {
+    let mut t = Terminal::new(8, 5, 32).unwrap();
+    t.feed(b"one\r\ntwo\r\nthree\r\nfour\r\nfive\r\n\x1b[>3u\x1b[?47h\x1b[HALT\x1b[>8u");
+    for height in [4, 5, 6, 5, 4, 5] {
+        assert!(t.resize(8, height));
+        for alternate in [false, true] {
+            let mut resumed = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+            for term in [&mut t, &mut resumed] {
+                term.feed(if alternate { b"\x1b[?47h" } else { b"\x1b[?47l" });
+                assert_eq!(term.is_alternate(), alternate);
+                assert_eq!(term.keyboard_flags(), if alternate { 8 } else { 3 });
+                assert_eq!(term.plain_text().starts_with("ALT"), alternate);
+                assert_eq!(term.take_dirty_rows(), (0..height).collect::<Vec<_>>());
+            }
+            assert_eq!(resumed.snapshot(), t.snapshot());
+        }
+    }
+}
