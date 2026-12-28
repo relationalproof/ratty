@@ -4354,3 +4354,35 @@ fn standalone_sgr_snapshots_keep_exact_parameters_at_every_split() {
         }
     }
 }
+
+#[test]
+fn editor_erasures_match_bytewise_input_including_wrap_and_margins() {
+    for initial in [
+        b"ab".as_slice(),
+        b"abcdefgh",
+        b"1\r\n2\r\n3\r\n4",
+        b"\x1b[?45h12345678\x1b[2;1H",
+        b"\x1b[?1045h123456",
+        b"\x1b[?69h\x1b[2;5s\x1b[2;4H",
+        b"\x1b[44m12\x1b[4h",
+        b"\x1b]8;;https://example.org\x07ab",
+        "12345界".as_bytes(),
+    ] {
+        for input in [b"\x08 \x08".as_slice(), b"\r\n\x1b[K", b"\x08 \x08\x1b[2b\r\n\x1b[KZ"] {
+            let mut reference = Terminal::new(6, 3, 4).unwrap();
+            reference.feed(initial);
+            reference.take_dirty_rows();
+            let start = reference.snapshot().unwrap();
+            for &b in input {
+                reference.feed(&[b]);
+            }
+            let expected = reference.snapshot().unwrap();
+            for cut in 0..=input.len() {
+                let mut t = Terminal::restore(&start).unwrap();
+                assert_eq!(t.feed(&input[..cut]), cut);
+                assert_eq!(t.feed(&input[cut..]), input.len() - cut);
+                assert_eq!(t.snapshot().unwrap(), expected, "{initial:?} split at {cut}");
+            }
+        }
+    }
+}

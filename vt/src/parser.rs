@@ -378,12 +378,34 @@ impl Terminal {
                         continue;
                     }
                 }
+                // A destructive backspace replaces the preceding cell with
+                // a space. At the left edge or with a pending wrap, BS can
+                // move to another row. Leave those cases to the parser.
+                if b == 8 && self.cursor.x > 0 && !self.cursor.pending
+                    && bytes[i..].starts_with(b"\x08 \x08") && self.can_print_ascii(b' ')
+                {
+                    self.cursor.x -= 1;
+                    let x = self.cursor.x;
+                    self.write_ascii(x as usize, self.cursor.y as usize, b" ");
+                    self.cursor.x = x;
+                    i += 3;
+                    continue;
+                }
                 if b == b'\r' {
                     self.cursor.x = self.home_column();
                     i += 1;
                     if bytes.get(i) == Some(&b'\n') {
                         self.line_feed();
                         i += 1;
+                        // Editors often clear the new line. EL at column zero
+                        // covers the entire row unless image pins need repair.
+                        if self.cursor.x == 0 && bytes[i..].starts_with(b"\x1b[K")
+                            && self.rasters.is_none()
+                        {
+                            self.parser.payload.clear();
+                            self.erase_whole_line();
+                            i += 3;
+                        }
                     } else if bytes[i..].starts_with(b"\x1b[2K") && self.rasters.is_none() {
                         // Progress displays often clear the row immediately after CR.
                         // Keep the completed EL payload for snapshot equality.
