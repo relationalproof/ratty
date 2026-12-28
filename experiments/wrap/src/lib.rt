@@ -3676,3 +3676,108 @@ fn media_dispatch_and_pin_cleanup() {
     assert!(external_medium(0, 113, 102) && !external_medium(1, 116, 100));
     assert!(recheck_pins(2, 1, 0) && !recheck_pins(2, 1, 1));
 }
+
+/// At least half of the expanded viewport comes from history.
+#[total]
+pub fn bulk_growth(old: u64, rows: u64) -> bool
+    ensures bulk_growth { result ≡ true ↔ old + old ≤ rows }
+{
+    old <= rows && old <= rows - old
+}
+
+/// Bound SU by the height of a top-aligned region, including row zero.
+#[total]
+pub fn scroll_count(count: u16, bottom: u16) -> u16
+    ensures scroll_count { result ≡ min count (bottom + 1) }
+    ensures bounded { result ≤ count × result ≤ bottom + 1 }
+{
+    if count <= bottom { count } else { bottom + 1 }
+}
+
+/// Both cursor anchors must fit before resizing hard lines in place.
+#[total]
+pub fn anchors_fit(active: u16, saved: u16, cols: u16) -> bool
+    ensures anchors_fit { result ≡ true ↔ active < cols × saved < cols }
+{
+    active < cols && saved < cols
+}
+
+/// Trimmed rows share unused history capacity with the spare pool.
+#[total]
+pub fn reusable_rows(old: u64, retained: u64, free: u64) -> u64
+    ensures reusable_rows { result ≡ min (old - retained) free }
+    ensures capacity { result ≤ free × result ≤ old }
+{
+    let trimmed = if retained < old { old - retained } else { 0 };
+    if trimmed < free { trimmed } else { free }
+}
+
+/// A restored keyboard stack must include its base entry.
+#[total]
+pub fn stack_depth(depth: u64) -> bool
+    ensures stack_depth { result ≡ true ↔ 0 < depth × depth ≤ 8 }
+{
+    depth > 0 && depth <= 8
+}
+
+/// Kitty numeric key reports use a u or tilde terminator.
+#[total]
+pub fn numeric_suffix(code: u32) -> bool
+    ensures numeric_suffix { result ≡ (eqb code 117 || eqb code 126) }
+{
+    code == 117 || code == 126
+}
+
+/// A drawable source rectangle needs a positive extent on both axes.
+#[total]
+pub fn source_area(width: u32, height: u32) -> bool
+    ensures source_area { result ≡ true ↔ 0 < width × 0 < height }
+{
+    width > 0 && height > 0
+}
+
+/// A row before the visible origin loses its saved column on restore.
+#[total]
+pub fn clipped_anchor(absolute: u64, first: u64) -> bool
+    ensures clipped_anchor { result ≡ true ↔ absolute < first }
+{
+    absolute < first
+}
+
+#[test]
+fn bulk_growth_and_pool_capacity() {
+    assert!(!bulk_growth(8, 15));
+    assert!(bulk_growth(8, 16));
+    assert!(bulk_growth(8, 17));
+    assert!(!bulk_growth(18446744073709551615, 18446744073709551615));
+    assert_eq!(reusable_rows(12, 16, 8), 0);
+    assert_eq!(reusable_rows(12, 4, 3), 3);
+    assert_eq!(reusable_rows(12, 4, 9), 8);
+}
+
+#[test]
+fn fixed_footer_and_retained_cursor_bounds() {
+    assert_eq!(scroll_count(0, 0), 0);
+    assert_eq!(scroll_count(65535, 0), 1);
+    assert_eq!(scroll_count(65535, 65535), 65535);
+    assert_eq!(scroll_count(8, 4), 5);
+    assert!(anchors_fit(1, 7, 8));
+    assert!(!anchors_fit(8, 2, 8));
+    assert!(!anchors_fit(3, 8, 8));
+    assert!(clipped_anchor(0, 1));
+    assert!(!clipped_anchor(1, 1));
+}
+
+#[test]
+fn keyboard_and_image_boundaries() {
+    assert!(!stack_depth(0));
+    assert!(stack_depth(1));
+    assert!(stack_depth(8));
+    assert!(!stack_depth(9));
+    assert!(numeric_suffix(117));
+    assert!(numeric_suffix(126));
+    assert!(!numeric_suffix(65));
+    assert!(!source_area(0, 1));
+    assert!(!source_area(1, 0));
+    assert!(source_area(1, 1));
+}
