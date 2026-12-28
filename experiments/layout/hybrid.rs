@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 200 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 225 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -395,6 +395,56 @@ unsafe extern "C" {
     pub safe fn bitmap_action(code: u16) -> bool;
     #[link_name = "ratty_layout_image_range"]
     pub safe fn image_range(id: u32, first: u32, last: u32) -> bool;
+    #[link_name = "ratty_layout_height_growth"]
+    pub safe fn height_growth(old: u64, rows: u64, previous: u64) -> bool;
+    #[link_name = "ratty_layout_height_shrink"]
+    pub safe fn height_shrink(old: u64, rows: u64, free: u64) -> bool;
+    #[link_name = "ratty_layout_bottom_anchor"]
+    pub safe fn bottom_anchor(row: u32, height: u32) -> bool;
+    #[link_name = "ratty_layout_margin_end"]
+    pub safe fn margin_end(value: u16, size: u16) -> u16;
+    #[link_name = "ratty_layout_mode_state"]
+    pub safe fn mode_state(enabled: u16) -> u16;
+    #[link_name = "ratty_layout_vertical_up"]
+    pub safe fn vertical_up(code: u16) -> bool;
+    #[link_name = "ratty_layout_vertical_down"]
+    pub safe fn vertical_down(code: u16) -> bool;
+    #[link_name = "ratty_layout_absolute_row"]
+    pub safe fn absolute_row(code: u16) -> bool;
+    #[link_name = "ratty_layout_edit_cells"]
+    pub safe fn edit_cells(code: u16) -> bool;
+    #[link_name = "ratty_layout_edit_lines"]
+    pub safe fn edit_lines(code: u16) -> bool;
+    #[link_name = "ratty_layout_erase_request"]
+    pub safe fn erase_request(op: u16, mode: u16) -> bool;
+    #[link_name = "ratty_layout_paste_space"]
+    pub safe fn paste_space(code: u16) -> bool;
+    #[link_name = "ratty_layout_mouse_index"]
+    pub safe fn mouse_index(value: u32) -> u32;
+    #[link_name = "ratty_layout_legacy_function"]
+    pub safe fn legacy_function(key: u16, mods: u16) -> bool;
+    #[link_name = "ratty_layout_shift_scalar"]
+    pub safe fn shift_scalar(scalar: u32) -> bool;
+    #[link_name = "ratty_layout_kitty_numeric"]
+    pub safe fn kitty_numeric(code: u16) -> bool;
+    #[link_name = "ratty_layout_kitty_function"]
+    pub safe fn kitty_function(code: u16) -> bool;
+    #[link_name = "ratty_layout_physical_alnum"]
+    pub safe fn physical_alnum(code: u16) -> bool;
+    #[link_name = "ratty_layout_base64_padding"]
+    pub safe fn base64_padding(padding: u64, residue: u64) -> bool;
+    #[link_name = "ratty_layout_alias_length"]
+    pub safe fn alias_length(length: u64) -> bool;
+    #[link_name = "ratty_layout_delete_named"]
+    pub safe fn delete_named(code: u16) -> bool;
+    #[link_name = "ratty_layout_delete_position"]
+    pub safe fn delete_position(code: u16) -> bool;
+    #[link_name = "ratty_layout_placement_matches"]
+    pub safe fn placement_matches(wanted: u32, actual: u32) -> bool;
+    #[link_name = "ratty_layout_delete_last_frame"]
+    pub safe fn delete_last_frame(frames: u64, selector: u64) -> bool;
+    #[link_name = "ratty_layout_replace_by_id"]
+    pub safe fn replace_by_id(kind: u32, number: u32) -> bool;
     #[link_name = "ratty_layout_trim_floor"]
     pub safe fn trim_floor(rows: u16, cursor: u16) -> u32;
     #[link_name = "ratty_layout_next_placement"]

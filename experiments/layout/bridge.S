@@ -685,6 +685,81 @@ BODY("bitmap_action.bin")
 ENTRY image_range
 BODY("image_range.bin")
 
+ENTRY height_growth
+BODY("height_growth.bin")
+
+ENTRY height_shrink
+BODY("height_shrink.bin")
+
+ENTRY bottom_anchor
+BODY("bottom_anchor.bin")
+
+ENTRY margin_end
+BODY("margin_end.bin")
+
+ENTRY mode_state
+BODY("mode_state.bin")
+
+ENTRY vertical_up
+BODY("vertical_up.bin")
+
+ENTRY vertical_down
+BODY("vertical_down.bin")
+
+ENTRY absolute_row
+BODY("absolute_row.bin")
+
+ENTRY edit_cells
+BODY("edit_cells.bin")
+
+ENTRY edit_lines
+BODY("edit_lines.bin")
+
+ENTRY erase_request
+BODY("erase_request.bin")
+
+ENTRY paste_space
+BODY("paste_space.bin")
+
+ENTRY mouse_index
+BODY("mouse_index.bin")
+
+ENTRY legacy_function
+BODY("legacy_function.bin")
+
+ENTRY shift_scalar
+BODY("shift_scalar.bin")
+
+ENTRY kitty_numeric
+BODY("kitty_numeric.bin")
+
+ENTRY kitty_function
+BODY("kitty_function.bin")
+
+ENTRY physical_alnum
+BODY("physical_alnum.bin")
+
+ENTRY base64_padding
+BODY("base64_padding.bin")
+
+ENTRY alias_length
+BODY("alias_length.bin")
+
+ENTRY delete_named
+BODY("delete_named.bin")
+
+ENTRY delete_position
+BODY("delete_position.bin")
+
+ENTRY placement_matches
+BODY("placement_matches.bin")
+
+ENTRY delete_last_frame
+BODY("delete_last_frame.bin")
+
+ENTRY replace_by_id
+BODY("replace_by_id.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 

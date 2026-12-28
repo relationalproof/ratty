@@ -116,7 +116,16 @@ if [[ -n ${hybrid_object:-} ]]; then
         sixel_row sixel_opaque named_image \
         kitty_reply reply_frame raw_dimensions \
         inflated_length raw_frame bitmap_action \
-        image_range; do
+        image_range \
+        height_growth height_shrink bottom_anchor \
+        margin_end mode_state vertical_up \
+        vertical_down absolute_row edit_cells \
+        edit_lines erase_request paste_space \
+        mouse_index legacy_function shift_scalar \
+        kitty_numeric kitty_function physical_alnum \
+        base64_padding alias_length delete_named \
+        delete_position placement_matches delete_last_frame \
+        replace_by_id; do
         grep -q "ratty_layout_${name}$" "$out/undefined"
     done
     flags+=(-C "link-arg=$hybrid_object")

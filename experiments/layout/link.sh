@@ -65,7 +65,16 @@ for name in clamp_cursor reflow_span resize_row image_budget clipped_span histor
     sixel_row sixel_opaque named_image \
     kitty_reply reply_frame raw_dimensions \
     inflated_length raw_frame bitmap_action \
-    image_range; do
+    image_range \
+    height_growth height_shrink bottom_anchor \
+    margin_end mode_state vertical_up \
+    vertical_down absolute_row edit_cells \
+    edit_lines erase_request paste_space \
+    mouse_index legacy_function shift_scalar \
+    kitty_numeric kitty_function physical_alnum \
+    base64_padding alias_length delete_named \
+    delete_position placement_matches delete_last_frame \
+    replace_by_id; do
     exports+=("/export:ratty_layout_$name")
     cp "$name.x86" "$name.bin"
 done

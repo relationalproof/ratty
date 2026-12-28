@@ -85,7 +85,7 @@ The AArch64 backend in this revision supports dynamic trait tables. Darwin uses 
 
 ## Hybrid ABI 1 libraries
 
-The experimental hybrid packages expose the same 23 [ABI 1 symbols](abi/v1.symbols) as the portable libraries. The [Rust declarations](experiments/layout/hybrid.rs) route 200 VT operations to the Rattle object in the same library. These operations handle history limits, transfers and cache capacity, resize and reflow, cursor movement and retention, margin checks, CSI parameter counts, OSC 133 markers, status reports, mode defaults, keyboard mappings, mouse reporting, selection bounds, PNG and Sixel decoding checks, Kitty transfers, image placement, animation, pointer coordinates, wide cells and erase boundaries, circular scrolling, image budgets, placement IDs and parent choice, cell offsets and cropping, animation frames, clock restarts, loop budgets, elapsed time and delays, damage masks, damage limits, SGR colors, command validation, snapshot framing and validation, Unicode scalar validation, Hangul indexing, REP sources, and event capacity. Only cursor clamping has no direct VT caller. Rustc compiles the remaining VT and host code. Applications need only the selected ABI library at runtime.
+The experimental hybrid packages expose the same 23 [ABI 1 symbols](abi/v1.symbols) as the portable libraries. The [Rust declarations](experiments/layout/hybrid.rs) route 225 VT operations to the Rattle object in the same library. These operations handle history limits, transfers and cache capacity, resize and reflow, cursor movement and retention, margin checks, CSI parameter counts, OSC 133 markers, status reports, mode defaults, keyboard mappings, mouse reporting, selection bounds, PNG and Sixel decoding checks, Kitty transfers, image placement, animation, pointer coordinates, wide cells and erase boundaries, circular scrolling, image budgets, placement IDs and parent choice, cell offsets and cropping, animation frames, clock restarts, loop budgets, elapsed time and delays, damage masks, damage limits, SGR colors, command validation, snapshot framing and validation, Unicode scalar validation, Hangul indexing, REP sources, and event capacity. Only cursor clamping has no direct VT caller. Rustc compiles the remaining VT and host code. Applications need only the selected ABI library at runtime.
 
 After the [Linux cross build](#reproduce-on-linux), use Rust 1.99.1, C and C++ compilers, and zlib development headers. Install MinGW-w64 and LLVM for the Windows steps.
 
@@ -107,11 +107,11 @@ rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
 ./abi/package.sh
 ```
 
-Each build verifies the 200 external references in the VT archive before linking and checks the public symbols of the resulting library. The [workflow](.github/workflows/cross.yml) runs the VT unit suite, C consumers, and Python input comparison on the destination hosts. Windows runs the executables in `build/windows-hybrid` beside the extracted DLL. Linux and macOS use `build/abi-hybrid`. The final linked images have no AnTT verdict. Keep the standalone layout library for testing its separate experimental C interface.
+Each build verifies the 225 external references in the VT archive before linking and checks the public symbols of the resulting library. The [workflow](.github/workflows/cross.yml) runs the VT unit suite, C consumers, and Python input comparison on the destination hosts. Windows runs the executables in `build/windows-hybrid` beside the extracted DLL. Linux and macOS use `build/abi-hybrid`. The final linked images have no AnTT verdict. Keep the standalone layout library for testing its separate experimental C interface.
 
 ## Experimental layout libraries
 
-The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll` and `ratty_layout.lib` for Windows x86-64, and `libratty_layout.dylib` for Apple Silicon. Use the [C header](experiments/layout/ratty_layout.h) with the matching library. The release archive `ratty-layout-experimental.tar.gz` contains all three targets. The 201 functions have no terminal handles, allocator, or dependencies on the ABI 1 library.
+The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll` and `ratty_layout.lib` for Windows x86-64, and `libratty_layout.dylib` for Apple Silicon. Use the [C header](experiments/layout/ratty_layout.h) with the matching library. The release archive `ratty-layout-experimental.tar.gz` contains all three targets. The 226 functions have no terminal handles, allocator, or dependencies on the ABI 1 library.
 
 | Export | Result |
 | --- | --- |
@@ -297,6 +297,31 @@ The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll
 | `ratty_layout_raw_frame` | Clip raw animation frames to the declared pixel length |
 | `ratty_layout_bitmap_action` | Kitty actions that decode a complete bitmap |
 | `ratty_layout_image_range` | Inclusive Kitty image deletion range |
+| `ratty_layout_height_growth` | Full viewport growth supplied by history |
+| `ratty_layout_height_shrink` | Full viewport shrink without history eviction |
+| `ratty_layout_bottom_anchor` | Cursor on the final physical row |
+| `ratty_layout_margin_end` | Default lower or right margin when omitted or zero |
+| `ratty_layout_mode_state` | DECRQM status of a mutable mode |
+| `ratty_layout_vertical_up` | CUU and CPL move toward the upper margin |
+| `ratty_layout_vertical_down` | CUD, CNL, and VPR move down |
+| `ratty_layout_absolute_row` | Absolute row addressing with optional column |
+| `ratty_layout_edit_cells` | Insert, delete, and erase characters |
+| `ratty_layout_edit_lines` | Insert and delete lines inside margins |
+| `ratty_layout_erase_request` | ED and EL requests with ordinary erase parameters |
+| `ratty_layout_paste_space` | Paste controls replaced with a space |
+| `ratty_layout_mouse_index` | Clamp a pixel quotient to the cell index domain |
+| `ratty_layout_legacy_function` | Legacy SS3 function keys except modified F3 |
+| `ratty_layout_shift_scalar` | Shift-only character eligible for modifyOtherKeys |
+| `ratty_layout_kitty_numeric` | Kitty numeric keypad and extended function key ranges |
+| `ratty_layout_kitty_function` | Kitty function keys with a nonnumeric suffix |
+| `ratty_layout_physical_alnum` | Physical digit and letter key ranges |
+| `ratty_layout_base64_padding` | Base64 padding permitted by the encoded length modulo four |
+| `ratty_layout_alias_length` | Maximum byte length of a clipboard MIME alias |
+| `ratty_layout_delete_named` | Kitty deletion by image ID or number |
+| `ratty_layout_delete_position` | Kitty deletion by row, column, point, or point and z index |
+| `ratty_layout_placement_matches` | Zero placement ID selects every placement of the image |
+| `ratty_layout_delete_last_frame` | Deleting the last frame also removes the image with selector F |
+| `ratty_layout_replace_by_id` | Start an image replacement by ID without an image number |
 | `ratty_layout_trim_floor` | Minimum rows to keep before scrolling, including the cursor row |
 | `ratty_layout_report_cell` | One-based pointer coordinate capped at the axis length |
 | `ratty_layout_wide_tail` | Adjacent tail column or zero if the pair does not fit |
@@ -327,7 +352,7 @@ python3 -B experiments/layout/test.py
 
 The [Rattle export driver](experiments/layout/export.rt) reads the same `wrap.rto` and `wrap.rtm` used by replay. On x86-64 it resolves the stack guard to a local trap and rejects other relocations. The [AArch64 extension](experiments/layout/leaf.patch) runs only in the temporary compiler tree after replay and probe compilation. It returns one function after local branch resolution and rejects additional functions or external relocations. The [assembly bridge](experiments/layout/bridge.S) adapts the integer calling conventions and checks the nonempty grid preconditions. Clang assembles the bridge and Rust's bundled LLD links each library. The [linker stub](experiments/layout/libSystem.tbd) names the system library provided by macOS.
 
-Run the [loader checks](experiments/layout/test.py) from the checkout with the target library in `build/cross`. Use `python` on Windows. Each host compares 1,646,593 calls against independent calculations, including a null pointer, neighboring guard words, empty dimensions, and unsigned limits. The Windows and macOS jobs also compile and run the C consumer. This experiment is restricted to the 201 pinned leaf functions. A compiler change requires a new review of registers, stack usage, and relocations. The Linux AnTT verdict covers source contracts only. These libraries have no stable ABI or unwind support.
+Run the [loader checks](experiments/layout/test.py) from the checkout with the target library in `build/cross`. Use `python` on Windows. Each host compares 1,851,393 calls against independent calculations, including a null pointer, neighboring guard words, empty dimensions, and unsigned limits. The Windows and macOS jobs also compile and run the C consumer. This experiment is restricted to the 226 pinned leaf functions. A compiler change requires a new review of registers, stack usage, and relocations. The Linux AnTT verdict covers source contracts only. These libraries have no stable ABI or unwind support.
 
 ## Native input comparison
 

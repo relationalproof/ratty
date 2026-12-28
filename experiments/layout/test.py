@@ -315,6 +315,53 @@ class Layout(unittest.TestCase):
                    ctypes.c_bool)
         self.check("image_range", 32, 3, lambda i, a, b: a <= i <= b,
                    ctypes.c_bool)
+        self.check("height_growth", 64, 3, lambda a,b,h: a < b <= a+h,
+                   ctypes.c_bool)
+        self.check("height_shrink", 64, 3, lambda a,b,f: b < a <= b+f,
+                   ctypes.c_bool)
+        self.check("bottom_anchor", 32, 2, lambda r,h: r+1 == h,
+                   ctypes.c_bool)
+        self.check("margin_end", 16, 2, lambda v,s: v or s)
+        self.check("mode_state", 16, 1, lambda on: 1 if on else 2)
+        self.check("vertical_up", 16, 1, lambda c: chr(c) in 'AF',
+                   ctypes.c_bool)
+        self.check("vertical_down", 16, 1, lambda c: chr(c) in 'BEe',
+                   ctypes.c_bool)
+        self.check("absolute_row", 16, 1, lambda c: chr(c) in 'dHf',
+                   ctypes.c_bool)
+        self.check("edit_cells", 16, 1, lambda c: chr(c) in '@PX',
+                   ctypes.c_bool)
+        self.check("edit_lines", 16, 1, lambda c: chr(c) in 'LM',
+                   ctypes.c_bool)
+        self.check("erase_request", 16, 2, lambda c,m: c in (74,75) and m <= 2,
+                   ctypes.c_bool)
+        self.check("paste_space", 16, 1, lambda c: c in (0, 3, 4, 5, 8, 15, 17, 18, 19, 21, 22, 23, 26, 27, 28, 127),
+                   ctypes.c_bool)
+        self.check("mouse_index", 32, 1, lambda i: min(i,65535))
+        self.check("legacy_function", 16, 2, lambda k,m: 121 <= k <= 124 and (k != 123 or not m),
+                   ctypes.c_bool)
+        self.check("shift_scalar", 32, 1, lambda c: c == 32 or 64 <= c <= 127,
+                   ctypes.c_bool)
+        self.check("kitty_numeric", 16, 1, lambda c: 80 <= c <= 89 or 133 <= c <= 145,
+                   ctypes.c_bool)
+        self.check("kitty_function", 16, 1, lambda c: c in (121, 122, 124),
+                   ctypes.c_bool)
+        self.check("physical_alnum", 16, 1, lambda c: 6 <= c <= 15 or 20 <= c <= 45,
+                   ctypes.c_bool)
+        self.check("base64_padding", 64, 2, lambda p,r: not p or p <= 2 and not r,
+                   ctypes.c_bool)
+        self.check("alias_length", 64, 1, lambda n: n <= 256,
+                   ctypes.c_bool)
+        self.check("delete_named", 16, 1, lambda c: chr(c) in 'in',
+                   ctypes.c_bool)
+        self.check("delete_position", 16, 1, lambda c: chr(c) in 'xypq',
+                   ctypes.c_bool)
+        self.check("placement_matches", 32, 2, lambda w,a: not w or w == a,
+                   ctypes.c_bool)
+        self.check("delete_last_frame", 64, 2, lambda f,s: f == 1 and s == 70,
+                   ctypes.c_bool)
+        self.check("replace_by_id", 32, 2, lambda k,n: k == 1 and not n,
+                   ctypes.c_bool)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)
         self.check("resize_row", 64, 3, lambda y, first, rows: max(0, min(y - first, rows - 1)))
 
