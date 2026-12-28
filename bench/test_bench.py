@@ -75,6 +75,8 @@ class TestCpuTrend(unittest.TestCase):
         self.assertEqual([r["source_sha256"] for r in reports], list(PUBLISHED.values()))
         result = trend(reports)
         self.assertTrue(all(link["shared_probe"] for link in result["links"]))
+        self.assertTrue(all(spans[0]["first_report"] == 1 and spans[0]["last_report"] >= 2
+                            for spans in result["comparable_ranges"].values()))
         self.assertTrue(all(v is None for v in result["cumulative_elapsed_pct"].values()))
 
     def test_cumulative_change_requires_unbroken_history(self):

@@ -18,6 +18,8 @@ PUBLISHED = {
     BASELINE: LEGACY_SHA,
     BASELINE.parents[1] / "v0.33.0/cpu-gate.json":
         "f69f9eaefc26a095998cf8e6f1667cebdee580cc6da196bc8c61c5da06ab2e1a",
+    BASELINE.parents[1] / "v0.34.0/cpu-gate.json":
+        "1b81dc0758541760e62d84b8782575bbda648076a133d5d1f7f6960494200501",
 }
 HEIGHT = {"height_p50", "height_p95", "to_16_p95", "to_26_p95", "to_40_p95"}
 EXPECTED = {f"short-{history}-{chunk}": {"feed"}
