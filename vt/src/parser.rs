@@ -329,10 +329,22 @@ impl Terminal {
                         continue;
                     }
                 }
-                if b == b'\r' && bytes.get(i + 1) == Some(&b'\n') {
+                if b == b'\r' {
                     self.cursor.x = self.home_column();
-                    self.line_feed();
-                    i += 2;
+                    i += 1;
+                    if bytes.get(i) == Some(&b'\n') {
+                        self.line_feed();
+                        i += 1;
+                    } else if bytes[i..].starts_with(b"\x1b[2K") && self.rasters.is_none() {
+                        // Progress displays often clear the row immediately after CR.
+                        // Keep the completed EL payload for snapshot equality.
+                        self.parser.payload.clear();
+                        self.parser.payload.push(b'2');
+                        self.erase_whole_line();
+                        i += 4;
+                    } else {
+                        self.cursor.pending = false;
+                    }
                     continue;
                 }
                 if (0xe0..=0xef).contains(&b) {
@@ -727,6 +739,15 @@ impl Terminal {
         self.events.push(Event::PtyWrite(reply.into_bytes()));
     }
 
+    fn erase_whole_line(&mut self) {
+        let y = self.cursor.y as usize;
+        let row = &mut self.grid[y];
+        row.cells.reset(self.style.bg);
+        row.wrapped = false;
+        self.dirty.mark(y);
+        self.cursor.pending = false;
+    }
+
     fn csi(&mut self, op: u8) {
         let data = &self.parser.payload;
         match op {
@@ -749,12 +770,7 @@ impl Terminal {
             // A whole-line erase needs no margin arithmetic. With images
             // enabled, the general path also preserves placement pins.
             b'K' if data == b"2" && self.rasters.is_none() => {
-                let y = self.cursor.y as usize;
-                let row = &mut self.grid[y];
-                row.cells.reset(self.style.bg);
-                row.wrapped = false;
-                self.dirty.mark(y);
-                self.cursor.pending = false;
+                self.erase_whole_line();
                 return;
             }
             b'm' if data.starts_with(b">") => {

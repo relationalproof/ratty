@@ -4127,3 +4127,51 @@ fn keyboard_tables_cover_unassigned_codes_and_aliases() {
         assert_eq!(wrap::kitty_unshifted(code), matches!(code, 55 | 70));
     }
 }
+
+#[test]
+fn redraws_preserve_style_margins_and_snapshot_state_across_splits() {
+    for setup in [
+        b"12345678".as_slice(),
+        b"\x1b[?69h\x1b[3;7s\x1b[2;1H",
+        b"\x1b[?69h\x1b[3;7s\x1b[?6hAB",
+        b"\x1b[48;2;1;2;3m\x1b]8;;https://example.org\x07xy",
+        "界界界界".as_bytes(),
+        b"\x1b[?1049h\x1b[4;8HZ",
+    ] {
+        for input in [
+            b"\r\x1b[2K".as_slice(),
+            b"\r\x1b[2K\x1b[36mRun\x1b[0m 50%\r\x1b[2Kok",
+            b"\r\x1b[2;1K\x1b[6n",
+            b"\r\r\n\r\x1b[2K\x1b[b",
+        ] {
+            let mut reference = Terminal::new(8, 4, 8).unwrap();
+            reference.feed(setup);
+            reference.take_dirty_rows();
+            let start = reference.snapshot().unwrap();
+            for &b in input {
+                assert_eq!(reference.feed(&[b]), 1);
+            }
+            let expected = reference.snapshot().unwrap();
+            for cut in 0..=input.len() {
+                let mut t = Terminal::restore(&start).unwrap();
+                assert_eq!(t.feed(&input[..cut]), cut);
+                assert_eq!(t.feed(&input[cut..]), input.len() - cut);
+                assert_eq!(t.snapshot().unwrap(), expected, "split at {cut}");
+            }
+        }
+    }
+}
+
+#[test]
+fn redraw_stops_at_a_full_event_queue() {
+    let mut t = Terminal::new(4, 2, 0).unwrap();
+    t.feed(b"text");
+    t.feed(&[7; 255]);
+    assert_eq!(t.feed(b"\r\x1b[2K\x07Z"), 6);
+    assert!(!t.cursor().pending);
+    assert_eq!(t.cursor().x, 0);
+    assert_eq!(t.feed(b"Z"), 0);
+    assert_eq!(t.take_events().len(), 256);
+    assert_eq!(t.feed(b"Z"), 1);
+    assert_eq!(t.plain_text(), "Z\n");
+}
