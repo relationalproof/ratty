@@ -140,7 +140,10 @@ if [[ -n ${hybrid_object:-} ]]; then
         source_area clipped_anchor \
         steady_column trim_outside complete_height \
         spare_reset vertical_zoom first_deadline \
-        event_suffix empty_modifier; do
+        event_suffix empty_modifier \
+        height_ceiling tight_row reconcile_spares \
+        retain_history loop_setting removable_frame \
+        shifted_alternate modifier_field; do
         grep -q "ratty_layout_${name}$" "$out/undefined"
     done
     flags+=(-C "link-arg=$hybrid_object")

@@ -437,6 +437,20 @@ class Layout(unittest.TestCase):
                    ctypes.c_bool)
         self.check("empty_modifier", 16, 2, lambda r,m: not r and m == 1,
                    ctypes.c_bool)
+        self.check("height_ceiling", 32, 2, lambda c,l: min(65535,max(0,c-l)))
+        self.check("tight_row", 64, 2, lambda c,n: c <= n,
+                   ctypes.c_bool)
+        self.check("reconcile_spares", 64, 3, lambda k,o,s: k < o or bool(s),
+                   ctypes.c_bool)
+        self.check("retain_history", 64, 2, lambda m,l: m > 0 and l > 0,
+                   ctypes.c_bool)
+        self.check("loop_setting", 32, 2, lambda p,r: r-1 if r else p)
+        self.check("removable_frame", 64, 1, lambda n: n > 1,
+                   ctypes.c_bool)
+        self.check("shifted_alternate", 32, 3, lambda t,c,s: t != c and bool(s),
+                   ctypes.c_bool)
+        self.check("modifier_field", 16, 2, lambda r,m: bool(r) or m > 1,
+                   ctypes.c_bool)
         self.check("clipped_anchor", 64, 2, lambda i, start: i < start,
                    ctypes.c_bool)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)

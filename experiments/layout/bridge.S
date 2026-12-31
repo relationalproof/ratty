@@ -883,6 +883,30 @@ BODY("event_suffix.bin")
 ENTRY empty_modifier
 BODY("empty_modifier.bin")
 
+ENTRY height_ceiling
+BODY("height_ceiling.bin")
+
+ENTRY tight_row
+BODY("tight_row.bin")
+
+ENTRY reconcile_spares
+BODY("reconcile_spares.bin")
+
+ENTRY retain_history
+BODY("retain_history.bin")
+
+ENTRY loop_setting
+BODY("loop_setting.bin")
+
+ENTRY removable_frame
+BODY("removable_frame.bin")
+
+ENTRY shifted_alternate
+BODY("shifted_alternate.bin")
+
+ENTRY modifier_field
+BODY("modifier_field.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 

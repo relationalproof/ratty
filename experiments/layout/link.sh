@@ -89,7 +89,10 @@ for name in clamp_cursor reflow_span resize_row image_budget clipped_span histor
     source_area clipped_anchor \
     steady_column trim_outside complete_height \
     spare_reset vertical_zoom first_deadline \
-    event_suffix empty_modifier; do
+    event_suffix empty_modifier \
+    height_ceiling tight_row reconcile_spares \
+    retain_history loop_setting removable_frame \
+    shifted_alternate modifier_field; do
     exports+=("/export:ratty_layout_$name")
     cp "$name.x86" "$name.bin"
 done
