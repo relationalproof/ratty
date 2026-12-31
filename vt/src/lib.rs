@@ -254,7 +254,7 @@ impl Terminal {
         history_lines: usize,
         page_rows: usize,
     ) -> Option<Self> {
-        Self::with_budget(cols, rows, HistoryBudget::fixed(history_lines, page_rows))
+        Self::with_budget(cols, rows, HistoryBudget::fixed(history_lines, page_rows, cols))
     }
 
     /// Follow the standard page layout of libghostty-vt 1.0.0 on x86-64 Linux.
@@ -264,7 +264,7 @@ impl Terminal {
     }
 
     fn with_budget(cols: u16, rows: u16, budget: HistoryBudget) -> Option<Self> {
-        if !budget.fits(cols, rows) {
+        if !budget.fits(rows) {
             return None;
         }
         Some(Self {

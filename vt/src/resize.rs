@@ -578,10 +578,7 @@ impl Terminal {
         } else {
             self.budget.resized(cols)
         };
-        // An admitted grid already fits at its current width. Reducing
-        // only the height cannot exhaust the cell budget.
-        let height_fits = cols == self.cols && rows > 0 && rows <= self.rows;
-        if (!height_fits && !budget.fits(cols, rows))
+        if !budget.fits(rows)
             || !wrap::queue_fits(self.events.len() as u64, sync as u64 + report as u64)
         {
             return false;
@@ -610,7 +607,7 @@ impl Terminal {
         }
         let cols = if wide { 132 } else { 80 };
         let budget = self.budget.resized(cols);
-        if !budget.fits(cols, self.rows) {
+        if !budget.fits(self.rows) {
             return;
         }
         self.set_private(3, wide);

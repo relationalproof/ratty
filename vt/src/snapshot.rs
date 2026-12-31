@@ -762,12 +762,12 @@ impl Reader<'_> {
         let rows = self.word()?;
         let lines = self.number()? as usize;
         let page = usize::try_from(u64::from_le_bytes(self.take(8)?.try_into().ok()?)).ok()?;
-        let budget = HistoryBudget {
-            lines,
-            page_rows: page,
-            adaptive: self.flag()?,
+        let budget = if self.flag()? {
+            HistoryBudget::ghostty(lines, cols)
+        } else {
+            HistoryBudget::fixed(lines, page, cols)
         };
-        if !budget.fits(cols, rows) || budget.resized(cols) != budget {
+        if !budget.fits(rows) || budget.page_rows != page {
             return None;
         }
         let origin = self.flag()?;
