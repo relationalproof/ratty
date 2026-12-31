@@ -47,11 +47,11 @@ jobs:
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
       - name: Compare native Ratty with libghostty-vt 1.0.0
         run: ./check.sh --reference --strict --fuzz
-      - name: Check out the v0.37.0 source
+      - name: Check out the v0.38.0 source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           path: ratty-previous
-          ref: 29a7079dd286b15b36e800b6e34dddd05f36f576
+          ref: 504358f0fc887358bc9a497e41d1137071bcc31e
           persist-credentials: false
       - name: Exchange version 1 through 6 snapshots across releases
         run: |
