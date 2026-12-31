@@ -144,6 +144,29 @@ def _cached_row(frame, pos, cols, cache, row):
     return pos, values
 
 
+def _cached_viewport(frame, pos, cols, rows, cache, wraps, cell_rows):
+    # Group keys are negative so individual rows can still be reused after
+    # an edit. Include wrap bytes and compare at the new byte offset.
+    for start in range(0, rows, 4):
+        stop = min(start + 4, rows)
+        key = -1 - start
+        previous = cache.get(key)
+        if previous is not None:
+            raw, flags, values = previous
+            if len(values) == stop - start and len(values[0]) == cols and frame.startswith(raw, pos):
+                pos += len(raw)
+                wraps.extend(flags)
+                cell_rows.extend(values)
+                continue
+        offset = pos
+        for row in range(start, stop):
+            wraps.append(frame[pos])
+            pos, values = _cached_row(frame, pos + 1, cols, cache, row)
+            cell_rows.append(values)
+        cache[key] = frame[offset:pos], tuple(wraps[start:stop]), tuple(cell_rows[start:stop])
+    return pos
+
+
 def _decode(frame, row_cache, cols, rows, grouped):
     size, = struct.unpack_from("<I", frame)
     pos = size + 4
@@ -155,15 +178,16 @@ def _decode(frame, row_cache, cols, rows, grouped):
     cells = []
     cell_rows = []
     wraps = []
-    for row in range(rows + history):
+    first = 0
+    if grouped and row_cache is not None:
+        pos = _cached_viewport(frame, pos, cols, rows, row_cache, wraps, cell_rows)
+        first = rows
+    for row in range(first, rows + history):
         wraps.append(frame[pos])
         pos += 1
         if row < rows and row_cache is not None:
             pos, values = _cached_row(frame, pos, cols, row_cache, row)
-            if grouped:
-                cell_rows.append(values)
-            else:
-                cells.extend(values)
+            cells.extend(values)
         elif row < rows and grouped:
             target = []
             pos = _cells(frame, pos, cols, target)

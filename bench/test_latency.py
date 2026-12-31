@@ -188,6 +188,30 @@ class TestFrames(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         decode(bad, row_cache=cache, **dims)
 
+    def test_group_hits_preserve_offsets_and_do_not_alias_lists(self):
+        from unittest.mock import patch
+        import probes
+
+        cache = {}
+        with session("ratty") as exchange:
+            exchange((8, 9))
+            raw = exchange(b"row\r\n" * 8)[2]
+            dims = dict(grouped=True, cols=8, rows=9)
+            expected = decode(raw, **dims)
+            view = decode(raw, row_cache=cache, **dims)
+            view["wraps"].clear()
+            view["cell_rows"].clear()
+            with patch("probes._cached_row", wraps=probes._cached_row) as row:
+                self.assertEqual(decode(raw, row_cache=cache, **dims), expected)
+                row.assert_not_called()
+                changed = exchange("\x1b[4;1H界".encode())[2]
+                self.assertEqual(decode(changed, row_cache=cache, **dims), decode(changed, **dims))
+                self.assertEqual(row.call_count, 4)
+            for height in (8, 10, 9):
+                raw = exchange((8, height))[2]
+                dims["rows"] = height
+                self.assertEqual(decode(raw, row_cache=cache, **dims), decode(raw, **dims))
+
     def test_cached_viewport_preserves_history(self):
         for name in ENGINES:
             cache = {}
