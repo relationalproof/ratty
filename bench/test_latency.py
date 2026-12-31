@@ -2,7 +2,7 @@
 from hashlib import sha256
 import unittest
 
-from latency import KEYS, measure, streams
+from latency import KEYS, METRICS, measure, streams
 from probes import ENGINES, decode, session
 from paired import focused, height_transitions
 from raster import Canvas, rgb
@@ -49,7 +49,6 @@ class TestFrames(unittest.TestCase):
             self.assertEqual(baseline.call_count, (len(KEYS) + 1) * 6)
 
     def test_version_ratios_preserve_pairing_and_reject_output_drift(self):
-        from latency import METRICS
         from version_pair import summarize
 
         trials = []
@@ -258,6 +257,10 @@ class TestFrames(unittest.TestCase):
             for engine in ENGINES:
                 self.assertEqual(len(report["samples_ns"][engine]), 2 * (len(sequence) - 1))
                 self.assertGreater(report["summary_ns"][engine]["total"]["p50"], 0)
+                self.assertGreater(report["summary_ns"][engine]["decode"]["p95"], 0)
+                for sample in report["samples_ns"][engine]:
+                    times = dict(zip(METRICS, sample, strict=True))
+                    self.assertLessEqual(times["paint"] + times["decode"], times["total"])
 
 
 if __name__ == "__main__":

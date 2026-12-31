@@ -78,12 +78,12 @@ Each pair alternates which release starts first. It compares two sets of 93 indi
 
 ### Height changes on both screens
 
-[resize_pools.py](resize_pools.py) runs 31 measured cycles per pair after one warm-up cycle. It compares every frame, including the primary screen after leaving the alternate screen. The fifth case, `saved`, saves a cursor on row four before shrinking from 26 to 16 rows. After the final resize it restores the cursor and checks the position report outside the timed samples. Pass `--single-row` to cycle through heights 25, 26, 27, and 26. The report separates the two returns to 26 by their starting height. Run all five cases against libghostty-vt and v0.37.0. For v0.21.0, select the three cases with equivalent output. That release loses a history row in the hidden-primary case, so the full comparison stops with an error.
+[resize_pools.py](resize_pools.py) runs 31 measured cycles per pair after one warm-up cycle. It compares every frame, including the primary screen after leaving the alternate screen. The fifth case, `saved`, saves a cursor on row four before shrinking from 26 to 16 rows. After the final resize it restores the cursor and checks the position report outside the timed samples. Pass `--single-row` to cycle through heights 25, 26, 27, and 26. The report separates the two returns to 26 by their starting height. Run all five cases against libghostty-vt and v0.38.0. For v0.21.0, select the three cases with equivalent output. That release loses a history row in the hidden-primary case, so the full comparison stops with an error.
 
 ```sh
 python3 -B bench/resize_pools.py --pairs 30 --cpu 4
 python3 -B bench/resize_pools.py --single-row --pairs 30 --cpu 4 --json build/single-row.json
-python3 -B bench/resize_pools.py --pairs 30 --cpu 4 --previous ../ratty-v0.37.0/bazel-bin/bench/ratty_probe \
+python3 -B bench/resize_pools.py --pairs 30 --cpu 4 --previous ../ratty-v0.38.0/bazel-bin/bench/ratty_probe \
     --json build/pools-previous.json
 ```
 
@@ -91,7 +91,7 @@ The JSON records raw samples in nanoseconds, per-transition percentiles and the 
 
 The strict job also runs [a counting allocator](allocations.rs) against the portable Rust build. For each case, three warm-up cycles precede 300 height changes. The job requires zero allocation calls during the measured loop and identical snapshots before and after. This check excludes startup, width changes, and snapshot creation.
 
-Every compatibility job also runs a [paired release gate](../TESTING.md#snapshot-validation) against v0.37.0. It checks final snapshot equality and repeats any workload with sustained P50 or P95 regressions. The [portable driver](release_probe.rs) uses optimized Rust libraries. A separate [native gate](../TESTING.md#native-release-gate) compares 46 metrics across native input, full and incremental image painting, height changes, and live Neovim. A separate [cross-CPU check](../TESTING.md#cross-cpu-performance) tracks 14 short-line and height metrics per logical CPU. The compatibility artifact includes `release-gate.json`, `native-gate.json`, `cpu-gate.json`, and [`cpu-trend.json`](../TESTING.md#cpu-trends-across-releases). The trend report retains six previous releases and computes cumulative changes only when all adjacent measurements agree on CPU model, shared probe, and output.
+Every compatibility job also runs a [paired release gate](../TESTING.md#snapshot-validation) against v0.38.0. It checks final snapshot equality and repeats any workload with sustained P50 or P95 regressions. The [portable driver](release_probe.rs) uses optimized Rust libraries. A separate [native gate](../TESTING.md#native-release-gate) compares 46 metrics across native input, full and incremental image painting, height changes, and live Neovim. A separate [cross-CPU check](../TESTING.md#cross-cpu-performance) tracks 14 short-line and height metrics per logical CPU. The compatibility artifact includes `release-gate.json`, `native-gate.json`, `cpu-gate.json`, and [`cpu-trend.json`](../TESTING.md#cpu-trends-across-releases). The trend report retains six previous releases and computes cumulative changes only when all adjacent measurements agree on CPU model, shared probe, and output.
 
 ### Progress line redraws
 
@@ -111,7 +111,7 @@ The interactive probe consumes row damage during frame extraction. It caches at 
 
 Run `python3 -B bench/test_oracles.py` for the [reference checks](../COMPATIBILITY.md#independent-parser-and-report-checks), including animation timing, color scheme changes, and write boundaries.
 
-Both engines use the same decoder and renderer. The grouped decoder checks four viewport rows at a time, including their wrap flags. After a miss it checks individual rows and blocks of 12 cells. Comparisons start at the current byte offset so changes in the length of earlier glyphs cannot shift a cache hit. The [offscreen renderer](raster.py) reads those rows directly and restores the changed span of each row and the glyph underneath the previous cursor, then draws the opaque cursor at its new position. A cursor-only jump leaves the intervening text untouched. Both probes use grayscale font antialiasing on the offscreen surface to keep glyph coverage stable at span boundaries. [Frame tests](test_latency.py) compare incremental updates with fresh canvases and require both engines to produce identical pixels during a live Neovim session. The [release comparison](version_pair.py) runs both probes with the current renderer by default. For end-to-end measurements with each version's own renderer, add `--previous-renderer ../ratty-v0.37.0/bench/raster.py`. Use only a trusted checkout because the harness executes that file. The report records both renderer hashes. The comparison rejects any mismatched input, terminal frame, or pixel digest.
+Both engines use the same decoder and renderer. The grouped decoder checks four viewport rows at a time, including their wrap flags. After a miss it checks individual rows and blocks of 12 cells. Comparisons start at the current byte offset so changes in the length of earlier glyphs cannot shift a cache hit. The [offscreen renderer](raster.py) reads those rows directly and restores the changed span of each row and the glyph underneath the previous cursor, then draws the opaque cursor at its new position. A cursor-only jump leaves the intervening text untouched. Both probes use grayscale font antialiasing on the offscreen surface to keep glyph coverage stable at span boundaries. [Frame tests](test_latency.py) compare incremental updates with fresh canvases and require both engines to produce identical pixels during a live Neovim session. The [release comparison](version_pair.py) runs both probes with the current renderer by default. For end-to-end measurements with each version's own decoder and renderer, add `--previous-decoder ../ratty-v0.38.0/bench/probes.py --previous-renderer ../ratty-v0.38.0/bench/raster.py`. Use only a trusted checkout because the harness executes both files. The report records the hashes of both decoders and both renderers. The `decode` sample measures the Python frame decoder after receiving the full reply. It is included in `total` and excludes the native probe's `extract` interval. The comparison rejects any mismatched input, terminal frame, or pixel digest.
 
 Run `python3 -B bench/test_annotations.py` after building both probes. The suite compares word ranges with timed double clicks and line ranges with triple clicks. It follows selection endpoints into history and across reflow, checks plain and styled rows, and verifies motion coalescing before and after an explicit reset. The reference adapter requires the buffered, allocated, and streamed selection bytes to agree. [The inventory](../COMPATIBILITY.md) counts the distinct public reference functions used by the adapter independently of the number of matching cases.
 
@@ -273,7 +273,7 @@ Use a native probe from the previous checkout as the baseline. The following exa
 
 ```sh
 for cpu in 11 1 10; do
-    python3 -B bench/version_pair.py ../ratty-v0.37.0/bazel-bin/bench/ratty_probe \
+    python3 -B bench/version_pair.py ../ratty-v0.38.0/bazel-bin/bench/ratty_probe \
         --pairs 10 --cpu "$cpu" --json "build/live-$cpu.json"
 done
 ```

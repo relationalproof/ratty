@@ -16,7 +16,7 @@ from probes import COLS, ENGINES, ROOT, ROWS, decode, session
 from raster import Canvas, FONT, H, W, Pango, cairo
 
 KEYS = b"ratty\x7fy\rterminal\rvirtual screen\rline edit\x7fs"
-METRICS = ("feed", "extract", "paint", "total")
+METRICS = ("feed", "extract", "paint", "total", "decode")
 
 
 def streams():
@@ -62,6 +62,7 @@ def trial(exchange, canvas, inputs, master=None, *, decoder=decode):
         start = perf_counter_ns()
         data = item if master is None else key_frame(master, item)
         feed, extract, raw = exchange(data)
+        before_decode = perf_counter_ns()
         view = decoder(raw, row_cache=row_cache, grouped=True)
         before_paint = perf_counter_ns()
         canvas.paint(view)
@@ -84,7 +85,8 @@ def trial(exchange, canvas, inputs, master=None, *, decoder=decode):
         signatures.append((sha256(data).digest(), sha256(raw).digest(),
                            sha256(canvas.surface.get_data()).digest()))
         if index:
-            samples.append([feed, extract, end - before_paint, end - start])
+            samples.append([feed, extract, end - before_paint, end - start,
+                            before_paint - before_decode])
     return samples, signatures
 
 
