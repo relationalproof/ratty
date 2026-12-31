@@ -13,13 +13,14 @@ from probes import COLS, ROWS, ROOT
 NVIM = ROOT / "build/public/nvim-linux-x86_64/bin/nvim"
 
 
-def read_frame(fd):
+def read_frame(fd, *, ending=b""):
+    """Wait for a quiet interval following the requested terminal marker."""
     deadline = time.monotonic() + 5
     data = bytearray()
     while time.monotonic() < deadline:
         if select.select([fd], [], [], 0.25)[0]:
             data.extend(os.read(fd, 65536))
-        elif data:
+        elif data and data.endswith(ending):
             return bytes(data)
     raise TimeoutError("Neovim did not finish drawing")
 

@@ -21,7 +21,7 @@ def trial(previous, current, swap, previous_decoder=decode, previous_renderer=la
     with patch.dict(ENGINES, dict(zip(slots, (previous, current), strict=True))):
         _, data, sizes = next(resize_bench.workloads())
         height = resize_bench.measure(data, sizes, 31)
-        live = latency.measure(latency.KEYS, 6, live=True,
+        live = latency.measure(latency.KEYS, 6, live=True, roles=roles,
                                decoders={slots[0]: previous_decoder, slots[1]: decode},
                                renderers={slots[0]: previous_renderer, slots[1]: latency.Canvas})
     for record, fields in [(height, ("ns", "median_us")), (live, ("summary_ns", "samples_ns"))]:

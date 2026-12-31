@@ -52,7 +52,9 @@ def trial(exchange, canvas, inputs, master=None, *, decoder=decode):
     row_cache = {}
     signatures = []
     if master is not None:
-        initial = read_frame(master)
+        # A scheduling pause during a partial redraw can outlast the quiet
+        # interval. Keep the complete startup stream through cursor show.
+        initial = read_frame(master, ending=b"\x1b[?25h")
         raw = exchange(initial)[2]
         canvas.paint(decoder(raw, row_cache=row_cache, grouped=True))
         signatures.append((sha256(initial).digest(), sha256(raw).digest(),
@@ -90,11 +92,11 @@ def trial(exchange, canvas, inputs, master=None, *, decoder=decode):
     return samples, signatures
 
 
-def measure(inputs, runs, live=False, *, decoders=None, renderers=None):
+def measure(inputs, runs, live=False, *, decoders=None, renderers=None, roles=None):
     samples = {name: [] for name in ENGINES}
     expected = None
     order = list(ENGINES)
-    for _ in range(runs):
+    for run in range(1, runs + 1):
         for name in order:
             decoder = decode if decoders is None else decoders[name]
             canvas = Canvas() if renderers is None else renderers[name]()
@@ -104,11 +106,21 @@ def measure(inputs, runs, live=False, *, decoders=None, renderers=None):
                         times, captures = trial(exchange, canvas, inputs, master, decoder=decoder)
                 else:
                     times, captures = trial(exchange, canvas, inputs, decoder=decoder)
+            label = roles[name] if roles else name
             if expected is None:
                 expected = captures
+                baseline = label
             for i, (left, right) in enumerate(zip(expected, captures, strict=True)):
                 if left != right:
-                    raise ValueError(f"{name} input, frame, or pixel mismatch at update {i}")
+                    stages = ("input", "frame", "pixels")
+                    changes = [
+                        f"{stage} {a.hex()} -> {b.hex()}"
+                        for stage, a, b in zip(stages, left, right, strict=True) if a != b
+                    ]
+                    raise ValueError(
+                        f"{baseline} vs {label} mismatch in run {run} at update {i} "
+                        + ", ".join(changes)
+                    )
             samples[name].extend(times)
         order.reverse()
     summary = {}

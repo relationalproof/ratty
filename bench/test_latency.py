@@ -27,6 +27,36 @@ class TestFrames(unittest.TestCase):
                 self.assertEqual(len(trial[role]["blank_ns"]), 93)
                 self.assertGreater(trial[role]["static_ns"]["p95"], 0)
 
+    def test_startup_waits_for_cursor_show_after_a_partial_redraw(self):
+        from unittest.mock import patch
+        from nvim_capture import read_frame
+
+        ready, quiet = ([1], [], []), ([], [], [])
+        with patch("nvim_capture.select.select", side_effect=[ready, quiet, ready, quiet]), \
+                patch("nvim_capture.os.read", side_effect=[b"open\x1b[?", b"25h"]):
+            self.assertEqual(read_frame(1, ending=b"\x1b[?25h"), b"open\x1b[?25h")
+        with patch("nvim_capture.select.select", side_effect=[ready, quiet]), \
+                patch("nvim_capture.os.read", return_value=b"open"), \
+                patch("nvim_capture.time.monotonic", side_effect=[0, 1, 2, 6]):
+            with self.assertRaises(TimeoutError):
+                read_frame(1, ending=b"\x1b[?25h")
+
+    def test_capture_mismatch_identifies_stages_and_release_roles(self):
+        from contextlib import nullcontext
+        from unittest.mock import patch
+
+        roles = dict(ratty="previous", ghostty="current")
+        base = (b"a", b"b", b"c")
+        for index, stage in enumerate(("input", "frame", "pixels")):
+            changed = list(base)
+            changed[index] = b"z"
+            pair = [([], [base]), ([], [tuple(changed)])]
+            with patch("latency.session", return_value=nullcontext()), \
+                    patch("latency.trial", side_effect=pair):
+                expected = f"previous vs current mismatch in run 1 at update 0 {stage} {base[index].hex()} -> 7a$"
+                with self.assertRaisesRegex(ValueError, expected):
+                    measure([b"x"], 1, roles=roles)
+
     def test_previous_decoder_and_renderer_follow_the_previous_binary(self):
         from unittest.mock import Mock, patch
         from version_pair import trial
@@ -40,6 +70,9 @@ class TestFrames(unittest.TestCase):
             with patch("version_pair.resize_bench.measure", return_value=height), \
                     patch("version_pair.latency.measure", wraps=measure) as live:
                 trial(ENGINES["ratty"], ENGINES["ratty"], swap, baseline, previous)
+            roles = live.call_args.kwargs["roles"]
+            self.assertEqual(roles["ghostty" if swap else "ratty"], "previous")
+            self.assertEqual(roles["ratty" if swap else "ghostty"], "current")
             mapping = live.call_args.kwargs["decoders"]
             self.assertIs(mapping["ghostty" if swap else "ratty"], baseline)
             renderers = live.call_args.kwargs["renderers"]
