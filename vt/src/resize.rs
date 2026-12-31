@@ -568,6 +568,7 @@ impl Terminal {
 
     /// Reject invalid dimensions or insufficient event capacity without changing
     /// state. A host can drain events and retry after queue pressure.
+    #[inline(never)]
     pub fn resize_with_pixels(&mut self, cols: u16, rows: u16, width: u32, height: u32) -> bool {
         let mut sync = false;
         let mut report = false;
@@ -575,21 +576,26 @@ impl Terminal {
             sync |= mode == 2026;
             report |= mode == 2048;
         }
-        let budget = if cols == self.cols {
-            self.budget
-        } else {
-            self.budget.resized(cols)
-        };
-        if !budget.fits(rows)
-            || !wrap::queue_fits(self.events.len() as u64, sync as u64 + report as u64)
-        {
+        if !wrap::queue_fits(self.events.len() as u64, sync as u64 + report as u64) {
             return false;
+        }
+        // Commit a new budget only after all fallible admission checks.
+        if cols == self.cols {
+            if !self.budget.fits(rows) {
+                return false;
+            }
+        } else {
+            let budget = self.budget.resized(cols);
+            if !budget.fits(rows) {
+                return false;
+            }
+            self.budget = budget;
         }
         // A metrics-only resize can change image projections too.
         if let Some(engine) = &mut self.rasters {
             engine.invalidate();
         }
-        self.reshape(cols, rows, budget);
+        self.reshape(cols, rows);
         self.metrics = Some((width, height, cols));
         if sync {
             self.modes.retain(|&m| m != 2026);
@@ -613,7 +619,8 @@ impl Terminal {
             return;
         }
         self.set_private(3, wide);
-        self.reshape(cols, self.rows, budget);
+        self.budget = budget;
+        self.reshape(cols, self.rows);
         for row in &mut self.grid.rows {
             row.cells.reset(self.style.bg);
             row.wrapped = false;
@@ -624,7 +631,7 @@ impl Terminal {
         self.cursor.pending = false;
     }
 
-    fn reshape(&mut self, cols: u16, rows: u16, budget: super::HistoryBudget) {
+    fn reshape(&mut self, cols: u16, rows: u16) {
         if (cols, rows) != (self.cols, self.rows) {
             // Reflow can move primary rows even when the alternate screen is active.
             self.history_added = None;
@@ -632,8 +639,8 @@ impl Terminal {
                 old_cols: self.cols,
                 cols,
                 rows,
-                limit: budget.limit(),
-                page: budget.page_rows,
+                limit: self.budget.limit(),
+                page: self.budget.page_rows,
             };
             let alt = self.is_alternate();
             if alt || self.inactive_alt.is_some() {
@@ -654,7 +661,6 @@ impl Terminal {
                 self.saved.y = 0;
                 self.saved.pending = false;
             }
-            self.budget = budget;
             if cols != self.cols {
                 self.tabs = (0..cols).map(|x| x % 8 == 0).collect();
             }
@@ -845,4 +851,26 @@ fn height_only_resize_respects_existing_capacity_and_event_limits() {
     assert!(t.resize(cols, 4));
     assert!(!t.resize(cols, 5));
     assert!(t.plain_text().starts_with("abc"));
+}
+
+#[cfg(test)]
+#[test]
+fn rejected_width_changes_leave_the_height_ceiling_and_reports_intact() {
+    let mut t = Terminal::with_ghostty_history(80, 3, 1000).unwrap();
+    t.feed(b"line\x1b[?2048h\x1b[?2026h");
+    t.take_events();
+    t.feed(&[7; 255]);
+    let old = t.budget;
+    assert!(!t.resize_with_pixels(132, 4, 12, 24));
+    assert_eq!(t.budget, old);
+    assert_eq!(t.take_events().len(), 255);
+    assert!(!t.resize(1200, 4));
+    assert_eq!(t.budget, old);
+    assert!(t.resize_with_pixels(132, 4, 12, 24));
+    assert_eq!(t.take_events().len(), 2);
+    assert_eq!(t.budget, old.resized(132));
+    let mut restored = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+    assert_eq!(restored.budget, t.budget);
+    assert!(restored.resize(80, 3));
+    assert_eq!(restored.budget, old);
 }

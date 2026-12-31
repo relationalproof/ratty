@@ -48,6 +48,7 @@ impl HistoryBudget {
         }
     }
 
+    #[inline(never)]
     pub fn resized(self, cols: u16) -> Self {
         if self.adaptive {
             Self::ghostty(self.lines, cols)
