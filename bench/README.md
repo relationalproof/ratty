@@ -97,7 +97,7 @@ Every compatibility job also runs a [paired release gate](../TESTING.md#snapshot
 
 Use `python3 -B bench/paired.py ../ratty-previous/bazel-bin/bench/ratty_probe --redraw --pairs 30 --cpu 4 --json build/redraw.json` with an available logical CPU. Each probe receives about 4 MiB of carriage returns, whole-line erasures, and plain, indexed, RGB, or wide text. The 16 cases combine those patterns with 64-byte or 16 KiB writes and zero or 1,000 history rows. Each pair reverses the starting build. Every final frame must agree across builds and trials. Positive percentage changes mean the current build took longer.
 
-## Compatibility in v0.38.0
+## Compatibility in v0.39.0
 
 [Width and animation checks](test_oracles.py) compare all 1,112,064 standalone scalar widths, 6,812 property and selector frames, 4,596 on-screen segmentation cases, 1,308 checkpoint splits, and 144 DEC 2027 transitions. The animation test varies playback state, loop count, frame duration, and control messages across 192 scenarios, restoring a snapshot before each control change. At 5,592 checkpoints it compares both the image and the remaining time until the next update. Another 144 schedules exercise two animations with different deadlines, including frame insertion and deletion during playback. They add 2,016 checkpoints for both images and their shared timer. Both tests use a simulated clock so the results are independent of host speed.
 
