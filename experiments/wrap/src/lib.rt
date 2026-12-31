@@ -3870,3 +3870,91 @@ fn projection_timers_and_key_suffixes() {
     assert!(empty_modifier(0, 1));
     assert!(!empty_modifier(1, 1) && !empty_modifier(0, 2));
 }
+
+/// Cap the remaining row budget at the largest representable height.
+#[total]
+pub fn height_ceiling(capacity: u32, limit: u32) -> u32
+    ensures height_ceiling { result ≡ min 65535 (capacity - limit) }
+{
+    let free = if capacity > limit { capacity - limit } else { 0 };
+    if free < 65535 { free } else { 65535 }
+}
+
+/// A recycled row must have no excess backing storage.
+#[total]
+pub fn tight_row(capacity: u64, length: u64) -> bool
+    ensures tight_row { result ≡ true ↔ capacity ≤ length }
+{
+    capacity <= length
+}
+
+/// Reconcile a spare pool when rows were trimmed or spares remain.
+#[total]
+pub fn reconcile_spares(kept: u64, old: u64, spare: u64) -> bool
+    ensures reconcile_spares { result ≡ true ↔ kept < old ⊎ 0 < spare }
+{
+    kept < old || spare > 0
+}
+
+/// Only a positive history budget can retain displaced viewport rows.
+#[total]
+pub fn retain_history(moved: u64, limit: u64) -> bool
+    ensures retain_history { result ≡ true ↔ 0 < moved × 0 < limit }
+{
+    moved > 0 && limit > 0
+}
+
+/// Preserve an omitted loop limit and decode explicit one-based counts.
+#[total]
+pub fn loop_setting(prior: u32, requested: u32) -> u32
+    ensures loop_setting { result ≡ cond (eqb requested 0) prior (requested - 1) }
+{
+    if requested == 0 { prior } else { requested - 1 }
+}
+
+/// Deleting an animation frame must leave at least one frame.
+#[total]
+pub fn removable_frame(count: u64) -> bool
+    ensures removable_frame { result ≡ true ↔ 1 < count }
+{
+    count > 1
+}
+
+/// Report a shifted character only if it differs from the primary code.
+#[total]
+pub fn shifted_alternate(typed: u32, code: u32, shift: u32) -> bool
+    ensures shifted_alternate { result ≡ true ↔ (typed < code ⊎ code < typed) × 0 < shift }
+{
+    typed != code && shift > 0
+}
+
+/// Include the modifier field for events and nondefault modifiers.
+#[total]
+pub fn modifier_field(reported: u16, modifier: u16) -> bool
+    ensures modifier_field { result ≡ true ↔ 0 < reported ⊎ 1 < modifier }
+{
+    reported > 0 || modifier > 1
+}
+
+#[test]
+fn cached_height_and_spare_row_boundaries() {
+    assert_eq!(height_ceiling(7, 8), 0);
+    assert_eq!(height_ceiling(8, 8), 0);
+    assert_eq!(height_ceiling(65536, 2), 65534);
+    assert_eq!(height_ceiling(u32::MAX, 1), 65535);
+    assert!(tight_row(8, 8) && !tight_row(9, 8));
+    assert!(reconcile_spares(3, 4, 0));
+    assert!(reconcile_spares(4, 4, 1) && !reconcile_spares(4, 4, 0));
+    assert!(retain_history(1, 1) && !retain_history(0, 1) && !retain_history(1, 0));
+}
+
+#[test]
+fn animation_limits_and_kitty_report_fields() {
+    assert_eq!(loop_setting(3, 0), 3);
+    assert_eq!(loop_setting(3, 1), 0);
+    assert_eq!(loop_setting(0, u32::MAX), u32::MAX - 1);
+    assert!(!removable_frame(0) && !removable_frame(1) && removable_frame(2));
+    assert!(!shifted_alternate(65, 65, 1) && !shifted_alternate(65, 97, 0));
+    assert!(shifted_alternate(65, 97, 1) && shifted_alternate(97, 65, 1));
+    assert!(!modifier_field(0, 1) && modifier_field(0, 2) && modifier_field(1, 1));
+}
