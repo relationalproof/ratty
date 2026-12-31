@@ -241,6 +241,27 @@ class TestFrames(unittest.TestCase):
                     canvas.paint(view)
                     self.assertEqual(pixels(canvas), pixels(fresh), (name, step))
 
+    def test_shifted_suffix_reuse_checks_later_edits_and_truncation(self):
+        from unittest.mock import patch
+        import probes
+
+        cache = {}
+        with session("ratty") as exchange:
+            raw = exchange(b"x" * 90)[2]
+            first = decode(raw, row_cache=cache, grouped=True)
+            raw = exchange("\r界e\u0301".encode())[2]
+            with patch("probes._cells", wraps=probes._cells) as cells:
+                second = decode(raw, row_cache=cache, grouped=True)
+            self.assertEqual(second, decode(raw, grouped=True))
+            self.assertEqual(cells.call_count, 1)
+            self.assertIs(second["cell_rows"][0][6], first["cell_rows"][0][6])
+            raw = exchange(b"\rY\x1b[1;42HZ\x1b[1;96HQ")[2]
+            changed = decode(raw, row_cache=cache, grouped=True)
+            self.assertEqual(changed, decode(raw, grouped=True))
+            self.assertEqual(changed["cell_rows"][0][95][0], "Q")
+            with self.assertRaises(ValueError):
+                decode(raw[:-1], row_cache=cache, grouped=True)
+
     def test_partial_row_cache_handles_variable_lengths_and_widths(self):
         from probes import CELL, META
 

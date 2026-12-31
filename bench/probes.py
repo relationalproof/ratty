@@ -128,8 +128,9 @@ def _cached_row(frame, pos, cols, cache, row):
     start = pos
     cells = []
     updated = []
-    for index, first in enumerate(range(0, cols, 12)):
-        count = min(12, cols - first)
+    changed = False
+    for index, first in enumerate(range(0, cols, 6)):
+        count = min(6, cols - first)
         if blocks and frame.startswith(blocks[index], pos):
             block = blocks[index]
             cells.extend(values[first:first + count])
@@ -138,6 +139,19 @@ def _cached_row(frame, pos, cols, cache, row):
             offset = pos
             pos = _cells(frame, pos, count, cells)
             block = frame[offset:pos]
+            if blocks and first + count < cols and not changed:
+                # A single edited block may change the byte offset of every
+                # cell that follows. Verify the encoded suffix at its new
+                # position before reusing the remaining cells together.
+                changed = True
+                tail = blocks[index + 1:]
+                suffix = b"".join(tail)
+                if frame.startswith(suffix, pos):
+                    pos += len(suffix)
+                    cells.extend(values[first + count:])
+                    updated.append(block)
+                    updated.extend(tail)
+                    break
         updated.append(block)
     values = tuple(cells)
     cache[row] = frame[start:pos], values, tuple(updated)
