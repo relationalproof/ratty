@@ -119,6 +119,22 @@ class TestFrames(unittest.TestCase):
                     full.paint(decode(raw))
                     self.assertEqual(pixels(canvas), pixels(full), (col, step))
 
+    def test_layout_caches_keep_styles_and_strings_independent(self):
+        from raster import Pango
+
+        canvas = Canvas()
+        for bold in (0, 1):
+            for italic in (0, 4):
+                a = canvas.layout("a", bold, italic)
+                b = canvas.layout("界", bold, italic)
+                self.assertEqual((a.get_text(), b.get_text()), ("a", "界"))
+                self.assertEqual(a.get_context(), b.get_context())
+                font = a.get_font_description()
+                self.assertEqual(font.get_weight() == Pango.Weight.BOLD, bool(bold))
+                self.assertEqual(font.get_style() == Pango.Style.ITALIC, bool(italic))
+        self.assertEqual(canvas.font.cache_info().misses, 4)
+        self.assertEqual(canvas.layout.cache_info().maxsize, 512)
+
     def test_cursor_edits_check_both_sides_and_restore_paper(self):
         for name in ENGINES:
             canvas = Canvas()

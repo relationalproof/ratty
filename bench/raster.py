@@ -42,17 +42,23 @@ class Canvas:
         options.set_antialias(cairo.ANTIALIAS_GRAY)
         self.ctx.set_font_options(options)
         self.previous = [None] * ROWS
+        # All cells share the same Cairo transform and font options.
+        self.context = PangoCairo.create_context(self.ctx)
+        self.font = lru_cache(maxsize=4)(self._font)
         self.layout = lru_cache(maxsize=512)(self._layout)
 
-    def _layout(self, text, bold, italic):
-        layout = PangoCairo.create_layout(self.ctx)
+    def _font(self, bold, italic):
         font = Pango.FontDescription.from_string(FONT)
         font.set_absolute_size(15 * Pango.SCALE)
         if bold:
             font.set_weight(Pango.Weight.BOLD)
         if italic:
             font.set_style(Pango.Style.ITALIC)
-        layout.set_font_description(font)
+        return font
+
+    def _layout(self, text, bold, italic):
+        layout = Pango.Layout.new(self.context)
+        layout.set_font_description(self.font(bold, italic))
         layout.set_text(text, -1)
         return layout
 
