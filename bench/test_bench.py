@@ -465,6 +465,27 @@ class TestProbes(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "step 1"):
                 behavior.replay(*trace)
 
+    def test_reflow_pairs_insert_exactly_one_checkpoint(self):
+        import behavior
+        from collections import Counter
+
+        traces = list(behavior.reflow_checkpoint_cases())
+        checkpoint = behavior.Host(b"V")
+        groups = Counter()
+        for live, restored in zip(traces[::2], traces[1::2], strict=True):
+            feature, name, steps = live
+            groups[feature] += 1
+            self.assertEqual(restored[:2], ("Session persistence", "resume-" + name))
+            self.assertNotIn(checkpoint, steps)
+            self.assertEqual(restored[2].count(checkpoint), 1)
+            self.assertEqual([s for s in restored[2] if s != checkpoint], steps)
+        self.assertEqual(groups, dict.fromkeys(["Unicode", "Screen switching", "Resize and history",
+                                               "Text extraction and selection"], 256))
+        for name in ("cluster-edge-5-0-l-0", "resume-cluster-edge-5-0-l-0",
+                     "resume-hidden-reflow-1049-5-3--1-1"):
+            trace = next(t for t in traces if t[1] == name)
+            self.assertTrue(behavior.replay(*trace)["matched"])
+
     def test_policy_accounting(self):
         import behavior
         import json

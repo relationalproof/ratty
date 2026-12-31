@@ -101,6 +101,7 @@ def cases():
     yield from persistence_cases()
     yield from viewport_cases()
     yield from interaction_cases()
+    yield from reflow_checkpoint_cases()
     yield from width_then_height_cases()
     yield from scroll_then_drag_cases()
     yield from styled_retype_cases()
@@ -1152,6 +1153,60 @@ def shared_anchor_cases():
                     (8, 5, 8, 8), "image", packet("a=d,d=i,i=7,p=2"), "image"]
 
 
+def reflow_checkpoint_cases():
+    # Keep the live and restored request streams identical after the checkpoint.
+    for feature, name, prefix, suffix in reflow_edits():
+        yield feature, name, prefix + suffix
+        yield "Session persistence", f"resume-{name}", prefix + [Host(b"V")] + suffix
+
+
+def reflow_edits():
+    for width in (5, 7, 10, 13):
+        for height in (3, 4, 6, 8):
+            for delta in (-2, -1, 1, 2):
+                for glyph in ("A", "界", "e\u0301", "🦀"):
+                    name = f"reflow-run-{width}-{height}-{delta}-{ord(glyph[0])}"
+                    line = "".join(f"{i:02}{glyph}" for i in range(18))
+                    prefix = [(width, height), line.encode(), (width + delta, height)]
+                    suffix = [b"Z\x1b[6n", (width, height), b"\r\nend", b"\x1b[6n"]
+                    yield "Resize and history", name, prefix, suffix
+
+    for width in (5, 8, 12, 16):
+        for gap in range(4):
+            for mode in ("h", "l"):
+                for i, (base, tail) in enumerate([
+                    ("e", "\u0301"), ("界", "\u0308"), ("❤", "\ufe0f"), ("⚡", "\ufe0e"),
+                    ("👩", "\u200d💻"), ("🇺", "🇸"), ("👍", "🏽"), ("1", "\ufe0f\u20e3"),
+                ]):
+                    name = f"cluster-edge-{width}-{gap}-{mode}-{i}"
+                    prefix = [(width, 4), f"\x1b[?2027{mode}".encode(), b"x" * (width - gap), base.encode()]
+                    suffix = [tail.encode(), b"\x1b[6n", (width + 1, 4), b"!\x1b[6n"]
+                    yield "Unicode", name, prefix, suffix
+
+    for width in (6, 8, 10, 12):
+        for delta in (-2, -1, 1, 2):
+            for col in range(4):
+                for glyph in ("a", "界", "e\u0301", "🦀"):
+                    name = f"select-reflow-{width}-{delta}-{col}-{ord(glyph[0])}"
+                    line = "x" * (width - 1) + glyph + "abcd" + glyph
+                    prefix = [(width, 5), line.encode(), (width + delta, 5)]
+                    selection = Host(bytes([84, col, 0, 3, 1, 0]))
+                    suffix = [selection, (width, 5), selection, b"\x1b[6n"]
+                    yield "Text extraction and selection", name, prefix, suffix
+
+    for mode in (47, 1049):
+        for cols in (5, 6, 9, 12):
+            for rows in (3, 4, 5, 8):
+                for delta in (-1, 1):
+                    for y in (1, 2, 3, 4):
+                        name = f"hidden-reflow-{mode}-{cols}-{rows}-{delta}-{y}"
+                        prefix = [(cols, rows), b"primary text\r\n" * 5,
+                                  f"\x1b[{y};2H\x1b[?{mode}hALT".encode(), (cols + delta, rows)]
+                        suffix = [(cols + delta, rows + 1), f"\x1b[?{mode}l\x1b[6n".encode(),
+                                  (cols, rows), b"X\x1b[6n"]
+                        yield "Screen switching", name, prefix, suffix
+
+
 def width_then_height_cases():
     for cols in (5, 6, 9, 12):
         for rows in (3, 4, 5, 7):
@@ -1632,17 +1687,24 @@ LIVE_WRAP_DIFFERENCES = {
 def replay(feature, name, steps, *, ghostty_wrap=False):
     digest = sha256()
     expected = () if ghostty_wrap else LIVE_WRAP_DIFFERENCES.get(name, ())
+    # In legacy width mode an attached mark may leave the cached reference
+    # row stale. Read the actual grid, including after replacing the terminal.
+    grid = any(isinstance(step, bytes) and b"\x1b[?2027l" in step for step in steps)
     for chunk in CHUNKS:
         with session("ratty", 128, chunk=chunk) as a, session("ghostty", 128, chunk=chunk) as b:
             if feature == "Kitty graphics":
                 image(a, 0)
             if feature == "Session persistence":
                 b(b"J", host_input=True)
+            if grid:
+                b(b"Z", host_input=True)
             for i, step in enumerate(steps, 1):
                 # Only Ratty receives the policy byte. The reference always
                 # uses its normal restore operation on its own snapshot.
                 request = Host(b"V\1") if ghostty_wrap and step == Host(b"V") else step
                 left, right = observe(a, request), observe(b, step)
+                if grid and step == Host(b"V"):
+                    b(b"Z", host_input=True)
                 if (left != right) != (i in expected):
                     raise ValueError(f"{name} changed at step {i}, chunk {chunk}")
                 for result in (left, right):
