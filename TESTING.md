@@ -6,11 +6,13 @@ After the [quick start](README.md#quick-start), run `./check.sh` to check the na
 
 | Suite | Checks |
 | --- | --- |
-| [Cursor and pointer model](experiments/wrap/src/lib.rt) | 94 tests cover the right margin, width one, the largest u16 width, pointer bounds, resize, wide tails, margins, stack depth, image crops, and scrollback pulls. |
+| [Cursor and pointer model](experiments/wrap/src/lib.rt) | 96 tests cover the right margin, width one, the largest u16 width, pointer bounds, resize, wide tails, margins, stack depth, image crops, and scrollback pulls. |
 | [VT library](vt/src/tests.rs) | 250 tests exercise snapshots, [decoders, placement, and compositing](vt/src/graphics/tests.rs), horizontal margins, selection, search, links, clipboard, prompts, tabs, keyboard and mouse encoding, focus, paste, compact cell visits, wide runs and their split points, cursor origin, line editing, paged eviction, device and mode queries, output events, input boundaries, erasure, screen switching, Unicode, scrollback, invalid data, and queue pressure. ASCII tests cover every byte value in each of 24 positions, shifted slices, partial blocks and control boundaries. Scrollback tests compare pooled and freshly restored rows through page eviction and height changes. A deterministic test inspects 8,000 intermediate edits at widths one through eight and compares final state and event order with byte-at-a-time input. Another test checks wide pairs, cursor bounds, history, and row lengths after 2,000 interleaved resizes and edits. |
 | [Replay integration](tests/replay.py) | Sixteen tests cover replay checkpoints in versions 1, 2, 3, and 6, resize before input, mode 2048 reports at EOF, the public consumer, invalid arguments, Linux I/O errors, binary output, chunk sizes, and OSC 7501. They replay 139 terminal-facing fixtures from two initial states, including the whitespace query. Six reply-direction fixtures belong to the program side. |
 
-All 316 total functions have explicit postconditions. `reflow_advance` proves progress and the exact clipped source position. `damage_span` bounds the visible part of a row mask to 64 bits. `placement_end` includes the pixel offset without unsigned overflow. In separate builds, returning an unchanged source position, allowing 65 bits, and returning zero on overflow each failed the corresponding proof. The VT tests compare damage ranges against individual flags up to 65,535 rows and restore a partial scroll across word boundaries.
+All 324 total functions have explicit postconditions. `reflow_advance` proves progress and the exact clipped source position. `damage_span` bounds the visible part of a row mask to 64 bits. `placement_end` includes the pixel offset without unsigned overflow. In separate builds, returning an unchanged source position, allowing 65 bits, and returning zero on overflow each failed the corresponding proof. The VT tests compare damage ranges against individual flags up to 65,535 rows and restore a partial scroll across word boundaries.
+
+The eight contracts added in v0.39.0 cover the cached height ceiling, row storage capacity, spare pool reconciliation, transfer to history, animation loop limits, frame removal, shifted key codes, and modifier fields. Each rejected an individual mutation in a local AnTT build. The height test checks the cell budget independently with 128-bit arithmetic, including zero dimensions, the maximum integer history request, and fixed and adaptive page sizes after width changes.
 
 The eight contracts added in v0.38.0 cover in-bounds cursor columns, cropping before a trim, retaining every row during a width change, resetting spare storage, vertical image scaling, choosing the earliest animation deadline, and two Kitty keyboard fields. Each rejected an individual implementation mutation. Border drag tests compare the direct and general resize paths across history limits and 64-row damage boundaries. Repeated screen switches check restored keyboard flags, contents, damage, and snapshots.
 
@@ -253,11 +255,11 @@ export PATH="$(rustc --print sysroot)/lib/rustlib/$host/bin:$PATH"
 
 To include native verification, run `./check.sh --coverage` with rustc supporting edition 2024 and matching LLVM tools. The local run used rustc 1.99.1 and LLVM 23. Set `LLVM_COV` and `LLVM_PROFDATA` to select specific executables. The [script](tests/coverage.sh) writes the summary and annotated source to `build/coverage/report.txt` and `build/coverage/lines.txt`.
 
-| Metric | Required | Measured on December 27, 2026 |
+| Metric | Required | Measured on December 31, 2026 |
 | --- | ---: | ---: |
-| Lines | 99% | 99.91% |
+| Lines | 99% | 99.92% |
 | Functions | 100% | 100% |
-| Regions | 97% | 99.28% |
+| Regions | 97% | 99.29% |
 
 LLVM instruments the shared VT and replay sources plus a line-preserving copy of the cursor and pointer model with proof annotations removed. It excludes the OSC dependency, test code, toolchain, and external libraries. Install the zlib development package (`zlib1g-dev` on Ubuntu) for the [host adapter](tools/zip.rs). Native builds test the Rattle zlib implementation directly. This measures the Rust compatibility build. Rattle machine code, AnTT proofs, and branch coverage have no LLVM percentage here.
 
