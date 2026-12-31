@@ -1020,6 +1020,48 @@ fn resize_reflows_clusters_and_saved_positions() {
 }
 
 #[test]
+fn reflow_clips_saved_blanks_but_tracks_text_and_the_live_cursor() {
+    for (text, live, saved) in [
+        ("abcdef\x1b7", (1, 1), (4, 0)),
+        ("abcdef\x1b7g", (2, 1), (1, 1)),
+        ("abcdefgh\x1b7", (3, 1), (3, 1)),
+        ("abcdefghijklmno\x1b7", (0, 3), (4, 1)),
+    ] {
+        let mut t = Terminal::new(8, 4, 128).unwrap();
+        t.feed(text.as_bytes());
+        assert!(t.resize(5, 4));
+        assert_eq!((t.cursor.x, t.cursor.y), live);
+        t.feed(b"\x1b8");
+        assert_eq!((t.cursor.x, t.cursor.y), saved);
+        assert!(!t.cursor.pending);
+    }
+}
+
+#[test]
+fn hidden_primary_reflows_before_height_growth_and_restores_the_saved_pin() {
+    for (mode, width, height, next, entry, after, history) in [
+        (47, 5, 3, 4, (3, 0), (2, 1), 12),
+        (1049, 5, 3, 4, (2, 0), (1, 1), 12),
+        (47, 9, 5, 10, (4, 0), (5, 0), 5),
+        (1049, 9, 5, 10, (1, 1), (1, 1), 5),
+    ] {
+        let mut t = Terminal::with_ghostty_history(width, height, 128).unwrap();
+        t.feed(&b"primary text\r\n".repeat(5));
+        t.feed(format!("\x1b[1;2H\x1b[?{mode}hALT").as_bytes());
+        assert!(t.resize(next, height));
+        let restored = Terminal::restore(&t.snapshot().unwrap()).unwrap();
+        for mut screen in [t, restored] {
+            assert!(screen.resize(next, height + 1));
+            screen.feed(format!("\x1b[?{mode}l").as_bytes());
+            assert_eq!((screen.cursor.x, screen.cursor.y), entry);
+            assert!(screen.resize(width, height));
+            assert_eq!((screen.cursor.x, screen.cursor.y), after);
+            assert_eq!(screen.history().len(), history);
+        }
+    }
+}
+
+#[test]
 fn hidden_primary_tracks_rows_pulled_from_history() {
     for mode in [47, 1047, 1049] {
         let mut t = Terminal::with_ghostty_history(8, 3, 5).unwrap();

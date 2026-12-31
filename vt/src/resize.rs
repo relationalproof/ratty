@@ -389,7 +389,15 @@ fn change_width(
     // A narrower grid uses the new height during wrapping. A wider grid
     // unwraps at the old height before applying the vertical resize.
     let height = if cols < old_cols { rows } else { old_rows };
-    let old_top = wrap::reflow_top((history_len + last + 1) as u64, height as u64);
+    // Trimming trailing blank rows changes how much material we copy, but
+    // those rows still count when locating the old viewport. Only a height
+    // reduction before narrowing can push its top into the active rows.
+    let extent = if cols < old_cols {
+        (last + 1).max(old_rows.min(rows))
+    } else {
+        old_rows
+    };
+    let old_top = wrap::reflow_top((history_len + extent) as u64, height as u64);
     let before = history
         .iter()
         .chain(grid.rows.iter())
@@ -415,8 +423,16 @@ fn change_width(
         } else {
             row.cells.content_len()
         };
-        // A cursor in empty space is a real position, including the first
-        // blank just past the last printed character.
+        // A saved position in trailing blanks clips to the space left on
+        // this destination row. A live cursor can extend the logical line.
+        let sx = if y == saved_row && sx >= content {
+            let start = if out.x == cols { 0 } else { out.x };
+            let clipped = sx.min(cols - 1 - start);
+            saved.x = clipped as u16;
+            clipped
+        } else {
+            sx
+        };
         let end = if y == active || y == saved_row {
             wrap::reflow_extent(
                 content as u16,
@@ -691,28 +707,15 @@ impl Terminal {
             );
         }
         if let Some(primary) = &mut self.primary {
-            let mut tracked = primary.cursor;
             rebuild(
                 &mut primary.grid,
                 &mut primary.history,
-                &mut tracked,
+                &mut primary.cursor,
                 &mut primary.saved,
                 true,
                 size,
                 primary.autowrap,
             );
-            if size.cols == self.cols {
-                // Growing the viewport can pull history above the hidden cursor.
-                // The next shrink must use that updated row to preserve content.
-                primary.cursor = tracked;
-            } else {
-                // Width reflow preserves the original physical cursor for DECRST 1049.
-                let y = primary.cursor.y as usize;
-                adjust(&mut primary.cursor, y, 0, size);
-                if self.modes.contains(&1049) {
-                    primary.saved = primary.cursor;
-                }
-            }
         }
     }
 
