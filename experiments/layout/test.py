@@ -13,13 +13,13 @@ class Layout(unittest.TestCase):
                    "darwin": "libratty_layout.dylib"}[sys.platform]
         cls.lib = ctypes.CDLL(str(Path("build/cross", library).resolve()))
 
-    def check(self, name, bits, arity, expected, result_type=None):
+    def check(self, name, bits, arity, expected, result_type=None, *, boundaries=()):
         scalar = getattr(ctypes, f"c_uint{bits}")
         function = getattr(self.lib, "ratty_layout_" + name)
         function.argtypes = [scalar] * arity
         function.restype = result_type or scalar
         top = (1 << bits) - 1
-        edges = [0, 1, 2, 3, 4, top // 2, top // 2 + 1, top - 1, top]
+        edges = [0, 1, 2, 3, 4, top // 2, top // 2 + 1, top - 1, top, *boundaries]
         rng = random.Random(7501)
         for i in range(8192):
             if i < len(edges) ** arity:
@@ -450,6 +450,19 @@ class Layout(unittest.TestCase):
         self.check("shifted_alternate", 32, 3, lambda t,c,s: t != c and bool(s),
                    ctypes.c_bool)
         self.check("modifier_field", 16, 2, lambda r,m: bool(r) or m > 1,
+                   ctypes.c_bool)
+        self.check("source_rows", 32, 3, lambda o, r, u: max(u, min(o, r)))
+        self.check("saved_blank", 32, 2, lambda c, a: min(c, max(0, a - 1)))
+        self.check("reflow_offset", 32, 2, lambda x, w: x if x < w else 0)
+        self.check("pin_in_blanks", 64, 2, lambda c, n: c >= n,
+                   ctypes.c_bool)
+        self.check("legacy_spacing", 16, 2, lambda e, z: not e and not z,
+                   ctypes.c_bool)
+        self.check("cell_append", 64, 2, lambda n, k: n + k <= 128,
+                   ctypes.c_bool, boundaries=(124, 125, 127, 128, 129))
+        self.check("text_selector", 32, 2, lambda w, s: w > 0 and s == 65038,
+                   ctypes.c_bool, boundaries=(65037, 65038, 65039))
+        self.check("edit_fits", 64, 3, lambda p, n, f: not p and n <= f,
                    ctypes.c_bool)
         self.check("clipped_anchor", 64, 2, lambda i, start: i < start,
                    ctypes.c_bool)

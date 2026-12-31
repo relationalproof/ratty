@@ -907,6 +907,30 @@ BODY("shifted_alternate.bin")
 ENTRY modifier_field
 BODY("modifier_field.bin")
 
+ENTRY source_rows
+BODY("source_rows.bin")
+
+ENTRY saved_blank
+BODY("saved_blank.bin")
+
+ENTRY reflow_offset
+BODY("reflow_offset.bin")
+
+ENTRY pin_in_blanks
+BODY("pin_in_blanks.bin")
+
+ENTRY legacy_spacing
+BODY("legacy_spacing.bin")
+
+ENTRY cell_append
+BODY("cell_append.bin")
+
+ENTRY text_selector
+BODY("text_selector.bin")
+
+ENTRY edit_fits
+BODY("edit_fits.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 

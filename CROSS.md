@@ -85,7 +85,7 @@ The AArch64 backend in this revision supports dynamic trait tables. Darwin uses 
 
 ## Hybrid ABI 1 libraries
 
-The experimental hybrid packages expose the same 23 [ABI 1 symbols](abi/v1.symbols) as the portable libraries. The [Rust declarations](experiments/layout/hybrid.rs) route 274 VT operations to the Rattle object in the same library. These operations handle history limits, transfers and cache capacity, resize and reflow, cursor movement and retention, margin checks, CSI parameter counts, OSC 133 markers, status reports, mode defaults, keyboard mappings, mouse reporting, selection bounds, PNG and Sixel decoding checks, Kitty transfers, image placement, animation, pointer coordinates, wide cells and erase boundaries, circular scrolling, image budgets, placement IDs and parent choice, cell offsets and cropping, animation frames, clock restarts, loop budgets, elapsed time and delays, damage masks, damage limits, SGR colors, command validation, snapshot framing and validation, Unicode scalar validation, Hangul indexing, REP sources, and event capacity. Only cursor clamping has no direct VT caller. Rustc compiles the remaining VT and host code. Applications need only the selected ABI library at runtime.
+The experimental hybrid packages expose the same 23 [ABI 1 symbols](abi/v1.symbols) as the portable libraries. The [Rust declarations](experiments/layout/hybrid.rs) route 282 VT operations to the Rattle object in the same library. These operations handle history limits, transfers and cache capacity, resize and reflow, cursor movement and retention, margin checks, CSI parameter counts, OSC 133 markers, status reports, mode defaults, keyboard mappings, mouse reporting, selection bounds, PNG and Sixel decoding checks, Kitty transfers, image placement, animation, pointer coordinates, wide cells and erase boundaries, circular scrolling, image budgets, placement IDs and parent choice, cell offsets and cropping, animation frames, clock restarts, loop budgets, elapsed time and delays, damage masks, damage limits, SGR colors, command validation, snapshot framing and validation, Unicode scalar validation, Hangul indexing, REP sources, and event capacity. Only cursor clamping has no direct VT caller. Rustc compiles the remaining VT and host code. Applications need only the selected ABI library at runtime.
 
 After the [Linux cross build](#reproduce-on-linux), use Rust 1.99.1, C and C++ compilers, and zlib development headers. Install MinGW-w64 and LLVM for the Windows steps.
 
@@ -107,11 +107,11 @@ rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
 ./abi/package.sh
 ```
 
-Each build verifies the 274 external references in the VT archive before linking and checks the public symbols of the resulting library. The [workflow](.github/workflows/cross.yml) runs the VT unit suite, C consumers, and Python input comparison on the destination hosts. Windows runs the executables in `build/windows-hybrid` beside the extracted DLL. Linux and macOS use `build/abi-hybrid`. The final linked images have no AnTT verdict. Keep the standalone layout library for testing its separate experimental C interface.
+Each build verifies the 282 external references in the VT archive before linking and checks the public symbols of the resulting library. The [workflow](.github/workflows/cross.yml) runs the VT unit suite, C consumers, and Python input comparison on the destination hosts. Windows runs the executables in `build/windows-hybrid` beside the extracted DLL. Linux and macOS use `build/abi-hybrid`. The final linked images have no AnTT verdict. Keep the standalone layout library for testing its separate experimental C interface.
 
 ## Experimental layout libraries
 
-The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll` and `ratty_layout.lib` for Windows x86-64, and `libratty_layout.dylib` for Apple Silicon. Use the [C header](experiments/layout/ratty_layout.h) with the matching library. The release archive `ratty-layout-experimental.tar.gz` contains all three targets. The 275 functions have no terminal handles, allocator, or dependencies on the ABI 1 library.
+The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll` and `ratty_layout.lib` for Windows x86-64, and `libratty_layout.dylib` for Apple Silicon. Use the [C header](experiments/layout/ratty_layout.h) with the matching library. The release archive `ratty-layout-experimental.tar.gz` contains all three targets. The 283 functions have no terminal handles, allocator, or dependencies on the ABI 1 library.
 
 | Export | Result |
 | --- | --- |
@@ -371,6 +371,14 @@ The same build produces `libratty_layout.so` for Linux x86-64, `ratty_layout.dll
 | `ratty_layout_removable_frame` | Deleting an animation frame must leave at least one frame |
 | `ratty_layout_shifted_alternate` | Report a shifted character only if it differs from the primary code |
 | `ratty_layout_modifier_field` | Include the modifier field for events and nondefault modifiers |
+| `ratty_layout_source_rows` | Count source rows before narrowing, including retained trailing blanks |
+| `ratty_layout_saved_blank` | Clip a saved blank to the remaining destination columns |
+| `ratty_layout_reflow_offset` | Start a new destination row after a deferred wrap |
+| `ratty_layout_pin_in_blanks` | Distinguish a saved position past the content from a saved glyph |
+| `ratty_layout_legacy_spacing` | Print spacing scalars separately in legacy width mode |
+| `ratty_layout_cell_append` | Bound the encoded text of a cluster without overflowing the sum |
+| `ratty_layout_text_selector` | Shrink a wide glyph when a text presentation selector joins it |
+| `ratty_layout_edit_fits` | Require a complete edit to fit before the next wrap |
 | `ratty_layout_trim_floor` | Minimum rows to keep before scrolling, including the cursor row |
 | `ratty_layout_report_cell` | One-based pointer coordinate capped at the axis length |
 | `ratty_layout_wide_tail` | Adjacent tail column or zero if the pair does not fit |
@@ -403,7 +411,7 @@ The [Rattle export driver](experiments/layout/export.rt) reads the same `wrap.rt
 
 The Linux cross build also runs the C consumer against the Windows bridge object. GNU objcopy converts the COFF container to ELF, and Clang calls the exported functions with the Microsoft x64 calling convention. The placement cycle and row trimming tests vary the fourth argument independently to check the transfer from R9 to RCX. The Windows job still loads the actual DLL and runs the full hybrid suite.
 
-Run the [loader checks](experiments/layout/test.py) from the checkout with the target library in `build/cross`. Use `python` on Windows. Each host compares 2,252,801 calls against independent calculations, including a null pointer, neighboring guard words, empty dimensions, and unsigned limits. The Windows and macOS jobs also compile and run the C consumer. This experiment is restricted to the 275 pinned leaf functions. A compiler change requires a new review of registers, stack usage, and relocations. The Linux AnTT verdict covers source contracts only. These libraries have no stable ABI or unwind support.
+Run the [loader checks](experiments/layout/test.py) from the checkout with the target library in `build/cross`. Use `python` on Windows. Each host compares 2,318,337 calls against independent calculations, including a null pointer, neighboring guard words, empty dimensions, and unsigned limits. The Windows and macOS jobs also compile and run the C consumer. This experiment is restricted to the 283 pinned leaf functions. A compiler change requires a new review of registers, stack usage, and relocations. The Linux AnTT verdict covers source contracts only. These libraries have no stable ABI or unwind support.
 
 ## Native input comparison
 
