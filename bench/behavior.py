@@ -101,6 +101,11 @@ def cases():
     yield from persistence_cases()
     yield from viewport_cases()
     yield from interaction_cases()
+    yield from width_then_height_cases()
+    yield from scroll_then_drag_cases()
+    yield from styled_retype_cases()
+    yield from layer_drag_cases()
+    yield from keyboard_event_stack_cases()
     yield from drag_resize_cases()
     yield from footer_motion_cases()
     yield from editor_span_cases()
@@ -1145,6 +1150,70 @@ def shared_anchor_cases():
                     packet(f"a=T,i=7,p=1,C=1,s=2,v=2,c=1,r={rows},X={offset}", b"RGBA" * 4),
                     packet("a=p,i=7,p=2,C=1,c=2,r=2"), "image", (8, 2, 8, 8), "image",
                     (8, 5, 8, 8), "image", packet("a=d,d=i,i=7,p=2"), "image"]
+
+
+def width_then_height_cases():
+    for cols in (5, 6, 9, 12):
+        for rows in (3, 4, 5, 7):
+            for delta in (-1, 1):
+                for direction in (-1, 1):
+                    for glyph in ("A", "界", "e\u0301", "⚡"):
+                        name = f"width-height-{cols}-{rows}-{delta}-{direction}-{ord(glyph[0])}"
+                        lines = "".join(f"{n:02}{glyph}\r\n" for n in range(12))
+                        width = cols + delta
+                        prefix = [(cols, rows), lines.encode(), (width, rows), (width, rows + direction)]
+                        suffix = [b"\x1b[6nX", (width, rows), (cols, rows), b"\x1b[6n"]
+                        yield "Resize and history", name, prefix + suffix
+                        yield "Session persistence", f"resume-{name}", prefix + [Host(b"V")] + suffix
+
+
+def scroll_then_drag_cases():
+    for top in (1, 2, 3, 4):
+        for bottom in (5, 6, 7, 8):
+            for count in (1, 2, 3, 8):
+                for op in ("S", "T", "L", "M"):
+                    name = f"scroll-drag-{top}-{bottom}-{count}-{op}"
+                    prefix = [(6, 8), b"0\r\n1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n7",
+                              f"\x1b[{top};{bottom}r\x1b[{top};1H\x1b[{count}{op}".encode(),
+                              b"\x1b[8;1H!", (6, 7)]
+                    suffix = [(6, 8), b"\x1b[6n", (6, 9), b"\x1b[6n"]
+                    yield "Grid, cursor, editing, and SGR", name, prefix + suffix
+                    yield "Session persistence", f"resume-{name}", prefix + [Host(b"V")] + suffix
+
+
+def styled_retype_cases():
+    for col in (1, 11, 12, 13, 16, 17, 23, 24):
+        for glyph in ("M", "界", "e\u0301", "🦀"):
+            for style in ("1", "3", "1;3", "7"):
+                for step in (1, 2):
+                    name = f"retype-{col}-{ord(glyph[0])}-{style}-{step}"
+                    prefix = [(28, 3), b"abcdefghijklmnopqrstuvwxyz",
+                              f"\x1b[{col}G\x1b[{style}m{glyph}".encode()]
+                    suffix = [f"\x1b[{step}D\x1b[m{glyph}".encode(), b"\x1b[K", b"\x1b[6n"]
+                    yield "Grid, cursor, editing, and SGR", name, prefix + suffix
+                    yield "Session persistence", f"resume-{name}", prefix + [Host(b"V")] + suffix
+
+
+def layer_drag_cases():
+    for row in (1, 2, 3, 4):
+        for col in (1, 2, 7, 8):
+            for cell in (4, 8, 12, 16):
+                for height in (2, 3, 5, 6):
+                    yield "Kitty graphics", f"layer-drag-{row}-{col}-{cell}-{height}", [
+                        (8, 4, 8, 16), f"\x1b[{row};{col}H".encode(),
+                        packet("a=T,i=7,p=1,C=1,s=2,v=2,c=2,r=2", b"RGBA" * 4),
+                        "image", (8, height, 8, cell), "image", (8, 4, 8, 16), "image"]
+
+
+def keyboard_event_stack_cases():
+    for flags in (0, 1, 2, 3, 8, 10, 16, 31):
+        for code in (6, 20, 45, 51, 52, 53, 55, 68):
+            for action in (0, 2):
+                for mods in (0, 5):
+                    event = Host(key(code, mods, action=action))
+                    yield "Kitty keyboard", f"event-stack-{flags}-{code}-{action}-{mods}", [
+                        b"\x1b[>10u", event, f"\x1b[>{flags}u\x1b[?u".encode(), event,
+                        b"\x1b[<u\x1b[?u", event]
 
 
 def drag_resize_cases():
