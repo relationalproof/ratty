@@ -3958,3 +3958,99 @@ fn animation_limits_and_kitty_report_fields() {
     assert!(shifted_alternate(65, 97, 1) && shifted_alternate(97, 65, 1));
     assert!(!modifier_field(0, 1) && modifier_field(0, 2) && modifier_field(1, 1));
 }
+
+/// Count source rows before narrowing, including retained trailing blanks.
+#[total]
+pub fn source_rows(old: u32, rows: u32, used: u32) -> u32
+    ensures source_rows { result ≡ max used (min old rows) }
+{
+    let overlap = if old < rows { old } else { rows };
+    if used > overlap { used } else { overlap }
+}
+
+/// Clip a saved blank to the remaining destination columns.
+#[total]
+pub fn saved_blank(column: u32, available: u32) -> u32
+    ensures saved_blank { result ≡ min column (available - 1) }
+{
+    let last = if available > 0 { available - 1 } else { 0 };
+    if column < last { column } else { last }
+}
+
+/// Start a new destination row after a deferred wrap.
+#[total]
+pub fn reflow_offset(offset: u32, cols: u32) -> u32
+    ensures reflow_offset { result ≡ cond (ltb offset cols) offset 0 }
+{
+    if offset < cols { offset } else { 0 }
+}
+
+/// Distinguish a saved position past the content from a saved glyph.
+#[total]
+pub fn pin_in_blanks(column: u64, content: u64) -> bool
+    ensures pin_in_blanks { result ≡ true ↔ content ≤ column }
+{
+    column >= content
+}
+
+/// Print spacing scalars separately in legacy width mode.
+#[total]
+pub fn legacy_spacing(enabled: u16, zero: u16) -> bool
+    ensures legacy_spacing { result ≡ true ↔ enabled ≡ 0 × zero ≡ 0 }
+{
+    enabled == 0 && zero == 0
+}
+
+/// Bound the encoded text of a cluster without overflowing the sum.
+#[total]
+pub fn cell_append(used: u64, extra: u64) -> bool
+    ensures cell_append { result ≡ true ↔ used + extra ≤ 128 }
+{
+    used <= 128 && extra <= 128 - used
+}
+
+/// Shrink a wide glyph when a text presentation selector joins it.
+#[total]
+pub fn text_selector(wide: u32, scalar: u32) -> bool
+    ensures text_selector { result ≡ true ↔ 0 < wide × scalar ≡ 65038 }
+{
+    wide > 0 && scalar == 65038
+}
+
+/// Require a complete edit to fit before the next wrap.
+#[total]
+pub fn edit_fits(pending: u64, length: u64, free: u64) -> bool
+    ensures edit_fits { result ≡ true ↔ pending ≡ 0 × length ≤ free }
+{
+    pending == 0 && length <= free
+}
+
+#[test]
+fn source_rows_and_saved_blank_edges() {
+    assert_eq!(source_rows(8, 4, 3), 4);
+    assert_eq!(source_rows(4, 8, 2), 4);
+    assert_eq!(source_rows(8, 4, 7), 7);
+    assert_eq!(saved_blank(8, 0), 0);
+    assert_eq!(saved_blank(8, 5), 4);
+    assert_eq!(saved_blank(3, 5), 3);
+    assert_eq!(reflow_offset(4, 4), 0);
+    assert_eq!(reflow_offset(3, 4), 3);
+    assert!(pin_in_blanks(6, 6));
+    assert!(!pin_in_blanks(5, 6));
+}
+
+#[test]
+fn bounded_cluster_and_compact_edit_edges() {
+    assert!(legacy_spacing(0, 0));
+    assert!(!legacy_spacing(0, 1));
+    assert!(!legacy_spacing(1, 0));
+    assert!(cell_append(124, 4));
+    assert!(!cell_append(125, 4));
+    assert!(!cell_append(u64::MAX, 1));
+    assert!(text_selector(1, 65038));
+    assert!(!text_selector(0, 65038));
+    assert!(!text_selector(1, 65039));
+    assert!(edit_fits(0, 4, 4));
+    assert!(!edit_fits(0, 5, 4));
+    assert!(!edit_fits(1, 1, 1));
+}
