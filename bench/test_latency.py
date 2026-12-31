@@ -41,6 +41,63 @@ class TestFrames(unittest.TestCase):
             with self.assertRaises(TimeoutError):
                 read_frame(1, ending=b"\x1b[?25h")
 
+    def test_live_editor_requires_the_same_bytes_before_timing(self):
+        from contextlib import nullcontext
+        from unittest.mock import call, patch
+        from latency import live_editor, reference_startup
+
+        reference_startup.cache_clear()
+        self.addCleanup(reference_startup.cache_clear)
+        launches = [nullcontext(pair) for pair in enumerate([b"a", b"b", b"b", b"a", b"b", b"b"])]
+        with patch("latency.startup", side_effect=launches) as start, \
+                patch("latency.check_variant") as check:
+            with live_editor() as live:
+                self.assertEqual(live, (4, b"b"))
+            with live_editor() as live:
+                self.assertEqual(live, (5, b"b"))
+            self.assertEqual(start.call_count, 6)
+            self.assertEqual(check.call_args_list, [call(b"a", b"b"), call(b"b", b"a")])
+
+    def test_unstable_startup_is_bounded_and_trial_errors_propagate(self):
+        from contextlib import nullcontext
+        from unittest.mock import patch
+        from latency import live_editor, reference_startup
+
+        with patch("latency.startup", side_effect=[nullcontext((0, bytes([i]))) for i in range(3)]), \
+                patch("latency.check_variant"):
+            with self.assertRaisesRegex(ValueError, "No repeated"):
+                reference_startup.__wrapped__()
+        with patch("latency.reference_startup", return_value=b"b"), \
+                patch("latency.startup", return_value=nullcontext((0, b"a"))) as start, \
+                patch("latency.check_variant"):
+            with self.assertRaisesRegex(ValueError, "No matching"):
+                with live_editor():
+                    self.fail("Unexpected trial")
+            self.assertEqual(start.call_count, 3)
+            start.return_value = nullcontext((1, b"b"))
+            with self.assertRaisesRegex(ValueError, "timed update"):
+                with live_editor():
+                    raise ValueError("timed update")
+            self.assertEqual(start.call_count, 4)
+
+    def test_startup_variant_replay_checks_frames_events_and_pixels(self):
+        from contextlib import redirect_stderr
+        from io import StringIO
+        from unittest.mock import patch
+        from latency import check_variant
+
+        log = StringIO()
+        with redirect_stderr(log):
+            check_variant(b"\x1b[H", b"\x1b[1;1H")
+            self.assertIn(sha256(b"\x1b[1;1H").hexdigest(), log.getvalue())
+            for changed in (b"Y", b"X\a"):
+                with self.assertRaisesRegex(ValueError, "terminal frame"):
+                    check_variant(b"X", changed)
+            with patch("latency.Canvas") as canvas:
+                canvas.return_value.surface.get_data.side_effect = [b"a", b"a", b"a", b"b"]
+                with self.assertRaisesRegex(ValueError, "pixels"):
+                    check_variant(b"\x1b[H", b"\x1b[1;1H")
+
     def test_capture_mismatch_identifies_stages_and_release_roles(self):
         from contextlib import nullcontext
         from unittest.mock import patch

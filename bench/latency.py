@@ -1,5 +1,7 @@
 """Compare persistent VT probes through a common offscreen renderer."""
 import argparse
+from contextlib import contextmanager
+from functools import cache
 from hashlib import sha256
 import json
 from math import ceil
@@ -9,6 +11,7 @@ import platform
 import select
 from statistics import median
 import subprocess
+import sys
 from time import monotonic, perf_counter_ns
 
 from nvim_capture import NVIM, editor, read_frame
@@ -47,14 +50,61 @@ def key_frame(master, key):
     return bytes(data)
 
 
-def trial(exchange, canvas, inputs, master=None, *, decoder=decode):
+@contextmanager
+def startup():
+    with editor("set noshowmode noruler laststatus=0", "startinsert") as master:
+        yield master, read_frame(master, ending=b"\x1b[?25h")
+
+
+def check_variant(reference, candidate):
+    """Replay both startup streams on both probes before admitting any samples."""
+    print(f"Neovim startup input {sha256(reference).hexdigest()} -> "
+          f"{sha256(candidate).hexdigest()}", file=sys.stderr, flush=True)
+    outputs = set()
+    for name in ENGINES:
+        for data in (reference, candidate):
+            with session(name) as exchange:
+                raw = exchange(data)[2]
+            canvas = Canvas()
+            canvas.paint(decode(raw, grouped=True))
+            outputs.add((raw, sha256(canvas.surface.get_data()).digest()))
+    if len(outputs) != 1:
+        raise ValueError("Neovim startup variant changed a terminal frame or pixels")
+
+
+@cache
+def reference_startup():
+    """Use one repeatable startup across all engine orders and release pairs."""
+    seen = []
+    for _ in range(3):
+        with startup() as (_, data):
+            if data in seen:
+                return data
+            if seen:
+                check_variant(seen[0], data)
+            seen.append(data)
+    raise ValueError("No repeated Neovim startup in three launches")
+
+
+@contextmanager
+def live_editor():
+    reference = reference_startup()
+    for _ in range(3):
+        with startup() as live:
+            if live[1] == reference:
+                yield live
+                return
+            check_variant(reference, live[1])
+    raise ValueError("No matching Neovim startup in three launches")
+
+
+def trial(exchange, canvas, inputs, live=None, *, decoder=decode):
     samples = []
     row_cache = {}
     signatures = []
-    if master is not None:
-        # A scheduling pause during a partial redraw can outlast the quiet
-        # interval. Keep the complete startup stream through cursor show.
-        initial = read_frame(master, ending=b"\x1b[?25h")
+    master = None
+    if live is not None:
+        master, initial = live
         raw = exchange(initial)[2]
         canvas.paint(decoder(raw, row_cache=row_cache, grouped=True))
         signatures.append((sha256(initial).digest(), sha256(raw).digest(),
@@ -102,8 +152,8 @@ def measure(inputs, runs, live=False, *, decoders=None, renderers=None, roles=No
             canvas = Canvas() if renderers is None else renderers[name]()
             with session(name) as exchange:
                 if live:
-                    with editor("set noshowmode noruler laststatus=0", "startinsert") as master:
-                        times, captures = trial(exchange, canvas, inputs, master, decoder=decoder)
+                    with live_editor() as active:
+                        times, captures = trial(exchange, canvas, inputs, active, decoder=decoder)
                 else:
                     times, captures = trial(exchange, canvas, inputs, decoder=decoder)
             label = roles[name] if roles else name
