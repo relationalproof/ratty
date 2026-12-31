@@ -103,7 +103,7 @@ fn adjust_saved(c: &mut Cursor, absolute: usize, first: usize, size: Size) {
 // A width reduction may have left a larger backing allocation behind.
 fn recycled_blank(mut row: Row, trimmed: bool) -> Option<SpareRow> {
     let storage = &mut row.cells.storage;
-    if storage.codes.capacity() > storage.codes.len() {
+    if !wrap::tight_row(storage.codes.capacity() as u64, storage.codes.len() as u64) {
         return None;
     }
     if wrap::spare_reset(
@@ -211,7 +211,9 @@ fn reconcile_height(
         let moved = first - previous;
         if size.limit == 0 {
             shrink_without_history(grid, size.cols, retained, moved);
-        } else if retained < old_rows || !grid.spare.is_empty() {
+        } else if wrap::reconcile_spares(
+            retained as u64, old_rows as u64, grid.spare.len() as u64,
+        ) {
             // A screen with scrollback shares its unused history budget.
             let pool = &mut grid.spare;
             let free = wrap::spare_slots(size.limit as u64, first as u64, pool.len() as u64);
@@ -226,7 +228,7 @@ fn reconcile_height(
             }
             grid.rows.truncate(retained);
         }
-        if moved != 0 && size.limit != 0 {
+        if wrap::retain_history(moved as u64, size.limit as u64) {
             // Evict whole pages before inserting rows. A large shrink can
             // discard the entire old history and part of the viewport.
             if first > size.limit {

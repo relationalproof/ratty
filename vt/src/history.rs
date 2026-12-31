@@ -17,7 +17,7 @@ impl HistoryBudget {
         let limit = wrap::history_limit(lines as u64, page_rows as u64);
         let capacity = MAX_CELLS / (cols as usize).max(1);
         let max_rows = if cols > 0 && page_rows > 0 && wrap::history_fits(limit, 1, capacity as u64) {
-            (capacity - limit as usize).min(u16::MAX as usize) as u16
+            wrap::height_ceiling(capacity as u32, limit as u32) as u16
         } else {
             0
         };

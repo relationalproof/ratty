@@ -139,14 +139,12 @@ impl Image {
             self.completed = 0;
             self.state = next as u8;
         }
-        if c.get(b'v') != 0 {
-            self.loops = c.get(b'v') - 1;
-        }
+        self.loops = wrap::loop_setting(self.loops, c.get(b'v'));
     }
 
     pub(super) fn delete_frame(&mut self, n: usize) {
         let count = self.frames.len();
-        if count <= 1 {
+        if !wrap::removable_frame(count as u64) {
             return;
         }
         let index = wrap::frame_delete(n as u64, count as u64) as usize;

@@ -347,7 +347,9 @@ fn kitty(e: KeyEvent<'_>, flags: u8) -> Vec<u8> {
     if flags & REPORT_ALTERNATES != 0 && wrap::kitty_alternate(code) {
         let mut chars = e.text.chars();
         let first = chars.next();
-        let shifted = first.filter(|&c| c as u32 != code && e.mods & SHIFT != 0);
+        let shifted = first.filter(|&c| {
+            wrap::shifted_alternate(c as u32, code, (e.mods & SHIFT) as u32)
+        });
         if let Some(c) = shifted {
             seq.push_str(&format!(":{}", c as u32));
         }
@@ -361,7 +363,7 @@ fn kitty(e: KeyEvent<'_>, flags: u8) -> Vec<u8> {
         }
     }
     let report_kind = wrap::event_suffix(events as u16, kind);
-    if report_kind || m > 1 {
+    if wrap::modifier_field(report_kind as u16, m as u16) {
         seq.push_str(&format!(";{m}"));
         if report_kind {
             seq.push_str(&format!(":{kind}"));
