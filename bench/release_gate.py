@@ -38,15 +38,15 @@ def evaluate(pairs):
     return stats
 
 
-def compare(case, run=subprocess.check_output):
+def compare(case, run=subprocess.check_output, *, probes=PROBES):
     attempts = []
     digest = None
     for _ in range(2):
         pairs = []
         for i in range(PAIRS):
             pair = {}
-            for key in (reversed(PROBES) if i % 2 else PROBES):
-                samples, observed = decode(run([PROBES[key], case], timeout=30))
+            for key in (reversed(probes) if i % 2 else probes):
+                samples, observed = decode(run([probes[key], case], timeout=30))
                 if digest is not None and observed != digest:
                     raise ValueError(f"{case} snapshot mismatch for {key}")
                 digest = observed

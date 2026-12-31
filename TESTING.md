@@ -143,6 +143,14 @@ Each CPU runs 14 metrics against the previous release. Four measure short lines 
 
 The gate uses the native budgets and confirmation rule on each CPU. A metric fails when the same workload and metric show a confirmed regression on more than half of the selected CPUs. The report in `build/cpu-gate.json` retains each CPU's results, including isolated regressions. Its summary uses the median of the final per-CPU percentage changes. The original single-CPU gate still runs independently.
 
+### Portable repaint batches
+
+After building both portable ABI libraries with the same toolchain, run `./bench/repaint.sh ../ratty-previous/build/abi`. The [portable workflow](.github/workflows/ports.yml) publishes `repaint.json` on x86-64 Linux, ARM64 Linux, and Apple Silicon. Linux pins the process to one logical CPU. macOS uses the system scheduler.
+
+The [probe](bench/repaint.rs) paints two overlapping images, verifies their pixels against a full render, and checks that repeated calls produce no damage. It tests both the entire layer range and a range that hides the top image. Each time in the report covers 1,048,576 calls to `ImageSurface::repaint` in nanoseconds. Divide by that count for the batch mean per call. The driver drops the first batch, then compares P50 and P95 across 31 batches in each of 12 alternating pairs. These percentiles describe batch times. The [native gate](#native-release-gate) still times individual frames.
+
+Pixel differences and invalid samples fail the job. The portable report records timing flags using the paired release budgets and confirmation rule. The flags are informational while we establish performance across hosts.
+
 ### CPU trends across releases
 
 Run `python3 -B bench/cpu_trend.py` after the CPU comparison. The default history includes the unmodified [v0.32.0 gate](bench/results/v0.32.0/cpu-gate.json), [v0.33.0 gate](bench/results/v0.33.0/cpu-gate.json), [v0.34.0 gate](bench/results/v0.34.0/cpu-gate.json), [v0.35.0 gate](bench/results/v0.35.0/cpu-gate.json), [v0.36.0 gate](bench/results/v0.36.0/cpu-gate.json), [v0.37.0 gate](bench/results/v0.37.0/cpu-gate.json), [v0.38.0 gate](bench/results/v0.38.0/cpu-gate.json), and [v0.39.0 gate](bench/results/v0.39.0/cpu-gate.json) followed by the current gate. The driver pins all eight published reports by SHA-256. The first digest identifies the legacy report whose processor model comes from the same job's [regression report](https://github.com/relationalproof/ratty/releases/download/v0.32.0/regression.json). New gates record the processor model directly. To compare more releases, pass the gate JSON files in chronological order.

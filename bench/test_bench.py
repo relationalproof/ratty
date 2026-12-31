@@ -397,6 +397,28 @@ class TestReleaseGate(unittest.TestCase):
         self.assertEqual(len(trial(12, [115] * 29 + [125] * 2, both)["attempts"]), 1)
 
 
+class TestRepaint(unittest.TestCase):
+    def test_batches_compare_pixels_across_releases_and_layer_selections(self):
+        from repaint import CALLS, collect
+
+        paths = dict(previous="old", current="new")
+        order = []
+        def run(args, timeout):
+            binary, name, calls = args
+            order.append(binary)
+            self.assertEqual(int(calls), CALLS)
+            return b"1 " * 31 + b"\n" + name.encode()
+
+        result = collect(paths, run)
+        self.assertEqual(order, ["old", "new", "new", "old"] * 12)
+        self.assertEqual(result["all"]["attempts"][0]["stats"]["p95"]["change_pct"], 0)
+        self.assertNotEqual(result["lower"]["pixels_sha256"], result["all"]["pixels_sha256"])
+        with self.assertRaisesRegex(ValueError, "snapshot mismatch"):
+            collect(paths, lambda args, timeout: b"1 " * 31 + b"\n" + args[0].encode())
+        with self.assertRaisesRegex(ValueError, "different pixels"):
+            collect(paths, lambda args, timeout: b"1 " * 31 + b"\npixels")
+
+
 class TestProbes(unittest.TestCase):
     def test_frame_cache_tracks_style_wrap_and_replacement(self):
         with session("ratty", 1000) as a, session("ghostty", 1000) as b:
