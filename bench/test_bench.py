@@ -83,7 +83,8 @@ class TestCpuTrend(unittest.TestCase):
         self.assertNotEqual(reports[4]["model"], reports[5]["model"])
         self.assertEqual(reports[6]["model"], reports[0]["model"])
         self.assertNotEqual(reports[5]["model"], reports[6]["model"])
-        self.assertEqual(len(result["links"]), 6)
+        self.assertNotEqual(reports[6]["model"], reports[7]["model"])
+        self.assertEqual(len(result["links"]), 7)
         for spans in result["comparable_ranges"].values():
             self.assertEqual([(s["first_report"], s["last_report"]) for s in spans], [(1, 2)])
         self.assertTrue(all(v is None for v in result["cumulative_elapsed_pct"].values()))
