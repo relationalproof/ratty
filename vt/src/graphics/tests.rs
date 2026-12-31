@@ -1193,6 +1193,42 @@ fn shared_anchor_tracks_history_and_eviction() {
 }
 
 #[test]
+fn compact_edits_keep_static_layers_until_a_scroll_or_split_command() {
+    let mut t = term(128);
+    let mut surface = ImageSurface::new(16, 8).unwrap();
+    send(&mut t, "a=T,i=1,p=1,C=1,s=1,v=1;/wAA/w==");
+    t.feed(b"\x1b[4;1H");
+    surface.repaint(&t, 0..=0);
+    let revision = t.rasters.as_ref().unwrap().revision.clone();
+    for bytes in [b"".as_slice(), b"\r", b"\x1b[?25h", b"\x1b[?25l", b"abc", b"\x1b[?25lX\x1b[?25h", b"1234"] {
+        t.feed(bytes);
+        assert!(std::sync::Arc::ptr_eq(&revision, &t.rasters.as_ref().unwrap().revision));
+        assert!(surface.repaint(&t, 0..=0).is_empty());
+    }
+    assert!(t.cursor.pending);
+    t.feed(b"x");
+    assert!(!surface.repaint(&t, 0..=0).is_empty());
+    assert!(surface.pixels().iter().all(|&v| v == 0));
+    t.feed(b"\x1b[2");
+    let revision = t.rasters.as_ref().unwrap().revision.clone();
+    t.feed(b"J");
+    assert!(!std::sync::Arc::ptr_eq(&revision, &t.rasters.as_ref().unwrap().revision));
+}
+
+#[test]
+fn ascii_overwriting_a_virtual_tile_invalidates_the_image_surface() {
+    let mut t = term(128);
+    send(&mut t, "a=T,i=7,U=1,c=1,r=1,s=1,v=1;/wAA/w==");
+    t.feed("\x1b[38;5;7m\u{10eeee}\r".as_bytes());
+    let mut surface = ImageSurface::new(16, 8).unwrap();
+    surface.repaint(&t, 0..=0);
+    assert_eq!(surface.pixels()[3], 255);
+    t.feed(b"\x1b[?25lX\x1b[?25h");
+    assert!(!surface.repaint(&t, 0..=0).is_empty());
+    assert!(surface.pixels().iter().all(|&v| v == 0));
+}
+
+#[test]
 fn independent_surfaces_follow_text_scroll_and_cell_metrics() {
     let mut t = term(128);
     let mut a = ImageSurface::new(32, 16).unwrap();

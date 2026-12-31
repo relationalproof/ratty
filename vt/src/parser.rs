@@ -275,6 +275,37 @@ impl Terminal {
         self.graphics_host = enabled;
     }
 
+    // A cursor-only write or a short edit in a compact row cannot displace
+    // a pinned image. A virtual placement can still depend on the edited
+    // columns, even if its placeholder has no combining marks.
+    #[inline(never)]
+    fn keeps_image_anchors(&self, bytes: &[u8]) -> bool {
+        if bytes.is_empty() {
+            return true;
+        }
+        if self.parser.state != State::Ground || !self.parser.utf.is_empty() {
+            return false;
+        }
+        if matches!(bytes, b"\r" | b"\x1b[?25h" | b"\x1b[?25l") {
+            return true;
+        }
+        let text = match bytes {
+            [27, b'[', b'?', b'2', b'5', b'l', _, 27, b'[', b'?', b'2', b'5', b'h'] => {
+                &bytes[6..7]
+            }
+            _ => bytes,
+        };
+        let x = self.cursor.x as usize;
+        if self.cursor.pending || text.len() > self.cols as usize - x
+            || !self.can_print_ascii(text[0]) || ascii_len(text) != text.len()
+        {
+            return false;
+        }
+        let row = &self.grid[self.cursor.y as usize].cells.storage;
+        row.expanded.get().is_none()
+            && row.codes[x..x + text.len()].iter().all(|&c| c & 0x1fffff != 0x10eeee)
+    }
+
     /// Return the number of bytes consumed. Drain events and retry the suffix
     /// on short writes, including a zero return when the queue is full.
     pub fn feed(&mut self, bytes: &[u8]) -> usize {
@@ -287,9 +318,8 @@ impl Terminal {
         bytes: &[u8],
         sources: &[super::graphics::Source<'_>],
     ) -> usize {
-        // Even plain text can move image anchors or replace virtual tiles.
-        if let Some(engine) = &mut self.rasters {
-            engine.invalidate();
+        if self.rasters.is_some() && !self.keeps_image_anchors(bytes) {
+            self.rasters.as_mut().unwrap().invalidate();
         }
         let mut i = 0;
         while i < bytes.len() {
