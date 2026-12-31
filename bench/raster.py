@@ -46,6 +46,23 @@ class Canvas:
         self.context = PangoCairo.create_context(self.ctx)
         self.font = lru_cache(maxsize=4)(self._font)
         self.layout = lru_cache(maxsize=512)(self._layout)
+        self.ascii_tiles = {}
+
+    def _ascii_tile(self, text):
+        # This cache has at most 95 entries. The cell background is opaque,
+        # so the same pixels can replace a previous cursor or a styled cell.
+        tile = self.ascii_tiles.get(text)
+        if tile is None:
+            tile = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H)
+            ctx = cairo.Context(tile)
+            ctx.set_font_options(self.ctx.get_font_options())
+            ctx.set_source_rgb(*rgb(0, 0))
+            ctx.paint()
+            ctx.set_source_rgb(*rgb(256, 7))
+            ctx.move_to(0, 1)
+            PangoCairo.show_layout(ctx, self.layout(text, 0, 0))
+            self.ascii_tiles[text] = tile
+        return tile
 
     def _font(self, bold, italic):
         font = Pango.FontDescription.from_string(FONT)
@@ -121,6 +138,12 @@ class Canvas:
                 if width == 2 or (not text and bg == 256 and not flags):
                     continue
                 x, span = col * W, W * (2 if width == 1 else 1)
+                if (width == flags == underline == 0 and fg == bg == 256
+                        and len(text) == 1 and " " <= text <= "~"):
+                    ctx.set_source_surface(self._ascii_tile(text), x, y)
+                    ctx.rectangle(x, y, W, H)
+                    ctx.fill()
+                    continue
                 ink, paper = rgb(fg, 7), rgb(bg, 0)
                 if flags & 32:
                     ink, paper = paper, ink

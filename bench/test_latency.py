@@ -208,6 +208,27 @@ class TestFrames(unittest.TestCase):
                     full.paint(decode(raw))
                     self.assertEqual(pixels(canvas), pixels(full), (col, step))
 
+    def test_default_ascii_tiles_match_explicit_pango_colors(self):
+        canvas = Canvas()
+        direct = Canvas()
+        with session("ratty") as exchange:
+            raw = exchange(bytes(range(32, 127)) + b"\x1b[?25l")[2]
+            state = decode(raw)
+            def explicit(cell):
+                text, width, fg, bg, ul, flags, underline = cell
+                if text and fg == bg == 256:
+                    return text, width, 7, 0, ul, flags, underline
+                return cell
+
+            for step in [None, b"\r\x1b[1;3mXYZ", b"\x1b[m\rABC", "界".encode(), b"\rabcde"]:
+                if step:
+                    state = decode(exchange(step)[2])
+                canvas.paint(state)
+                direct.paint(dict(state, cells=list(map(explicit, state["cells"]))))
+                self.assertEqual(pixels(canvas), pixels(direct))
+                self.assertEqual(len(canvas.ascii_tiles), 95)
+                self.assertEqual(direct.ascii_tiles, {})
+
     def test_layout_caches_keep_styles_and_strings_independent(self):
         from raster import Pango
 
