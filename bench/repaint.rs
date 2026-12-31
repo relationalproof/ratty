@@ -16,10 +16,12 @@ fn main() {
     }
     let args: Vec<_> = std::env::args().collect();
     let (bounds, color) = match args[1].as_str() {
-        "all" => ((i32::MIN, i32::MAX), [0, 255, 0, 255]),
+        "all" | "typing" => ((i32::MIN, i32::MAX), [0, 255, 0, 255]),
         "lower" => ((-1, 0), [255, 0, 0, 255]),
         _ => panic!("Unknown layer selection"),
     };
+    let typing = args[1] == "typing";
+    terminal.feed(b"\x1b[2;1H");
     let calls: usize = args[2].parse().unwrap();
     let mut surface = ImageSurface::new(16, 8).unwrap();
     let mut expected = vec![0; 16 * 8 * 4];
@@ -31,7 +33,12 @@ fn main() {
     for batch in 0..32 {
         let mut damage = 0;
         let start = Instant::now();
-        for _ in 0..calls {
+        for i in 0..calls {
+            if typing {
+                terminal.feed(b"\r");
+                let key = if i % 2 == 0 { b'A' } else { b'B' };
+                terminal.feed(&[27, b'[', b'?', b'2', b'5', b'l', key, 27, b'[', b'?', b'2', b'5', b'h']);
+            }
             let (lo, hi) = black_box(bounds);
             damage |= black_box(&mut surface).repaint(black_box(&terminal), lo..=hi).len();
         }
@@ -41,6 +48,9 @@ fn main() {
         if batch != 0 {
             times.push(ns.to_string());
         }
+    }
+    if typing {
+        assert_eq!(terminal.viewport()[1].cells[0].text, "B");
     }
     println!("{}", times.join(" "));
     io::stdout().write_all(surface.pixels()).unwrap();

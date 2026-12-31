@@ -406,17 +406,19 @@ class TestRepaint(unittest.TestCase):
         def run(args, timeout):
             binary, name, calls = args
             order.append(binary)
-            self.assertEqual(int(calls), CALLS)
-            return b"1 " * 31 + b"\n" + name.encode()
+            self.assertEqual(int(calls), CALLS[name])
+            return b"1 " * 31 + b"\n" + (b"all" if name == "typing" else name.encode())
 
         result = collect(paths, run)
-        self.assertEqual(order, ["old", "new", "new", "old"] * 12)
+        self.assertEqual(order, ["old", "new", "new", "old"] * 18)
         self.assertEqual(result["all"]["attempts"][0]["stats"]["p95"]["change_pct"], 0)
         self.assertNotEqual(result["lower"]["pixels_sha256"], result["all"]["pixels_sha256"])
         with self.assertRaisesRegex(ValueError, "snapshot mismatch"):
             collect(paths, lambda args, timeout: b"1 " * 31 + b"\n" + args[0].encode())
         with self.assertRaisesRegex(ValueError, "different pixels"):
             collect(paths, lambda args, timeout: b"1 " * 31 + b"\npixels")
+        with self.assertRaisesRegex(ValueError, "Typing changed"):
+            collect(paths, lambda args, timeout: b"1 " * 31 + b"\n" + args[1].encode())
 
 
 class TestProbes(unittest.TestCase):

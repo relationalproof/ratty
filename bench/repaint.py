@@ -8,20 +8,22 @@ import subprocess
 
 from release_gate import BUDGETS, compare
 
-CALLS = 1 << 20
+CALLS = dict(all=1 << 20, lower=1 << 20, typing=8192)
 
 
 def collect(paths, run=subprocess.check_output):
     def measure(command, *, timeout):
-        return run([*command, str(CALLS)], timeout=timeout)
+        return run([*command, str(CALLS[command[1]])], timeout=timeout)
 
     cases = {}
-    for name in ("all", "lower"):
+    for name in CALLS:
         result = compare(name, measure, probes=paths)
         result["pixels_sha256"] = result.pop("snapshot_sha256")
         cases[name] = result
     if cases["all"]["pixels_sha256"] == cases["lower"]["pixels_sha256"]:
         raise ValueError("Expected different pixels for the two layer selections")
+    if cases["all"]["pixels_sha256"] != cases["typing"]["pixels_sha256"]:
+        raise ValueError("Typing changed the static layers")
     return cases
 
 
