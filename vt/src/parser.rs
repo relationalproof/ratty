@@ -296,7 +296,7 @@ impl Terminal {
             _ => bytes,
         };
         let x = self.cursor.x as usize;
-        if self.cursor.pending || text.len() > self.cols as usize - x
+        if !wrap::edit_fits(self.cursor.pending as u64, text.len() as u64, (self.cols as usize - x) as u64)
             || !self.can_print_ascii(text[0]) || ascii_len(text) != text.len()
         {
             return false;

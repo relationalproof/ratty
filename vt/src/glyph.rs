@@ -91,7 +91,7 @@ impl Terminal {
             return zero;
         }
         let modifier = ('\u{1f3fb}'..='\u{1f3ff}').contains(&ch);
-        if !enabled && !zero {
+        if wrap::legacy_spacing(enabled as u16, zero as u16) {
             return false;
         }
         let y = self.cursor.y as usize;
@@ -121,7 +121,7 @@ impl Terminal {
                     return true;
                 }
             }
-            if base.text.len() + ch.len_utf8() <= 128 {
+            if wrap::cell_append(base.text.len() as u64, ch.len_utf8() as u64) {
                 row.cells[x].text.push(ch);
                 self.dirty.mark(y);
             }
@@ -146,13 +146,13 @@ impl Terminal {
             }
         }
         // A single cell may not retain an unlimited stream of combining marks.
-        if base.text.len() + ch.len_utf8() > 128 {
+        if !wrap::cell_append(base.text.len() as u64, ch.len_utf8() as u64) {
             return true;
         }
         let grow = base.kind == CellKind::Single
             && class != PREPEND
             && ((!zero && !modifier) || ch == '\u{fe0f}');
-        let shrink = base.kind == CellKind::Wide && ch == '\u{fe0e}';
+        let shrink = wrap::text_selector((base.kind == CellKind::Wide) as u32, ch as u32);
         let style = base.style;
         // A selector or joining scalar can widen an already printed glyph
         // at the margin. Move its full text and attributes to the next row.

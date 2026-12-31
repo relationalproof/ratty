@@ -393,7 +393,7 @@ fn change_width(
     // those rows still count when locating the old viewport. Only a height
     // reduction before narrowing can push its top into the active rows.
     let extent = if cols < old_cols {
-        (last + 1).max(old_rows.min(rows))
+        wrap::source_rows(old_rows as u32, rows as u32, (last + 1) as u32) as usize
     } else {
         old_rows
     };
@@ -425,9 +425,9 @@ fn change_width(
         };
         // A saved position in trailing blanks clips to the space left on
         // this destination row. A live cursor can extend the logical line.
-        let sx = if y == saved_row && sx >= content {
-            let start = if out.x == cols { 0 } else { out.x };
-            let clipped = sx.min(cols - 1 - start);
+        let sx = if y == saved_row && wrap::pin_in_blanks(sx as u64, content as u64) {
+            let start = wrap::reflow_offset(out.x as u32, cols as u32) as usize;
+            let clipped = wrap::saved_blank(sx as u32, (cols - start) as u32) as usize;
             saved.x = clipped as u16;
             clipped
         } else {
