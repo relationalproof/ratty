@@ -522,12 +522,16 @@ class TestProbes(unittest.TestCase):
                     self.assertEqual("".join(cell[0] for cell in view["cells"]), "abccc")
 
     def test_resize_pools(self):
+        from hashlib import sha256
         import resize_pools
 
         for name, history, alternate in resize_pools.CASES:
             with self.subTest(name=name):
                 result = resize_pools.compare(ENGINES["ghostty"], 2, history, alternate,
-                                              saved=name == "saved")
+                                              saved=name == "saved", populated=name == "populated")
+                if name in ("populated", "scrollback"):
+                    body = next(resize_bench.workloads())[1] if name == "populated" else b"example\r\n" * 600
+                    self.assertEqual(result["input_sha256"], sha256(body).hexdigest())
                 self.assertEqual(result["saved"], name == "saved")
                 self.assertEqual([t["first"] for t in result["trials"]], ["previous", "current"])
                 self.assertEqual([t["after"] for t in result["transitions"]], resize_pools.SIZES)
