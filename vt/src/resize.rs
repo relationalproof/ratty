@@ -158,8 +158,8 @@ fn shift_height(
             // At least half of the new viewport comes from history.
             // Pop newest first. Reversing the old viewport before the
             // combined sequence keeps its original display order.
-            grid.rows.reserve(rows - old_rows);
-            while history.len() > start {
+            grid.rows.reserve(previous - start);
+            for _ in start..previous {
                 grid.rows.push(history.pop_back().unwrap());
             }
             grid.rows[..old_rows].reverse();
@@ -173,11 +173,9 @@ fn shift_height(
         if wrap::one_more_row(rows as u64, old_rows as u64) {
             history.push_back(grid.rows.remove(0));
         } else {
+            // The exact-size drain lets the deque fill its free spans in bulk.
             let moved = wrap::shrink_count(old_rows as u32, rows as u32) as usize;
-            history.reserve(moved);
-            for row in grid.rows.drain(..moved) {
-                history.push_back(row);
-            }
+            history.extend(grid.rows.drain(..moved));
         }
     } else {
         return false;
