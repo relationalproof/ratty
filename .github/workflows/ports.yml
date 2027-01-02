@@ -44,9 +44,9 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           path: ratty-previous
-          ref: 09963317d098022533a1b78338e900a7daa1cca3
+          ref: a71e2dbcf9c95f0de6777430742e21c1fc1a4f84
           persist-credentials: false
-      - name: Compare static repaint batches with v0.39.0
+      - name: Compare static repaint batches with v0.40.0
         run: |
           ../ratty-previous/abi/build.sh
           ./bench/repaint.sh ../ratty-previous/build/abi

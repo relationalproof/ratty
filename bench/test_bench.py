@@ -84,9 +84,10 @@ class TestCpuTrend(unittest.TestCase):
         self.assertEqual(reports[6]["model"], reports[0]["model"])
         self.assertNotEqual(reports[5]["model"], reports[6]["model"])
         self.assertNotEqual(reports[6]["model"], reports[7]["model"])
-        self.assertEqual(len(result["links"]), 7)
+        self.assertEqual(reports[7]["model"], reports[8]["model"])
+        self.assertEqual(len(result["links"]), 8)
         for spans in result["comparable_ranges"].values():
-            self.assertEqual([(s["first_report"], s["last_report"]) for s in spans], [(1, 2)])
+            self.assertEqual([(s["first_report"], s["last_report"]) for s in spans], [(1, 2), (7, 8)])
         self.assertTrue(all(v is None for v in result["cumulative_elapsed_pct"].values()))
 
     def test_cumulative_change_requires_unbroken_history(self):

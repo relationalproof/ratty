@@ -1,0 +1,2896 @@
+{
+  "cpus": [
+    0,
+    2,
+    3
+  ],
+  "budgets_pct": {
+    "p50": 15,
+    "p95": 25
+  },
+  "samples": {
+    "0": {
+      "short-0-64": {
+        "signature": "b093281b7bd6b1c25c90c4b816d90ec058957f8d1db633cb987798a9ac081b45",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "feed": 15743424
+                },
+                "current": {
+                  "feed": 14826516
+                }
+              },
+              {
+                "current": {
+                  "feed": 19873285
+                },
+                "previous": {
+                  "feed": 21356457
+                }
+              },
+              {
+                "previous": {
+                  "feed": 15474923
+                },
+                "current": {
+                  "feed": 21806095
+                }
+              },
+              {
+                "current": {
+                  "feed": 23901428
+                },
+                "previous": {
+                  "feed": 29523329
+                }
+              },
+              {
+                "previous": {
+                  "feed": 20605148
+                },
+                "current": {
+                  "feed": 14623277
+                }
+              },
+              {
+                "current": {
+                  "feed": 14899832
+                },
+                "previous": {
+                  "feed": 14880626
+                }
+              },
+              {
+                "previous": {
+                  "feed": 25332975
+                },
+                "current": {
+                  "feed": 17920078
+                }
+              },
+              {
+                "current": {
+                  "feed": 14558196
+                },
+                "previous": {
+                  "feed": 15434928
+                }
+              },
+              {
+                "previous": {
+                  "feed": 14851492
+                },
+                "current": {
+                  "feed": 14770151
+                }
+              },
+              {
+                "current": {
+                  "feed": 15000980
+                },
+                "previous": {
+                  "feed": 17674961
+                }
+              },
+              {
+                "previous": {
+                  "feed": 14860328
+                },
+                "current": {
+                  "feed": 14572663
+                }
+              },
+              {
+                "current": {
+                  "feed": 18567633
+                },
+                "previous": {
+                  "feed": 14917024
+                }
+              }
+            ],
+            "stats": {
+              "feed": {
+                "change_pct": -5.75212588514216,
+                "over_budget": 2,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      },
+      "short-0-16384": {
+        "signature": "b093281b7bd6b1c25c90c4b816d90ec058957f8d1db633cb987798a9ac081b45",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "feed": 11281994
+                },
+                "current": {
+                  "feed": 10970453
+                }
+              },
+              {
+                "current": {
+                  "feed": 11346453
+                },
+                "previous": {
+                  "feed": 11314635
+                }
+              },
+              {
+                "previous": {
+                  "feed": 14662369
+                },
+                "current": {
+                  "feed": 11182368
+                }
+              },
+              {
+                "current": {
+                  "feed": 11104734
+                },
+                "previous": {
+                  "feed": 11204559
+                }
+              },
+              {
+                "previous": {
+                  "feed": 11241027
+                },
+                "current": {
+                  "feed": 11354749
+                }
+              },
+              {
+                "current": {
+                  "feed": 13735633
+                },
+                "previous": {
+                  "feed": 14086136
+                }
+              },
+              {
+                "previous": {
+                  "feed": 11371100
+                },
+                "current": {
+                  "feed": 11472088
+                }
+              },
+              {
+                "current": {
+                  "feed": 11495151
+                },
+                "previous": {
+                  "feed": 14533119
+                }
+              },
+              {
+                "previous": {
+                  "feed": 11735388
+                },
+                "current": {
+                  "feed": 11131303
+                }
+              },
+              {
+                "current": {
+                  "feed": 11078544
+                },
+                "previous": {
+                  "feed": 11232311
+                }
+              },
+              {
+                "previous": {
+                  "feed": 11298083
+                },
+                "current": {
+                  "feed": 11024103
+                }
+              },
+              {
+                "current": {
+                  "feed": 11085818
+                },
+                "previous": {
+                  "feed": 14651915
+                }
+              }
+            ],
+            "stats": {
+              "feed": {
+                "change_pct": -2.45664833940969,
+                "over_budget": 0,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      },
+      "short-1000-64": {
+        "signature": "3501ad06399a98a472ed633058a22247cac854e9bcd54361e46c754cde395c75",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "feed": 20792652
+                },
+                "current": {
+                  "feed": 19997760
+                }
+              },
+              {
+                "current": {
+                  "feed": 20312507
+                },
+                "previous": {
+                  "feed": 20502351
+                }
+              },
+              {
+                "previous": {
+                  "feed": 20043756
+                },
+                "current": {
+                  "feed": 20561652
+                }
+              },
+              {
+                "current": {
+                  "feed": 20854067
+                },
+                "previous": {
+                  "feed": 20583332
+                }
+              },
+              {
+                "previous": {
+                  "feed": 20235404
+                },
+                "current": {
+                  "feed": 20309522
+                }
+              },
+              {
+                "current": {
+                  "feed": 20490318
+                },
+                "previous": {
+                  "feed": 20849999
+                }
+              },
+              {
+                "previous": {
+                  "feed": 20060558
+                },
+                "current": {
+                  "feed": 20489467
+                }
+              },
+              {
+                "current": {
+                  "feed": 19966753
+                },
+                "previous": {
+                  "feed": 20093318
+                }
+              },
+              {
+                "previous": {
+                  "feed": 20105562
+                },
+                "current": {
+                  "feed": 20241505
+                }
+              },
+              {
+                "current": {
+                  "feed": 20116342
+                },
+                "previous": {
+                  "feed": 19952977
+                }
+              },
+              {
+                "previous": {
+                  "feed": 19742304
+                },
+                "current": {
+                  "feed": 20491040
+                }
+              },
+              {
+                "current": {
+                  "feed": 19549886
+                },
+                "previous": {
+                  "feed": 19992851
+                }
+              }
+            ],
+            "stats": {
+              "feed": {
+                "change_pct": 0.5212125287720804,
+                "over_budget": 0,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      },
+      "short-1000-16384": {
+        "signature": "3501ad06399a98a472ed633058a22247cac854e9bcd54361e46c754cde395c75",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "feed": 16635344
+                },
+                "current": {
+                  "feed": 16336337
+                }
+              },
+              {
+                "current": {
+                  "feed": 17252765
+                },
+                "previous": {
+                  "feed": 16129932
+                }
+              },
+              {
+                "previous": {
+                  "feed": 16723147
+                },
+                "current": {
+                  "feed": 20128504
+                }
+              },
+              {
+                "current": {
+                  "feed": 19274182
+                },
+                "previous": {
+                  "feed": 17034748
+                }
+              },
+              {
+                "previous": {
+                  "feed": 17209193
+                },
+                "current": {
+                  "feed": 19853421
+                }
+              },
+              {
+                "current": {
+                  "feed": 16396719
+                },
+                "previous": {
+                  "feed": 16885190
+                }
+              },
+              {
+                "previous": {
+                  "feed": 20099470
+                },
+                "current": {
+                  "feed": 17178315
+                }
+              },
+              {
+                "current": {
+                  "feed": 16966572
+                },
+                "previous": {
+                  "feed": 16175387
+                }
+              },
+              {
+                "previous": {
+                  "feed": 17490217
+                },
+                "current": {
+                  "feed": 16797726
+                }
+              },
+              {
+                "current": {
+                  "feed": 16647476
+                },
+                "previous": {
+                  "feed": 16866485
+                }
+              },
+              {
+                "previous": {
+                  "feed": 16547139
+                },
+                "current": {
+                  "feed": 17308989
+                }
+              },
+              {
+                "current": {
+                  "feed": 16649040
+                },
+                "previous": {
+                  "feed": 16748705
+                }
+              }
+            ],
+            "stats": {
+              "feed": {
+                "change_pct": 2.0045291228814284,
+                "over_budget": 2,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      },
+      "populated": {
+        "signature": "743affdad964da8b481d75d57bbf070d98633d0d97efeb5185670c1f24f890ac",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "height_p50": 601,
+                  "height_p95": 902,
+                  "to_16_p95": 752,
+                  "to_40_p95": 902,
+                  "to_26_p95": 1002
+                },
+                "current": {
+                  "height_p50": 671,
+                  "height_p95": 1162,
+                  "to_16_p95": 1162,
+                  "to_40_p95": 1192,
+                  "to_26_p95": 912
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 541,
+                  "height_p95": 851,
+                  "to_16_p95": 811,
+                  "to_40_p95": 912,
+                  "to_26_p95": 862
+                },
+                "previous": {
+                  "height_p50": 551,
+                  "height_p95": 742,
+                  "to_16_p95": 681,
+                  "to_40_p95": 742,
+                  "to_26_p95": 791
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 441,
+                  "height_p95": 651,
+                  "to_16_p95": 732,
+                  "to_40_p95": 621,
+                  "to_26_p95": 651
+                },
+                "current": {
+                  "height_p50": 621,
+                  "height_p95": 842,
+                  "to_16_p95": 812,
+                  "to_40_p95": 781,
+                  "to_26_p95": 892
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 581,
+                  "height_p95": 761,
+                  "to_16_p95": 721,
+                  "to_40_p95": 782,
+                  "to_26_p95": 782
+                },
+                "previous": {
+                  "height_p50": 521,
+                  "height_p95": 651,
+                  "to_16_p95": 632,
+                  "to_40_p95": 652,
+                  "to_26_p95": 641
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 531,
+                  "height_p95": 721,
+                  "to_16_p95": 761,
+                  "to_40_p95": 612,
+                  "to_26_p95": 721
+                },
+                "current": {
+                  "height_p50": 561,
+                  "height_p95": 791,
+                  "to_16_p95": 811,
+                  "to_40_p95": 771,
+                  "to_26_p95": 871
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 601,
+                  "height_p95": 802,
+                  "to_16_p95": 831,
+                  "to_40_p95": 791,
+                  "to_26_p95": 802
+                },
+                "previous": {
+                  "height_p50": 470,
+                  "height_p95": 751,
+                  "to_16_p95": 671,
+                  "to_40_p95": 842,
+                  "to_26_p95": 762
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 571,
+                  "height_p95": 721,
+                  "to_16_p95": 702,
+                  "to_40_p95": 831,
+                  "to_26_p95": 721
+                },
+                "current": {
+                  "height_p50": 661,
+                  "height_p95": 881,
+                  "to_16_p95": 922,
+                  "to_40_p95": 811,
+                  "to_26_p95": 872
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 632,
+                  "height_p95": 952,
+                  "to_16_p95": 952,
+                  "to_40_p95": 922,
+                  "to_26_p95": 982
+                },
+                "previous": {
+                  "height_p50": 581,
+                  "height_p95": 1051,
+                  "to_16_p95": 1193,
+                  "to_40_p95": 1132,
+                  "to_26_p95": 1002
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 471,
+                  "height_p95": 742,
+                  "to_16_p95": 821,
+                  "to_40_p95": 712,
+                  "to_26_p95": 722
+                },
+                "current": {
+                  "height_p50": 601,
+                  "height_p95": 832,
+                  "to_16_p95": 812,
+                  "to_40_p95": 802,
+                  "to_26_p95": 841
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 622,
+                  "height_p95": 962,
+                  "to_16_p95": 1073,
+                  "to_40_p95": 872,
+                  "to_26_p95": 912
+                },
+                "previous": {
+                  "height_p50": 490,
+                  "height_p95": 711,
+                  "to_16_p95": 601,
+                  "to_40_p95": 1112,
+                  "to_26_p95": 711
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 581,
+                  "height_p95": 902,
+                  "to_16_p95": 851,
+                  "to_40_p95": 962,
+                  "to_26_p95": 771
+                },
+                "current": {
+                  "height_p50": 641,
+                  "height_p95": 1062,
+                  "to_16_p95": 1062,
+                  "to_40_p95": 1313,
+                  "to_26_p95": 1062
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 591,
+                  "height_p95": 872,
+                  "to_16_p95": 791,
+                  "to_40_p95": 871,
+                  "to_26_p95": 902
+                },
+                "previous": {
+                  "height_p50": 541,
+                  "height_p95": 771,
+                  "to_16_p95": 681,
+                  "to_40_p95": 781,
+                  "to_26_p95": 812
+                }
+              }
+            ],
+            "stats": {
+              "height_p50": {
+                "change_pct": 11.581784677488894,
+                "over_budget": 5,
+                "flagged": false
+              },
+              "height_p95": {
+                "change_pct": 15.793554183694173,
+                "over_budget": 3,
+                "flagged": false
+              },
+              "to_16_p95": {
+                "change_pct": 17.62114537444934,
+                "over_budget": 3,
+                "flagged": false
+              },
+              "to_26_p95": {
+                "change_pct": 18.64321637000012,
+                "over_budget": 3,
+                "flagged": false
+              },
+              "to_40_p95": {
+                "change_pct": 16.289549872475355,
+                "over_budget": 4,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      },
+      "scrollback": {
+        "signature": "9859960f681b43d9bd86bbfd8804d332c22ea72e554b65463f1fb3397423b88e",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "height_p50": 521,
+                  "height_p95": 651,
+                  "to_16_p95": 651,
+                  "to_40_p95": 631,
+                  "to_26_p95": 681
+                },
+                "current": {
+                  "height_p50": 551,
+                  "height_p95": 861,
+                  "to_16_p95": 791,
+                  "to_40_p95": 871,
+                  "to_26_p95": 831
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 510,
+                  "height_p95": 712,
+                  "to_16_p95": 731,
+                  "to_40_p95": 651,
+                  "to_26_p95": 782
+                },
+                "previous": {
+                  "height_p50": 500,
+                  "height_p95": 641,
+                  "to_16_p95": 641,
+                  "to_40_p95": 591,
+                  "to_26_p95": 691
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 521,
+                  "height_p95": 711,
+                  "to_16_p95": 652,
+                  "to_40_p95": 711,
+                  "to_26_p95": 882
+                },
+                "current": {
+                  "height_p50": 501,
+                  "height_p95": 692,
+                  "to_16_p95": 722,
+                  "to_40_p95": 651,
+                  "to_26_p95": 671
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 581,
+                  "height_p95": 771,
+                  "to_16_p95": 761,
+                  "to_40_p95": 732,
+                  "to_26_p95": 772
+                },
+                "previous": {
+                  "height_p50": 492,
+                  "height_p95": 671,
+                  "to_16_p95": 642,
+                  "to_40_p95": 661,
+                  "to_26_p95": 701
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 461,
+                  "height_p95": 692,
+                  "to_16_p95": 711,
+                  "to_40_p95": 692,
+                  "to_26_p95": 641
+                },
+                "current": {
+                  "height_p50": 561,
+                  "height_p95": 712,
+                  "to_16_p95": 801,
+                  "to_40_p95": 662,
+                  "to_26_p95": 712
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 591,
+                  "height_p95": 801,
+                  "to_16_p95": 841,
+                  "to_40_p95": 752,
+                  "to_26_p95": 801
+                },
+                "previous": {
+                  "height_p50": 461,
+                  "height_p95": 681,
+                  "to_16_p95": 752,
+                  "to_40_p95": 681,
+                  "to_26_p95": 632
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 571,
+                  "height_p95": 742,
+                  "to_16_p95": 742,
+                  "to_40_p95": 722,
+                  "to_26_p95": 752
+                },
+                "current": {
+                  "height_p50": 561,
+                  "height_p95": 771,
+                  "to_16_p95": 721,
+                  "to_40_p95": 772,
+                  "to_26_p95": 781
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 591,
+                  "height_p95": 732,
+                  "to_16_p95": 732,
+                  "to_40_p95": 732,
+                  "to_26_p95": 732
+                },
+                "previous": {
+                  "height_p50": 531,
+                  "height_p95": 651,
+                  "to_16_p95": 622,
+                  "to_40_p95": 661,
+                  "to_26_p95": 721
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 551,
+                  "height_p95": 861,
+                  "to_16_p95": 792,
+                  "to_40_p95": 821,
+                  "to_26_p95": 872
+                },
+                "current": {
+                  "height_p50": 581,
+                  "height_p95": 771,
+                  "to_16_p95": 721,
+                  "to_40_p95": 862,
+                  "to_26_p95": 731
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 591,
+                  "height_p95": 1051,
+                  "to_16_p95": 1092,
+                  "to_40_p95": 932,
+                  "to_26_p95": 1182
+                },
+                "previous": {
+                  "height_p50": 581,
+                  "height_p95": 802,
+                  "to_16_p95": 842,
+                  "to_40_p95": 661,
+                  "to_26_p95": 831
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 511,
+                  "height_p95": 671,
+                  "to_16_p95": 721,
+                  "to_40_p95": 642,
+                  "to_26_p95": 671
+                },
+                "current": {
+                  "height_p50": 561,
+                  "height_p95": 721,
+                  "to_16_p95": 782,
+                  "to_40_p95": 721,
+                  "to_26_p95": 691
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 621,
+                  "height_p95": 792,
+                  "to_16_p95": 982,
+                  "to_40_p95": 732,
+                  "to_26_p95": 792
+                },
+                "previous": {
+                  "height_p50": 541,
+                  "height_p95": 741,
+                  "to_16_p95": 632,
+                  "to_40_p95": 741,
+                  "to_26_p95": 742
+                }
+              }
+            ],
+            "stats": {
+              "height_p50": {
+                "change_pct": 7.771446600884195,
+                "over_budget": 3,
+                "flagged": false
+              },
+              "height_p95": {
+                "change_pct": 9.26400394316816,
+                "over_budget": 2,
+                "flagged": false
+              },
+              "to_16_p95": {
+                "change_pct": 13.349394735283083,
+                "over_budget": 2,
+                "flagged": false
+              },
+              "to_26_p95": {
+                "change_pct": 8.433466245755966,
+                "over_budget": 2,
+                "flagged": false
+              },
+              "to_40_p95": {
+                "change_pct": 10.289064305254293,
+                "over_budget": 2,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      }
+    },
+    "2": {
+      "short-0-64": {
+        "signature": "b093281b7bd6b1c25c90c4b816d90ec058957f8d1db633cb987798a9ac081b45",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "feed": 14850326
+                },
+                "current": {
+                  "feed": 14736984
+                }
+              },
+              {
+                "current": {
+                  "feed": 14673854
+                },
+                "previous": {
+                  "feed": 14987986
+                }
+              },
+              {
+                "previous": {
+                  "feed": 17754977
+                },
+                "current": {
+                  "feed": 17881415
+                }
+              },
+              {
+                "current": {
+                  "feed": 14664387
+                },
+                "previous": {
+                  "feed": 15323047
+                }
+              },
+              {
+                "previous": {
+                  "feed": 14898524
+                },
+                "current": {
+                  "feed": 15072128
+                }
+              },
+              {
+                "current": {
+                  "feed": 15037694
+                },
+                "previous": {
+                  "feed": 15260498
+                }
+              },
+              {
+                "previous": {
+                  "feed": 18148085
+                },
+                "current": {
+                  "feed": 14948827
+                }
+              },
+              {
+                "current": {
+                  "feed": 14644240
+                },
+                "previous": {
+                  "feed": 14972241
+                }
+              },
+              {
+                "previous": {
+                  "feed": 16198164
+                },
+                "current": {
+                  "feed": 14626327
+                }
+              },
+              {
+                "current": {
+                  "feed": 14657004
+                },
+                "previous": {
+                  "feed": 15210164
+                }
+              },
+              {
+                "previous": {
+                  "feed": 15007968
+                },
+                "current": {
+                  "feed": 14625686
+                }
+              },
+              {
+                "current": {
+                  "feed": 14884047
+                },
+                "previous": {
+                  "feed": 15292587
+                }
+              }
+            ],
+            "stats": {
+              "feed": {
+                "change_pct": -2.368960545530382,
+                "over_budget": 0,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      },
+      "short-0-16384": {
+        "signature": "b093281b7bd6b1c25c90c4b816d90ec058957f8d1db633cb987798a9ac081b45",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "feed": 14337138
+                },
+                "current": {
+                  "feed": 11804252
+                }
+              },
+              {
+                "current": {
+                  "feed": 14065232
+                },
+                "previous": {
+                  "feed": 11235653
+                }
+              },
+              {
+                "previous": {
+                  "feed": 11248536
+                },
+                "current": {
+                  "feed": 11097145
+                }
+              },
+              {
+                "current": {
+                  "feed": 11927992
+                },
+                "previous": {
+                  "feed": 11225354
+                }
+              },
+              {
+                "previous": {
+                  "feed": 15230632
+                },
+                "current": {
+                  "feed": 11169079
+                }
+              },
+              {
+                "current": {
+                  "feed": 11983315
+                },
+                "previous": {
+                  "feed": 11838395
+                }
+              },
+              {
+                "previous": {
+                  "feed": 11152638
+                },
+                "current": {
+                  "feed": 11768756
+                }
+              },
+              {
+                "current": {
+                  "feed": 11028447
+                },
+                "previous": {
+                  "feed": 11276589
+                }
+              },
+              {
+                "previous": {
+                  "feed": 12068704
+                },
+                "current": {
+                  "feed": 11168769
+                }
+              },
+              {
+                "current": {
+                  "feed": 11014411
+                },
+                "previous": {
+                  "feed": 11300033
+                }
+              },
+              {
+                "previous": {
+                  "feed": 11168798
+                },
+                "current": {
+                  "feed": 11095051
+                }
+              },
+              {
+                "current": {
+                  "feed": 11396592
+                },
+                "previous": {
+                  "feed": 11308418
+                }
+              }
+            ],
+            "stats": {
+              "feed": {
+                "change_pct": -1.0030838943030687,
+                "over_budget": 1,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      },
+      "short-1000-64": {
+        "signature": "3501ad06399a98a472ed633058a22247cac854e9bcd54361e46c754cde395c75",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "feed": 20859475
+                },
+                "current": {
+                  "feed": 20525503
+                }
+              },
+              {
+                "current": {
+                  "feed": 20314931
+                },
+                "previous": {
+                  "feed": 20308889
+                }
+              },
+              {
+                "previous": {
+                  "feed": 20581807
+                },
+                "current": {
+                  "feed": 20358131
+                }
+              },
+              {
+                "current": {
+                  "feed": 20152768
+                },
+                "previous": {
+                  "feed": 19993792
+                }
+              },
+              {
+                "previous": {
+                  "feed": 20650706
+                },
+                "current": {
+                  "feed": 20625228
+                }
+              },
+              {
+                "current": {
+                  "feed": 20459169
+                },
+                "previous": {
+                  "feed": 20175520
+                }
+              },
+              {
+                "previous": {
+                  "feed": 20567891
+                },
+                "current": {
+                  "feed": 19749257
+                }
+              },
+              {
+                "current": {
+                  "feed": 21147080
+                },
+                "previous": {
+                  "feed": 20364222
+                }
+              },
+              {
+                "previous": {
+                  "feed": 20741545
+                },
+                "current": {
+                  "feed": 19671072
+                }
+              },
+              {
+                "current": {
+                  "feed": 20234470
+                },
+                "previous": {
+                  "feed": 20332603
+                }
+              },
+              {
+                "previous": {
+                  "feed": 20215505
+                },
+                "current": {
+                  "feed": 20497470
+                }
+              },
+              {
+                "current": {
+                  "feed": 20235963
+                },
+                "previous": {
+                  "feed": 20122201
+                }
+              }
+            ],
+            "stats": {
+              "feed": {
+                "change_pct": -0.0468127038040751,
+                "over_budget": 0,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      },
+      "short-1000-16384": {
+        "signature": "3501ad06399a98a472ed633058a22247cac854e9bcd54361e46c754cde395c75",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "feed": 16605182
+                },
+                "current": {
+                  "feed": 16704096
+                }
+              },
+              {
+                "current": {
+                  "feed": 16681914
+                },
+                "previous": {
+                  "feed": 17015836
+                }
+              },
+              {
+                "previous": {
+                  "feed": 17577292
+                },
+                "current": {
+                  "feed": 16328386
+                }
+              },
+              {
+                "current": {
+                  "feed": 16654774
+                },
+                "previous": {
+                  "feed": 25291547
+                }
+              },
+              {
+                "previous": {
+                  "feed": 17101737
+                },
+                "current": {
+                  "feed": 17043408
+                }
+              },
+              {
+                "current": {
+                  "feed": 16913176
+                },
+                "previous": {
+                  "feed": 16662218
+                }
+              },
+              {
+                "previous": {
+                  "feed": 16827707
+                },
+                "current": {
+                  "feed": 16805575
+                }
+              },
+              {
+                "current": {
+                  "feed": 16792962
+                },
+                "previous": {
+                  "feed": 16868742
+                }
+              },
+              {
+                "previous": {
+                  "feed": 16600844
+                },
+                "current": {
+                  "feed": 16798602
+                }
+              },
+              {
+                "current": {
+                  "feed": 16747667
+                },
+                "previous": {
+                  "feed": 17066131
+                }
+              },
+              {
+                "previous": {
+                  "feed": 16913175
+                },
+                "current": {
+                  "feed": 16272273
+                }
+              },
+              {
+                "current": {
+                  "feed": 17240735
+                },
+                "previous": {
+                  "feed": 17093501
+                }
+              }
+            ],
+            "stats": {
+              "feed": {
+                "change_pct": -0.39515193994492215,
+                "over_budget": 0,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      },
+      "populated": {
+        "signature": "743affdad964da8b481d75d57bbf070d98633d0d97efeb5185670c1f24f890ac",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "height_p50": 532,
+                  "height_p95": 821,
+                  "to_16_p95": 932,
+                  "to_40_p95": 812,
+                  "to_26_p95": 692
+                },
+                "current": {
+                  "height_p50": 491,
+                  "height_p95": 1042,
+                  "to_16_p95": 1222,
+                  "to_40_p95": 1042,
+                  "to_26_p95": 912
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 491,
+                  "height_p95": 732,
+                  "to_16_p95": 761,
+                  "to_40_p95": 732,
+                  "to_26_p95": 722
+                },
+                "previous": {
+                  "height_p50": 541,
+                  "height_p95": 751,
+                  "to_16_p95": 802,
+                  "to_40_p95": 702,
+                  "to_26_p95": 801
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 531,
+                  "height_p95": 741,
+                  "to_16_p95": 862,
+                  "to_40_p95": 641,
+                  "to_26_p95": 741
+                },
+                "current": {
+                  "height_p50": 461,
+                  "height_p95": 711,
+                  "to_16_p95": 831,
+                  "to_40_p95": 651,
+                  "to_26_p95": 731
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 551,
+                  "height_p95": 821,
+                  "to_16_p95": 781,
+                  "to_40_p95": 772,
+                  "to_26_p95": 852
+                },
+                "previous": {
+                  "height_p50": 521,
+                  "height_p95": 822,
+                  "to_16_p95": 832,
+                  "to_40_p95": 782,
+                  "to_26_p95": 852
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 371,
+                  "height_p95": 671,
+                  "to_16_p95": 731,
+                  "to_40_p95": 461,
+                  "to_26_p95": 691
+                },
+                "current": {
+                  "height_p50": 430,
+                  "height_p95": 621,
+                  "to_16_p95": 621,
+                  "to_40_p95": 611,
+                  "to_26_p95": 621
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 551,
+                  "height_p95": 882,
+                  "to_16_p95": 882,
+                  "to_40_p95": 921,
+                  "to_26_p95": 701
+                },
+                "previous": {
+                  "height_p50": 441,
+                  "height_p95": 702,
+                  "to_16_p95": 701,
+                  "to_40_p95": 661,
+                  "to_26_p95": 962
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 561,
+                  "height_p95": 772,
+                  "to_16_p95": 741,
+                  "to_40_p95": 932,
+                  "to_26_p95": 772
+                },
+                "current": {
+                  "height_p50": 591,
+                  "height_p95": 852,
+                  "to_16_p95": 872,
+                  "to_40_p95": 731,
+                  "to_26_p95": 871
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 531,
+                  "height_p95": 671,
+                  "to_16_p95": 661,
+                  "to_40_p95": 631,
+                  "to_26_p95": 721
+                },
+                "previous": {
+                  "height_p50": 410,
+                  "height_p95": 642,
+                  "to_16_p95": 642,
+                  "to_40_p95": 621,
+                  "to_26_p95": 712
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 501,
+                  "height_p95": 812,
+                  "to_16_p95": 812,
+                  "to_40_p95": 642,
+                  "to_26_p95": 1022
+                },
+                "current": {
+                  "height_p50": 531,
+                  "height_p95": 772,
+                  "to_16_p95": 722,
+                  "to_40_p95": 691,
+                  "to_26_p95": 792
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 532,
+                  "height_p95": 841,
+                  "to_16_p95": 932,
+                  "to_40_p95": 741,
+                  "to_26_p95": 841
+                },
+                "previous": {
+                  "height_p50": 551,
+                  "height_p95": 762,
+                  "to_16_p95": 742,
+                  "to_40_p95": 762,
+                  "to_26_p95": 1021
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 481,
+                  "height_p95": 842,
+                  "to_16_p95": 781,
+                  "to_40_p95": 701,
+                  "to_26_p95": 891
+                },
+                "current": {
+                  "height_p50": 581,
+                  "height_p95": 962,
+                  "to_16_p95": 1152,
+                  "to_40_p95": 962,
+                  "to_26_p95": 882
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 571,
+                  "height_p95": 781,
+                  "to_16_p95": 781,
+                  "to_40_p95": 752,
+                  "to_26_p95": 791
+                },
+                "previous": {
+                  "height_p50": 441,
+                  "height_p95": 702,
+                  "to_16_p95": 651,
+                  "to_40_p95": 702,
+                  "to_26_p95": 711
+                }
+              }
+            ],
+            "stats": {
+              "height_p50": {
+                "change_pct": 5.873090670865563,
+                "over_budget": 5,
+                "flagged": false
+              },
+              "height_p95": {
+                "change_pct": 7.439914128452214,
+                "over_budget": 2,
+                "flagged": false
+              },
+              "to_16_p95": {
+                "change_pct": 10.31915698664346,
+                "over_budget": 4,
+                "flagged": false
+              },
+              "to_26_p95": {
+                "change_pct": -1.1798143377090746,
+                "over_budget": 1,
+                "flagged": false
+              },
+              "to_40_p95": {
+                "change_pct": 5.698005698005698,
+                "over_budget": 4,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      },
+      "scrollback": {
+        "signature": "9859960f681b43d9bd86bbfd8804d332c22ea72e554b65463f1fb3397423b88e",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "height_p50": 511,
+                  "height_p95": 671,
+                  "to_16_p95": 681,
+                  "to_40_p95": 601,
+                  "to_26_p95": 671
+                },
+                "current": {
+                  "height_p50": 550,
+                  "height_p95": 751,
+                  "to_16_p95": 781,
+                  "to_40_p95": 692,
+                  "to_26_p95": 751
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 451,
+                  "height_p95": 662,
+                  "to_16_p95": 651,
+                  "to_40_p95": 661,
+                  "to_26_p95": 791
+                },
+                "previous": {
+                  "height_p50": 501,
+                  "height_p95": 671,
+                  "to_16_p95": 651,
+                  "to_40_p95": 671,
+                  "to_26_p95": 691
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 491,
+                  "height_p95": 631,
+                  "to_16_p95": 651,
+                  "to_40_p95": 601,
+                  "to_26_p95": 591
+                },
+                "current": {
+                  "height_p50": 401,
+                  "height_p95": 651,
+                  "to_16_p95": 721,
+                  "to_40_p95": 601,
+                  "to_26_p95": 651
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 551,
+                  "height_p95": 751,
+                  "to_16_p95": 721,
+                  "to_40_p95": 692,
+                  "to_26_p95": 822
+                },
+                "previous": {
+                  "height_p50": 472,
+                  "height_p95": 742,
+                  "to_16_p95": 791,
+                  "to_40_p95": 671,
+                  "to_26_p95": 701
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 521,
+                  "height_p95": 671,
+                  "to_16_p95": 612,
+                  "to_40_p95": 722,
+                  "to_26_p95": 671
+                },
+                "current": {
+                  "height_p50": 551,
+                  "height_p95": 731,
+                  "to_16_p95": 771,
+                  "to_40_p95": 731,
+                  "to_26_p95": 721
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 470,
+                  "height_p95": 892,
+                  "to_16_p95": 942,
+                  "to_40_p95": 771,
+                  "to_26_p95": 892
+                },
+                "previous": {
+                  "height_p50": 531,
+                  "height_p95": 772,
+                  "to_16_p95": 882,
+                  "to_40_p95": 681,
+                  "to_26_p95": 711
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 481,
+                  "height_p95": 722,
+                  "to_16_p95": 842,
+                  "to_40_p95": 661,
+                  "to_26_p95": 742
+                },
+                "current": {
+                  "height_p50": 521,
+                  "height_p95": 791,
+                  "to_16_p95": 851,
+                  "to_40_p95": 721,
+                  "to_26_p95": 861
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 481,
+                  "height_p95": 802,
+                  "to_16_p95": 802,
+                  "to_40_p95": 822,
+                  "to_26_p95": 681
+                },
+                "previous": {
+                  "height_p50": 501,
+                  "height_p95": 671,
+                  "to_16_p95": 692,
+                  "to_40_p95": 641,
+                  "to_26_p95": 612
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 431,
+                  "height_p95": 631,
+                  "to_16_p95": 671,
+                  "to_40_p95": 601,
+                  "to_26_p95": 671
+                },
+                "current": {
+                  "height_p50": 471,
+                  "height_p95": 681,
+                  "to_16_p95": 671,
+                  "to_40_p95": 591,
+                  "to_26_p95": 711
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 501,
+                  "height_p95": 761,
+                  "to_16_p95": 671,
+                  "to_40_p95": 751,
+                  "to_26_p95": 842
+                },
+                "previous": {
+                  "height_p50": 500,
+                  "height_p95": 681,
+                  "to_16_p95": 621,
+                  "to_40_p95": 651,
+                  "to_26_p95": 732
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 501,
+                  "height_p95": 782,
+                  "to_16_p95": 782,
+                  "to_40_p95": 761,
+                  "to_26_p95": 902
+                },
+                "current": {
+                  "height_p50": 521,
+                  "height_p95": 751,
+                  "to_16_p95": 761,
+                  "to_40_p95": 751,
+                  "to_26_p95": 751
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 551,
+                  "height_p95": 762,
+                  "to_16_p95": 692,
+                  "to_40_p95": 641,
+                  "to_26_p95": 782
+                },
+                "previous": {
+                  "height_p50": 541,
+                  "height_p95": 651,
+                  "to_16_p95": 651,
+                  "to_40_p95": 641,
+                  "to_26_p95": 692
+                }
+              }
+            ],
+            "stats": {
+              "height_p50": {
+                "change_pct": 2.920222401776853,
+                "over_budget": 1,
+                "flagged": false
+              },
+              "height_p95": {
+                "change_pct": 9.24933224896896,
+                "over_budget": 0,
+                "flagged": false
+              },
+              "to_16_p95": {
+                "change_pct": 6.550362080315997,
+                "over_budget": 1,
+                "flagged": false
+              },
+              "to_26_p95": {
+                "change_pct": 12.464142036301613,
+                "over_budget": 1,
+                "flagged": false
+              },
+              "to_40_p95": {
+                "change_pct": 2.1880973120698837,
+                "over_budget": 1,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      }
+    },
+    "3": {
+      "short-0-64": {
+        "signature": "b093281b7bd6b1c25c90c4b816d90ec058957f8d1db633cb987798a9ac081b45",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "feed": 14807388
+                },
+                "current": {
+                  "feed": 14826272
+                }
+              },
+              {
+                "current": {
+                  "feed": 14962356
+                },
+                "previous": {
+                  "feed": 14811024
+                }
+              },
+              {
+                "previous": {
+                  "feed": 18377887
+                },
+                "current": {
+                  "feed": 15254199
+                }
+              },
+              {
+                "current": {
+                  "feed": 17502046
+                },
+                "previous": {
+                  "feed": 14908155
+                }
+              },
+              {
+                "previous": {
+                  "feed": 14733689
+                },
+                "current": {
+                  "feed": 15310815
+                }
+              },
+              {
+                "current": {
+                  "feed": 17831229
+                },
+                "previous": {
+                  "feed": 14785116
+                }
+              },
+              {
+                "previous": {
+                  "feed": 14758746
+                },
+                "current": {
+                  "feed": 14557131
+                }
+              },
+              {
+                "current": {
+                  "feed": 15153642
+                },
+                "previous": {
+                  "feed": 14670923
+                }
+              },
+              {
+                "previous": {
+                  "feed": 15670705
+                },
+                "current": {
+                  "feed": 14822295
+                }
+              },
+              {
+                "current": {
+                  "feed": 14815221
+                },
+                "previous": {
+                  "feed": 14833296
+                }
+              },
+              {
+                "previous": {
+                  "feed": 15574956
+                },
+                "current": {
+                  "feed": 14844246
+                }
+              },
+              {
+                "current": {
+                  "feed": 14584171
+                },
+                "previous": {
+                  "feed": 19930830
+                }
+              }
+            ],
+            "stats": {
+              "feed": {
+                "change_pct": 0.002838346629098265,
+                "over_budget": 2,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      },
+      "short-0-16384": {
+        "signature": "b093281b7bd6b1c25c90c4b816d90ec058957f8d1db633cb987798a9ac081b45",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "feed": 19120159
+                },
+                "current": {
+                  "feed": 11021367
+                }
+              },
+              {
+                "current": {
+                  "feed": 11260631
+                },
+                "previous": {
+                  "feed": 11342925
+                }
+              },
+              {
+                "previous": {
+                  "feed": 11400252
+                },
+                "current": {
+                  "feed": 11401234
+                }
+              },
+              {
+                "current": {
+                  "feed": 11469090
+                },
+                "previous": {
+                  "feed": 11147921
+                }
+              },
+              {
+                "previous": {
+                  "feed": 11137492
+                },
+                "current": {
+                  "feed": 11070798
+                }
+              },
+              {
+                "current": {
+                  "feed": 11213634
+                },
+                "previous": {
+                  "feed": 11679001
+                }
+              },
+              {
+                "previous": {
+                  "feed": 11272153
+                },
+                "current": {
+                  "feed": 13761128
+                }
+              },
+              {
+                "current": {
+                  "feed": 11372630
+                },
+                "previous": {
+                  "feed": 11261233
+                }
+              },
+              {
+                "previous": {
+                  "feed": 11157219
+                },
+                "current": {
+                  "feed": 11488246
+                }
+              },
+              {
+                "current": {
+                  "feed": 13791074
+                },
+                "previous": {
+                  "feed": 14227036
+                }
+              },
+              {
+                "previous": {
+                  "feed": 11125981
+                },
+                "current": {
+                  "feed": 11342133
+                }
+              },
+              {
+                "current": {
+                  "feed": 13794541
+                },
+                "previous": {
+                  "feed": 11187526
+                }
+              }
+            ],
+            "stats": {
+              "feed": {
+                "change_pct": 0.49891084359620874,
+                "over_budget": 2,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      },
+      "short-1000-64": {
+        "signature": "3501ad06399a98a472ed633058a22247cac854e9bcd54361e46c754cde395c75",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "feed": 20350831
+                },
+                "current": {
+                  "feed": 20426612
+                }
+              },
+              {
+                "current": {
+                  "feed": 20329602
+                },
+                "previous": {
+                  "feed": 20694742
+                }
+              },
+              {
+                "previous": {
+                  "feed": 20731481
+                },
+                "current": {
+                  "feed": 20626504
+                }
+              },
+              {
+                "current": {
+                  "feed": 20104372
+                },
+                "previous": {
+                  "feed": 20647173
+                }
+              },
+              {
+                "previous": {
+                  "feed": 21522554
+                },
+                "current": {
+                  "feed": 20227331
+                }
+              },
+              {
+                "current": {
+                  "feed": 20652794
+                },
+                "previous": {
+                  "feed": 21212667
+                }
+              },
+              {
+                "previous": {
+                  "feed": 22126318
+                },
+                "current": {
+                  "feed": 20219808
+                }
+              },
+              {
+                "current": {
+                  "feed": 20516880
+                },
+                "previous": {
+                  "feed": 20637645
+                }
+              },
+              {
+                "previous": {
+                  "feed": 20540714
+                },
+                "current": {
+                  "feed": 20477367
+                }
+              },
+              {
+                "current": {
+                  "feed": 20739705
+                },
+                "previous": {
+                  "feed": 20489279
+                }
+              },
+              {
+                "previous": {
+                  "feed": 19823289
+                },
+                "current": {
+                  "feed": 20822090
+                }
+              },
+              {
+                "current": {
+                  "feed": 19991843
+                },
+                "previous": {
+                  "feed": 20902869
+                }
+              }
+            ],
+            "stats": {
+              "feed": {
+                "change_pct": -1.1747890204788698,
+                "over_budget": 0,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      },
+      "short-1000-16384": {
+        "signature": "3501ad06399a98a472ed633058a22247cac854e9bcd54361e46c754cde395c75",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "feed": 16772537
+                },
+                "current": {
+                  "feed": 17432246
+                }
+              },
+              {
+                "current": {
+                  "feed": 16692498
+                },
+                "previous": {
+                  "feed": 16752770
+                }
+              },
+              {
+                "previous": {
+                  "feed": 16647354
+                },
+                "current": {
+                  "feed": 16983460
+                }
+              },
+              {
+                "current": {
+                  "feed": 16844080
+                },
+                "previous": {
+                  "feed": 16659777
+                }
+              },
+              {
+                "previous": {
+                  "feed": 16864338
+                },
+                "current": {
+                  "feed": 20102940
+                }
+              },
+              {
+                "current": {
+                  "feed": 17263581
+                },
+                "previous": {
+                  "feed": 17319176
+                }
+              },
+              {
+                "previous": {
+                  "feed": 16282725
+                },
+                "current": {
+                  "feed": 16946390
+                }
+              },
+              {
+                "current": {
+                  "feed": 16828872
+                },
+                "previous": {
+                  "feed": 17367144
+                }
+              },
+              {
+                "previous": {
+                  "feed": 17021280
+                },
+                "current": {
+                  "feed": 25201856
+                }
+              },
+              {
+                "current": {
+                  "feed": 17259895
+                },
+                "previous": {
+                  "feed": 16874556
+                }
+              },
+              {
+                "previous": {
+                  "feed": 16891048
+                },
+                "current": {
+                  "feed": 16781394
+                }
+              },
+              {
+                "current": {
+                  "feed": 16842457
+                },
+                "previous": {
+                  "feed": 16930401
+                }
+              }
+            ],
+            "stats": {
+              "feed": {
+                "change_pct": 1.5626254100741153,
+                "over_budget": 2,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      },
+      "populated": {
+        "signature": "743affdad964da8b481d75d57bbf070d98633d0d97efeb5185670c1f24f890ac",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "height_p50": 381,
+                  "height_p95": 631,
+                  "to_16_p95": 511,
+                  "to_40_p95": 541,
+                  "to_26_p95": 701
+                },
+                "current": {
+                  "height_p50": 511,
+                  "height_p95": 832,
+                  "to_16_p95": 841,
+                  "to_40_p95": 781,
+                  "to_26_p95": 761
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 461,
+                  "height_p95": 781,
+                  "to_16_p95": 641,
+                  "to_40_p95": 861,
+                  "to_26_p95": 741
+                },
+                "previous": {
+                  "height_p50": 481,
+                  "height_p95": 601,
+                  "to_16_p95": 671,
+                  "to_40_p95": 571,
+                  "to_26_p95": 671
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 510,
+                  "height_p95": 681,
+                  "to_16_p95": 761,
+                  "to_40_p95": 621,
+                  "to_26_p95": 701
+                },
+                "current": {
+                  "height_p50": 451,
+                  "height_p95": 852,
+                  "to_16_p95": 1102,
+                  "to_40_p95": 732,
+                  "to_26_p95": 802
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 561,
+                  "height_p95": 1172,
+                  "to_16_p95": 1022,
+                  "to_40_p95": 1022,
+                  "to_26_p95": 1182
+                },
+                "previous": {
+                  "height_p50": 421,
+                  "height_p95": 671,
+                  "to_16_p95": 552,
+                  "to_40_p95": 712,
+                  "to_26_p95": 661
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 561,
+                  "height_p95": 1092,
+                  "to_16_p95": 1663,
+                  "to_40_p95": 1092,
+                  "to_26_p95": 972
+                },
+                "current": {
+                  "height_p50": 601,
+                  "height_p95": 1022,
+                  "to_16_p95": 962,
+                  "to_40_p95": 1262,
+                  "to_26_p95": 991
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 541,
+                  "height_p95": 1062,
+                  "to_16_p95": 1212,
+                  "to_40_p95": 962,
+                  "to_26_p95": 1062
+                },
+                "previous": {
+                  "height_p50": 491,
+                  "height_p95": 802,
+                  "to_16_p95": 782,
+                  "to_40_p95": 831,
+                  "to_26_p95": 802
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 511,
+                  "height_p95": 761,
+                  "to_16_p95": 791,
+                  "to_40_p95": 692,
+                  "to_26_p95": 761
+                },
+                "current": {
+                  "height_p50": 511,
+                  "height_p95": 832,
+                  "to_16_p95": 812,
+                  "to_40_p95": 691,
+                  "to_26_p95": 842
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 551,
+                  "height_p95": 991,
+                  "to_16_p95": 972,
+                  "to_40_p95": 942,
+                  "to_26_p95": 1112
+                },
+                "previous": {
+                  "height_p50": 531,
+                  "height_p95": 942,
+                  "to_16_p95": 942,
+                  "to_40_p95": 2033,
+                  "to_26_p95": 941
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 511,
+                  "height_p95": 991,
+                  "to_16_p95": 1193,
+                  "to_40_p95": 852,
+                  "to_26_p95": 991
+                },
+                "current": {
+                  "height_p50": 500,
+                  "height_p95": 992,
+                  "to_16_p95": 972,
+                  "to_40_p95": 1042,
+                  "to_26_p95": 992
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 490,
+                  "height_p95": 962,
+                  "to_16_p95": 651,
+                  "to_40_p95": 962,
+                  "to_26_p95": 1072
+                },
+                "previous": {
+                  "height_p50": 481,
+                  "height_p95": 831,
+                  "to_16_p95": 781,
+                  "to_40_p95": 862,
+                  "to_26_p95": 922
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 451,
+                  "height_p95": 601,
+                  "to_16_p95": 581,
+                  "to_40_p95": 571,
+                  "to_26_p95": 732
+                },
+                "current": {
+                  "height_p50": 511,
+                  "height_p95": 831,
+                  "to_16_p95": 801,
+                  "to_40_p95": 922,
+                  "to_26_p95": 682
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 591,
+                  "height_p95": 852,
+                  "to_16_p95": 802,
+                  "to_40_p95": 1062,
+                  "to_26_p95": 852
+                },
+                "previous": {
+                  "height_p50": 461,
+                  "height_p95": 731,
+                  "to_16_p95": 791,
+                  "to_40_p95": 701,
+                  "to_26_p95": 731
+                }
+              }
+            ],
+            "stats": {
+              "height_p50": {
+                "change_pct": 5.4483015599665645,
+                "over_budget": 3,
+                "flagged": false
+              },
+              "height_p95": {
+                "change_pct": 20.83139986862484,
+                "over_budget": 6,
+                "flagged": false
+              },
+              "to_16_p95": {
+                "change_pct": 2.919790316216673,
+                "over_budget": 5,
+                "flagged": false
+              },
+              "to_26_p95": {
+                "change_pct": 12.52593910332714,
+                "over_budget": 2,
+                "flagged": false
+              },
+              "to_40_p95": {
+                "change_pct": 20.08743280941689,
+                "over_budget": 5,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      },
+      "scrollback": {
+        "signature": "9859960f681b43d9bd86bbfd8804d332c22ea72e554b65463f1fb3397423b88e",
+        "attempts": [
+          {
+            "pairs": [
+              {
+                "previous": {
+                  "height_p50": 491,
+                  "height_p95": 731,
+                  "to_16_p95": 691,
+                  "to_40_p95": 651,
+                  "to_26_p95": 741
+                },
+                "current": {
+                  "height_p50": 501,
+                  "height_p95": 802,
+                  "to_16_p95": 791,
+                  "to_40_p95": 802,
+                  "to_26_p95": 841
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 521,
+                  "height_p95": 792,
+                  "to_16_p95": 761,
+                  "to_40_p95": 752,
+                  "to_26_p95": 982
+                },
+                "previous": {
+                  "height_p50": 481,
+                  "height_p95": 691,
+                  "to_16_p95": 691,
+                  "to_40_p95": 722,
+                  "to_26_p95": 601
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 461,
+                  "height_p95": 701,
+                  "to_16_p95": 661,
+                  "to_40_p95": 622,
+                  "to_26_p95": 731
+                },
+                "current": {
+                  "height_p50": 481,
+                  "height_p95": 801,
+                  "to_16_p95": 751,
+                  "to_40_p95": 832,
+                  "to_26_p95": 801
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 531,
+                  "height_p95": 1113,
+                  "to_16_p95": 1292,
+                  "to_40_p95": 1113,
+                  "to_26_p95": 981
+                },
+                "previous": {
+                  "height_p50": 420,
+                  "height_p95": 702,
+                  "to_16_p95": 661,
+                  "to_40_p95": 732,
+                  "to_26_p95": 702
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 491,
+                  "height_p95": 862,
+                  "to_16_p95": 711,
+                  "to_40_p95": 1142,
+                  "to_26_p95": 862
+                },
+                "current": {
+                  "height_p50": 541,
+                  "height_p95": 1403,
+                  "to_16_p95": 1593,
+                  "to_40_p95": 1403,
+                  "to_26_p95": 962
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 500,
+                  "height_p95": 752,
+                  "to_16_p95": 682,
+                  "to_40_p95": 681,
+                  "to_26_p95": 762
+                },
+                "previous": {
+                  "height_p50": 440,
+                  "height_p95": 651,
+                  "to_16_p95": 632,
+                  "to_40_p95": 892,
+                  "to_26_p95": 561
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 370,
+                  "height_p95": 571,
+                  "to_16_p95": 481,
+                  "to_40_p95": 621,
+                  "to_26_p95": 531
+                },
+                "current": {
+                  "height_p50": 471,
+                  "height_p95": 682,
+                  "to_16_p95": 622,
+                  "to_40_p95": 641,
+                  "to_26_p95": 702
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 441,
+                  "height_p95": 731,
+                  "to_16_p95": 611,
+                  "to_40_p95": 671,
+                  "to_26_p95": 941
+                },
+                "previous": {
+                  "height_p50": 471,
+                  "height_p95": 691,
+                  "to_16_p95": 742,
+                  "to_40_p95": 641,
+                  "to_26_p95": 691
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 501,
+                  "height_p95": 752,
+                  "to_16_p95": 1193,
+                  "to_40_p95": 701,
+                  "to_26_p95": 811
+                },
+                "current": {
+                  "height_p50": 631,
+                  "height_p95": 1031,
+                  "to_16_p95": 1072,
+                  "to_40_p95": 1113,
+                  "to_26_p95": 931
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 762,
+                  "height_p95": 1443,
+                  "to_16_p95": 1323,
+                  "to_40_p95": 1222,
+                  "to_26_p95": 1683
+                },
+                "previous": {
+                  "height_p50": 562,
+                  "height_p95": 962,
+                  "to_16_p95": 911,
+                  "to_40_p95": 972,
+                  "to_26_p95": 962
+                }
+              },
+              {
+                "previous": {
+                  "height_p50": 481,
+                  "height_p95": 671,
+                  "to_16_p95": 702,
+                  "to_40_p95": 601,
+                  "to_26_p95": 671
+                },
+                "current": {
+                  "height_p50": 461,
+                  "height_p95": 992,
+                  "to_16_p95": 932,
+                  "to_40_p95": 1042,
+                  "to_26_p95": 992
+                }
+              },
+              {
+                "current": {
+                  "height_p50": 481,
+                  "height_p95": 821,
+                  "to_16_p95": 1172,
+                  "to_40_p95": 661,
+                  "to_26_p95": 812
+                },
+                "previous": {
+                  "height_p50": 370,
+                  "height_p95": 541,
+                  "to_16_p95": 541,
+                  "to_40_p95": 541,
+                  "to_26_p95": 530
+                }
+              }
+            ],
+            "stats": {
+              "height_p50": {
+                "change_pct": 11.909831512682835,
+                "over_budget": 5,
+                "flagged": false
+              },
+              "height_p95": {
+                "change_pct": 28.270321757275404,
+                "over_budget": 6,
+                "flagged": false
+              },
+              "to_16_p95": {
+                "change_pct": 21.89285467143644,
+                "over_budget": 6,
+                "flagged": false
+              },
+              "to_26_p95": {
+                "change_pct": 36.00416353885325,
+                "over_budget": 8,
+                "flagged": false
+              },
+              "to_40_p95": {
+                "change_pct": 23.02486273307131,
+                "over_budget": 5,
+                "flagged": false
+              }
+            }
+          }
+        ],
+        "failed": []
+      }
+    }
+  },
+  "summary": {
+    "short-0-64/feed": {
+      "changes_pct": {
+        "0": -5.75212588514216,
+        "2": -2.368960545530382,
+        "3": 0.002838346629098265
+      },
+      "confirmed": [],
+      "median_pct": -2.368960545530382,
+      "failed": false
+    },
+    "short-0-16384/feed": {
+      "changes_pct": {
+        "0": -2.45664833940969,
+        "2": -1.0030838943030687,
+        "3": 0.49891084359620874
+      },
+      "confirmed": [],
+      "median_pct": -1.0030838943030687,
+      "failed": false
+    },
+    "short-1000-64/feed": {
+      "changes_pct": {
+        "0": 0.5212125287720804,
+        "2": -0.0468127038040751,
+        "3": -1.1747890204788698
+      },
+      "confirmed": [],
+      "median_pct": -0.0468127038040751,
+      "failed": false
+    },
+    "short-1000-16384/feed": {
+      "changes_pct": {
+        "0": 2.0045291228814284,
+        "2": -0.39515193994492215,
+        "3": 1.5626254100741153
+      },
+      "confirmed": [],
+      "median_pct": 1.5626254100741153,
+      "failed": false
+    },
+    "populated/height_p50": {
+      "changes_pct": {
+        "0": 11.581784677488894,
+        "2": 5.873090670865563,
+        "3": 5.4483015599665645
+      },
+      "confirmed": [],
+      "median_pct": 5.873090670865563,
+      "failed": false
+    },
+    "populated/height_p95": {
+      "changes_pct": {
+        "0": 15.793554183694173,
+        "2": 7.439914128452214,
+        "3": 20.83139986862484
+      },
+      "confirmed": [],
+      "median_pct": 15.793554183694173,
+      "failed": false
+    },
+    "populated/to_16_p95": {
+      "changes_pct": {
+        "0": 17.62114537444934,
+        "2": 10.31915698664346,
+        "3": 2.919790316216673
+      },
+      "confirmed": [],
+      "median_pct": 10.31915698664346,
+      "failed": false
+    },
+    "populated/to_26_p95": {
+      "changes_pct": {
+        "0": 18.64321637000012,
+        "2": -1.1798143377090746,
+        "3": 12.52593910332714
+      },
+      "confirmed": [],
+      "median_pct": 12.52593910332714,
+      "failed": false
+    },
+    "populated/to_40_p95": {
+      "changes_pct": {
+        "0": 16.289549872475355,
+        "2": 5.698005698005698,
+        "3": 20.08743280941689
+      },
+      "confirmed": [],
+      "median_pct": 16.289549872475355,
+      "failed": false
+    },
+    "scrollback/height_p50": {
+      "changes_pct": {
+        "0": 7.771446600884195,
+        "2": 2.920222401776853,
+        "3": 11.909831512682835
+      },
+      "confirmed": [],
+      "median_pct": 7.771446600884195,
+      "failed": false
+    },
+    "scrollback/height_p95": {
+      "changes_pct": {
+        "0": 9.26400394316816,
+        "2": 9.24933224896896,
+        "3": 28.270321757275404
+      },
+      "confirmed": [],
+      "median_pct": 9.26400394316816,
+      "failed": false
+    },
+    "scrollback/to_16_p95": {
+      "changes_pct": {
+        "0": 13.349394735283083,
+        "2": 6.550362080315997,
+        "3": 21.89285467143644
+      },
+      "confirmed": [],
+      "median_pct": 13.349394735283083,
+      "failed": false
+    },
+    "scrollback/to_26_p95": {
+      "changes_pct": {
+        "0": 8.433466245755966,
+        "2": 12.464142036301613,
+        "3": 36.00416353885325
+      },
+      "confirmed": [],
+      "median_pct": 12.464142036301613,
+      "failed": false
+    },
+    "scrollback/to_40_p95": {
+      "changes_pct": {
+        "0": 10.289064305254293,
+        "2": 2.1880973120698837,
+        "3": 23.02486273307131
+      },
+      "confirmed": [],
+      "median_pct": 10.289064305254293,
+      "failed": false
+    }
+  },
+  "binaries": {
+    "previous": "18ff54d8c2fa3b55162b8294271104f505fa0578309dafab589826b251fc66fe",
+    "current": "d9b7b4e887cc064432e3f6b8d7bc45fff133a3fe2c95fc1c75034efbff2d84ff"
+  },
+  "model": "AMD EPYC 7763 64-Core Processor"
+}
