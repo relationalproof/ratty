@@ -188,7 +188,8 @@ pub struct ImageSurface {
     previous: Vec<Layer>,
     damage: Vec<Rect>,
     initialized: bool,
-    observed: Option<(Arc<()>, RangeInclusive<i32>)>,
+    layers: RangeInclusive<i32>,
+    observed: Option<Arc<()>>,
 }
 
 impl ImageSurface {
@@ -201,6 +202,7 @@ impl ImageSurface {
             previous: Vec::new(),
             damage: Vec::new(),
             initialized: false,
+            layers: i32::MIN..=i32::MAX,
             observed: None,
         })
     }
@@ -215,26 +217,38 @@ impl ImageSurface {
     /// The first call reports the entire surface, including uncovered pixels.
     #[inline]
     pub fn repaint(&mut self, t: &Terminal, layers: RangeInclusive<i32>) -> &[Rect] {
-        // A cache hit must not return damage left by the last update.
-        // Without a raster engine every layer range is transparent.
-        match (&t.rasters, &self.observed) {
-            (Some(engine), Some((revision, range)))
-                if Arc::ptr_eq(revision, &engine.revision) && *range == layers => return &[],
-            (None, None) if self.initialized => return &[],
-            _ => {}
+        if self.unchanged(t) && self.layers == layers {
+            return &[];
         }
-        self.update(t, layers)
+        // A selection made before graphics are enabled still applies later.
+        self.layers = layers;
+        self.update(t)
+    }
+
+    /// Repaint the last requested layer range, or all layers on a new surface.
+    #[inline]
+    pub fn repaint_last(&mut self, t: &Terminal) -> &[Rect] {
+        if self.unchanged(t) { &[] } else { self.update(t) }
+    }
+
+    #[inline]
+    fn unchanged(&self, t: &Terminal) -> bool {
+        match (&t.rasters, &self.observed) {
+            (Some(engine), Some(revision)) => Arc::ptr_eq(revision, &engine.revision),
+            (None, None) => self.initialized,
+            _ => false,
+        }
     }
 
     #[inline(never)]
-    fn update(&mut self, t: &Terminal, layers: RangeInclusive<i32>) -> &[Rect] {
+    fn update(&mut self, t: &Terminal) -> &[Rect] {
         self.damage.clear();
-        self.observed = t.rasters.as_ref().map(|engine| (engine.revision.clone(), layers.clone()));
+        self.observed = t.rasters.as_ref().map(|engine| engine.revision.clone());
         // Keep the common prefix in place. An unchanged frame needs no
         // temporary layer list, even when many placements are visible.
         let mut start = 0;
         let mut next = Vec::new();
-        for projection in projections(t, self.width, self.height, layers) {
+        for projection in projections(t, self.width, self.height, self.layers.clone()) {
             let pixels = &t.image(projection.draw.image).unwrap().rgba;
             // The existing weak reference prevents address reuse, even if
             // the old bitmap was evicted or detached by a copy-on-write edit.

@@ -1314,3 +1314,43 @@ fn exhausted_layer_ranges_do_not_reuse_visible_pixels() {
         assert!(surface.repaint(&t, range).is_empty());
     }
 }
+
+#[test]
+fn repaint_last_tracks_ranges_even_on_empty_terminals() {
+    let blank = Terminal::new(8, 4, 0).unwrap();
+    let mut image = term(128);
+    send(&mut image, "a=T,i=1,p=1,C=1,s=1,v=1,z=-1;/wAA/w==");
+    send(&mut image, "a=T,i=2,p=2,C=1,s=1,v=1,z=1;AP8A/w==");
+    let mut surface = ImageSurface::new(16, 8).unwrap();
+    assert_eq!(surface.repaint_last(&image).len(), 1);
+    assert_eq!(&surface.pixels()[..4], &[0, 255, 0, 255]);
+    assert!(surface.repaint_last(&image).is_empty());
+    assert!(!surface.repaint_last(&blank).is_empty());
+    assert!(surface.repaint(&blank, -1..=0).is_empty());
+    assert!(surface.repaint_last(&blank).is_empty());
+    assert!(!surface.repaint_last(&image).is_empty());
+    assert_eq!(&surface.pixels()[..4], &[255, 0, 0, 255]);
+    assert!(surface.repaint_last(&image).is_empty());
+    send(&mut image, "a=d,d=I,i=1");
+    assert!(!surface.repaint_last(&image).is_empty());
+    assert!(surface.pixels().iter().all(|&byte| byte == 0));
+    assert!(!surface.repaint(&image, 1..=1).is_empty());
+    assert_eq!(&surface.pixels()[..4], &[0, 255, 0, 255]);
+    assert!(surface.repaint_last(&image).is_empty());
+}
+
+#[test]
+fn repaint_last_reuses_exhausted_and_partially_consumed_ranges() {
+    let mut t = term(128);
+    send(&mut t, "a=T,i=1,p=1,C=1,s=1,v=1;/wAA/w==");
+    let mut surface = ImageSurface::new(16, 8).unwrap();
+    let mut range = -1..=0;
+    for visible in [true, true, false] {
+        surface.repaint(&t, range.clone());
+        assert!(surface.repaint_last(&t).is_empty());
+        assert!(t.resize(8, 4));
+        surface.repaint_last(&t);
+        assert_eq!(surface.pixels()[3] == 255, visible);
+        range.next();
+    }
+}
