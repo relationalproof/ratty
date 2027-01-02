@@ -4054,3 +4054,102 @@ fn bounded_cluster_and_compact_edit_edges() {
     assert!(!edit_fits(0, 5, 4));
     assert!(!edit_fits(1, 1, 1));
 }
+
+/// Locate the history suffix needed for viewport growth.
+#[total]
+pub fn growth_origin(history: u32, old: u32, rows: u32) -> u32
+    ensures growth_origin { result ≡ history - (rows - old) }
+{
+    let extra = if old < rows { rows - old } else { 0 };
+    if extra <= history { history - extra } else { 0 }
+}
+
+/// Count rows transferred out of a shrinking viewport.
+#[total]
+pub fn shrink_count(old: u32, rows: u32) -> u32
+    ensures shrink_count { result ≡ old - rows }
+{
+    if rows < old { old - rows } else { 0 }
+}
+
+/// Require a pending wrap to be on the right edge before a direct transfer.
+#[total]
+pub fn direct_wrap(pending: u32, column: u32, cols: u32) -> bool
+    ensures direct_wrap { result ≡ true ↔ pending ≡ 0 ⊎ column + 1 ≡ cols }
+{
+    pending == 0 || (cols > 0 && column == cols - 1)
+}
+
+/// Identify a trimmed row that can be reused without clearing styles or expanded cells.
+#[total]
+pub fn compact_spare(styles: u64, expanded: u64) -> bool
+    ensures compact_spare { result ≡ true ↔ styles ≡ 0 × expanded ≡ 0 }
+{
+    styles == 0 && expanded == 0
+}
+
+/// Use the new height before narrowing and the old height before widening.
+#[total]
+pub fn reflow_height(old: u32, rows: u32, narrow: u32) -> u32
+    ensures reflow_height { result ≡ cond (ltb 0 narrow) rows old }
+{
+    if narrow > 0 { rows } else { old }
+}
+
+/// Check whether a hard line fits the new width without wrapping.
+#[total]
+pub fn retained_line(content: u64, cols: u64) -> bool
+    ensures retained_line { result ≡ true ↔ content ≤ cols }
+{
+    content <= cols
+}
+
+/// Recognize a fully matched layer list with no replacement suffix.
+#[total]
+pub fn unchanged_layers(prefix: u64, previous: u64, added: u64) -> bool
+    ensures unchanged_layers { result ≡ true ↔ prefix ≡ previous × added ≡ 0 }
+{
+    prefix == previous && added == 0
+}
+
+/// Require matching suffix lengths and an in-bounds layer index.
+#[total]
+pub fn paired_layer(before: u64, after: u64, index: u64) -> bool
+    ensures paired_layer { result ≡ true ↔ before ≡ after × index < before }
+{
+    before == after && index < before
+}
+
+#[test]
+fn viewport_growth_and_shrink_edges() {
+    assert_eq!(growth_origin(20, 16, 40), 0);
+    assert_eq!(growth_origin(25, 16, 40), 1);
+    assert_eq!(growth_origin(99, 40, 16), 99);
+    assert_eq!(growth_origin(4294967295, 0, 4294967295), 0);
+    assert_eq!(shrink_count(40, 26), 14);
+    assert_eq!(shrink_count(16, 40), 0);
+    assert_eq!(shrink_count(4294967295, 0), 4294967295);
+    assert!(direct_wrap(0, 3, 10));
+    assert!(direct_wrap(1, 9, 10));
+    assert!(!direct_wrap(1, 8, 10));
+    assert!(!direct_wrap(1, 4294967295, 0));
+    assert_eq!(reflow_height(16, 40, 0), 16);
+    assert_eq!(reflow_height(16, 40, 1), 40);
+    assert_eq!(reflow_height(40, 16, 1), 16);
+}
+
+#[test]
+fn row_reuse_and_damage_edges() {
+    assert!(compact_spare(0, 0));
+    assert!(!compact_spare(1, 0));
+    assert!(!compact_spare(0, 1));
+    assert!(retained_line(12, 12));
+    assert!(!retained_line(13, 12));
+    assert!(unchanged_layers(4, 4, 0));
+    assert!(!unchanged_layers(3, 4, 0));
+    assert!(!unchanged_layers(4, 4, 1));
+    assert!(paired_layer(4, 4, 3));
+    assert!(!paired_layer(4, 4, 4));
+    assert!(!paired_layer(4, 3, 0));
+    assert!(!paired_layer(0, 0, 0));
+}
