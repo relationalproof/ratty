@@ -157,7 +157,10 @@ fn shift_height(
             // At least half of the new viewport comes from history.
             // Pop newest first. Reversing the old viewport before the
             // combined sequence keeps its original display order.
-            grid.rows.resize_with(rows, || history.pop_back().unwrap());
+            grid.rows.reserve(rows - old_rows);
+            while history.len() > start {
+                grid.rows.push(history.pop_back().unwrap());
+            }
             grid.rows[..old_rows].reverse();
             grid.rows.reverse();
         } else {
@@ -169,7 +172,11 @@ fn shift_height(
         if wrap::one_more_row(rows as u64, old_rows as u64) {
             history.push_back(grid.rows.remove(0));
         } else {
-            history.extend(grid.rows.drain(..old_rows - rows));
+            let moved = old_rows - rows;
+            history.reserve(moved);
+            for row in grid.rows.drain(..moved) {
+                history.push_back(row);
+            }
         }
     } else {
         return false;
@@ -758,6 +765,33 @@ mod tests {
                     assert_eq!(t.cursor().y, height - 1);
                 }
             }
+        }
+    }
+
+    #[test]
+    fn bulk_transfers_across_a_wrapped_history_preserve_row_storage() {
+        let mut t = Terminal::new(8, 16, 256).unwrap();
+        for i in 0..100 {
+            t.feed(format!("{i:02}界\r\n").as_bytes());
+        }
+        // Put the tail of the deque on both sides of the allocation boundary.
+        let turns = t.history.capacity() - t.history.len() + 5;
+        for _ in 0..turns {
+            let row = t.history.pop_front().unwrap();
+            t.history.push_back(row);
+        }
+        assert_eq!(t.history.as_slices().1.len(), 5);
+        let before: Vec<_> = t.history.iter().chain(t.viewport()).cloned().collect();
+        let storage: Vec<_> = t.history.iter().chain(t.viewport())
+            .map(|r| r.cells.storage.codes.as_ptr()).collect();
+        for rows in [40, 26, 16, 32, 16, 41, 16] {
+            assert!(t.resize(8, rows));
+            assert_eq!(t.history.len(), before.len() - rows as usize);
+            assert_eq!(t.cursor().y, rows - 1);
+            assert!(t.history.iter().chain(t.viewport()).eq(before.iter()));
+            let after: Vec<_> = t.history.iter().chain(t.viewport())
+                .map(|r| r.cells.storage.codes.as_ptr()).collect();
+            assert_eq!(storage, after);
         }
     }
 
