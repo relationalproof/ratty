@@ -487,6 +487,30 @@ class TestProbes(unittest.TestCase):
             trace = next(t for t in traces if t[1] == name)
             self.assertTrue(behavior.replay(*trace)["matched"])
 
+    def test_resize_chains_preserve_the_live_requests_across_restore(self):
+        from collections import Counter
+        import behavior
+
+        traces = list(behavior.resize_chain_cases())
+        self.assertEqual(len({tuple(t[2]) for t in traces}), 2048)
+        self.assertEqual(len({t[1] for t in traces}), 2048)
+        counts = Counter()
+        for live, restored in zip(traces[::2], traces[1::2], strict=True):
+            feature, name, steps = live
+            counts[feature] += 1
+            self.assertEqual(restored[:2], ("Session persistence", "resume-" + name))
+            checkpoint = behavior.Host(b"V")
+            self.assertEqual(restored[2].count(checkpoint), 1)
+            cut = restored[2].index(checkpoint)
+            self.assertTrue(0 < cut < len(steps))
+            self.assertEqual(restored[2][:cut] + restored[2][cut + 1:], steps)
+        self.assertEqual(counts, {"Resize and history": 512, "Unicode": 256,
+                                  "ANSI and DEC transitions": 256})
+        for index in range(0, 2048, 512):
+            for trace in traces[index:index + 2]:
+                self.assertTrue(behavior.replay(*trace)["matched"])
+            self.assertTrue(behavior.replay(*traces[index + 1], ghostty_wrap=True)["matched"])
+
     def test_policy_accounting(self):
         import behavior
         import json

@@ -102,6 +102,7 @@ def cases():
     yield from viewport_cases()
     yield from interaction_cases()
     yield from reflow_checkpoint_cases()
+    yield from resize_chain_cases()
     yield from width_then_height_cases()
     yield from scroll_then_drag_cases()
     yield from styled_retype_cases()
@@ -1151,6 +1152,59 @@ def shared_anchor_cases():
                     packet(f"a=T,i=7,p=1,C=1,s=2,v=2,c=1,r={rows},X={offset}", b"RGBA" * 4),
                     packet("a=p,i=7,p=2,C=1,c=2,r=2"), "image", (8, 2, 8, 8), "image",
                     (8, 5, 8, 8), "image", packet("a=d,d=i,i=7,p=2"), "image"]
+
+
+def resize_chain_cases():
+    for feature, name, prefix, suffix in resize_chains():
+        yield feature, name, prefix + suffix
+        yield "Session persistence", f"resume-{name}", prefix + [Host(b"V")] + suffix
+
+
+def resize_chains():
+    for width in (6, 8, 11, 15):
+        for height in (3, 4, 6, 8):
+            for delta in (1, 2, 3, 4):
+                for glyph in ("x", "界", "e\u0301", "🦀"):
+                    name = f"reflow-chain-{width}-{height}-{delta}-{ord(glyph[0])}"
+                    line = "".join(f"{i:02}{glyph}" for i in range(16))
+                    prefix = [(width, height), line.encode(), (width - delta, height + 1)]
+                    suffix = [(width + delta, height - 1), b"X", (width, height), b"Y\x1b[6n"]
+                    yield "Resize and history", name, prefix, suffix
+
+    for width in (6, 9, 12, 16):
+        for gap in range(4):
+            for mode in ("h", "l"):
+                for i, (base, tail) in enumerate([
+                    ("a", "\u0308"), ("界", "\u0301"), ("❤", "\ufe0f"), ("⚡", "\ufe0e"),
+                    ("👩", "\u200d🚀"), ("🇨", "🇦"), ("👏", "🏾"), ("2", "\ufe0f\u20e3"),
+                ]):
+                    name = f"cluster-switch-{width}-{gap}-{mode}-{i}"
+                    switch = b"\x1b[?2027l" if mode == "h" else b"\x1b[?2027h"
+                    prefix = [(width, 4), f"\x1b[?2027{mode}".encode(), b"x" * (width - gap), base.encode()]
+                    suffix = [switch, tail.encode(), b"Z\x1b[6n", (width + 2, 5), b"\x1b[6n"]
+                    yield "Unicode", name, prefix, suffix
+
+    for width in (6, 8, 12, 16):
+        for height in (3, 5, 7, 9):
+            for count in (1, 3, 8, 16):
+                for lines in (12, 24, 40, 64):
+                    name = f"history-clear-{width}-{height}-{count}-{lines}"
+                    body = "".join(f"{i:02}界\r\n" for i in range(lines))
+                    prefix = [(width, height), body.encode(), (width, height + count)]
+                    suffix = [(width, height), b"\x1b[3J", (width, height + 1), b"X\x1b[6n"]
+                    yield "Resize and history", name, prefix, suffix
+
+    for width in (6, 8, 10, 12):
+        for height in (5, 6, 7, 8):
+            for origin in ("h", "l"):
+                for wrap in ("h", "l"):
+                    for row in (1, 2, 3, 4):
+                        name = f"margin-cycle-{width}-{height}-{origin}-{wrap}-{row}"
+                        modes = f"\x1b[2;{height - 1}r\x1b[?6{origin}\x1b[?7{wrap}"
+                        prefix = [(width, height), modes.encode(), f"\x1b[{row};{width}HAB".encode()]
+                        suffix = [b"\x1b[6n", (width, height + 1), b"\x1b[?6$p\x1b[?7$p",
+                                  b"\x1b[?6l\x1b[?7h", b"Z\x1b[6n"]
+                        yield "ANSI and DEC transitions", name, prefix, suffix
 
 
 def reflow_checkpoint_cases():
