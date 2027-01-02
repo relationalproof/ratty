@@ -143,12 +143,13 @@ fn shift_height(
     let old_rows = grid.rows.len();
     let previous = history.len();
     if !wrap::bottom_anchor(cursor.y as u32, old_rows as u32)
-        || (cursor.pending && cursor.x + 1 != size.cols)
+        || !wrap::direct_wrap(cursor.pending as u32, cursor.x as u32, size.cols as u32)
     {
         return false;
     }
     if wrap::height_growth(old_rows as u64, rows as u64, previous as u64) {
-        let start = previous - (rows - old_rows);
+        // The terminal cell budget bounds history and both viewport heights.
+        let start = wrap::growth_origin(previous as u32, old_rows as u32, rows as u32) as usize;
         // A host dragging a border often moves a single row per event.
         // Avoid constructing a splice and two drains for that transfer.
         if wrap::one_more_row(start as u64, previous as u64) {
@@ -172,7 +173,7 @@ fn shift_height(
         if wrap::one_more_row(rows as u64, old_rows as u64) {
             history.push_back(grid.rows.remove(0));
         } else {
-            let moved = old_rows - rows;
+            let moved = wrap::shrink_count(old_rows as u32, rows as u32) as usize;
             history.reserve(moved);
             for row in grid.rows.drain(..moved) {
                 history.push_back(row);
@@ -228,8 +229,10 @@ fn reconcile_height(
             let reuse = wrap::reusable_rows(old_rows as u64, retained as u64, free) as usize;
             if reuse != 0 {
                 pool.extend(grid.rows.drain(old_rows - reuse..).map(|row| {
-                    let blank = row.cells.storage.palette.is_empty()
-                        && row.cells.storage.expanded.get().is_none();
+                    let blank = wrap::compact_spare(
+                        row.cells.storage.palette.len() as u64,
+                        row.cells.storage.expanded.get().is_some() as u64,
+                    );
                     SpareRow { row, blank }
                 }));
             }
@@ -373,7 +376,8 @@ fn change_width(
         && history
             .iter()
             .chain(grid.rows.iter())
-            .all(|r| !r.wrapped && (cols > old_cols || r.cells.content_len() <= cols))
+            .all(|r| !r.wrapped && (cols > old_cols
+                || wrap::retained_line(r.cells.content_len() as u64, cols as u64)))
     {
         for row in history.iter_mut().chain(grid.rows.iter_mut()) {
             row.cells.resize(cols);
@@ -395,7 +399,7 @@ fn change_width(
 
     // A narrower grid uses the new height during wrapping. A wider grid
     // unwraps at the old height before applying the vertical resize.
-    let height = if cols < old_cols { rows } else { old_rows };
+    let height = wrap::reflow_height(old_rows as u32, rows as u32, (cols < old_cols) as u32) as usize;
     // Trimming trailing blank rows changes how much material we copy, but
     // those rows still count when locating the old viewport. Only a height
     // reduction before narrowing can push its top into the active rows.

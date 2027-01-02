@@ -271,7 +271,7 @@ impl ImageSurface {
         if !self.initialized {
             self.initialized = true;
             self.damage.push(full);
-        } else if start == self.previous.len() && next.is_empty() {
+        } else if wrap::unchanged_layers(start as u64, self.previous.len() as u64, next.len() as u64) {
             return &self.damage;
         } else {
             let old = &self.previous[start..];
@@ -284,7 +284,9 @@ impl ImageSurface {
             let before = &old[..old.len() - end];
             let after = &next[..next.len() - end];
             for i in 0..before.len().max(after.len()) {
-                if before.len() == after.len() && before[i].unchanged(&after[i]) {
+                if wrap::paired_layer(before.len() as u64, after.len() as u64, i as u64)
+                    && before[i].unchanged(&after[i])
+                {
                     continue;
                 }
                 for layer in [before.get(i), after.get(i)].into_iter().flatten() {
