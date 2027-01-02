@@ -95,7 +95,10 @@ for name in clamp_cursor reflow_span resize_row image_budget clipped_span histor
     shifted_alternate modifier_field \
     source_rows saved_blank reflow_offset \
     pin_in_blanks legacy_spacing cell_append \
-    text_selector edit_fits; do
+    text_selector edit_fits \
+    growth_origin shrink_count direct_wrap \
+    compact_spare reflow_height retained_line \
+    unchanged_layers paired_layer; do
     exports+=("/export:ratty_layout_$name")
     cp "$name.x86" "$name.bin"
 done

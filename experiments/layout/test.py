@@ -464,6 +464,19 @@ class Layout(unittest.TestCase):
                    ctypes.c_bool, boundaries=(65037, 65038, 65039))
         self.check("edit_fits", 64, 3, lambda p, n, f: not p and n <= f,
                    ctypes.c_bool)
+        self.check("growth_origin", 32, 3, lambda h, o, r: max(0, h - max(0, r - o)))
+        self.check("shrink_count", 32, 2, lambda o, r: max(0, o - r))
+        self.check("direct_wrap", 32, 3, lambda p, c, w: not p or c + 1 == w,
+                   ctypes.c_bool)
+        self.check("compact_spare", 64, 2, lambda s, e: s == e == 0,
+                   ctypes.c_bool)
+        self.check("reflow_height", 32, 3, lambda o, r, n: r if n else o)
+        self.check("retained_line", 64, 2, lambda n, w: n <= w,
+                   ctypes.c_bool)
+        self.check("unchanged_layers", 64, 3, lambda p, n, a: p == n and not a,
+                   ctypes.c_bool)
+        self.check("paired_layer", 64, 3, lambda b, a, i: b == a and i < b,
+                   ctypes.c_bool)
         self.check("clipped_anchor", 64, 2, lambda i, start: i < start,
                    ctypes.c_bool)
         self.check("trim_floor", 16, 2, lambda rows, cursor: max(rows, cursor + 1), ctypes.c_uint32)

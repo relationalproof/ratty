@@ -1,4 +1,4 @@
-//! ABI 1 uses the native bridge for 282 layout operations. Keep the remaining
+//! ABI 1 uses the native bridge for 290 layout operations. Keep the remaining
 //! model functions in the same portable module as the regular rustc build.
 #[allow(dead_code)]
 mod portable {
@@ -559,6 +559,22 @@ unsafe extern "C" {
     pub safe fn text_selector(wide: u32, scalar: u32) -> bool;
     #[link_name = "ratty_layout_edit_fits"]
     pub safe fn edit_fits(pending: u64, length: u64, free: u64) -> bool;
+    #[link_name = "ratty_layout_growth_origin"]
+    pub safe fn growth_origin(history: u32, old: u32, rows: u32) -> u32;
+    #[link_name = "ratty_layout_shrink_count"]
+    pub safe fn shrink_count(old: u32, rows: u32) -> u32;
+    #[link_name = "ratty_layout_direct_wrap"]
+    pub safe fn direct_wrap(pending: u32, column: u32, cols: u32) -> bool;
+    #[link_name = "ratty_layout_compact_spare"]
+    pub safe fn compact_spare(styles: u64, expanded: u64) -> bool;
+    #[link_name = "ratty_layout_reflow_height"]
+    pub safe fn reflow_height(old: u32, rows: u32, narrow: u32) -> u32;
+    #[link_name = "ratty_layout_retained_line"]
+    pub safe fn retained_line(content: u64, cols: u64) -> bool;
+    #[link_name = "ratty_layout_unchanged_layers"]
+    pub safe fn unchanged_layers(prefix: u64, previous: u64, added: u64) -> bool;
+    #[link_name = "ratty_layout_paired_layer"]
+    pub safe fn paired_layer(before: u64, after: u64, index: u64) -> bool;
     #[link_name = "ratty_layout_trim_floor"]
     pub safe fn trim_floor(rows: u16, cursor: u16) -> u32;
     #[link_name = "ratty_layout_next_placement"]

@@ -931,6 +931,30 @@ BODY("text_selector.bin")
 ENTRY edit_fits
 BODY("edit_fits.bin")
 
+ENTRY growth_origin
+BODY("growth_origin.bin")
+
+ENTRY shrink_count
+BODY("shrink_count.bin")
+
+ENTRY direct_wrap
+BODY("direct_wrap.bin")
+
+ENTRY compact_spare
+BODY("compact_spare.bin")
+
+ENTRY reflow_height
+BODY("reflow_height.bin")
+
+ENTRY retained_line
+BODY("retained_line.bin")
+
+ENTRY unchanged_layers
+BODY("unchanged_layers.bin")
+
+ENTRY paired_layer
+BODY("paired_layer.bin")
+
 ENTRY trim_floor
 BODY("trim_floor.bin")
 

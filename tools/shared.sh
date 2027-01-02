@@ -146,7 +146,10 @@ if [[ -n ${hybrid_object:-} ]]; then
         shifted_alternate modifier_field \
         source_rows saved_blank reflow_offset \
         pin_in_blanks legacy_spacing cell_append \
-        text_selector edit_fits; do
+        text_selector edit_fits \
+        growth_origin shrink_count direct_wrap \
+        compact_spare reflow_height retained_line \
+        unchanged_layers paired_layer; do
         grep -q "ratty_layout_${name}$" "$out/undefined"
     done
     flags+=(-C "link-arg=$hybrid_object")
