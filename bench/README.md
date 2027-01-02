@@ -47,11 +47,11 @@ The 16,384 traces include all nine mouse buttons under five encodings, drag boun
 
 The v0.38.0 additions include 256 each for border drags, fixed footer edits, and character edits across row cache boundaries. The driver also checks those 768 traces with an intervening snapshot. Another 256 vary image metrics and 256 combine Kitty keyboard pushes, flag edits, and pops.
 
-The v0.39.0 additions cover width changes followed by height adjustments, scrolling before a one-row shrink, and cursor edits that replace styled text. Each group includes 256 direct traces and 256 with an intervening snapshot. The remaining 512 traces vary image cell metrics during a height change and exercise key repeats and releases across pushes and pops. The driver reruns all 4,823 persistence traces with the optional Ghostty restore rule. Each trace has a unique name and request sequence.
+The v0.39.0 additions cover width changes followed by height adjustments, scrolling before a one-row shrink, and cursor edits that replace styled text. Each group includes 256 direct traces and 256 with an intervening snapshot. The remaining 512 traces vary image cell metrics during a height change and exercise key repeats and releases across pushes and pops.
 
 The next 2,048 cases cover changes in the number of wraps on a long line, combining characters and emoji near the right margin, text selection across a width change, and height changes after the hidden primary grid reflows. Each case runs both directly and with a snapshot. The driver uses the reference grid for legacy DEC 2027 traces so an unchanged render row cannot hide a combining mark.
 
-The latest 2,048 traces exercise narrowing and widening in succession, switching DEC 2027 within a cluster, clearing scrollback after a height cycle, and resizing after origin and wrap changes. Every live sequence has a second run with a snapshot before its final operations.
+The latest 2,048 traces exercise narrowing and widening in succession, switching DEC 2027 within a cluster, clearing scrollback after a height cycle, and resizing after origin and wrap changes. Every live sequence in this group has a second run with a snapshot before its final operations. Across the full matrix, the driver reruns all 5,847 persistence traces with the optional Ghostty restore rule. Each trace has a unique name and request sequence.
 
 Other groups cover standalone colors, destructive backspace, cursor visibility, pointer movement, alternate screens, prompt markers, tab stops, and saved cursors clipped by a resize.
 
