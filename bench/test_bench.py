@@ -408,16 +408,21 @@ class TestRepaint(unittest.TestCase):
             binary, name, calls = args
             order.append(binary)
             self.assertEqual(int(calls), CALLS[name])
-            return b"1 " * 31 + b"\n" + (b"all" if name == "typing" else name.encode())
+            return b"1 " * 31 + b"\n" + (b"all" if name == "typing" else name.removeprefix("last-").encode())
 
         result = collect(paths, run)
-        self.assertEqual(order, ["old", "new", "new", "old"] * 18)
+        self.assertEqual(order, ["old", "new", "new", "old"] * 30)
         self.assertEqual(result["all"]["attempts"][0]["stats"]["p95"]["change_pct"], 0)
         self.assertNotEqual(result["lower"]["pixels_sha256"], result["all"]["pixels_sha256"])
         with self.assertRaisesRegex(ValueError, "snapshot mismatch"):
             collect(paths, lambda args, timeout: b"1 " * 31 + b"\n" + args[0].encode())
         with self.assertRaisesRegex(ValueError, "different pixels"):
             collect(paths, lambda args, timeout: b"1 " * 31 + b"\npixels")
+        for case in ("last-all", "last-lower"):
+            with self.subTest(case=case), self.assertRaisesRegex(ValueError, "Retained layers changed"):
+                def corrupt(args, timeout):
+                    return run(args, timeout) + (b"!" if args[1] == case else b"")
+                collect(paths, corrupt)
         with self.assertRaisesRegex(ValueError, "Typing changed"):
             collect(paths, lambda args, timeout: b"1 " * 31 + b"\n" + args[1].encode())
 

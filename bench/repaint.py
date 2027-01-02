@@ -8,7 +8,7 @@ import subprocess
 
 from release_gate import BUDGETS, compare
 
-CALLS = dict(all=1 << 20, lower=1 << 20, typing=8192)
+CALLS = {"all": 1 << 20, "lower": 1 << 20, "typing": 8192, "last-all": 1 << 20, "last-lower": 1 << 20}
 
 
 def collect(paths, run=subprocess.check_output):
@@ -24,6 +24,9 @@ def collect(paths, run=subprocess.check_output):
         raise ValueError("Expected different pixels for the two layer selections")
     if cases["all"]["pixels_sha256"] != cases["typing"]["pixels_sha256"]:
         raise ValueError("Typing changed the static layers")
+    for name in ("all", "lower"):
+        if cases["last-" + name]["pixels_sha256"] != cases[name]["pixels_sha256"]:
+            raise ValueError(f"Retained layers changed {name} pixels")
     return cases
 
 

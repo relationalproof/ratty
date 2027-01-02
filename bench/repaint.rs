@@ -5,6 +5,16 @@ use std::io::{self, Write};
 use std::time::Instant;
 
 fn main() {
+    // Select the API outside the loop so ordinary repaints pay no dispatch cost.
+    #[cfg(retained_layers)]
+    if std::env::args().nth(1).unwrap().starts_with("last-") {
+        run::<true>();
+        return;
+    }
+    run::<false>();
+}
+
+fn run<const RETAINED: bool>() {
     let mut terminal = Terminal::new(8, 4, 0).unwrap();
     terminal.resize_with_pixels(8, 4, 2, 2);
     terminal.set_image_limit(128);
@@ -16,8 +26,8 @@ fn main() {
     }
     let args: Vec<_> = std::env::args().collect();
     let (bounds, color) = match args[1].as_str() {
-        "all" | "typing" => ((i32::MIN, i32::MAX), [0, 255, 0, 255]),
-        "lower" => ((-1, 0), [255, 0, 0, 255]),
+        "all" | "typing" | "last-all" => ((i32::MIN, i32::MAX), [0, 255, 0, 255]),
+        "lower" | "last-lower" => ((-1, 0), [255, 0, 0, 255]),
         _ => panic!("Unknown layer selection"),
     };
     let typing = args[1] == "typing";
@@ -39,8 +49,15 @@ fn main() {
                 let key = if i % 2 == 0 { b'A' } else { b'B' };
                 terminal.feed(&[27, b'[', b'?', b'2', b'5', b'l', key, 27, b'[', b'?', b'2', b'5', b'h']);
             }
+            let surface = black_box(&mut surface);
+            let terminal = black_box(&terminal);
+            #[cfg(retained_layers)]
+            if RETAINED {
+                damage |= surface.repaint_last(terminal).len();
+                continue;
+            }
             let (lo, hi) = black_box(bounds);
-            damage |= black_box(&mut surface).repaint(black_box(&terminal), lo..=hi).len();
+            damage |= surface.repaint(terminal, lo..=hi).len();
         }
         let ns = start.elapsed().as_nanos();
         assert_eq!(damage, 0);
